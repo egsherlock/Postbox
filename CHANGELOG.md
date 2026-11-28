@@ -143,6 +143,10 @@
 
 ### Improved
 
+- **Options > Window: Dock beside game windows is now Window position**, a
+  list: Beside game windows (as before, the default) or Where I leave it,
+  which keeps the window wherever you drag it, also after a reload. A
+  search for "position" finds it. Your choice is kept.
 - **Send tab: the window holds still while a press sends several mails.**
   The slots empty and refill in place, and after the last mail the window
   settles once you move the pointer off Send.
@@ -268,11 +272,11 @@
 
 ### Fixed
 
-- **Options > Window, "Dock beside game windows" off: the game's windows
-  no longer open beside an empty space.** The character sheet and the
-  other windows open at the left of the screen, a small step from where
-  they stand with no mailbox, instead of past the room the game's own
-  mailbox would take. Docked, nothing changes.
+- **Options > Window > Window position, Where I leave it: the game's
+  windows no longer open beside an empty space.** The character sheet and
+  the other windows open at the left of the screen, a small step from
+  where they stand with no mailbox, instead of past the room the game's
+  own mailbox would take. On Beside game windows, nothing changes.
 - **Minimap icon: it stays put when the game's new-mail flag drops and
   comes straight back** away from a mailbox, where the icon and its glow
   could blink out for an instant. When mail is really gone the icon

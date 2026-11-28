@@ -460,13 +460,14 @@ while Sound on new mail is Off). With Mail Memory on, the sale's gold
 coming by mail an hour later makes no sound. The options open beside
 whatever opened them: right of the Postbox
 window from its cog, below Mail Memory from its cog (on General), left of the minimap
-from the icon. With **Dock beside game windows** on they stay beside that
-window as it moves or resizes, so you can watch a setting reshape it; drag
-them and they stay where you put them. The mail window itself opens beside
-the game's other windows while **Dock beside game windows** (Options >
-Window) is on, and goes back there at the next mailbox if you drag it
-away; switch it off and it remembers its position, stays wherever you
-leave it, and the game's windows no longer make room for it. **Reset to defaults** opens a menu below it: **Reset this tab**, **Reset
+from the icon. With **Window position** on **Beside game windows** they
+stay beside that window as it moves or resizes, so you can watch a setting
+reshape it; drag them and they stay where you put them. The mail window
+itself opens beside the game's other windows while **Window position**
+(Options > Window) is **Beside game windows**, and goes back there at the
+next mailbox if you drag it away; choose **Where I leave it** and it
+remembers its position, stays wherever you leave it, and the game's
+windows no longer make room for it. **Reset to defaults** opens a menu below it: **Reset this tab**, **Reset
 settings** (your recipients, groups, Mail Memory and History are kept) or
 **Reset everything**, each saying what it clears before it asks. **What's
 new?** in the footer shows the last three releases. It never opens by
