@@ -9325,10 +9325,17 @@ function Pages.window(col)
     State.WeightRow(col, blizzText, Faced(blizzText.GetWeightChoices()))
   end
 
-  Rows.Check(col, {
+  -- Window position: a list of two, the saved switch (`gridDock`) as it
+  -- was, true for Beside game windows. The choice already made, picked
+  -- again, changes nothing (a dragged window stays where it was dragged),
+  -- as a checkbox could not be ticked twice.
+  Rows.Dropdown(col, {
     title = L["GRID_TOGGLE_TITLE"], text = L["GRID_TOGGLE_DESC"],
-    get = function() return ns.MailboxUI.GetOption("gridDock") end,
-    set = function(on)
+    items = { { id = "dock", name = L["GRID_POS_DOCK"] }, { id = "free", name = L["GRID_POS_FREE"] } },
+    get = function() return ns.MailboxUI.GetOption("gridDock") and "dock" or "free" end,
+    set = function(id)
+      local on = (id == "dock")
+      if on == (ns.MailboxUI.GetOption("gridDock") and true or false) then return end
       ns.MailboxUI.SetOption("gridDock", on)
       if on and ns.MailboxUI._state then ns.MailboxUI._state.freeMoved = false end
       if ns.MailboxUI.ApplyWindowLayout then ns.MailboxUI.ApplyWindowLayout() end
@@ -13094,7 +13101,7 @@ end
 -- lasts while the panel stays open, and the next open is beside its opener
 -- again (Helpers.PlaceBeside).
 --
--- While Dock beside game windows is on, the panel stands by its window: it
+-- While Window position is Beside game windows, the panel stands by its window: it
 -- is held by the window's facing edge (Helpers.PlaceBeside's `attach`), so
 -- the client carries it along as the window moves, resizes, re-docks or
 -- changes scale, and a setting here that reshapes the window visibly does
@@ -13153,7 +13160,7 @@ function Place.Hear(window)
   end)
 end
 
--- Dock beside game windows turned off while the panel stands by a window:
+-- Window position set to Where I leave it while the panel stands by a window:
 -- let go where it stands.
 function Panel.DockChanged()
   if not Place.Follows() then Place.Loose() end
