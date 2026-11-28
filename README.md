@@ -448,7 +448,9 @@ marker, whose button
 opens the Minimap tab at the marker, Chat line at login, Flash on new mail
 and Progress line)
 and **Characters** (Class icons, Character order, Hidden characters). The
-sound is one of nine soft sounds made for Postbox, the mail chime or
+sound is one of Postbox's own (nine soft sounds made for it, and four of
+a cash register: Ker-ching, Quick ker-ching, Cash register and Register
+bell), the mail chime or
 another quiet sound of the game's, or any sound your other addons share
 through LibSharedMedia, such as ElvUI's or a SharedMedia pack's, or
 EllesmereUI's own alert sounds while it is loaded (with a button to hear
@@ -561,4 +563,4 @@ in WoW Forever is under [World of Warcraft: Forever](#world-of-warcraft-forever)
 | `/postbox perf` | Performance recording: off, on or detailed |
 | `/postbox debug` | Report a bug: a copyable report (no character names, no full addon list) |
 
-Licensed under [GPL v3](LICENSE). The fonts in `Media/Fonts/` and the Phosphor and Octicons icons in `Media/` carry their own licenses, in the files beside them. The Glyphs class icons in `Media/ClassIcons/` are by Lorc and Delapouite ([game-icons.net](https://game-icons.net), CC BY 3.0), recolored.
+Licensed under [GPL v3](LICENSE). The fonts in `Media/Fonts/` and the Phosphor and Octicons icons in `Media/` carry their own licenses, in the files beside them. The Glyphs class icons in `Media/ClassIcons/` are by Lorc and Delapouite ([game-icons.net](https://game-icons.net), CC BY 3.0), recolored. The sale sounds Ker-ching, Quick ker-ching and Cash register in `Media/Sounds/` are recordings from [Freesound](https://freesound.org), edited: "Cha Ching.wav" by deleted_user_96253 (351304), "Purchase Ka-Ching" by Qvantor (878619) and "Cash Register Purchase" by Zott820 (209578), all CC0.

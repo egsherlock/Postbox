@@ -115,6 +115,10 @@
   on new mail is Off. It offers every sound Sound on new mail does, and
   Off. With Mail Memory on, the sale's gold coming by mail an hour later
   makes no sound.
+- **Four cash-register sounds:** Options > General > Alerts, Sound on a
+  sale and Sound on new mail offer Ker-ching, Quick ker-ching, Cash
+  register and Register bell, after Postbox's own sounds. Sound on a sale
+  still plays the game's loot coins until you choose.
 - **Options > Minimap: Count size** (Small, Normal, Large) for the count
   on the icon.
 - **Minimap icon: with no mail it stays on the map, small and gray.** A
