@@ -8034,6 +8034,8 @@ local Tones = {
     soft = "OPT_SOUND_SOFT", bell = "OPT_SOUND_BELL", tock = "OPT_SOUND_TOCK",
     rise = "OPT_SOUND_RISE", marimba = "OPT_SOUND_MARIMBA", bubble = "OPT_SOUND_BUBBLE",
     glass = "OPT_SOUND_GLASS", notes = "OPT_SOUND_NOTES", bump = "OPT_SOUND_BUMP",
+    kerching = "OPT_SOUND_KERCHING", quickching = "OPT_SOUND_QUICKCHING",
+    register = "OPT_SOUND_REGISTER", regbell = "OPT_SOUND_REGBELL",
     chime = "OPT_SOUND_CHIME", page = "OPT_SOUND_PAGE", ping = "OPT_SOUND_PING",
     auction = "OPT_SOUND_AUCTION", clock = "OPT_SOUND_CLOCK", coins = "OPT_SOUND_COINS",
   },

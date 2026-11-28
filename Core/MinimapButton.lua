@@ -3707,7 +3707,10 @@ end
 -- alert, which over mail only confuse:
 --
 --   * Postbox's own: short, soft sounds made for it (Media/Sounds, made by
---     .dev/tools/gen-sounds.py from sines and noise alone).
+--     .dev/tools/gen-sounds.py from sines and noise alone), then four of a
+--     cash register for a sale (heard on either list): Ker-ching, Quick
+--     ker-ching and Cash register, recordings from Freesound, CC0, edited
+--     by .dev/tools/import-sounds.py, and Register bell, gen-sounds.py's.
 --   * The game's: UI sounds by their SOUNDKIT names, each with the kit's
 --     number where the client's table lacks the name. "chime" is the one
 --     the old switch played: the client's new-mail sound where it has one,
@@ -3725,6 +3728,7 @@ end
 -- player's Sound Effects volume and switch govern them all alike.
 local ALERT_TONES = {
   "off", "soft", "bell", "tock", "rise", "marimba", "bubble", "glass", "notes", "bump",
+  "kerching", "quickching", "register", "regbell",
   "chime", "page", "ping", "auction", "clock",
 }
 MB.ALERT_TONES = ALERT_TONES
@@ -3739,6 +3743,10 @@ local TONE_FILE = {
   glass   = SOUND_DIR .. "glass-tick.ogg",
   notes   = SOUND_DIR .. "three-notes.ogg",
   bump    = SOUND_DIR .. "low-bump.ogg",
+  kerching   = SOUND_DIR .. "ker-ching.ogg",
+  quickching = SOUND_DIR .. "quick-ker-ching.ogg",
+  register   = SOUND_DIR .. "cash-register.ogg",
+  regbell    = SOUND_DIR .. "register-bell.ogg",
 }
 local TONE_KIT = {
   chime   = { "UI_MAIL_ARRIVED", "TELL_MESSAGE", 3081 },
@@ -3750,6 +3758,7 @@ local TONE_KIT = {
 MB.TONE_GROUP = {
   soft = "postbox", bell = "postbox", tock = "postbox", rise = "postbox", marimba = "postbox",
   bubble = "postbox", glass = "postbox", notes = "postbox", bump = "postbox",
+  kerching = "postbox", quickching = "postbox", register = "postbox", regbell = "postbox",
   chime = "game", page = "game", ping = "game", auction = "game", clock = "game",
   coins = "game",
 }
