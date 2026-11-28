@@ -214,8 +214,100 @@ def low_bump(rng):
     return fade_out(lp2(y, 2500), 0.06)
 
 
+# ------------------------------------------------------------- a register bell
+# Blocks for Register bell, from the sale-sound attempts of feedback batch
+# f90 (.dev/design/feedback/batches/f90/gen-candidates.py, "counter"),
+# copied as they are so the file is the one Elliott picked.
+
+def place(y, seg, at):
+    """Add `seg` into `y` from `at` seconds (cut at the end)."""
+    i = int(round(at * SR))
+    if i >= len(y):
+        return y
+    n = min(len(seg), len(y) - i)
+    y[i:i + n] += seg[:n]
+    return y
+
+
+def burst(rng, seconds, centre, q, decay):
+    """A struck noise: band-passed noise under a fast exponential fall."""
+    t = timeline(seconds)
+    x = bandpass(rng.standard_normal(len(t)), centre, q) * np.exp(-t / decay)
+    return x / (np.max(np.abs(x)) + 1e-12)
+
+
+def ping(t, f, decay, attack=0.0006):
+    """One damped sine, attack in a fraction of a millisecond."""
+    a = np.clip(t / attack, 0, 1)
+    return np.sin(2 * np.pi * f * t) * np.exp(-t / decay) * (0.5 - 0.5 * np.cos(np.pi * a))
+
+
+def modal(rng, seconds, f0, modes, split=0.0012, attack=0.0015):
+    """A struck bell, modal: each mode (ratio, gain, decay s) a doublet of
+    two sines `split` apart (a fraction of the frequency, a little random
+    per mode), as a real bell's slightly uneven metal splits every mode."""
+    t = timeline(seconds)
+    y = np.zeros_like(t)
+    a = np.clip(t / attack, 0, 1)
+    rise = 0.5 - 0.5 * np.cos(np.pi * a)
+    for ratio, gain, decay in modes:
+        f = f0 * ratio
+        if f > 15000:
+            continue
+        d = split * rng.uniform(0.6, 1.4)
+        ph1, ph2 = rng.uniform(0, 2 * np.pi, 2)
+        y += gain * (0.5 * np.sin(2 * np.pi * f * (1 - d) * t + ph1) + 0.5 * np.sin(2 * np.pi * f * (1 + d) * t + ph2)) \
+            * np.exp(-t / decay)
+    return y * rise
+
+
+def fftconv(x, h):
+    n = len(x) + len(h) - 1
+    m = 1 << (n - 1).bit_length()
+    return np.fft.irfft(np.fft.rfft(x, m) * np.fft.rfft(h, m), m)[:len(x)]
+
+
+def room(rng, y, wet=0.18, tail=0.14, taps=((0.0047, 0.45), (0.0091, 0.3), (0.0133, 0.22), (0.0197, 0.15)), dark=3800):
+    """A small dry room: a few early reflections and a short diffuse tail,
+    dark (the walls take the top). Returns the room alone (no direct)."""
+    n = int(tail * SR)
+    t = np.arange(n) / SR
+    h = rng.standard_normal(n) * np.exp(-t / (tail / 4.5)) * 0.04
+    for at, g in taps:
+        k = int(at * SR)
+        if k < n:
+            h[k] += g * rng.choice([-1, 1])
+    h = lp2(h, dark)
+    return wet * fftconv(y, h) / (np.max(np.abs(h)) + 1e-12) * 0.35
+
+
+# A small dome bell (a register's or a counter bell): modes near
+# 1 : 2.7 : 5.2 : 8.4 with a weak hum under; each decay in seconds.
+DOME = [(0.52, 0.10, 0.50), (1.0, 1.0, 0.62), (2.72, 0.42, 0.28), (5.18, 0.16, 0.11), (8.38, 0.06, 0.045)]
+
+
+def register_bell(rng):
+    """A register's key strikes (a dry clack), its hammer hits a small dome
+    bell 70 ms later, and the bell rings out the way a real one does, its
+    top dying first and its modes shimmering; a small room round it."""
+    y = np.zeros(int(1.15 * SR))
+    clack = 0.32 * burst(rng, 0.04, 1900, 1.6, 0.004) + 0.3 * ping(timeline(0.04), 640, 0.009) \
+        + 0.12 * ping(timeline(0.04), 2900, 0.004)
+    place(y, clack, 0.0)
+    strike = 0.08 * burst(rng, 0.02, 5200, 1.2, 0.0012)
+    place(y, strike, 0.07)
+    place(y, modal(rng, 1.1, 1318.5, DOME, 0.0011), 0.07)
+    y += room(rng, y)
+    return fade_out(lp2(y, 5600), 0.15)
+
+
 # In the options' order (Core/MinimapButton.lua, ALERT_TONES). Each one's
-# noise, where it has any, is seeded by its own name.
+# noise, where it has any, is seeded by its own name, or by the name in
+# SEEDS: Register bell keeps the seed it was first made with, so it is the
+# same file Elliott heard in f90. Ker-ching, Quick ker-ching and Cash
+# register, between Low bump and Register bell in the options, are
+# recordings: .dev/tools/import-sounds.py makes them.
+SEEDS = {"register-bell": "f90-counter"}
 SOUNDS = [
     ("soft-chime", soft_chime),
     ("small-bell", small_bell),
@@ -226,6 +318,7 @@ SOUNDS = [
     ("glass-tick", glass_tick),
     ("three-notes", three_notes),
     ("low-bump", low_bump),
+    ("register-bell", register_bell),
 ]
 
 
@@ -290,7 +383,7 @@ def main():
     os.makedirs(args.ogg_dir, exist_ok=True)
 
     for name, make in SOUNDS:
-        rng = np.random.default_rng(sum(map(ord, name)))
+        rng = np.random.default_rng(sum(map(ord, SEEDS.get(name, name))))
         y = normalise(make(rng)).astype(np.float32)
         wav = os.path.join(args.wav_dir, name + ".wav")
         ogg = os.path.join(args.ogg_dir, name + ".ogg")
