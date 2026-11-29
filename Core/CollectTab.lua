@@ -9286,7 +9286,11 @@ do
     local UI = ns.MailboxUI
     local frame = UI and UI._frame
     local panel = frame and frame.Tabs and frame.Tabs.collect
-    if panel and panel:IsShown() then CT.RebindRows(panel) end
+    -- A refresh already on its way binds every row on screen (its
+    -- UpdateVisibleRows) and asks the forgotten subjects again: a take's
+    -- History note lands here, and the take has queued one, so the rows are
+    -- not bound twice for it.
+    if panel and panel:IsShown() and not (panel._refreshQueued and panel._dirty) then CT.RebindRows(panel) end
     local Memory = ns.MailMemory
     if Memory and type(Memory.Rebind) == "function" then Memory.Rebind() end
   end
