@@ -8099,7 +8099,8 @@ function RV.LIVE.Attachments(index, itemCount)
   local iconSlot = nil
   local iconCount, stacks = 0, 0
   local heldName, heldID, oneKind = nil, nil, true
-  if (tonumber(itemCount) or 0) > 0 then
+  local attached = tonumber(itemCount) or 0
+  if attached > 0 then
     for slot = 1, Mail().MAX_ATTACHMENTS do
       if GetInboxItemLink(index, slot) then remaining = remaining + 1 end
       local name, itemID, texture, count = GetInboxItem(index, slot)
@@ -8112,6 +8113,12 @@ function RV.LIVE.Attachments(index, itemCount)
         end
       end
       quantity = quantity + (tonumber(count) or 0)
+      -- Every stack the header counts is found: the slots after it are
+      -- empty. The header's count only ever trails a take (MailService,
+      -- "letting the header catch up"), never runs short of the slots, so a
+      -- mail it overcounts is still scanned to the end; Mail Memory's
+      -- capture and the bag view stop at the same count.
+      if stacks >= attached then break end
     end
   end
   if not (oneKind and heldID) then heldName, heldID = nil, nil end
