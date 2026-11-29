@@ -566,8 +566,14 @@ local function Invalidate(panel, what)
 
   if panel._drainScheduled then return end
   panel._drainScheduled = true
-  -- One drain per frame, one closure per drain.
-  C_Timer.After(0, function() Drain(panel) end)
+  -- One drain per frame, and one callback per panel for every drain (the
+  -- collect list's refresh keeps its own the same way).
+  local run = panel._drainRun
+  if not run then
+    run = function() Drain(panel) end
+    panel._drainRun = run
+  end
+  C_Timer.After(0, run)
 end
 
 -- The C.O.D. box follows the game's switch (ST.CODAllowed): grayed, and
@@ -5886,11 +5892,22 @@ end
 function Q.GuidAt(bag, slot)
   if type(ItemLocation) ~= "table" or type(ItemLocation.CreateFromBagAndSlot) ~= "function" then return nil end
   if not (C_Item and type(C_Item.GetItemGUID) == "function") then return nil end
+  -- One location, made once and pointed again: this is asked of every bag
+  -- slot an overlay pass judges while the queue holds anything
+  -- (ST.IsQueuedAt), and a location made per call is a table of the
+  -- mixin's methods each time. Lib/InventoryLock.lua keeps one the same way.
+  local location = Q.location
+  if location and pcall(location.SetBagAndSlot, location, bag, slot) then
+    local okGuid, guid = pcall(C_Item.GetItemGUID, location)
+    return (okGuid and type(guid) == "string") and guid or nil
+  end
   -- A METHOD on ItemLocation, so ItemLocation itself is the first argument.
   -- Called without it, this returned nothing and every item was refused
   -- for "no GUID" -- eleven of eleven, in the report that found it.
-  local ok, location = pcall(ItemLocation.CreateFromBagAndSlot, ItemLocation, bag, slot)
+  local ok
+  ok, location = pcall(ItemLocation.CreateFromBagAndSlot, ItemLocation, bag, slot)
   if not ok or not location then return nil end
+  Q.location = (type(location) == "table" and type(location.SetBagAndSlot) == "function") and location or false
   local okGuid, guid = pcall(C_Item.GetItemGUID, location)
   return (okGuid and type(guid) == "string") and guid or nil
 end
@@ -5977,7 +5994,10 @@ RefreshQueueLabel = function(panel)
   -- The bags grey a queued item as they grey an attached one (section 17),
   -- from a set of the queued GUIDs rebuilt here, so a slot answers in one
   -- lookup on every container repaint.
-  local guids = {}
+  -- One set, emptied and filled in place: this runs at every change of the
+  -- queue, each attach of a press's mails included.
+  local guids = Q.queuedGuids or {}
+  for guid in pairs(guids) do guids[guid] = nil end
   for i = 1, waiting do
     local guid = queue[i].guid
     if guid then guids[guid] = true end
