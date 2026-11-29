@@ -147,6 +147,14 @@
 
 ### Improved
 
+- **Mail tab: collecting many mails is lighter.** The list no longer
+  redraws its rows twice when a new item lands, and reads a mail's
+  attachments only as far as it holds them: a third less work per mail
+  taken, and the busiest frames about half (measured outside the game on
+  a run of 60 mails).
+- **Send tab: sending several mails makes less garbage.** The gray on a
+  queued item in your bags no longer builds a new item location for
+  every bag slot.
 - **Options > Window: Dock beside game windows is now Window position**, a
   list: Beside game windows (as before, the default) or Where I leave it,
   which keeps the window wherever you drag it, also after a reload. A
