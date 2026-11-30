@@ -415,8 +415,12 @@ MB.LOOK_ROWS = { "new", "here", "alts", "none" }
 -- on, else Lit; Stays' look: Small and gray -> Small, Full size and gray ->
 -- Dimmed, Hidden -> Hidden.
 --   New mail            always in color.
---   Mail waiting here   in color, but Stays' look on New since last visit
---                       (in color there too on Full size and gray).
+--   Mail waiting here   Lit, never Glowing, so that after the update the
+--                       glow means mail that has just come and a box of
+--                       mail left waiting does not glow for good (read
+--                       mail still holding something counts as waiting
+--                       since 2.1); Stays' look on New since last visit
+--                       (Lit there too on Full size and gray).
 --   Other characters    Dimmed on Mail on any character, else Stays' look.
 --   Nothing waiting     Stays' look.
 -- A profile with no `show` (new, or reset) reads each row's `fresh` look.
@@ -429,7 +433,7 @@ function Looks.Carried(prefs, id)
   local lit = (prefs.glow == false) and "lit" or "glow"
   local stays = (rest == "full" and "dim") or (rest == "small" and "small") or "hide"
   if id == "new" then return lit end
-  if id == "here" then return (show ~= "since" or rest == "full") and lit or stays end
+  if id == "here" then return (show ~= "since" or rest == "full") and "lit" or stays end
   if id == "alts" then return (show == "any") and "dim" or stays end
   return stays
 end
