@@ -347,10 +347,10 @@ local function CaptureNow()
     live = { seenAt = now, total = totalItems, mails = mails }
   end
   -- The minimap icon counts this look while the box is open (MM.LiveCount):
-  -- told when what it would count has moved, and only then: the whole box
-  -- (the tally's `count`: every mail listed, read mail kept included, and
-  -- the mail the server holds past them), or the mail of it still waiting,
-  -- which its tooltip and its warnings read.
+  -- told when what it would count has moved, and only then: the mail of it
+  -- still waiting (the tally's `collect`, which its count and its tooltip
+  -- read), or the whole box (every mail listed and the mail the
+  -- server holds past them), whose part held past the list is waiting too.
   local counted = count + math.max(0, totalItems - count)
   if counted ~= liveCounted or waiting ~= liveWaiting then
     liveCounted, liveWaiting = counted, waiting
@@ -856,13 +856,13 @@ local function Uncounted(watch, seenAt, now)
 end
 
 -- realm, name, now -> what there is to say about that character's mail: the
--- one tally every count is read from. Every place says one number for a
--- box, read mail kept in it included: the minimap icon, the character
--- list, Mail Memory's top and another box's plate on the Mail tab say
--- `count` (`box` is the same number), the options' summary its parts that
--- hold mail it can list; the minimap tooltip says it in its parts, the mail
--- to collect (`collect`, less the stuck) apart from the read mail kept
--- (`finished`), so its lines add up to the icon's number.
+-- one tally every count is read from. The character list, Mail Memory's
+-- top and another box's plate on the Mail tab say one number for a box,
+-- read mail kept in it included, `count` (`box` is the same number); the
+-- options' summary its parts that hold mail it can list; the minimap icon
+-- the mail waiting, `collect` (never Done mail); the minimap tooltip the
+-- box in its parts, the mail to collect (`collect`, less the stuck) apart
+-- from the read mail kept (`finished`).
 --   waiting    mails in its snapshot still waiting (Holds)
 --   stuck      of those, the ones the server refused
 --   finished   mails in its snapshot still in date, read and holding nothing
@@ -7538,16 +7538,18 @@ do
     return t
   end
 
-  -- The count of the character being played while its mailbox is open, for
-  -- the minimap icon, which reads the others from MM.Characters: this
-  -- visit's look as the tally counts it, so the icon and its tooltip say
-  -- one number through a visit. Nil away from a mailbox or before the first
-  -- look, where the list's own entry stands.
+  -- The mail waiting for the character being played while its mailbox is
+  -- open, for the minimap icon, which reads the others from MM.Characters:
+  -- this visit's look as the tally counts it (`collect`: unread, or still
+  -- holding gold, items or a C.O.D., and the mail the server holds past the
+  -- list; never Done mail), so the icon and its tooltip agree through a
+  -- visit. Nil away from a mailbox or before the first look, where the
+  -- list's own entry stands.
   function MM.LiveCount()
     if not live then return nil end
     local t = MM.Tally()
     -- Still this visit's look (not one just settled as the record).
-    return live and t.count or nil
+    return live and t.collect or nil
   end
 end
 

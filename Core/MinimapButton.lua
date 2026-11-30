@@ -347,10 +347,11 @@ end
 --   small   the icon resting small and gray (Stays: Small and gray), quiet:
 --           no glow, pulse or count.
 --   shown   whether the icon is on the map at all.
---   mine    the mail in this character's box, as Mail Memory counts it
---           (what still holds something or is unread, the read mail kept,
---           and what is known to have arrived since); `all` the same over
---           every character the player has not hidden, this one included.
+--   mine    the mail waiting in this character's box, as Mail Memory
+--           counts it (the tally's `collect`: what is unread or still holds
+--           gold, items or a C.O.D., and what is known to have arrived
+--           since; never Done mail); `all` the same over every character
+--           the player has not hidden, this one included.
 --   count   the number the icon wears: `mine`, `all` or none (0).
 --   alert   the expiry dot is drawn: mail on some character is close to
 --           being lost -- the list's own `warn`, the rule Mail Memory's chat
@@ -659,18 +660,18 @@ local function Evaluate()
     and type(Memory.Characters) == "function" then
     local list = Memory.Characters()
     local warns = Memory.Warns
-    -- At a mailbox this character's count is this visit's look, as the
+    -- At a mailbox this character's mail is this visit's look, as the
     -- tooltip reads it (MailMemory.LiveCount); nil away from one.
     local here = type(Memory.LiveCount) == "function" and Memory.LiveCount() or nil
     for i = 1, #list do
       local st = list[i]
       if not st.hidden then
-        -- The tally's count (MailMemory's Status): the whole box -- the
-        -- mail waiting in its record and the read mail kept there, the mail
-        -- the server held past what the visit listed, and the auctions
-        -- noted since. The one number the character list and Mail Memory
-        -- say too, and the tooltip's lines add up to.
-        local n = tonumber(st.count) or 0
+        -- The tally's mail to collect (MailMemory's Status, `collect`): the
+        -- mail waiting in its record (unread, or still holding gold, items
+        -- or a C.O.D.), the mail the server held past what the visit
+        -- listed, and the mail noted since. Never its Done mail: read, with
+        -- nothing left in it.
+        local n = tonumber(st.collect) or 0
         if st.me then
           if here then n = here end
           mine = n
