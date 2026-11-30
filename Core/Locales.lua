@@ -1029,7 +1029,7 @@ L["MINIMAP_TIP_WAITING"]       = "Waiting"
 L["MINIMAP_TIP_STUCK"]         = "Stuck"
 L["MINIMAP_TIP_UNLISTED"]      = "Not listed by the game yet"
 L["MINIMAP_TIP_UNLISTED_WHY"]  = "The game lists 100 mails at a time."
-L["MINIMAP_TIP_DONE"]          = "Done"
+L["MINIMAP_TIP_DONE"]          = "Done (read)"
 -- s33 mmcount
 L["MEMORY_ON_WAY"]             = "On its way"
 L["MINIMAP_TIP_MAILBOX"]       = "%s's mailbox"
@@ -2833,7 +2833,7 @@ if GetLocale() == "frFR" then
   L["MINIMAP_TIP_STUCK"]         = "Bloqués"
   L["MINIMAP_TIP_UNLISTED"]      = "Pas encore affichés par le jeu"
   L["MINIMAP_TIP_UNLISTED_WHY"]  = "Le jeu affiche 100 courriers à la fois."
-  L["MINIMAP_TIP_DONE"]          = "Terminé"
+  L["MINIMAP_TIP_DONE"]          = "Terminé (lu)"
   -- s33 mmcount
   L["MEMORY_ON_WAY"]             = "En route"
   L["MINIMAP_TIP_MAILBOX"]       = "Boîte aux lettres : %s"
@@ -4163,7 +4163,7 @@ if GetLocale() == "deDE" then
   L["MINIMAP_TIP_STUCK"]         = "Steckt fest"
   L["MINIMAP_TIP_UNLISTED"]      = "Vom Spiel noch nicht angezeigt"
   L["MINIMAP_TIP_UNLISTED_WHY"]  = "Das Spiel zeigt 100 Briefe auf einmal an."
-  L["MINIMAP_TIP_DONE"]          = "Erledigt"
+  L["MINIMAP_TIP_DONE"]          = "Erledigt (gelesen)"
   -- s33 mmcount
   L["MEMORY_ON_WAY"]             = "Unterwegs"
   L["MINIMAP_TIP_MAILBOX"]       = "Briefkasten von %s"
@@ -5617,7 +5617,7 @@ if esLocale == "esES" or esLocale == "esMX" then
   L["MINIMAP_TIP_STUCK"]         = "Atascados"
   L["MINIMAP_TIP_UNLISTED"]      = "Aún no mostrados por el juego"
   L["MINIMAP_TIP_UNLISTED_WHY"]  = "El juego muestra 100 correos a la vez."
-  L["MINIMAP_TIP_DONE"]          = "Hecho"
+  L["MINIMAP_TIP_DONE"]          = "Hecho (leído)"
   -- s33 mmcount
   L["MEMORY_ON_WAY"]             = "En camino"
   L["MINIMAP_TIP_MAILBOX"]       = "Buzón de %s"
@@ -7136,7 +7136,7 @@ L["MINIMAP_TIP_WAITING"]       = "Ждёт"
 L["MINIMAP_TIP_STUCK"]         = "Застряло"
 L["MINIMAP_TIP_UNLISTED"]      = "Ещё не показаны игрой"
 L["MINIMAP_TIP_UNLISTED_WHY"]  = "Игра показывает по 100 писем за раз."
-L["MINIMAP_TIP_DONE"]          = "Готово"
+L["MINIMAP_TIP_DONE"]          = "Готово (прочитано)"
 -- s33 mmcount
 L["MEMORY_ON_WAY"]             = "В пути"
 L["MINIMAP_TIP_MAILBOX"]       = "Почтовый ящик: %s"
@@ -8503,7 +8503,7 @@ if GetLocale() == "zhCN" then
   L["MINIMAP_TIP_STUCK"]        = "卡住"
   L["MINIMAP_TIP_UNLISTED"]     = "游戏尚未列出"
   L["MINIMAP_TIP_UNLISTED_WHY"] = "游戏每次列出 100 封邮件。"
-  L["MINIMAP_TIP_DONE"]         = "完成"
+  L["MINIMAP_TIP_DONE"]         = "完成（已读）"
   -- s33 mmcount
   L["MEMORY_ON_WAY"]            = "在途中"
   L["MINIMAP_TIP_MAILBOX"]      = "%s的邮箱"
@@ -9934,7 +9934,7 @@ if GetLocale() == "zhTW" then
   L["MINIMAP_TIP_STUCK"]        = "卡住"
   L["MINIMAP_TIP_UNLISTED"]     = "遊戲尚未列出"
   L["MINIMAP_TIP_UNLISTED_WHY"] = "遊戲每次列出 100 封郵件。"
-  L["MINIMAP_TIP_DONE"]         = "完成"
+  L["MINIMAP_TIP_DONE"]         = "完成（已讀）"
   -- s33 mmcount
   L["MEMORY_ON_WAY"]            = "在途中"
   L["MINIMAP_TIP_MAILBOX"]      = "%s的信箱"
