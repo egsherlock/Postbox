@@ -24,11 +24,13 @@
   Alerts).
 - **Send tab: attach every stack of one kind.** The small + after
   Attachments lists what is in your bags in the game's own words, under
-  three headings: Materials (Cloth, Herb, Metal & Stone and the rest),
+  four headings: Materials (Cloth, Herb, Metal & Stone and the rest),
   Consumables (potions, elixirs, flasks, food and drink, item
-  enhancements), and Gems and recipes (on WoW Forever, which has no gem
-  kind, one entry: Recipes). Each line wears the game's icon for its kind and says how
-  many stacks it would add. Pick a line and they are all attached; click
+  enhancements), Gems and recipes (on WoW Forever, which has no gem
+  kind, one entry: Recipes), and Unbound gear: weapons and armor that
+  bind when equipped and are not bound yet, a line for each quality, for
+  the banker or the auction alt. Each line wears the game's icon for its
+  kind and says how many stacks or items it would add. Pick a line and they are all attached; click
   a heading for everything under it. What is past twelve waits in the
   queue and goes as the next mail. A line's or a heading's tooltip lists
   the items first, and bound and quest items are left out.
@@ -47,7 +49,7 @@
   tries it on. A C.O.D. mail has one tile for each item it holds, and a
   click asks once, with the mail's price, before anything is paid.
   Unread letters with nothing attached have a line under the tiles (an
-  envelope and "2 letters with nothing attached"); click it for the list,
+  envelope and "2 unread letters"); click it for the list,
   or, when it is one letter, to read it (Back brings the bag). It follows a
   search, the sort and the filters, and it works on another character's
   box and in History, where it shows what is there and takes nothing.
@@ -65,7 +67,7 @@
 - **Mail tab: the list says how much mail the game has not listed yet.**
   Past the 100 mails the game lists at a time, the list ends with a line
   such as "45 more mails · the game lists 100 at a time", under the
-  finished mail, and under it the mail Postbox already knows of, as gray
+  Done mail, and under it the mail Postbox already knows of, as gray
   rows: auctions noted at the auction house, and mail your last visit
   listed. Past the hundred auctions Postbox notes one by one it keeps a
   count for each item, so the rest still shows: one gray row, or one gray
@@ -81,12 +83,12 @@
   under On its way, so the icon's number is what the mailbox will hold.
 - **Mail tab: send back or delete a mail from its row.** Hold Alt and a
   return arrow shows in place of the read dot on every mail that can go
-  back, and finished mail keeps its x: the Return and Delete marks.
+  back, and Done mail keeps its x: the Return and Delete marks.
   While they show, a click anywhere on a row does what its mark shows:
-  the arrow sends that mail back, the x deletes finished mail. A
+  the arrow sends that mail back, the x deletes Done mail. A
   right-click opens the mail as usual and puts the marks away. The row
   under the pointer says which: mail that can go back is washed evenly in your accent, end to
-  end, and finished mail lights as any row does with only its x in red.
+  end, and Done mail lights as any row does with only its x in red.
   A row that can do neither says why. Alt does nothing while you are
   typing, and a click acts only once the marks are fully showing, only on
   the mail you pressed, and only if Alt was the same when you pressed and
@@ -94,7 +96,7 @@
   something shows a faded x: it can only be taken. Double-tap Alt to keep
   the marks on: a small chip in the title bar and a thin line along the
   top of the list say so, and a tap of Alt or a click on the chip ends it.
-  A finished mail's tooltip says "Hold Alt: delete". Rather not have it?
+  A Done mail's tooltip says "Hold Alt: delete". Rather not have it?
   Options > Mail tab > Return and Delete with Alt turns it off, and an
   Alt+click collects as it used to.
 - **Mail tab, one bag: Return with Alt.** On your own Inbox, hold Alt (or
@@ -121,20 +123,29 @@
   still plays the game's loot coins until you choose.
 - **Options > Minimap: Count size** (Small, Normal, Large) for the count
   on the icon.
-- **Minimap icon: with no mail it stays on the map, small and gray.** A
-  new **Stays** setting (Options > Minimap > With no mail): Small and gray
-  (the default), Full size and gray (what Always was) or Hidden. It is
-  still one click from Mail Memory and one right-click from the options,
-  lifts a little when you point at it, and grows softly to full size when
-  mail comes, its color warming in just after.
-- **Options > Minimap: grouped by what is happening.** With mail (Full
-  size for, Glow, Glow color), With no mail (Stays), the expiring mail
-  marker, then the icon's own look and place. When to show is now **Full
-  size for**, and Always has moved to Stays.
-- **Minimap icon: the expiring-mail marker never moves, and no longer
-  colors the icon.** While the marker shows, the icon stays full size and
-  gray, so the marker sits exactly where you put it. Color and glow now
-  mean new mail for this character, nothing else.
+- **Minimap icon: choose how it shows for each kind of mail** (Options >
+  Minimap > Show the icon for): New mail, Mail waiting here, Mail on
+  other characters and Nothing waiting, each Glowing, Lit, Dimmed, Small
+  or Hidden. The strongest look of those true at once shows, and color
+  always means this character's mail. New setups start on Glowing, Lit,
+  Dimmed and Small. It replaces When to show and Glow.
+- **Minimap icon: your settings carry over, with three differences.**
+  Read mail still holding gold, items or a C.O.D. now counts as waiting.
+  Where the icon lit and glowed for mail in the box it is now Lit; the
+  glow is for new mail. Done mail alone no longer brings the icon up.
+- **Minimap icon: with nothing waiting it can stay on the map, small**
+  (Nothing waiting: Small, the default for new setups). It is one click
+  from Mail Memory and one right-click from the options, lifts a little
+  when you point at it, and grows softly to full size when mail comes,
+  its color warming in just after.
+- **Options > Minimap reads in three groups:** Show the icon for, then
+  Icon (style, size, shadow, Glow color, Pulse, the count and its
+  place), then Expiring mail.
+- **Minimap icon: the expiring-mail marker never moves.** Marker on the
+  icon (Options > Minimap > Expiring mail) is a checkbox; while the
+  marker shows, the icon is at least Dimmed and full size, so the marker
+  sits exactly where you put it. It no longer stands on the map without
+  the icon, and Larger when alone is gone.
 - **With TradeSkillMaster:** at your first mailbox with TSM loaded, a
   small notice says once that TSM has a mail window of its own and how to
   keep just one (click "WOW UI" on TSM's window, once), that Postbox has
@@ -255,20 +266,25 @@
   and the fee. On WoW Forever the cut is the faction house's or the
   goblin house's, by where it was posted; a sale Postbox cannot place
   keeps the price asked.
-- **One mail count everywhere:** Mail Memory, the minimap icon, its
-  tooltip and the character list (Mail tab > Inbox) give the same number
-  for a mailbox. It includes the mail the game has not listed yet and
-  read mail you keep in the box, which only Mail Memory used to count.
-- **Minimap icon: the count is always the plain number** (Count on icon).
-  A long one gets smaller to fit, where it could read 99+, every number
-  with as many digits at the same size, and at a mailbox it follows as
-  you collect.
-- **Minimap icon's tooltip:** Waiting to collect is counted as everywhere
-  else, and a new line under its senders, Not listed by the game yet,
-  counts the mail past the 100 the game lists at a time. Read mail with
-  nothing left in it has a line of its own, Done (empty), with a gray
-  number, so the lines add up to the icon's count. Last seen stands a
-  little apart under them.
+- **One mail count everywhere:** Mail Memory, the minimap icon's tooltip
+  and the character list (Mail tab > Inbox) give the same number for a
+  mailbox. It includes the mail the game has not listed yet and read
+  mail you keep in the box, which only Mail Memory used to count.
+- **Minimap icon: the count is the mail waiting, as a plain number**
+  (Count on icon): unread mail, or mail still holding gold, items or a
+  C.O.D., never Done mail. A long one gets smaller to fit, where it could
+  read 99+, every number with as many digits at the same size, and at a
+  mailbox it follows as you collect.
+- **Minimap icon's tooltip:** Waiting is counted as everywhere else, and
+  a new line under its senders, Not listed by the game yet, counts the
+  mail past the 100 the game lists at a time. Done mail, read with
+  nothing left in it, has a line of its own, Done (read), with a gray
+  number apart from the count. Last seen stands a little apart under
+  them.
+- **One word for each kind of mail:** Waiting is mail that is unread or
+  still holds gold, items or a C.O.D.; Done is mail you have read with
+  nothing left in it (the minimap icon's tooltip, Options > Mail tab >
+  Done mail, the Done tab's Delete all Done).
 
 ### WoW Forever
 

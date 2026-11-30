@@ -4,7 +4,7 @@
 <ul style="display:flex;flex-wrap:wrap;gap:20px 24px;padding-left:0">
 <li style="display:block;flex:1;min-width:230px"><strong><span style="color:#ffd100">All mail, one click</span></strong><span style="display:none">: </span><span style="display:block">The whole inbox, gold, items and letters, in one go.</span></li>
 <li style="display:block;flex:1;min-width:230px"><strong><span style="color:#ffd100">Just what you want</span></strong><span style="display:none">: </span><span style="display:block">Search an item's name, a sender or "sold", Shift- or Ctrl-click rows, or use buttons for sold, bought, your alts and your own Character Groups.</span></li>
-<li style="display:block;flex:1;min-width:230px"><strong><span style="color:#ffd100">Finished mail, out of the way</span></strong><span style="display:none">: </span><span style="display:block">Read mail with nothing left waits under one quiet bar at the foot of the list, to fold away or clear in one go.</span></li>
+<li style="display:block;flex:1;min-width:230px"><strong><span style="color:#ffd100">Done mail, out of the way</span></strong><span style="display:none">: </span><span style="display:block">Read mail with nothing left waits under one quiet bar at the foot of the list, to fold away or clear in one go.</span></li>
 <li style="display:block;flex:1;min-width:230px"><strong><span style="color:#ffd100">Every alt's mail</span></strong><span style="display:none">: </span><span style="display:block">What each character has waiting, and what each mail holds, searched from anywhere. At a mailbox, the Inbox button opens every character's box.</span></li>
 <li style="display:block;flex:1;min-width:230px"><strong><span style="color:#ffd100">Never lose expiring mail</span></strong><span style="display:none">: </span><span style="display:block">The game deletes auction mail that runs out, gold and all. Postbox warns you at login and on the minimap while there's still time, and shows whether a mail about to run out goes back to its sender or is deleted.</span></li>
 <li style="display:block;flex:1;min-width:230px"><strong><span style="color:#ffd100">Faster sending</span></strong><span style="display:none">: </span><span style="display:block">Names complete as you type, from the lists you choose. Right-click attaches; Alt-right-click attaches every stack.</span></li>
@@ -32,12 +32,12 @@
 <p style="text-align:center">Point at a mail's icon and its items fan out; a click takes the one you want (Attachments on hover: Fan out).</p>
 <p style="text-align:center"><img src="https://raw.githubusercontent.com/egsherlock/Postbox/main/docs/screenshots/fanout.gif" width="520" alt="Pointing at a mail's icon fans out its items, and a click takes one"></p>
 <p>&nbsp;</p>
-<h2 style="text-align:center">Finished mail, out of the way</h2>
+<h2 style="text-align:center">Done mail, out of the way</h2>
 <p style="text-align:center">Read mail with nothing left waits under one quiet bar at the foot of the list. Fold it away, or clear it with Delete all, which asks first.</p>
 <p style="text-align:center"><img src="https://raw.githubusercontent.com/egsherlock/Postbox/main/docs/screenshots/finished.gif" width="672" alt="Scrolling down to the island at the list's foot: it opens into the bar over the read mail, and Delete all turns red under the pointer"></p>
 <p>&nbsp;</p>
 <h2 style="text-align:center">Sending made easy</h2>
-<p style="text-align:center">Names complete as you type, favorites first. Right-click attaches; Alt-right-click attaches every stack, and the + after Attachments every stack of one kind, or of everything under a heading.</p>
+<p style="text-align:center">Names complete as you type, favorites first. Right-click attaches; Alt-right-click attaches every stack, and the + after Attachments every stack of one kind, your unbound gear by quality, or everything under a heading.</p>
 <p style="text-align:center">Manage Recipients lists every name in one table: favorite, hide or add a note to any of them.</p>
 <p style="text-align:center"><img src="https://raw.githubusercontent.com/egsherlock/Postbox/main/docs/screenshots/send.gif" width="770" alt="A name completing as it is typed, then one click attaching every stack"></p>
 <p>&nbsp;</p>
@@ -51,7 +51,7 @@
 <p style="text-align:center"><img src="https://raw.githubusercontent.com/egsherlock/Postbox/main/docs/screenshots/arrange.gif" width="704" alt="Dragging a column to a new place"></p>
 <p>&nbsp;</p>
 <h2 style="text-align:center">A minimap icon that tells you more</h2>
-<p style="text-align:center">A count of what's waiting and a marker when mail is about to expire, in two dozen styles. With no mail it waits small and gray, and grows when mail comes. Off until you turn it on.</p>
+<p style="text-align:center">A count of what's waiting and a marker when mail is about to expire, in two dozen styles. Choose how strongly it shows for new mail, mail waiting, your other characters' mail and nothing waiting; with nothing waiting it can wait small, and grows when mail comes. Off until you turn it on.</p>
 <p style="text-align:center">New mail can flash it and play a sound you choose, and a sold auction can play a sound of its own.</p>
 <p style="text-align:center"><img src="https://raw.githubusercontent.com/egsherlock/Postbox/main/docs/screenshots/icons.gif" width="730" alt="Pointing at minimap icon options while the panel beside them previews each one"></p>
 <p>&nbsp;</p>
@@ -78,7 +78,7 @@
 <p style="text-align:center">Reload now works after a style change, EllesmereUI's WoW Forever look is matched, and with a controller (the Gamepad interface style) you get Blizzard's own mailbox. Built for Forever 1.60.1, so a Forever patch can show Postbox as out of date until it is updated.</p>
 <p>&nbsp;</p>
 <ul style="display:flex;flex-wrap:wrap;gap:20px 24px;padding-left:0">
-<li style="display:block;flex:1;min-width:230px"><strong><span style="color:#ffd100">Safe by design</span></strong><span style="display:none">: </span><span style="display:block">C.O.D. mail is never paid without asking, and one confirmation pays once, for the mail you chose. Deleting in bulk only ever removes finished mail you chose.</span></li>
+<li style="display:block;flex:1;min-width:230px"><strong><span style="color:#ffd100">Safe by design</span></strong><span style="display:none">: </span><span style="display:block">C.O.D. mail is never paid without asking, and one confirmation pays once, for the mail you chose. Deleting in bulk only ever removes Done mail you chose.</span></li>
 <li style="display:block;flex:1;min-width:230px"><strong><span style="color:#ffd100">Light on your game</span></strong><span style="display:none">: </span><span style="display:block">No libraries, and no repeating timers away from a mailbox. A full refresh of 50 mails leaves under 2 KB of garbage. Blizzard's mail code is never replaced.</span></li>
 <li style="display:block;flex:1;min-width:230px"><strong><span style="color:#ffd100">Works with</span></strong><span style="display:none">: </span><span style="display:block">EllesmereUI, ElvUI, Baganator, EllesmereUI bags and the default bags (unmailable items grayed while you send), and the default UI.</span></li>
 </ul>
