@@ -6821,7 +6821,7 @@ end
 --
 -- A small key at the end of the Attachments caption, a "+" on a lit plate
 -- (Kind.Build), opens a menu of the kinds of things in the bags, as the game
--- itself classes them, under three headings:
+-- itself classes them, under four headings:
 --   Materials        one line for each subclass of the game's Trade Goods
 --                    class that has something to take
 --   Consumables      one line each for its Potion, Elixir, Flask and Food &
@@ -6832,6 +6832,10 @@ end
 --   Gems and recipes one line for the Gem class, one for the Recipe class
 --                    ("Recipes" on the classic-rules client, which has no
 --                    gems)
+--   Unbound gear     weapons and armor that bind when equipped and are not
+--                    bound yet, one line for each quality, in the game's
+--                    order and named and colored as the game names and
+--                    colors that quality (Kind.Gear)
 -- Each line carries the game's icon for its kind (Kind.ICONS), the kind's
 -- name as the client writes it and how many stacks. A pick attaches every
 -- stack of that kind -- the sweep Alt+right-click runs for one item
@@ -6923,7 +6927,14 @@ do
     { head = ns.IsForever and "KIND_HEAD_RECIPES" or "KIND_HEAD_GEMS",
       whole = ns.IsForever and { [Class("Recipe", 9)] = 2 }
         or { [Class("Gem", 3)] = 1, [Class("Recipe", 9)] = 2 }, cap = 2 },
+    --   gear   these classes, a line for each quality (Kind.Gear): the
+    --          line's key is the quality, its order the game's
+    { head = "KIND_HEAD_GEAR", gear = { [Class("Weapon", 2)] = true, [Class("Armor", 4)] = true }, cap = 3 },
   }
+  -- The bind type gear is listed by: binds when equipped (Enum.ItemBind,
+  -- the same number on both clients).
+  Kind.ON_EQUIP = (type(Enum) == "table" and type(Enum.ItemBind) == "table"
+    and tonumber(Enum.ItemBind.OnEquip)) or 2
   -- Materials' subclasses the classic-rules client still files a few items
   -- under while naming them "Trade Goods (OBSOLETE)" (0) and "Explosives
   -- (OBSOLETE)" (2): those items stand on the Other line, named as Other
@@ -6962,6 +6973,9 @@ do
       [3] = "INV_Misc_Gem_01",             -- Gem
       [9] = "INV_Scroll_03",               -- Recipe
     },
+    -- Unbound gear's lines, one for each quality, wear their first item's
+    -- own icon.
+    { head = "INV_Sword_04" },
   }
   -- The names made paths once, here, so a look builds no string.
   for g = 1, #Kind.ICONS do
@@ -6983,6 +6997,25 @@ do
       for _ in pairs(group.whole or Kind.spare) do kinds = kinds + 1 end
     end
     group.single = kinds == 1
+  end
+  -- Gear's lines are named and colored by quality, as the game names and
+  -- colors them (its ITEM_QUALITYn_DESC words, already in the player's
+  -- language, and C_Item.GetItemQualityColor): read once, here, so a look
+  -- builds no name. A quality the client names nothing has no line.
+  do
+    local gear = Kind.GROUPS[4]
+    gear.names, gear.colors = {}, {}
+    local color = type(C_Item) == "table" and C_Item.GetItemQualityColor
+    for q = 0, 8 do
+      local name = _G["ITEM_QUALITY" .. q .. "_DESC"]
+      if type(name) == "string" and name ~= "" then gear.names[q] = name end
+      if type(color) == "function" then
+        local ok, r, g, b = pcall(color, q)
+        if ok and type(r) == "number" and type(g) == "number" and type(b) == "number" then
+          gear.colors[q] = string.format("|cff%02x%02x%02x", floor(r * 255 + 0.5), floor(g * 255 + 0.5), floor(b * 255 + 0.5))
+        end
+      end
+    end
   end
 
   -- Whether this client has what a look needs.
@@ -7012,6 +7045,15 @@ do
   -- through one location kept and pointed again (a look asks it of every
   -- item the menu lists in the bags).
   function Kind.Guid(bag, slot)
+    local location = Kind.Point(bag, slot)
+    if not location then return Q.GuidAt(bag, slot) end
+    local ok, guid = pcall(C_Item.GetItemGUID, location)
+    return (ok and type(guid) == "string") and guid or nil
+  end
+
+  -- bag, slot -> the one location, pointed at that slot; nil where this
+  -- client's locations cannot be pointed again.
+  function Kind.Point(bag, slot)
     local location = Kind.location
     if location == nil then
       -- Made once; false where this client's locations cannot be pointed
@@ -7024,13 +7066,57 @@ do
       end
       Kind.location = location
     end
-    if not location then return Q.GuidAt(bag, slot) end
+    if not location then return nil end
     if not pcall(location.SetBagAndSlot, location, bag, slot) then
       Kind.location = false
-      return Q.GuidAt(bag, slot)
+      return nil
     end
-    local ok, guid = pcall(C_Item.GetItemGUID, location)
-    return (ok and type(guid) == "string") and guid or nil
+    return location
+  end
+
+  -- v -> v, or nil where the client answered in a secret (never compared,
+  -- never a key).
+  function Kind.Plain(v)
+    if issecretvalue and issecretvalue(v) then return nil end
+    return v
+  end
+
+  -- A yes-or-no the client answered through pcall -> whether it said yes,
+  -- or answered in a secret (read as yes: the item is left out).
+  function Kind.Yes(ok, v)
+    if not ok then return false end
+    if issecretvalue and issecretvalue(v) then return true end
+    return v and true or false
+  end
+
+  -- bag, slot, item ID -> the quality of the gear there and its record,
+  -- where it binds when equipped and is not bound yet; else nil. Asked only
+  -- of weapons and armor (Kind.Where), cheapest question first: bound
+  -- (C_Item.IsBound, through the one location: most gear a player carries
+  -- is), then the item's bind type (GetItemInfo's 14th answer: nil while
+  -- the client has not loaded the item, which is then left out of this
+  -- look, as the menu leaves anything it cannot name), then warbound until
+  -- equipped (never "binds when equipped", and mailed only to the player's
+  -- own characters, which a sweep cannot know; a sweep takes nothing
+  -- account-bound). Only gear that passes all three has its slot's record
+  -- read, for its quality: an item's own, which its bonuses can raise above
+  -- its ID's.
+  function Kind.Gear(bag, slot, id)
+    local location = Kind.Point(bag, slot)
+    local api = C_Item.IsBound
+    -- A question the client cannot answer here leaves the item to the
+    -- record's own isBound (Kind.At).
+    if location and type(api) == "function" and Kind.Yes(pcall(api, location)) then return nil end
+    api = C_Item.GetItemInfo or _G.GetItemInfo
+    if type(api) ~= "function" then return nil end
+    local ok, _, _, _, _, _, _, _, _, _, _, _, _, _, bindType = pcall(api, id)
+    if not ok or Kind.Plain(bindType) ~= Kind.ON_EQUIP then return nil end
+    api = C_Item.IsBoundToAccountUntilEquip
+    if location and type(api) == "function" and Kind.Yes(pcall(api, location)) then return nil end
+    local info = Q.ContainerInfo(bag, slot)
+    local quality = info and tonumber((Kind.Plain(info.quality)))
+    if not (quality and Kind.GROUPS[4].names[quality]) then return nil end
+    return quality, info
   end
 
   -- classID, subID -> the heading an item stands under and its line's key
@@ -7042,6 +7128,9 @@ do
     if classID == G[2].sub and G[2].subs[subID] then return 2, subID end
     if G[2].whole[classID] then return 2, classID end
     if G[3].whole[classID] then return 3, classID end
+    -- Gear: its line's key is its quality, read only where the rest holds
+    -- (Kind.Gear).
+    if G[4].gear[classID] then return 4, false end
     return nil
   end
 
@@ -7058,10 +7147,19 @@ do
     if not ok then return false end
     local g, k = Kind.Where(classID, subID)
     if not g then return false end
-    -- Folded into another kind (Kind.FOLD): named as the line it joins.
-    if g == 1 and k ~= subID then subName = nil end
+    local info
+    if k == false then
+      -- Gear: its quality, from its record where it is listed at all.
+      if want and want.g ~= g then return false end
+      k, info = Kind.Gear(bag, slot, id)
+      if not k then return false end
+      subName = Kind.GROUPS[g].names[k]
+    elseif g == 1 and k ~= subID then
+      -- Folded into another kind (Kind.FOLD): named as the line it joins.
+      subName = nil
+    end
     if want and (want.g ~= g or (want.key ~= nil and want.key ~= k)) then return false end
-    local info = Q.ContainerInfo(bag, slot)
+    info = info or Q.ContainerInfo(bag, slot)
     if not info or info.isLocked or info.isBound then return false end
     if Kind.IsQuest(bag, slot) then return false end
     local guid = Kind.Guid(bag, slot)
@@ -7107,6 +7205,11 @@ do
     end
     line.g, line.key, line.name, line.text, line.off = group.g, k, name, nil, false
     line.order = (not whole and group.subs and group.subs[k]) or whole or 0
+    -- Gear: one line for each quality, in the game's order, its name in the
+    -- quality's color; an item is told apart by its link (Kind.Add), so two
+    -- of one sword at two item levels are two items.
+    line.gear, line.hex = group.gear and true or nil, group.colors and group.colors[k] or nil
+    if line.gear then line.order = k end
     local icons = Kind.ICONS[group.g]
     line.icon = (icons and icons[k]) or icon
     Kind.Clear(line)
@@ -7126,7 +7229,7 @@ do
   -- stacks and how many of it they hold.
   function Kind.Add(line, info)
     line.stacks = line.stacks + 1
-    local id = info.itemID or info.hyperlink or "?"
+    local id = (line.gear and info.hyperlink) or info.itemID or info.hyperlink or "?"
     local item = line.index[id]
     if not item then
       local n = line.n + 1
@@ -7214,11 +7317,14 @@ do
     for g = 1, #G do
       local group = G[g]
       local lines = group.lines
+      -- Gear does not stack: its lines count items.
+      local unit = group.gear and "COUNT_ITEMS" or "COUNT_STACKS"
       for i = 1, #lines do
         local line = lines[i]
         line.off = line.stacks == 0
         if not line.off then
-          line.text = line.name .. Theme.Colorize("textSecondary", " \194\183 " .. ns.Plural("COUNT_STACKS", line.stacks))
+          line.text = (line.hex and (line.hex .. line.name .. "|r") or line.name)
+            .. Theme.Colorize("textSecondary", " \194\183 " .. ns.Plural(unit, line.stacks))
         end
       end
       group.off = group.stacks == 0
@@ -7286,12 +7392,20 @@ do
     local muted = Theme.TIP_MUTED
     Theme.TipBegin(row, "ANCHOR_RIGHT")
     Theme.TipTitle(line == group and L[group.head] or line.name)
+    -- Gear: what it is, in the game's own words for its binding; then each
+    -- item, alone (no stacks to count).
+    local gear = group.gear and true or false
+    if gear then Theme.TipLine(Theme.TipTone("muted", L("KIND_GEAR_TIP", _G.ITEM_BIND_ON_EQUIP or "Binds when equipped"))) end
     local shown = min(line.n, Kind.TIP_ITEMS)
     for i = 1, shown do
       local it = line.items[i]
       local left = it.link or "?"
       if it.count > 1 then left = left .. " x" .. it.count end
-      GameTooltip:AddDoubleLine(left, ns.Plural("COUNT_STACKS", it.stacks), 1, 1, 1, muted, muted, muted)
+      if gear then
+        GameTooltip:AddLine(left, 1, 1, 1)
+      else
+        GameTooltip:AddDoubleLine(left, ns.Plural("COUNT_STACKS", it.stacks), 1, 1, 1, muted, muted, muted)
+      end
     end
     if line.n > shown then
       GameTooltip:AddLine(L("MEMORY_WAITING_MORE", line.n - shown), muted, muted, muted)
@@ -7320,7 +7434,10 @@ do
     if added > 0 then
       Q.stats.kind = (Q.stats.kind or 0) + 1
       TopUpFromQueue(panel)
-      ns.Print(ns.Plural("MSG_ATTACH_KIND", added, line == group and L[group.head] or line.name))
+      -- Gear in items, in its line's color; the rest in stacks.
+      local name = line == group and L[group.head] or line.name
+      if line.hex then name = line.hex .. name .. "|r" end
+      ns.Print(ns.Plural(group.gear and "MSG_ATTACH_GEAR" or "MSG_ATTACH_KIND", added, name))
     end
     Kind.Look(panel, true)
     if Kind.menu then Kind.menu:Repaint() end
