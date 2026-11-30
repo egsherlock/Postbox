@@ -6,10 +6,10 @@ local _, ns = ...
 -- A replacement for the default "you have new mail" minimap indicator.
 -- Behavioural spec: .dev/SPEC-MinimapIcon.md. The short version:
 --
---   * Shows while HasNewMail() is true, hides when it is not -- the same
---     contract as MinimapCluster.IndicatorFrame.MailFrame -- unless the
---     player chose to see it longer (while Mail Memory knows mail waiting on
---     any character, or always; section 1b). It replaces that frame, which it
+--   * Shows for new mail, as MinimapCluster.IndicatorFrame.MailFrame does
+--     for HasNewMail(), and for whatever else the player chose to see it
+--     for (Show the icon for: mail waiting here, mail on other characters,
+--     nothing waiting; section 1b). It replaces that frame, which it
 --     suppresses while the feature is on by unregistering that frame's one
 --     event (UPDATE_PENDING_MAIL), so it never Shows and nothing that hooks
 --     its Show/Hide -- EllesmereUI relayouts on both -- is ever poked.
@@ -51,12 +51,14 @@ local DEFAULTS = {
                      -- and kept in step with the corner presets otherwise
   -- (`accent`, Accent tint until 2026-10-16, is read by nothing: the
   -- Minimal letter is drawn white, and Glow color carries the accent.)
-  -- Glow and pulse on: the styled icon should look its best the moment the
-  -- feature is switched on -- the switch-on IS the opt-in, and each piece
-  -- has its own checkbox for anyone who wants it quieter. The shadow starts
-  -- off (Elliott, 2026-10-16): the painted icons carry their own depth, and
-  -- it is one tick away for a busy map.
-  glow     = true,
+  -- Pulse on: the styled icon should look its best the moment the feature
+  -- is switched on -- the switch-on IS the opt-in, and the pulse has its
+  -- own checkbox for anyone who wants it quieter. (The glow itself is a
+  -- look a row of Show the icon for chooses, Glowing: section 1b. `glow`,
+  -- the checkbox it replaced in 2.1, is no longer seeded: a saved one is
+  -- read once, by the rows' carried looks.) The shadow starts off (Elliott,
+  -- 2026-10-16): the painted icons carry their own depth, and it is one
+  -- tick away for a busy map.
   shadow   = false,
   pulse    = true,   -- the glow's slow breathe; shadows never pulse
   -- Arrival notification. Both off by default: a sound and a moving icon
@@ -69,17 +71,12 @@ local DEFAULTS = {
   -- sound plays something and Off while it is Off (SaleTone).
   alertFlash = false,
   lock     = false,  -- swallow shift-drag entirely: no accidental nudges
-  -- Full size for (`show`, When to show until 2.1): which mail brings the
-  -- icon up to full size. "new" while the game says there is unread mail
-  -- (the default indicator's own rule, and the only one there was), "any"
-  -- while Mail Memory knows mail waiting on any character, or "since", only
-  -- while mail has come since the mailbox was last opened. A saved "always"
-  -- (When to show's Always) reads as "new" with Stays on Full size and gray
-  -- (ShowMode, RestMode), so it looks as it did; it is kept as saved until
-  -- a choice is made. Stays (`rest`, under With no mail: how the icon looks
-  -- while no mail brings it up) is deliberately not seeded: an unset one is
-  -- read from `show`, which a seeded default would hide.
-  show     = "new",
+  -- Show the icon for (section 1b): a look for each of four kinds of mail,
+  -- `lookNew`, `lookHere`, `lookAlts` and `lookNone`, deliberately not
+  -- seeded: an unset one is read from the settings it replaced in 2.1
+  -- (When to show, `show`, seeded "new" by every version before; Stays,
+  -- `rest`; Glow, `glow`), which a seeded default would hide. A profile
+  -- with no `show` (a new one, or one reset) reads the new defaults.
   -- The number on the icon: "off", "me" (this character's box) or "all"
   -- (every character's, the hidden ones aside).
   count    = "off",
@@ -96,14 +93,14 @@ local DEFAULTS = {
   markerCorner = "TOPRIGHT",
   markerX      = 0,
   markerY      = 0,
-  -- Larger when alone: the marker on its own grows into the icon's spot.
-  markerLarge  = false,
+  -- (`markerLarge`, Larger when alone until 2.1, is no longer seeded or
+  -- read: the marker never stands on its own now.)
   -- What the glow, its pulse and the arrival halo wear: "gold", "accent",
   -- "class", "white" or "custom", the colour in `glowHex` (section 1b).
   glowColor    = "gold",
-  -- Show marker (`expiry`, section 1b) is deliberately not seeded here: an
-  -- unset one is read from the checkbox it replaced, which a seeded default
-  -- would hide.
+  -- Marker on the icon (`expiry`, section 1b) is deliberately not seeded
+  -- here: an unset one is read from the checkbox it replaced, which a
+  -- seeded default would hide.
 }
 
 -- ONE dropdown, every placement, no second control to contradict it:
@@ -340,74 +337,115 @@ end
 -- list that already exists.
 --
 --   lit     the game's unread-mail flag.
---   full    the icon at full size: Full size for has it up (or Stays is Full
---           size and gray), or the marker is on it.
---   bright  the icon in color, at full voice (its glow and pulse): the flag,
---           with Full size for agreeing (any flag, on Full size and gray).
---   small   the icon resting small and gray (Stays: Small and gray), quiet:
---           no glow, pulse or count.
---   shown   whether the icon is on the map at all.
---   mine    the mail waiting in this character's box, as Mail Memory
---           counts it (the tally's `collect`: what is unread or still holds
---           gold, items or a C.O.D., and what is known to have arrived
---           since; never Done mail); `all` the same over every character
---           the player has not hidden, this one included.
+--   look    the look the icon wears (LOOK: Glowing 4, Lit 3, Dimmed 2,
+--           Small 1, Hidden 0), the strongest of the rows of Show the icon
+--           for that are true now, or Nothing waiting's where none is; with
+--           the marker showing, at least Dimmed.
+--   full    the icon at full size: Glowing, Lit or Dimmed.
+--   bright  the icon in color: Glowing or Lit.
+--   glow    the icon wears its glow (and its pulse, with Pulse on): Glowing.
+--   small   the icon small and dimmed, quiet: no glow, pulse or count.
+--   shown   whether the icon is on the map at all: anything but Hidden.
+--   mine    the mail waiting in this character's box, as Mail Memory counts
+--           it (the tally's `collect`: what is unread or still holds gold,
+--           items or a C.O.D., and what is known to have arrived since; at a
+--           mailbox, this visit's look); `all` the same over every character
+--           the player has not hidden, this one included. Done mail (read,
+--           nothing left in it) is in neither.
 --   count   the number the icon wears: `mine`, `all` or none (0).
---   alert   the expiry dot is drawn: mail on some character is close to
---           being lost -- the list's own `warn`, the rule Mail Memory's chat
+--   alert   the marker is drawn: mail on some character is close to being
+--           lost -- the list's own `warn`, the rule Mail Memory's chat
 --           warning and character list already use (under three days left,
 --           or mail known to be on its way unopened for over three weeks),
 --           this character included and the hidden ones left out, as its
---           warnings leave them -- and Show marker puts the marker where
---           the icon is now. On the icon it keeps the icon at full size, so
---           it stands where its Anchor and Offset put it, and lights nothing:
---           color still means new mail here, and the marker says why.
---   alone   the marker stands on its own, where it stands on the icon:
---           Show marker is Always and Stays is Hidden with the icon down. The
---           button is on the map for the marker's sake, its art hidden: the
---           same hit area, the same tooltip and clicks, and no glow, shadow
---           or count.
+--           warnings leave them -- and Marker on the icon is on. It keeps
+--           the icon at least Dimmed, full size, so the marker stands where
+--           its Anchor and Offset put it, and lights nothing: color always
+--           means this character's mail, and the marker says why.
 --
--- The marker never brings the icon itself up: Full size for and Stays
--- alone say when the icon is on the map, and mean exactly what they say.
+-- Show the icon for: four kinds of mail, each with the look it gives the
+-- icon (Looks). Several can be true at once; the strongest look wins.
+--   new   New mail: mail has come for this character since its mailbox was
+--         last opened (the game's flag up, and Mail Memory's arrival watch
+--         not saying otherwise: MailMemory.NewSinceVisit is false at a
+--         mailbox and once mail already seen at the last visit is all that
+--         is unread; without a visit on record, the flag alone).
+--   here  Mail waiting here: this character's mailbox holds mail that is
+--         unread (the flag, or Mail Memory's record), or still holds gold,
+--         items or a C.O.D. (the Mail tab's dot's rule, MailMemory's Holds).
+--         New mail is unread, so this is true with it too.
+--   alts  Mail on other characters: another character the player has not
+--         hidden has mail waiting by the same rule, or mail known to be on
+--         its way, as far as Mail Memory knows. Done mail never counts.
+--   none  Nothing waiting: none of those. It never combines.
+-- Without Mail Memory (Remember mailboxes off) only the game's flag is
+-- known: New mail while it is up, else Nothing waiting.
 -------------------------------------------------------------
 
--- "since" (New since last visit): only while mail is known to have come to
--- this character since its mailbox was last opened (Mail Memory's arrival
--- watch, MailMemory.NewSinceVisit); listed first, as it shows the icon in
--- the fewest cases. Saved by id, so the order moves no saved choice.
--- A saved "always" (When to show's Always, before Stays) reads as New mail:
--- with Stays on Full size and gray, which it reads as too (RestMode), the
--- icon looks exactly as Always drew it.
-local SHOW_MODES = { since = true, new = true, any = true }
-MB.SHOW_MODES = { "since", "new", "any" }
+-- The looks, strong to weak, as the rows offer them; each one's strength.
+-- Each row: its saved key, its choices (Mail on other characters and
+-- Nothing waiting offer no color: color always means this character), the
+-- look a new profile starts on, and its choices as a set (made below).
+local Looks = {
+  LEVEL = { glow = 4, lit = 3, dim = 2, small = 1, hide = 0 },
+  ROWS = {
+    new  = { key = "lookNew",  ids = { "glow", "lit" },                          fresh = "glow" },
+    here = { key = "lookHere", ids = { "glow", "lit", "dim", "small", "hide" }, fresh = "lit" },
+    alts = { key = "lookAlts", ids = { "dim", "small", "hide" },                 fresh = "dim" },
+    none = { key = "lookNone", ids = { "dim", "small", "hide" },                 fresh = "small" },
+  },
+  -- The settings they replaced in 2.1, as they could be saved.
+  SHOW = { since = true, new = true, any = true, always = true },
+  REST = { small = true, full = true, hide = true },
+}
+for _, row in pairs(Looks.ROWS) do
+  row.ok = {}
+  for i = 1, #row.ids do row.ok[row.ids[i]] = true end
+end
+MB.LOOKS = { "glow", "lit", "dim", "small", "hide" }
+MB.LOOK_ROWS = { "new", "here", "alts", "none" }
 
-local function ShowMode(prefs)
-  local mode = (prefs or Settings()).show
-  return SHOW_MODES[mode] and mode or DEFAULTS.show
+-- prefs, row -> the look `row` reads while none is saved: what the icon
+-- did there before 2.1, so nobody's icon changes on the update. From When
+-- to show (`show`: New since last visit "since", New mail "new", Mail on
+-- any character "any", Always "always", read as New mail with Stays on
+-- Full size and gray), Stays (`rest`: unset, Full size and gray after a
+-- saved Always, else Small and gray) and Glow (`glow`, on unless false).
+-- The look of mail that brought the icon up: in color, Glowing with Glow
+-- on, else Lit; Stays' look: Small and gray -> Small, Full size and gray ->
+-- Dimmed, Hidden -> Hidden.
+--   New mail            always in color.
+--   Mail waiting here   in color, but Stays' look on New since last visit
+--                       (in color there too on Full size and gray).
+--   Other characters    Dimmed on Mail on any character, else Stays' look.
+--   Nothing waiting     Stays' look.
+-- A profile with no `show` (new, or reset) reads each row's `fresh` look.
+-- Reads write nothing.
+function Looks.Carried(prefs, id)
+  local show = prefs.show
+  if not Looks.SHOW[show] then return Looks.ROWS[id].fresh end
+  local rest = prefs.rest
+  if not Looks.REST[rest] then rest = (show == "always") and "full" or "small" end
+  local lit = (prefs.glow == false) and "lit" or "glow"
+  local stays = (rest == "full" and "dim") or (rest == "small" and "small") or "hide"
+  if id == "new" then return lit end
+  if id == "here" then return (show ~= "since" or rest == "full") and lit or stays end
+  if id == "alts" then return (show == "any") and "dim" or stays end
+  return stays
 end
 
--- Stays (`rest`, under With no mail): how the icon looks while no mail
--- brings it up to full size (Full size for).
---   small  on the map, small and gray, and quiet: no glow, pulse or count
---          (the default; it grows when mail comes);
---   full   on the map at full size, gray (When to show's Always look);
---   hide   not on the map (When to show's look before 2.1).
--- Unset, it is read from the When to show it came after: Always is Full
--- size and gray, every other choice Small and gray. Stored as nothing while
--- it reads the same, so a profile carries across without a write.
-local REST_MODES = { small = true, full = true, hide = true }
-MB.REST_MODES = { "small", "full", "hide" }
-
-local function RestCarried(prefs)
-  return prefs.show == "always" and "full" or "small"
+-- prefs, row -> the look `row` gives the icon: the one saved, or the one
+-- carried (Looks.Carried).
+function Looks.Get(prefs, id)
+  local row = Looks.ROWS[id]
+  local look = prefs[row.key]
+  if row.ok[look] then return look end
+  return Looks.Carried(prefs, id)
 end
 
-local function RestMode(prefs)
-  prefs = prefs or Settings()
-  local mode = prefs.rest
-  if REST_MODES[mode] then return mode end
-  return RestCarried(prefs)
+-- The same, as a strength (Looks.LEVEL).
+function Looks.Level(prefs, id)
+  return Looks.LEVEL[Looks.Get(prefs, id)]
 end
 
 local COUNT_MODES = { off = true, me = true, all = true }
@@ -418,31 +456,20 @@ local function CountMode(prefs)
   return COUNT_MODES[mode] and mode or DEFAULTS.count
 end
 
--- Show marker (`expiry`, under Expiring mail): where the marker (the dot,
--- or the shape Shape chose) goes while mail on some character is close to
--- being lost.
---   off     nowhere.
---   icon    on the icon, while When to show has it up ("With the icon").
---   always  on the icon while it is up, and on its own where the icon sits
---           while it is not (the default).
--- It replaced a checkbox, `expiryAlert` (on unless false), which showed the
--- icon for the alert whatever When to show said. A profile that never chose
--- reads that: false is Off, true or unset is Always. The old key is only
--- read, never written or removed, so a profile taken back to an older
--- version still has it.
-local EXPIRY_MODES = { off = true, icon = true, always = true }
-MB.EXPIRY_MODES = { "off", "icon", "always" }
-local EXPIRY_DEFAULT = "always"
-
-local function ExpiryCarried(prefs)
-  return prefs.expiryAlert == false and "off" or EXPIRY_DEFAULT
-end
-
-local function ExpiryMode(prefs)
+-- Marker on the icon (`expiry`, under Expiring mail): whether the marker
+-- (the dot, or the shape Shape chose) goes on the icon while mail on some
+-- character is close to being lost; on it keeps the icon at least Dimmed.
+-- Saved as Minimap marker saved it before 2.1: "off" is off, "icon" (With
+-- the icon) and "always" (Always, whose marker on its own is gone) are on.
+-- Unset, it is read from the checkbox before that, `expiryAlert`: false is
+-- off, true or unset on (the default). The old keys are only read, so a
+-- profile taken back to an older version still has them.
+local function MarkerOn(prefs)
   prefs = prefs or Settings()
   local mode = prefs.expiry
-  if EXPIRY_MODES[mode] then return mode end
-  return ExpiryCarried(prefs)
+  if mode == "off" then return false end
+  if mode == "icon" or mode == "always" then return true end
+  return prefs.expiryAlert ~= false
 end
 
 -- Shape (`marker`): the marker's shape, on the icon or where the icon
@@ -477,10 +504,8 @@ end
 
 -- Offset X and Offset Y (`markerX`, `markerY`): how far the marker is moved
 -- from its anchor, in whole screen pixels, so it stays as crisp as it is
--- anywhere else; +x is right, +y is up. On the icon and on its own alike,
--- so the lone marker still stands where it stood on the icon; never the
--- larger one, which stands in the middle of the icon's spot. A stored value
--- outside the range (a hand edit) is held to it.
+-- anywhere else; +x is right, +y is up. A stored value outside the range (a
+-- hand edit) is held to it.
 local OFFSET_MAX = 20
 MB.MARKER_OFFSET_MIN, MB.MARKER_OFFSET_MAX = -OFFSET_MAX, OFFSET_MAX
 
@@ -491,13 +516,6 @@ local function MarkerOffset(v)
   if v > OFFSET_MAX then return OFFSET_MAX end
   if v < -OFFSET_MAX then return -OFFSET_MAX end
   return v
-end
-
--- Larger when alone (`markerLarge`, off unless switched on): the marker on
--- its own (Show marker on Always, the icon down) grows into the icon's
--- spot instead of keeping its size and anchor (PaintMark).
-local function MarkerLarge(prefs)
-  return (prefs or Settings()).markerLarge == true
 end
 
 -- Two settings choose a colour, from much the same list:
@@ -634,10 +652,13 @@ end
 -- mailbox (Reevaluate): `on` while held, `armed` while its one check waits.
 MB._hold = { on = false, armed = false, checked = false }
 
--- (Section 1b's fields, and `full`, `bright` and `small`: the icon at full
--- size, in color, or resting small; see Evaluate.)
-local view = { lit = false, shown = false, mine = 0, all = 0, count = 0, alert = false, alone = false,
-  full = false, bright = false, small = false, holder = nil, anchor = nil, side = nil }
+-- (Section 1b's fields; see Evaluate.) `fresh`: a reading of its own, made
+-- where the icon's look must be asked afresh without moving the one the
+-- painters read (EnsureEuiOverlay's OnShow).
+local view = { lit = false, shown = false, mine = 0, all = 0, count = 0, alert = false, look = 0,
+  full = false, bright = false, glow = false, small = false, holder = nil, anchor = nil, side = nil }
+MB._fresh = { lit = false, shown = false, mine = 0, all = 0, count = 0, alert = false, look = 0,
+  full = false, bright = false, glow = false, small = false }
 
 -- Warn about (General, Expiring mail): what the marker warns of, by the
 -- rule the chat line at login follows too (MailMemory.lua, MM.Warns).
@@ -646,18 +667,20 @@ local function WarnMode()
   return UI and type(UI.GetMemoryWarn) == "function" and UI.GetMemoryWarn() or "any"
 end
 
-local function Evaluate()
+-- `v`: the table to fill, `view` unless given (MB._fresh).
+local function Evaluate(v)
+  v = v or view
   local prefs = Settings()
-  local mode = ShowMode(prefs)
   local countMode = CountMode(prefs)
-  local expiry = ExpiryMode(prefs)
-  local warnMode = (expiry ~= "off") and WarnMode() or "off"
-  -- `uncounted`: some character has mail that came uncounted (MailMemory's
-  -- Status): mail waiting all the same, though no number can say it.
-  local mine, all, warn, uncounted = 0, 0, false, false
+  local marking = MarkerOn(prefs)
+  local warnMode = marking and WarnMode() or "off"
+  local memory = MemoryOn()
   local Memory = ns.MailMemory
-  if (mode == "any" or countMode ~= "off" or warnMode ~= "off") and MemoryOn() and Memory
-    and type(Memory.Characters) == "function" then
+  -- `alts`: another character has mail waiting; `unnamed`: mail came to
+  -- this one that nothing named (MailMemory's Status, `uncounted`), waiting
+  -- all the same, though no number can say it.
+  local mine, all, warn, alts, unnamed = 0, 0, false, false, false
+  if memory and Memory and type(Memory.Characters) == "function" then
     local list = Memory.Characters()
     local warns = Memory.Warns
     -- At a mailbox this character's mail is this visit's look, as the
@@ -669,15 +692,15 @@ local function Evaluate()
         -- The tally's mail to collect (MailMemory's Status, `collect`): the
         -- mail waiting in its record (unread, or still holding gold, items
         -- or a C.O.D.), the mail the server held past what the visit
-        -- listed, and the mail noted since. Never its Done mail: read, with
-        -- nothing left in it.
+        -- listed, and the mail noted since. Never its Done mail.
         local n = tonumber(st.collect) or 0
         if st.me then
-          if here then n = here end
+          if here then n = here elseif st.uncounted then unnamed = true end
           mine = n
+        elseif n > 0 or st.uncounted then
+          alts = true
         end
         all = all + n
-        if st.uncounted then uncounted = true end
         if not warn and warns and warns(st, warnMode) then warn = true end
       end
     end
@@ -685,58 +708,40 @@ local function Evaluate()
   local lit = MailWaiting()
   -- Held up through a moment's drop (MB._hold, Reevaluate).
   if not lit and MB._hold.on then lit = true end
-  view.lit, view.mine, view.all = lit, mine, all
-  -- Full size for says which mail brings the icon up to full size.
-  local up
-  if mode == "any" then
-    up = lit or all > 0 or uncounted
-  elseif mode == "since" then
-    -- Mail come since this character's mailbox was last opened; none at a
-    -- mailbox. Where that cannot be said -- Mail Memory off, or no visit
-    -- recorded yet -- the game's unread flag, as New mail.
-    local new = nil
-    if MemoryOn() and Memory and type(Memory.NewSinceVisit) == "function" then new = Memory.NewSinceVisit() end
-    if new == nil then up = lit else up = new end
-  else
-    up = lit
-  end
-  -- Stays says what the icon is while nothing brings it up: small and gray,
-  -- full size and gray (which Full size for then changes nothing about but
-  -- the color, and that only the unread flag gives), or not there.
-  local rest = RestMode(prefs)
-  local full, bright
-  if rest == "full" then
-    full, bright = true, lit
-  else
-    full, bright = up, lit and up
-  end
-  -- In color only for new mail here: the flag, and Full size for agreeing.
-  -- The icon is on the map at either size; then the marker goes on it.
-  local there = full or rest == "small"
-  -- The dot goes on the icon while it is there; on Always, also on its own
-  -- where the icon would be while it is not (Stays on Hidden).
-  local alert = warn and expiry ~= "off" and (there or expiry == "always")
-  view.alert = alert
-  view.alone = alert and not there
-  view.shown = there or view.alone
-  -- While the marker is on the icon, the icon keeps its full size (gray,
-  -- unless new mail here lights it), so the marker stands exactly where
-  -- its Anchor and Offset put it, at any Stays.
-  if alert and there then full = true end
-  view.full = full and true or false
-  view.bright = bright and true or false
-  view.small = there and not full
-  view.count = (countMode == "me" and mine) or (countMode == "all" and all) or 0
-  -- s33 mmcount. A sale on its way joins the count when its gold lands: while
-  -- the icon is up wearing a count (or Mail on any character, which a
-  -- landing can bring up), Mail Memory arms its one timer for the next
-  -- landing (MailMemory.ArmLanding; nothing when none is on its way or one
-  -- is armed already).
-  if (mode == "any" or (view.full and countMode ~= "off")) and Memory and type(Memory.ArmLanding) == "function"
-    and MemoryOn() then
+  -- New mail: the flag, unless Mail Memory says nothing has come since the
+  -- mailbox was last opened (none at a mailbox). Where it cannot say --
+  -- Mail Memory off, or no visit recorded yet -- the flag alone.
+  local since = nil
+  if memory and Memory and type(Memory.NewSinceVisit) == "function" then since = Memory.NewSinceVisit() end
+  local new = lit and since ~= false
+  -- The strongest look of the rows that are true; Nothing waiting's where
+  -- none is. Without Mail Memory, only New mail can be told.
+  local look = -1
+  if new then look = Looks.Level(prefs, "new") end
+  if memory and (lit or mine > 0 or unnamed) then look = math.max(look, Looks.Level(prefs, "here")) end
+  if alts then look = math.max(look, Looks.Level(prefs, "alts")) end
+  if look < 0 then look = Looks.Level(prefs, "none") end
+  -- The marker keeps the icon at least Dimmed: full size, so it stands
+  -- exactly where its Anchor and Offset put it.
+  local alert = warn and marking
+  if alert and look < Looks.LEVEL.dim then look = Looks.LEVEL.dim end
+  v.lit, v.mine, v.all, v.look, v.alert = lit, mine, all, look, alert and true or false
+  v.full = look >= Looks.LEVEL.dim
+  v.bright = look >= Looks.LEVEL.lit
+  v.glow = look >= Looks.LEVEL.glow
+  v.small = look == Looks.LEVEL.small
+  v.shown = look > Looks.LEVEL.hide
+  v.count = (countMode == "me" and mine) or (countMode == "all" and all) or 0
+  -- s33 mmcount. A sale on its way joins this character's mail or another's
+  -- when its gold lands: while the icon wears a count, or a landing could
+  -- bring it up to a stronger look, Mail Memory arms its one timer for the
+  -- next landing (MailMemory.ArmLanding; nothing when none is on its way or
+  -- one is armed already).
+  if memory and Memory and type(Memory.ArmLanding) == "function"
+    and ((v.full and countMode ~= "off") or look < Looks.Level(prefs, "here") or look < Looks.Level(prefs, "alts")) then
     Memory.ArmLanding()
   end
-  return view
+  return v
 end
 
 -- The count, drawn as the Mail tab draws an item's stack count (CollectTab,
@@ -860,16 +865,14 @@ local function PaintCount(holder, anchor, size, n)
   fs:Show()
 end
 
--- The icon shown while nothing is new here -- mail waiting on another
--- character, the marker on it, or Stays on Full size and gray -- rests: its
--- art in grey, a step back in alpha, and no glow. State rises in colour and
--- alpha together, so the moment mail arrives is the moment it comes
--- forward, glow or no glow.
+-- The icon shown Dimmed (or Small) rests: its art in grey, a step back in
+-- alpha, and no glow. State rises in colour and alpha together, so the
+-- moment it is Lit is the moment it comes forward, glow or no glow.
 local REST_ALPHA = 0.65
 -- The options' preview draws the resting icon by the same number.
 MB.REST_ALPHA = REST_ALPHA
 
--- Small and gray (Stays): the art at 0.6 of the icon's side, in whole
+-- Small: the art at 0.6 of the icon's side, in whole
 -- units (12 of 20; 10 of EllesmereUI's 16), grey at 0.7, with the shadow
 -- art at 0.45 under it, the soft dark ground that holds it on snow. Pointed
 -- at, it lifts to 0.8 (16 of 20) at 0.95; the hover light is the icon's own.
@@ -882,23 +885,20 @@ function MB.RestScale(side, share)
   return math.max(1, math.floor(side * share + 0.5)) / side
 end
 
--- At rest: on the map, not lit by new mail here. (A dot on its own has no
--- icon to rest; its art is hidden.)
+-- At rest: on the map, Dimmed or Small.
 local function Resting()
-  return view.shown and not view.bright and not view.alone
+  return view.shown and not view.bright
 end
 
--- Whether the glow is lit: new mail here, in Glow color (GlowRGB) -- never
--- for a marker, on the icon or on its own: the marker alone says mail is
--- expiring, and the glow is new mail's.
-local function Glowing(prefs)
-  return prefs.glow == true and view.bright and not view.alone
+-- Whether the glow is lit, in Glow color (GlowRGB): the Glowing look, and
+-- only that -- never for the marker, which says why by itself.
+local function Glowing()
+  return view.glow
 end
 
--- The number the icon wears now: at full size only (none small, none for
--- the marker on its own).
+-- The number the icon wears now: at full size only (none small).
 local function CountShown()
-  return (view.full and not view.alone) and view.count or 0
+  return view.full and view.count or 0
 end
 
 -- The grow (f88's Soft): with mail the small icon grows to full size in
@@ -1269,22 +1269,6 @@ local function MarkGeometry(shape, d, corner)
   return d, d
 end
 
--- The marker on its own (Show marker on Always, the icon down) is the
--- same marker, the same size, at the same anchor and offset, in the same
--- place on screen: only the icon's art is hidden around it (ApplyLook,
--- ApplyEuiSkin), and the button keeps the icon's whole area for the hover,
--- the tooltip and the clicks. It reads as the small mark it is, not as an
--- icon of its own.
---
--- Larger when alone (MarkerLarge) draws it, in its shape (the Triangle in
--- the form its anchor gives it), centred in the icon's spot instead, with
--- no offset, its `d` half the icon's side in whole screen pixels and never
--- under 6 -- 8 at 16 px, 10 at the default 20, 20 at 40 -- with its pixel
--- of dark edge: a blip the size of the map's own markers, still smaller
--- than the icon it stands in for (the lone dot's only look until
--- 2026-10-16). Past 21 the strips' largest cells are drawn up to it.
-local DOT_ALONE_MIN = 6
-
 -- A place in screen pixels made whole: the nearest, and a half outward --
 -- toward `dir`'s side (-1 left or down, 1 right or up), and right or up
 -- where the spot is in the middle (0). A hair of slack takes a half that
@@ -1340,11 +1324,11 @@ end
 -- How far the marker reaches past the icon's top (positive) or below its
 -- foot (negative), in the units of a frame whose screen pixel is `px`, on
 -- art `spec` drawn `size` wide, the offset aside; 0 where it stays within
--- them, at a middle spot and when larger. The options' drawing centres a
--- figure with its marker by it.
-function MB.MarkSpill(shape, corner, size, px, large, spec)
+-- them, and at a middle spot. The options' drawing centres a figure with
+-- its marker by it.
+function MB.MarkSpill(shape, corner, size, px, spec)
   local ay = ANCHOR_Y[corner]
-  if large or not ay or ay == 0 or not px or px <= 0 then return 0 end
+  if not ay or ay == 0 or not px or px <= 0 then return 0 end
   if not MARKER_SHAPES[shape] then shape = "dot" end
   local d = math.max(DOT_MIN, math.floor(size / px / 4 + 0.5))
   local w, h = MarkGeometry(shape, d, corner)
@@ -1357,20 +1341,19 @@ end
 
 -- holder: the frame the marker is drawn on; anchor: the icon texture; size:
 -- the icon's side; shape and corner: Shape and Anchor (nil: the Dot, top
--- right); large: the marker on its own, larger (centred, its `d` half the
--- icon); ox, oy: Offset X and Offset Y, in screen pixels (nil: none; never
--- for the larger one); color: a Color choice (nil: the one chosen); box:
+-- right); ox, oy: Offset X and Offset Y, in screen pixels (nil: none);
+-- color: a Color choice (nil: the one chosen); box:
 -- the art's visible box in the icon's rect, the style's `spec.box` (nil:
 -- the rect itself). The rect is the icon texture's as drawn (its width and
 -- height: the stock envelope is wider than tall). Built once (the
 -- Exclamation's point, two more regions, the first time it is chosen);
 -- sized and placed again only when the icon's size or drawn rect, its
 -- anchor, the screen pixel (UI scale, the map's scale), its shape, its
--- spot, its largeness, its offset or the art has changed. Under every
+-- spot, its offset or the art has changed. Under every
 -- shape but the Exclamation it is two regions, __pbMark over __pbMarkEdge.
 local MARK_NO_BOX = { l = 0, r = 0, t = 0, b = 0 }
 
-local function PaintMark(holder, anchor, size, on, shape, corner, large, ox, oy, color, box)
+local function PaintMark(holder, anchor, size, on, shape, corner, ox, oy, color, box)
   local dot = holder.__pbMark
   local point, pointEdge = holder.__pbMark2, holder.__pbMarkEdge2
   if not on then
@@ -1384,14 +1367,9 @@ local function PaintMark(holder, anchor, size, on, shape, corner, large, ox, oy,
     end
     return
   end
-  large = large and true or false
   if not MARKER_SHAPES[shape] then shape = "dot" end
   if not ANCHOR_X[corner] then corner = "TOPRIGHT" end
-  if large then
-    ox, oy = 0, 0
-  else
-    ox, oy = MarkerOffset(ox), MarkerOffset(oy)
-  end
+  ox, oy = MarkerOffset(ox), MarkerOffset(oy)
   local edge = holder.__pbMarkEdge
   if not dot then
     edge = NewDisc(holder, 5)
@@ -1431,23 +1409,15 @@ local function PaintMark(holder, anchor, size, on, shape, corner, large, ox, oy,
   if type(aw) ~= "number" or aw <= 0 then aw = size end
   if type(ah) ~= "number" or ah <= 0 then ah = size end
   if dot.__pbSize ~= size or dot.__pbAnchor ~= anchor or dot.__pbPx ~= px or dot.__pbCorner ~= corner
-    or dot.__pbLarge ~= large or dot.__pbX ~= ox or dot.__pbY ~= oy or dot.__pbBox ~= box
+    or dot.__pbX ~= ox or dot.__pbY ~= oy or dot.__pbBox ~= box
     or dot.__pbW ~= aw or dot.__pbH ~= ah then
-    dot.__pbSize, dot.__pbAnchor, dot.__pbPx, dot.__pbCorner, dot.__pbLarge = size, anchor, px, corner, large
+    dot.__pbSize, dot.__pbAnchor, dot.__pbPx, dot.__pbCorner = size, anchor, px, corner
     dot.__pbX, dot.__pbY, dot.__pbBox, dot.__pbW, dot.__pbH = ox, oy, box, aw, ah
-    local d
-    if large then
-      d = math.max(DOT_ALONE_MIN, math.floor(size / px / 2 + 0.5))
-    else
-      d = math.max(DOT_MIN, math.floor(size / px / 4 + 0.5))
-    end
+    local d = math.max(DOT_MIN, math.floor(size / px / 4 + 0.5))
     local w, h, stem, gap = MarkGeometry(shape, d, corner)
     -- Where it stands on the art, the "!" as a whole (MarkPlace).
-    local x, y = 0, 0
-    if not large then
-      x, y = MarkPlace(shape, corner, w, h, aw / px, ah / px, box)
-      x, y = (x + ox) * px, (y + oy) * px
-    end
+    local x, y = MarkPlace(shape, corner, w, h, aw / px, ah / px, box)
+    x, y = (x + ox) * px, (y + oy) * px
     if bang then h = stem end
     dot:SetSize(w * px, h * px)
     edge:SetSize((w + 2) * px, (h + 2) * px)
@@ -1470,14 +1440,7 @@ local function PaintMark(holder, anchor, size, on, shape, corner, large, ox, oy,
       pointEdge:ClearAllPoints()
       pointEdge:SetPoint("TOP", edge, "BOTTOM", 0, (2 - gap) * px)
     end
-    if large and bang then
-      -- Centred as a whole: the stem's edge top half the "!" above the middle.
-      edge:SetPoint("TOP", anchor, "CENTER", 0, math.floor((stem + gap + w + 2) / 2) * px)
-    elseif large then
-      edge:SetPoint("CENTER", anchor, "CENTER")
-    else
-      edge:SetPoint("TOPLEFT", anchor, corner, x, y)
-    end
+    edge:SetPoint("TOPLEFT", anchor, corner, x, y)
   end
   local r, g, b = MarkerRGB(color)
   dot:SetVertexColor(r, g, b, 1)
@@ -1738,7 +1701,7 @@ local function EnsureEuiOverlay(btn)
     return btn:IsVisible() and (btn:GetEffectiveAlpha() or 1) > 0.15
   end
 
-  -- Pointed at, the small icon lifts (Small and gray, section 1b); let go,
+  -- Pointed at, the small icon lifts (Small, section 1b); let go,
   -- it settles back. Only for the button we dress now.
   overlay:SetScript("OnEnter", function(self)
     if not Reachable() then return end
@@ -1768,14 +1731,12 @@ local function EnsureEuiOverlay(btn)
   -- Their layout passes (their settings, the crafting-order icon, their
   -- first look after a loading screen) begin by setting the button's
   -- visibility from the game's unread flag. Postbox mostly ADDS to that:
-  -- every "when to show" choice but New since last visit (OnShow, below)
-  -- shows the icon at least while the flag is up, and the expiry dot on its
-  -- own needs the button for its place. So
+  -- the icon is on the map at least while the flag is up, but for Mail
+  -- waiting here on Hidden (OnShow, below), and often longer. So
   -- when a pass hides a button Postbox wants shown, it is shown again
   -- right here, inside their pass -- before their placement runs, which then
   -- places it like any shown icon. The overlay is ours, so this touches
-  -- nothing of theirs; with the flag up, or on "When new mail arrives", it
-  -- never fires at all. Their own hide-mail setting is theirs to keep.
+  -- nothing of theirs; with the icon down it never fires at all. Their own hide-mail setting is theirs to keep.
   overlay:SetScript("OnHide", function()
     if euiSkin.reHiding then return end
     if euiSkin.applied and euiSkin.button == btn and view.shown and not btn:IsShown()
@@ -1784,26 +1745,21 @@ local function EnsureEuiOverlay(btn)
     end
   end)
 
-  -- The one choice that shows LESS than the flag: New since last visit.
-  -- While it is in force (Mail Memory on, a visit recorded) and says the
-  -- icon is down -- only mail already seen at the last visit is unread, or
-  -- a mailbox is open -- a pass of theirs that shows the button by the flag
-  -- is answered here, as the re-show above answers a hide: the button is
-  -- hidden again inside their pass. Asked afresh (MailMemory.NewSinceVisit),
-  -- never from a reading that could be stale, so the moment mail arrives
-  -- their show stands and nothing fights it; the lone expiry marker keeps
-  -- the button, as it does today. Every other choice never gets past the
+  -- The one way the icon shows LESS than the flag: Mail waiting here on
+  -- Hidden, with nothing new since the last visit (only mail already seen
+  -- then is unread, or a mailbox is open) and nothing else bringing it up.
+  -- A pass of theirs that shows the button by the flag then is answered
+  -- here, as the re-show above answers a hide: the button is hidden again
+  -- inside their pass. Asked afresh (Evaluate into MB._fresh), never from a
+  -- reading that could be stale, so the moment mail arrives their show
+  -- stands and nothing fights it. Every other choice never gets past the
   -- first test. Their button is a plain one, not protected; should it ever
   -- be, nothing is done in combat. `reHiding` keeps the hide from waking the
   -- re-show above: no loop between their show and this hide.
   overlay:SetScript("OnShow", function()
-    -- (With Stays on Small and gray or Full size and gray the icon is on
-    -- the map whatever Full size for says: nothing to answer.)
-    if euiSkin.reHiding or ShowMode() ~= "since" or RestMode() ~= "hide" then return end
-    if not (euiSkin.applied and euiSkin.button == btn and btn:IsShown()) or view.alone then return end
-    local Memory = ns.MailMemory
-    if not (MemoryOn() and Memory and type(Memory.NewSinceVisit) == "function") then return end
-    if Memory.NewSinceVisit() ~= false then return end
+    if euiSkin.reHiding or Looks.Get(Settings(), "here") ~= "hide" then return end
+    if not (euiSkin.applied and euiSkin.button == btn and btn:IsShown()) then return end
+    if Evaluate(MB._fresh).shown then return end
     if btn:IsProtected() and InCombatLockdown() then return end
     euiSkin.reHiding = true
     btn:Hide()
@@ -1837,13 +1793,13 @@ local function EuiArtSize(btn, icon)
   return math.max(10, math.min(w, h) - 6), w, h
 end
 
--- Small and gray on their button: their icon drawn smaller where only we
+-- Small on their button: their icon drawn smaller where only we
 -- size it. Their passes size it again only where it carries their atlas
 -- (Icon style Blizzard: ResizeIndicator, EllesmereUIMinimap 9.8.4), where
 -- their Classic WoW UI ring dresses it (16 px each pass, _ClassicRingButton)
 -- or where it is stretched to the button (two points or more: WoW
 -- Forever's header art, _FvHeaderIndicator). There the icon rests full size
--- and gray instead, its look on Full size and gray, and never fights them.
+-- and gray instead, its look on Dimmed, and never fights them.
 local function EuiRestsSmall(btn, icon, prefs)
   if prefs.icon == "blizzard" or icon._classicMasked then return false end
   local n = icon.GetNumPoints and icon:GetNumPoints()
@@ -1958,20 +1914,15 @@ ApplyEuiSkin = function()
     icon:SetSize(side * k, side * (spec.aspect or 1) * k)
     icon:SetVertexColor(1, 1, 1)
   end
-  -- At rest (shown with nothing new here), as Postbox's own button rests:
-  -- small and gray, or full size and gray. For the marker on its own the
-  -- art is drawn at zero alpha: the button stays where they placed it, the
-  -- marker on our overlay keeps its place on their icon, and the overlay
-  -- keeps the hover and the clicks. Their own chrome around it (the dark
-  -- box behind their row's buttons, the Classic ring) is theirs and stays:
+  -- At rest (Dimmed or Small), as Postbox's own button rests: small and
+  -- gray, or full size and gray. Their own chrome around it (the dark box
+  -- behind their row's buttons, the Classic ring) is theirs and stays:
   -- their layout pass sets it on every pass.
   local resting = Resting()
   local bright = view.bright
   icon:SetDesaturated(resting)
   local alpha
-  if view.alone then
-    alpha = 0
-  elseif not resting then
+  if not resting then
     alpha = euiSkin.saved.alpha or 1
   elseif small then
     alpha = overlay.__pbHover and MB.LIFT_ALPHA or MB.REST_SMALL_ALPHA
@@ -1983,10 +1934,10 @@ ApplyEuiSkin = function()
   -- the art, which grows or falls from the size painted last and hands
   -- back. Only where the art was up and is up, on a button on screen.
   local mv = EuiMotion(btn, icon)
-  local glowing = Glowing(prefs)
+  local glowing = Glowing()
   local wasK, wasBright, wasAlpha = overlay.__pbK, overlay.__pbBright, overlay.__pbAlpha
   local wasGlow, wasUp = overlay.__pbGlow, overlay.__pbUp
-  local up = view.shown and not view.alone
+  local up = view.shown
   local changed = wasK ~= k or wasBright ~= bright or wasGlow ~= glowing
   if changed then Motion.Stop(mv) end
   local animate = changed and wasUp and up and wasK ~= nil and wasK ~= k
@@ -2023,7 +1974,7 @@ ApplyEuiSkin = function()
   end
 
   local shadow = btn.__pbMailShadow
-  if (prefs.shadow == true or small) and not view.alone then
+  if prefs.shadow == true or small then
     if not shadow then
       shadow = btn:CreateTexture(nil, "BACKGROUND", nil, -1)
       shadow:SetPoint("CENTER", icon, "CENTER", 0, -1)
@@ -2075,15 +2026,14 @@ ApplyEuiSkin = function()
 
   -- The count and the alert's mark on our overlay, which sits over their
   -- icon and any ring they dress it in, and goes with the overlay when their
-  -- button is handed back. The dot on its own wears no count: there is no
-  -- icon for the number to belong to. The marker stands on the art drawn
+  -- button is handed back. The marker stands on the art drawn
   -- there, by its box: the style's, and on Blizzard their own stock art,
   -- which is the same atlas at the same 19.5 : 15 (their indicator's ratio).
   -- A count comes in once the icon has grown (the motion's end paints it).
   PaintCount(overlay, icon, side, (animate and k > wasK) and 0 or CountShown())
   view.holder, view.anchor, view.side = overlay, icon, side
   PaintMark(overlay, icon, side, view.alert, MarkerShape(prefs), MarkerCorner(prefs),
-    view.alone and MarkerLarge(prefs), prefs.markerX, prefs.markerY, MarkerColorMode(prefs), spec.box)
+    prefs.markerX, prefs.markerY, MarkerColorMode(prefs), spec.box)
 
   euiSkin.applied = true
   if animate then
@@ -2139,13 +2089,12 @@ end
 
 -- Skin mode starves the Blizzard frame's UPDATE_PENDING_MAIL (see Refresh),
 -- which also starves the event-driven half of EllesmereUI's own visibility
--- sync -- so that half is performed here. On "When new mail arrives" it is
--- the exact call their sync makes, and their periodic layout passes, which
--- read HasNewMail() directly, agree. Mail on any character and Always only
--- ever show MORE than the flag does, and the overlay's OnHide
--- (EnsureEuiOverlay) keeps a layout pass of theirs from taking that back;
--- New since last visit can show less, and the overlay's OnShow keeps a pass
--- of theirs from bringing the button back while it says down.
+-- sync -- so that half is performed here. Their periodic layout passes read
+-- HasNewMail() directly; the icon is mostly on the map for more than that,
+-- and the overlay's OnHide (EnsureEuiOverlay) keeps a layout pass of
+-- theirs from taking that back; Mail waiting here on Hidden can show less,
+-- and the overlay's OnShow keeps a pass of theirs from bringing the button
+-- back while it says down.
 local function SyncEuiButtonShown()
   local btn = euiSkin.button
   if not (btn and euiSkin.applied) then return end
@@ -2360,13 +2309,13 @@ local function ApplyLook(button)
   -- their own colours. The glow wears Glow color (below).
   icon:SetVertexColor(1, 1, 1)
   twin:SetVertexColor(1, 1, 1)
-  -- Its size: small (lifted while pointed at) at rest on Small and gray,
-  -- else full; the art holder is scaled, round its centre.
+  -- Its size: small (lifted while pointed at) on Small, else full; the art
+  -- holder is scaled, round its centre.
   local resting, small, bright = Resting(), view.small, view.bright
   local hover = small and button.__pbHover
   local k = small and MB.RestScale(size, hover and MB.LIFT_SCALE or MB.REST_SCALE) or 1
   local alpha = (not resting and 1) or (small and (hover and MB.LIFT_ALPHA or MB.REST_SMALL_ALPHA)) or REST_ALPHA
-  local glowing = Glowing(prefs)
+  local glowing = Glowing()
   local pulseOn = prefs.pulse ~= false
 
   -- A change of size moves (Motion): from the size painted last, where the
@@ -2375,7 +2324,7 @@ local function ApplyLook(button)
   local mv = button.mv
   local wasK, wasBright, wasAlpha, wasGlow, wasUp = button.__pbK, button.__pbBright, button.__pbAlpha,
     button.__pbGlow, button.__pbUp
-  local up = view.shown and not view.alone
+  local up = view.shown
   local changed = wasK ~= k or wasBright ~= bright or wasGlow ~= glowing
   if changed then Motion.Stop(mv) end
   local animate = changed and wasUp and up and wasK ~= nil and wasK ~= k and button:IsShown()
@@ -2384,13 +2333,10 @@ local function ApplyLook(button)
   art:SetScale(k)
   icon:SetDesaturated(resting)
   icon:SetAlpha(alpha)
-  -- The marker on its own: no icon art, only the marker in its place; the
-  -- button keeps its size, so the hover and the clicks are the icon's own.
-  icon:SetShown(not view.alone)
   if not Motion.Busy(mv) then twin:Hide() end
 
-  -- The glow is the icon's voice for new mail here, in Glow color: it rests
-  -- with the icon, and a marker has none.
+  -- The glow is the Glowing look's, in Glow color: it rests with the icon,
+  -- and a marker has none.
   local glow = button.glow
   glow:SetSize(size * GLOW_SCALE, size * GLOW_SCALE)
   glow:SetVertexColor(GlowRGB(GlowColorMode(prefs)))
@@ -2419,16 +2365,15 @@ local function ApplyLook(button)
   local shadow = button.shadow
   shadow:SetSize(size * 1.8, size * 1.8)
   shadow:SetAlpha(small and MB.REST_SHADOW_ALPHA or 0.9)
-  shadow:SetShown((prefs.shadow == true or small) and not view.alone)
+  shadow:SetShown(prefs.shadow == true or small)
 
-  -- The count at full size only (none for the marker on its own: there is
-  -- no icon for the number to belong to), coming in once a grow is over
-  -- (the motion's end paints it); the marker on the full-size rect, over
-  -- the art and never scaled with it.
+  -- The count at full size only, coming in once a grow is over (the
+  -- motion's end paints it); the marker on the full-size rect, over the art
+  -- and never scaled with it.
   PaintCount(over, ref, size, (animate and k > wasK) and 0 or CountShown())
   view.holder, view.anchor, view.side = over, ref, size
   PaintMark(over, ref, size, view.alert, MarkerShape(prefs), MarkerCorner(prefs),
-    view.alone and MarkerLarge(prefs), prefs.markerX, prefs.markerY, MarkerColorMode(prefs), spec.box)
+    prefs.markerX, prefs.markerY, MarkerColorMode(prefs), spec.box)
 
   Reposition(button)
   if animate then
@@ -2565,8 +2510,7 @@ end
 MB.HOLD, MB.HOLD_CLOSE = 0.5, 5
 
 local function Reevaluate()
-  local lit, shown, alert, count, alone = view.lit, view.shown, view.alert, view.count, view.alone
-  local full, bright = view.full, view.bright
+  local lit, shown, alert, count, look = view.lit, view.shown, view.alert, view.count, view.look
   Evaluate()
   local hold = MB._hold
   if lit and not view.lit and not hold.on and not hold.checked and view.holder and not MB.AtMailbox() then
@@ -2582,8 +2526,7 @@ local function Reevaluate()
       end
     end
   end
-  local moved = view.lit ~= lit or view.shown ~= shown or view.alert ~= alert or view.alone ~= alone
-    or view.full ~= full or view.bright ~= bright
+  local moved = view.lit ~= lit or view.shown ~= shown or view.alert ~= alert or view.look ~= look
   local redressed = false
   if not moved then
     redressed = HostRedressed()
@@ -3166,14 +3109,6 @@ end
 
 local runtimeActive = false
 
--- Whether anything the icon shows is read from Mail Memory's character list,
--- which moves when Mail Memory writes and, for its expiry warnings, with the
--- clock.
-local function ReadsMemory(prefs)
-  local show = ShowMode(prefs)
-  return show == "any" or show == "since" or CountMode(prefs) ~= "off" or ExpiryMode(prefs) ~= "off"
-end
-
 -- Mail Memory wrote something its character list reads (MailMemory,
 -- CharactersChanged): a box saved at a mailbox's close, an arrival noted, a
 -- character hidden. One write often comes with a second in the same breath,
@@ -3194,8 +3129,10 @@ local function QueueRefresh()
   C_Timer.After(0, RunQueued)
 end
 
+-- (With Mail Memory on, Mail waiting here and Mail on other characters are
+-- read from its character list whatever they are set to.)
 function MB.MemoryChanged()
-  if not runtimeActive or not ReadsMemory(Settings()) then return end
+  if not runtimeActive or not MemoryOn() then return end
   QueueRefresh()
 end
 
@@ -3223,8 +3160,9 @@ local function SetTimeWatch(on)
   end
 end
 
--- New since last visit (`since`) is down the moment a mailbox opens: the
--- icon asks again then, registered only while that is the choice.
+-- New mail is down the moment a mailbox opens (it is mail waiting here
+-- then): the icon asks again then, registered only while New mail's look
+-- is stronger than Mail waiting here's, where that moves the icon.
 local openWatch = false
 
 local function SetOpenWatch(on)
@@ -3286,15 +3224,15 @@ Refresh = function()
   end
 
   SetRuntimeActive(true)
-  SetTimeWatch(ReadsMemory(prefs))
-  SetOpenWatch(ShowMode(prefs) == "since")
+  SetTimeWatch(MemoryOn())
+  SetOpenWatch(Looks.Level(prefs, "new") > Looks.Level(prefs, "here"))
   Evaluate()
 
   -- One invariant while enabled: the default indicator is silenced, in BOTH
-  -- modes and whatever "when to show" says -- it answers the game's unread
-  -- flag, which every choice already covers. Skin mode once left the
-  -- Blizzard frame alive so EllesmereUI's Show/Hide hooks on it could
-  -- drive their icon -- but those hooks answer
+  -- modes and whatever Show the icon for says -- it answers the game's
+  -- unread flag, which New mail and Mail waiting here already cover. Skin
+  -- mode once left the Blizzard frame alive so EllesmereUI's Show/Hide
+  -- hooks on it could drive their icon -- but those hooks answer
   -- every mail event with a full relayout that resets their mouseover-hidden
   -- button row to full alpha and re-hides it on a deferred timer, a visible
   -- flash per AH purchase. Constant suppression generates zero Show/Hide
@@ -3354,17 +3292,17 @@ MB.Refresh = Refresh
 -- visibility depends on, captured at the moment the report is built.
 function MB.Diagnose()
   return string.format(
-    "runtime %s | suppressing %s | eui candidate %s applied %s tries %d fallback %s | own button %s | mail waiting %s | show %s stays %s wants %s %s | count %s %d | expiring %s %s | marker %s %s %s %+d,%+d%s | glow %s",
+    "runtime %s | suppressing %s | eui candidate %s applied %s tries %d fallback %s | own button %s | mail waiting %s | looks new %s here %s alts %s none %s | now %s | count %s %d | marker %s %s | %s %s %s %+d,%+d | glow %s",
     tostring(runtimeActive), tostring(suppressing),
     tostring((EuiSkinCandidate())), tostring(euiSkin.applied),
     euiSkin.tries, tostring(euiSkin.fallback),
     (MB._button and MB._button:IsShown()) and "shown" or "hidden/none",
-    tostring((MailWaiting())), ShowMode(), RestMode(), tostring(view.shown and not view.alone),
-    (view.small and "small") or (view.bright and "full color") or (view.full and "full gray") or "-",
+    tostring((MailWaiting())), MB.GetLook("new"), MB.GetLook("here"), MB.GetLook("alts"), MB.GetLook("none"),
+    MB.LOOKS[#MB.LOOKS - (view.look or 0)] or "?",
     CountMode(), view.count,
-    ExpiryMode(), (view.alone and "DOT ALONE") or (view.alert and "DOT ON ICON") or "quiet",
+    MarkerOn() and "on" or "off", view.alert and "SHOWING" or "quiet",
     MarkerShape(), MarkerColorMode(), MarkerCorner(), MarkerOffset(Settings().markerX), MarkerOffset(Settings().markerY),
-    MarkerLarge() and " large" or "", GlowColorMode()) .. MB.PaintLog.Lines()
+    GlowColorMode()) .. MB.PaintLog.Lines()
 end
 
 -- Called by Skin_EllesmereUI.RefreshAccents so an accent retune repaints a
@@ -3411,29 +3349,37 @@ function MB.SetIcon(id)
   Refresh()
 end
 
--- Full size for (MB.SHOW_MODES; DEFAULTS.show). A saved Always stays as
--- saved until a choice is made here; then its Full size and gray is kept
--- as Stays' own, so the choice changes only what it says.
-function MB.GetShowWhen() return ShowMode() end
+-- Show the icon for: the look row `id` ("new", "here", "alts", "none";
+-- MB.LOOK_ROWS) gives the icon, one of its choices (MB.LookChoices) --
+-- saved, or carried from before 2.1 (section 1b). A pick is saved as it
+-- is; the settings it replaced are left as they are, read by the rows not
+-- yet picked.
+function MB.GetLook(id)
+  if not Looks.ROWS[id] then return nil end
+  return Looks.Get(Settings(), id)
+end
 
-function MB.SetShowWhen(mode)
-  if not SHOW_MODES[mode] then return end
-  local prefs = Settings()
-  if prefs.show == "always" and not REST_MODES[prefs.rest] then prefs.rest = RestCarried(prefs) end
-  prefs.show = mode
-  if prefs.rest == RestCarried(prefs) then prefs.rest = nil end
+function MB.SetLook(id, look)
+  local row = Looks.ROWS[id]
+  if not (row and row.ok[look]) then return end
+  Settings()[row.key] = look
   Refresh()
 end
 
--- Stays, under With no mail (MB.REST_MODES; RestMode). Stored as nothing
--- while the saved Full size for would read the same, as a reset leaves it.
-function MB.GetRest() return RestMode() end
+-- Row `id`'s choices, strong to weak.
+function MB.LookChoices(id)
+  local row = Looks.ROWS[id]
+  return row and row.ids or nil
+end
 
-function MB.SetRest(mode)
-  if not REST_MODES[mode] then return end
+-- Whether any row is Glowing: the glow's own settings (Glow color, Pulse)
+-- have something to wear. For /postbox debug too.
+function MB.GetGlow()
   local prefs = Settings()
-  if mode == RestCarried(prefs) then prefs.rest = nil else prefs.rest = mode end
-  Refresh()
+  for i = 1, #MB.LOOK_ROWS do
+    if Looks.Get(prefs, MB.LOOK_ROWS[i]) == "glow" then return true end
+  end
+  return false
 end
 
 -- The number on the icon (MB.COUNT_MODES; DEFAULTS.count).
@@ -3458,15 +3404,15 @@ function MB.SetCountSize(mode)
   Refresh()
 end
 
--- Where the expiry dot goes (MB.EXPIRY_MODES; section 1b). Stored as nothing
--- while the old checkbox would read the same, so a profile carries across
--- without a write and Reset to defaults gives Always.
-function MB.GetExpiry() return ExpiryMode() end
+-- Marker on the icon (section 1b, MarkerOn). Stored as nothing while the
+-- old checkbox would read the same, so a profile carries across without a
+-- write and Reset to defaults gives on.
+function MB.GetMarkerOn() return MarkerOn() end
 
-function MB.SetExpiry(mode)
-  if not EXPIRY_MODES[mode] then return end
+function MB.SetMarkerOn(on)
+  on = on and true or false
   local prefs = Settings()
-  if mode == ExpiryCarried(prefs) then prefs.expiry = nil else prefs.expiry = mode end
+  if on == (prefs.expiryAlert ~= false) then prefs.expiry = nil else prefs.expiry = on and "icon" or "off" end
   Refresh()
 end
 
@@ -3503,14 +3449,6 @@ end
 function MB.SetMarkerY(v)
   if tonumber(v) == nil then return end
   Settings().markerY = MarkerOffset(v)
-  Refresh()
-end
-
--- Larger when alone (DEFAULTS.markerLarge).
-function MB.GetMarkerLarge() return MarkerLarge() end
-
-function MB.SetMarkerLarge(on)
-  Settings().markerLarge = on == true
   Refresh()
 end
 
@@ -3596,13 +3534,6 @@ function MB.SetIconSize(px)
   px = tonumber(px)
   if not px or px < SIZE_MIN or px > SIZE_MAX or (px - SIZE_MIN) % SIZE_STEP ~= 0 then return end
   Settings().size = px
-  Refresh()
-end
-
-function MB.GetGlow() return Settings().glow == true end
-
-function MB.SetGlow(on)
-  Settings().glow = on == true
   Refresh()
 end
 
