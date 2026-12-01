@@ -8976,6 +8976,13 @@ function Pages.mail(col)
   -- What All mail takes, by who sent it: a row whose list ticks the four
   -- kinds (State.TakesRow).
   State.TakesRow(col)
+  -- The run's gold line in chat (CollectTab, ReportRunMoney), read as a
+  -- run ends, so nothing to refresh now.
+  Rows.Check(col, {
+    title = L["OPT_RUN_MONEY_CHAT_TITLE"], text = L["OPT_RUN_MONEY_CHAT_DESC"],
+    get = function() return ns.MailboxUI.GetOption("runMoneyChat") end,
+    set = function(on) ns.MailboxUI.SetOption("runMoneyChat", on) end,
+  })
   -- Finished mail, a group of its own: where it goes, and the bar over it.
   -- Collecting keeps the rows about a collect run and its History.
   Rows.Group(col, L["OPT_FINISHED_HEADING"])

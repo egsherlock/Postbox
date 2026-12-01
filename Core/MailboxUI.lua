@@ -227,6 +227,11 @@ local OPTION_DEFAULTS = {
   -- feature. Off, no line is made or shown; the words beside it are the
   -- same either way.
   runLine         = true,
+  -- The one line in chat after a collect run that moved gold, "Earned ...,
+  -- spent ..." (CollectTab, ReportRunMoney). On: it is what a run has always
+  -- said. Off, that line is left out; the words in the title bar and the
+  -- C.O.D. receipt of a confirmed take (RV.SayCODPaid) are the same either way.
+  runMoneyChat    = true,
   -- The Mail tab's list drawn as one bag of items (Core/BagView.lua, the
   -- switch after Sort). Off: the list, as it has always been.
   bagView         = false,

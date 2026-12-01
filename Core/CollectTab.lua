@@ -15677,8 +15677,14 @@ end
 --
 -- Chat rather than the status line: the status line has one slot and a run's
 -- OUTCOME owns it, and the outcome is the thing a player has to read.
+--
+-- Options > Mail tab > Gold summary in chat (runMoneyChat) switches this line
+-- off, and only this line: the outcome's words and a C.O.D.'s receipt
+-- (RV.SayCODPaid) are said whatever it is.
 local function ReportRunMoney(earned, spent)
   if earned <= 0 and spent <= 0 then return end
+  local UI = ns.MailboxUI
+  if UI and UI.GetOption and not UI.GetOption("runMoneyChat") then return end
 
   local fmt = Helpers().FormatMoney
   local template
