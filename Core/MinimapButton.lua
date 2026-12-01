@@ -357,6 +357,10 @@ end
 --   row     the kind of mail that decides it ("new", "here", "alts",
 --           "none"): the first in the list that is true now and not set
 --           to Hidden, else Nothing waiting.
+--   new     New mail is true.
+--   quiet   New mail would be true but was quieted (Ctrl-click on the
+--           icon: MailMemory, MM.Quiet), so it is not: the next true
+--           kind decides, until more mail comes or a mailbox is opened.
 --   full    the icon at full size: Glowing, Lit or Dimmed.
 --   bright  the icon in color: Glowing or Lit.
 --   glow    the icon wears its glow (and its pulse, with Pulse on): Glowing.
@@ -793,8 +797,10 @@ MB._hold = { on = false, armed = false, checked = false }
 -- where the icon's look must be asked afresh without moving the one the
 -- painters read (EnsureEuiOverlay's OnShow).
 local view = { lit = false, shown = false, mine = 0, all = 0, count = 0, alert = false, look = 0, row = "none",
+  new = false, quiet = false,
   full = false, bright = false, glow = false, small = false, holder = nil, anchor = nil, side = nil }
 MB._fresh = { lit = false, shown = false, mine = 0, all = 0, count = 0, alert = false, look = 0, row = "none",
+  new = false, quiet = false,
   full = false, bright = false, glow = false, small = false }
 
 -- Warn about (General, Expiring mail): what the marker warns of, by the
@@ -851,6 +857,11 @@ local function Evaluate(v)
   local since = nil
   if memory and Memory and type(Memory.NewSinceVisit) == "function" then since = Memory.NewSinceVisit() end
   local new = lit and since ~= false
+  -- Quieted (MailMemory, MM.Quiet): New mail is not true, though the
+  -- mail is still unread. Asked only where New mail would be true.
+  local quiet = false
+  if new and memory and Memory and type(Memory.Quieted) == "function" then quiet = Memory.Quieted() and true or false end
+  if quiet then new = false end
   -- The first kind in the list that is true and not Hidden decides; one on
   -- Hidden passes to the next, and where none is left, Nothing waiting's
   -- look. Without Mail Memory, only New mail can be told.
@@ -868,6 +879,7 @@ local function Evaluate(v)
   local alert = warn and marking
   if alert and look < Looks.LEVEL.dim then look = Looks.LEVEL.dim end
   v.lit, v.mine, v.all, v.look, v.alert, v.row = lit, mine, all, look, alert and true or false, row
+  v.new, v.quiet = new and true or false, quiet
   v.full = look >= Looks.LEVEL.dim
   v.bright = look >= Looks.LEVEL.lit
   v.glow = look >= Looks.LEVEL.glow
@@ -1868,6 +1880,11 @@ local function EnsureEuiOverlay(btn)
       if Panel and type(Panel.Toggle) == "function" then Panel.Toggle(_G.Minimap or self, "minimap") end
       return
     end
+    -- Ctrl-click: quiet New mail, or show it as new again (MB.QuietClick).
+    if IsControlKeyDown() then
+      if MB.QuietClick() and GameTooltip:IsOwned(self) then ShowTooltip(self, true) end
+      return
+    end
     local Memory = ns.MailMemory
     if Memory and type(Memory.Toggle) == "function" then Memory.Toggle() end
   end)
@@ -2566,17 +2583,22 @@ function MB.AtMailbox()
   return (st and st.mailboxOpen) and true or false
 end
 
-function MB.GestureLines(memory, hostMode, locked, atBox)
+-- `quiet`: 1 while New mail shows (Ctrl-click quiets it), 2 while it is
+-- quieted (Ctrl-click shows it as new again), else 0: the Ctrl line only
+-- while it would act, after Shift's, as the house table orders them.
+function MB.GestureLines(memory, hostMode, locked, atBox, quiet)
   if hostMode then locked = false end
-  local k = (memory and 1 or 0) + (hostMode and 2 or 0) + (locked and 4 or 0) + (atBox and 8 or 0)
+  quiet = (memory and not atBox and quiet) or 0
+  local k = (memory and 1 or 0) + (hostMode and 2 or 0) + (locked and 4 or 0) + (atBox and 8 or 0) + quiet * 16
   local lines = MB._gestureLines[k]
   if not lines then
     lines = {}
     if memory then lines[#lines + 1] = L[atBox and "MINIMAP_TIP_PICKER" or "MINIMAP_TIP_MEMORY"] end
     lines[#lines + 1] = L["MINIMAP_TIP_OPTIONS"]
     -- Moving and locking are Postbox's to offer only on Postbox's own icon.
+    if not hostMode and not locked then lines[#lines + 1] = L["MINIMAP_TIP_MOVE"] end
+    if quiet > 0 then lines[#lines + 1] = L[quiet == 2 and "MINIMAP_TIP_UNQUIET" or "MINIMAP_TIP_QUIET"] end
     if not hostMode then
-      if not locked then lines[#lines + 1] = L["MINIMAP_TIP_MOVE"] end
       lines[#lines + 1] = L[locked and "MINIMAP_TIP_UNLOCK" or "MINIMAP_TIP_LOCK"]
     end
     MB._gestureLines[k] = lines
@@ -2728,6 +2750,27 @@ function MB._HoldCheck()
   hold.checked = false
 end
 
+-- Ctrl-click on the icon (Postbox's own, or the overlay on EllesmereUI's):
+-- while New mail shows, quiet it until more mail comes (MailMemory,
+-- MM.Quiet: one saved time, nothing marked read, nothing sent); while it
+-- is quieted, show it as new again; otherwise nothing, Remember mailboxes
+-- off and at a mailbox included. The icon is read again first, so the
+-- click acts on what it shows now. Answers whether it acted.
+function MB.QuietClick()
+  local Memory = ns.MailMemory
+  if not (MemoryOn() and Memory and type(Memory.Quiet) == "function") or MB.AtMailbox() then return false end
+  Reevaluate()
+  if view.quiet then
+    Memory.Quiet(false)
+  elseif view.new then
+    Memory.Quiet(true)
+  else
+    return false
+  end
+  Reevaluate()
+  return true
+end
+
 -- The tooltip's form is the one the addon's hover tooltips share: a title
 -- line; facts as a muted label with a bright value; a warning in the warning
 -- tone; the gestures last, muted, in their house order, one to a line. Its
@@ -2752,6 +2795,7 @@ local TIP = {
   -- the blank line before the gestures. The game's own spacing is 2.
   SEEN_ROOM = 8,
   seen = {},           -- the one-field snapshot MailMemory.AgeText reads
+  quietSeen = {},      -- the same, for how long ago New mail was quieted
   mode = "any",        -- Warn about, read as each showing begins (TIP.WarningText)
 }
 
@@ -2947,6 +2991,11 @@ ShowTooltip = function(button, hostMode)
       GameTooltip:AddLine(L["MEMORY_NEW_SINCE"], pr, pg, pb)
     end
   end
+  -- Quieted (Ctrl-click): since when, under what arrived.
+  if state and view.quiet and type(Memory.QuietAt) == "function" then
+    TIP.quietSeen.seenAt = Memory.QuietAt()
+    if TIP.quietSeen.seenAt then TIP.Fact(L["MINIMAP_TIP_QUIETED"], Memory.AgeText(TIP.quietSeen)) end
+  end
 
   if state then
     -- The number the icon wears (MailMemory's tally), less the stuck mail
@@ -3017,7 +3066,8 @@ ShowTooltip = function(button, hostMode)
   -- The gestures as every Postbox tooltip has them (Theme.TipHint): after
   -- the one blank line, one to a line, a size under the facts.
   local locked = (not hostMode) and Settings().lock and true or false
-  local hints = MB.GestureLines(memoryOn, hostMode and true or false, locked, MB.AtMailbox())
+  local hints = MB.GestureLines(memoryOn, hostMode and true or false, locked, MB.AtMailbox(),
+    (view.quiet and 2) or (view.new and 1) or 0)
   for i = 1, #hints do ns.Theme.TipHint(hints[i]) end
   GameTooltip:Show()
 end
@@ -3182,6 +3232,12 @@ local function Build()
         end
         if GameTooltip:IsOwned(self) then ShowTooltip(self) end
       end
+      return
+    end
+    -- Ctrl-click: quiet New mail, or show it as new again (MB.QuietClick);
+    -- Ctrl-right-click is still the options.
+    if mouseButton == "LeftButton" and IsControlKeyDown() then
+      if MB.QuietClick() and GameTooltip:IsOwned(self) then ShowTooltip(self) end
       return
     end
     if mouseButton == "RightButton" then

@@ -837,6 +837,8 @@ function MM._SettleWatch(realm, name, now, snapshot)
   local watch = WatchFor(realm, name, false)
   if not watch then return end
   watch.newAt = nil
+  -- A visit ends a quiet (MM.Quiet).
+  watch.quietAt, watch.quietFrom, watch.lastNewAt = nil, nil, nil
   -- What the notifications said had arrived is in the snapshot now, and so
   -- is what nothing named; but for the auctions whose mail the visit never
   -- listed, kept as mail known to be unlisted (MM.Auctions.Settle).
@@ -7872,6 +7874,91 @@ function MM.NewSinceVisit()
   return Arrived(snapshot)
 end
 
+-- Quiet: the minimap icon's Ctrl-click settles New mail without a visit
+-- (MinimapButton, Evaluate): New mail is then no longer true for this
+-- character, so the icon takes the next true kind's look. Nothing is
+-- marked read and nothing is sent to the server: one saved time on this
+-- character's watch (`quietAt`, with the latest-senders line as it stood,
+-- `quietFrom`), compared whenever the icon reads, with no timer of its own.
+-- It survives a /reload, a logout and a character switch (the watch is
+-- saved, per character), and it ends at the next mailbox visit
+-- (_SettleWatch) or once more mail comes, as Postbox learns of it:
+--   * a pending-mail event that is not a noted sale's gold landing
+--     (`lastNewAt`, written by PendingWatch while a quiet stands);
+--   * a new sender in the latest-senders line (one that changes as a
+--     noted sale's gold lands is taken in instead: that mail was heard);
+--   * an auction house note after the quiet: an expiry, a cancel, a win or
+--     a purchase at once, a sale once its gold lands (MM.SALE_LANDS), so
+--     a sale heard before the quiet lands quietly and one heard after it
+--     wakes it (the icon's one landing timer is armed while quiet:
+--     MinimapButton's Evaluate);
+--   * notes let go past the list's cap since the quiet.
+-- With Remember mailboxes off there is no quiet: New mail is the game's
+-- flag alone then.
+do
+  local function MyWatch(create)
+    local realm, name = Me()
+    return WatchFor(realm, name, create)
+  end
+
+  -- on -> whether it was done: quiet New mail now, or (false) show it as
+  -- new again.
+  function MM.Quiet(on)
+    if not MemoryEnabled() then return false end
+    local watch = MyWatch(on and true or false)
+    if not watch then return not on end
+    if on then
+      watch.quietAt, watch.quietFrom, watch.lastNewAt = time(), SenderTriple(), nil
+    else
+      watch.quietAt, watch.quietFrom, watch.lastNewAt = nil, nil, nil
+    end
+    return true
+  end
+
+  -- -> when the quiet began, or nil while there is none (Remember
+  -- mailboxes off, none set, or one more mail has ended).
+  function MM.QuietAt()
+    if not MemoryEnabled() then return nil end
+    local watch = MyWatch(false)
+    local at = watch and tonumber(watch.quietAt)
+    if not at then return nil end
+    -- A visit since: settled there (a close that was missed included).
+    local snap = StoredSnapshot()
+    if snap and (tonumber(snap.seenAt) or 0) > at then return nil end
+    if (tonumber(watch.lastNewAt) or 0) > at then return nil end
+    local now = time()
+    local from = watch.quietFrom
+    if from ~= nil then
+      local triple = SenderTriple()
+      if triple ~= nil and triple ~= from then
+        if not MM.SaleLandsNow(now) then return nil end
+        watch.quietFrom = triple
+      end
+    end
+    local pending = watch.pending
+    if type(pending) == "table" then
+      for i = #pending, 1, -1 do
+        local e = pending[i]
+        local t = tonumber(e.t) or 0
+        if t <= at then break end
+        if e.k ~= "sold" or t + MM.SALE_LANDS <= now then return nil end
+      end
+    end
+    local more = tonumber(watch.pendingMoreAt)
+    if more and more > at and more + MM.SALE_LANDS <= now then return nil end
+    return at
+  end
+
+  function MM.Quieted() return MM.QuietAt() ~= nil end
+
+  -- A pending-mail event that is new mail (PendingWatch): while a quiet
+  -- stands, its time, which ends it.
+  function MM._QuietHeard(now)
+    local watch = MyWatch(false)
+    if watch and watch.quietAt then watch.lastNewAt = now end
+  end
+end
+
 -- realm, name, opts -> rows, info. `realm`/`name` nil for the character
 -- being played. opts.query: the search, folded ("" for none); opts.all:
 -- search every character's box; opts.sort: "expiry" for the soonest first,
@@ -10022,6 +10109,8 @@ local function PendingWatch()
   -- Arrived, whatever else is known: the watch needs no snapshot. Counted
   -- only where a notice names it (MM._NoteSignal).
   MM._NoteSignal()
+  -- New mail ends a quiet; a noted sale's gold does not (MM.Quiet).
+  if not MM.SaleLandsNow(time()) then MM._QuietHeard(time()) end
 
   lastPendingVerdict = "no snapshot"
   local snap = StoredSnapshot()
