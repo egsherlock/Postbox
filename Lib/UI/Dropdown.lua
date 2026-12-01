@@ -459,7 +459,9 @@ end
 
 local function PaintSwatch(swatch, r, g, b)
   if not swatch then return end
-  if type(r) ~= "number" then
+  -- A color is three numbers; anything less shows no swatch rather than
+  -- handing the game a color it refuses.
+  if type(r) ~= "number" or type(g) ~= "number" or type(b) ~= "number" then
     swatch:Hide()
     return
   end

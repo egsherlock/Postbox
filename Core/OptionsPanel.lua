@@ -10424,8 +10424,14 @@ function Pages.MinimapKindColor(block, id, kindName)
     swatchFor = function(mode)
       local I = ns.MinimapButton
       if not I then return nil end
-      if mode == "custom" then return I.GetColorCustom and I.GetColorCustom(id) end
-      return I.ColorRGB and I.ColorRGB(id, mode)
+      -- Each returns red, green and blue: called as the whole return, never
+      -- behind an `and`, which keeps the first value alone.
+      if mode == "custom" then
+        if I.GetColorCustom then return I.GetColorCustom(id) end
+        return nil
+      end
+      if I.ColorRGB then return I.ColorRGB(id, mode) end
+      return nil
     end,
     get = function() return ns.MinimapButton and ns.MinimapButton.GetColor and ns.MinimapButton.GetColor(id) end,
     set = function(mode)
