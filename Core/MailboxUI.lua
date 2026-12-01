@@ -1324,7 +1324,7 @@ end
 -- stands.
 --
 -- What it says (profile.dividerWords): "read" (the default), "nothing"
--- (Nothing left), "collected", or "custom", the player's own words
+-- (Nothing left), "collected", "letters", or "custom", the player's own words
 -- (profile.dividerText, UI.GetDividerText; none stored is no words). The
 -- number of finished mail follows it while the bar's own Count is on
 -- (UI.GetBarCount). Stored only when it is not the default; "read" is the
@@ -1340,7 +1340,7 @@ end
 -- Hairline and Full row as themselves ("row" was Full row's name then, and
 -- is stored as "full"), the notch trials ("stretch", "count", "scroll",
 -- "drawer") as the notch, which they became.
-UI.DIVIDER_WORDS = { read = true, nothing = true, collected = true, custom = true }
+UI.DIVIDER_WORDS = { read = true, nothing = true, collected = true, letters = true, custom = true }
 local DIVIDER_WORDS_OLD = { full = "read", count = "read" }
 UI.DIVIDER_LOOKS = { "notch", "hairline", "full" }
 local DIVIDER_LOOK = { hairline = true, full = true }

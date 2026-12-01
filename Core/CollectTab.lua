@@ -12801,6 +12801,7 @@ RV.WORDS = {
   read = "INBOX_DIVIDER_READ_PLAIN",
   nothing = "INBOX_DIVIDER_EMPTY_PLAIN",
   collected = "INBOX_DIVIDER_COLLECTED_PLAIN",
+  letters = "INBOX_DIVIDER_LETTERS_PLAIN",
 }
 
 -- The bar's size: Small capitals (`/postbox debug divider caps`) or the

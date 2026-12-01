@@ -9046,6 +9046,7 @@ function Pages.mail(col)
         { id = "read",      name = L["INBOX_DIVIDER_READ_PLAIN"] },
         { id = "nothing",   name = L["INBOX_DIVIDER_EMPTY_PLAIN"] },
         { id = "collected", name = L["INBOX_DIVIDER_COLLECTED_PLAIN"] },
+        { id = "letters",   name = L["INBOX_DIVIDER_LETTERS_PLAIN"] },
         { id = "custom",    name = L["OPT_BAR_SAYS_CUSTOM"] },
       },
       get = function() return UI.GetDividerWords and UI.GetDividerWords() or "read" end,

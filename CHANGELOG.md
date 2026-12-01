@@ -185,6 +185,8 @@
   own characters.** With one of your own characters in the To box,
   weapons and armor that are warbound until equipped join their quality
   lines; for anyone else they stay out.
+- **The bar over Done mail can say Letters** (Options > Mail tab > Bar
+  says), beside Done, Nothing left, Collected and Custom.
 
 ### Improved
 
