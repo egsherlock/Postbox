@@ -16320,7 +16320,8 @@ local function StartCategoryRun(panel, category, only, indices)
   end
 
   -- Everything the client shows is dealt with but the server holds more:
-  -- the click asks for the next batch rather than answering "Done".
+  -- the click asks for the next batch rather than answering "Nothing to
+  -- collect".
   if #queue == 0 and (tonumber(info.totalItems) or 0) > (tonumber(info.numItems) or 0) then
     StatusOutcome(L()["STATUS_READY"])
     Mail().RequestInboxRefresh()
@@ -16329,16 +16330,18 @@ local function StartCategoryRun(panel, category, only, indices)
   end
 
   if #queue == 0 then
-    -- Everything it matched is stuck or waiting for bag room: not "Done",
-    -- and the status line already says which.
+    -- Everything it matched is stuck or waiting for bag room: not "Nothing
+    -- to collect", and the status line already says which.
     if (info.heldBack or 0) > 0 then
       RefreshIdleSummary()
     elseif (info.left or 0) > 0 then
       -- Nothing for All mail to take, and mail it leaves for who sent it
-      -- ("All mail takes"): the line says how many, not "Done".
+      -- ("All mail takes"): the line says how many, not "Nothing to
+      -- collect".
       StatusOutcome(RV.OthersSay(info.left))
     else
-      StatusOutcome(L()["STATUS_DONE"], "positive")
+      -- The press found nothing to take: said as the empty list says it.
+      StatusOutcome(L()["STATUS_NOTHING"], "positive")
     end
     RequestRefresh(panel)
     return
