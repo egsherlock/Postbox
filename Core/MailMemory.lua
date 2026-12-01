@@ -714,6 +714,47 @@ function MM.OnItsWay(e, now)
   return true
 end
 
+-- s39 f100. t -> the time of day t falls at, as the game's own clock writes
+-- it (its GameTime_GetFormattedTime's rule, done here, never called): 24-hour
+-- or 12-hour with AM and PM by the game's clock setting, in the game's own
+-- strings for each language; local time, as History's times are. Written
+-- once per minute and kept (MM.CLOCK), the whole memo let go when the
+-- setting moves or it holds 64, so a row's bind makes nothing. Nothing runs
+-- for it: a time of day stays true until it comes.
+MM.CLOCK = { n = 0, mil = nil, at = {} }
+function MM.ClockText(t)
+  t = math.floor(tonumber(t) or 0)
+  local C = MM.CLOCK
+  local cvar = type(C_CVar) == "table" and C_CVar.GetCVarBool or nil
+  local mil = true
+  if cvar then mil = cvar("timeMgrUseMilitaryTime") and true or false end
+  if C.mil ~= mil or C.n >= 64 then
+    for k in pairs(C.at) do C.at[k] = nil end
+    C.n, C.mil = 0, mil
+  end
+  local key = math.floor(t / 60)
+  local text = C.at[key]
+  if text then return text end
+  local hour, minute = tonumber((date("%H", t))) or 0, tonumber((date("%M", t))) or 0
+  if mil then
+    text = string.format(TIMEMANAGER_TICKER_24HOUR or "%02d:%02d", hour, minute)
+  else
+    local fmt = TIME_TWELVEHOURAM or "%d:%02d AM"
+    if hour == 0 then
+      hour = 12
+    elseif hour == 12 then
+      fmt = TIME_TWELVEHOURPM or "%d:%02d PM"
+    elseif hour > 12 then
+      fmt = TIME_TWELVEHOURPM or "%d:%02d PM"
+      hour = hour - 12
+    end
+    text = string.format(fmt, hour, minute)
+  end
+  C.at[key] = text
+  C.n = C.n + 1
+  return text
+end
+
 -- s33 tiles: t (a sale's note time), now -> whether that sale's gold has not
 -- landed yet, by MM.OnItsWay's rule, for what keeps a time and not a note
 -- (a tally's newest sale, the sales let go past the cap). One table, kept.
@@ -3789,8 +3830,13 @@ do
       rate = deposit and A.Rate(note.h) or nil
       up[auctionID] = nil
     end
-    return Note("sold", SRC.notice, auctionID, note and tonumber(note.i) or nil, name or (note and Text(note.item)), nil, asked,
-      nil, deposit, rate)
+    local entry, new = Note("sold", SRC.notice, auctionID, note and tonumber(note.i) or nil, name or (note and Text(note.item)),
+      nil, asked, nil, deposit, rate)
+    -- s39 f100: a commodity's price each, as it was posted, for its row's
+    -- tooltip while its gold is on its way (how many went is not known).
+    local each = note and tonumber(note.u)
+    if entry and each and each > 0 then entry.each = each end
+    return entry, new
   end
 
   -- An auction ran out (`kind` "expired": its event, AUCTION_HOUSE_AUCTIONS_EXPIRED,
@@ -4802,6 +4848,10 @@ function MM.TakeHint(row, tile, dress)
     if tile then return L[dress and "TILE_HINT_LINK_DRESS" or "TILE_HINT_LINK"] end
     return nil
   end
+  -- s39 f100: a sale's gold can be taken once it lands.
+  if mail and mail.onWay and not tile then
+    return L("MEMORY_WAY_HINT", MM.ClockText((tonumber(mail.at) or 0) + MM.SALE_LANDS))
+  end
   local myRealm, myName = Me()
   local realm, name = row.boxRealm or myRealm, row.boxName
   local on = name and not (name == myName and realm == myRealm)
@@ -4852,6 +4902,54 @@ end
 -- The Holds line's pieces, filled and joined once per hover.
 local tipHolds = {}
 
+-- s39 f100. row[, owner] -> the tooltip of the line of sales on the way
+-- (Arrivals.WayLine): how many, then a line per item, in the order its
+-- first sale lands: the item, how many sales, and when their gold lands
+-- (from the first to the last); and the auction house's hour, muted.
+-- Built on hover from the line's notes; the items gathered in tables kept
+-- for it, emptied after.
+do
+  local names, counts, firsts, lasts = {}, {}, {}, {}
+
+  function MM.WayLineTip(row, owner)
+    local line = row.mail
+    local T = ns.Theme
+    T.TipBegin(owner or row)
+    T.TipTitle(ns.Plural("MEMORY_WAY_LINE", line.n or 0))
+    local A = MM.Auctions
+    local list, k = line.list or {}, 0
+    for i = 1, #list do
+      local e = list[i]
+      local item = (A and A.Name(e)) or e.item or L["MEMORY_NEW_UNOPENED"]
+      local lands = (tonumber(e.t) or 0) + MM.SALE_LANDS
+      if not counts[item] then
+        k = k + 1
+        names[k], counts[item], firsts[item], lasts[item] = item, 0, lands, lands
+      end
+      counts[item] = counts[item] + 1
+      if lands < firsts[item] then firsts[item] = lands end
+      if lands > lasts[item] then lasts[item] = lands end
+    end
+    table.sort(names, function(a, b)
+      if firsts[a] ~= firsts[b] then return firsts[a] < firsts[b] end
+      return a < b
+    end)
+    for i = 1, k do
+      local item = names[i]
+      local from, to = MM.ClockText(firsts[item]), MM.ClockText(lasts[item])
+      local span = (from == to) and from or L("MEMORY_WAY_SPAN", from, to)
+      T.TipLine(item .. T.TipTone("muted", " \194\183 " .. ns.Plural("MEMORY_WAY_PART", counts[item]) .. "  ") .. span)
+    end
+    for i = k, 1, -1 do
+      local item = names[i]
+      names[i], counts[item], firsts[item], lasts[item] = nil, nil, nil, nil
+    end
+    T.TipLine(T.TipTone("muted", L["MEMORY_WAY_NOTE"]))
+    GameTooltip:Show()
+    return true
+  end
+end
+
 -- row[, owner] -> the tooltip of a remembered mail's row, in the Mail tab
 -- rows' format (CollectTab's RV.RowTip): the subject; From, where the row
 -- shows less of the sender; Holds, what the snapshot says it held; the
@@ -4863,6 +4961,7 @@ function MM.RowTip(row, owner)
   local mail = row.mail
   local R = Rules()
   if not (mail and R and R.TipItem) then return false end
+  if mail.wayLine then return MM.WayLineTip(row, owner) end
   local T = ns.Theme
   T.TipBegin(owner or row)
   local subject = mail.subject
@@ -4931,6 +5030,15 @@ function MM.RowTip(row, owner)
     end
   end
 
+  -- s39 f100: a sale whose gold is on its way: when it sold, and about when
+  -- its gold comes (the auction house's hour, not something Postbox sees).
+  local onWay = mail.pending and mail.onWay
+  if onWay then
+    local at = tonumber(mail.at) or 0
+    T.TipFact(L["MEMORY_WAY_SOLD"], MM.ClockText(at))
+    T.TipFact(L["MEMORY_WAY_ARRIVES"], L("MEMORY_WAY_ABOUT", MM.ClockText(at + MM.SALE_LANDS)))
+  end
+
   -- A sale noted before its mail, whose row says the gold the mail will
   -- hold (Arrivals.Row): what makes it up, in the reading view's words for
   -- a sale's mail (CollectTab's RV.InvoiceFigures), none of them when zero.
@@ -4939,6 +5047,16 @@ function MM.RowTip(row, owner)
     T.TipFact(L["LABEL_SALE"], fmt(mail.asked))
     if mail.deposit > 0 then T.TipFact(L["LABEL_DEPOSIT"], fmt(mail.deposit)) end
     if mail.cut > 0 then T.TipFact(L["LABEL_AH_COMMISSION"], fmt(mail.cut)) end
+  end
+
+  -- s39 f100: on its way with no amount known (a commodity: the notice
+  -- never says how many sold): its price each where its posting said it,
+  -- and that the amount shows once the mail lands. Never a total.
+  if onWay and not mail.net and not mail.asked then
+    if mail.each then
+      T.TipFact(L["MEMORY_WAY_PRICE"], L("MEMORY_WAY_EACH", ns.Helpers.FormatMoney(mail.each)))
+    end
+    T.TipLine(T.TipTone("muted", L["MEMORY_WAY_QTY"]))
   end
 
   -- Time left, where the row does not show it; past its date, "expired".
@@ -5348,7 +5466,9 @@ local function RowTexts(mail, now, fs)
     end
     if at then
       if mail.onWay then
-        texts[at] = T.Colorize("textSecondary", L["MEMORY_ON_WAY"], T.ROW)
+        -- s39 f100: the time of day its gold comes (MM.ClockText), the
+        -- first to come for the line of sales on the way.
+        texts[at] = T.Colorize("textSecondary", MM.ClockText((tonumber(mail.at) or 0) + MM.SALE_LANDS), T.ROW)
       else
         texts[at] = T.Colorize("positive", L["MEMORY_NEW_ROW"], T.ROW)
       end
@@ -5526,13 +5646,27 @@ function MM.HeadParts(row)
   ns.Theme.FillChrome(row.HeaderRule, 0.16)
 end
 
--- s39 f99. row, quiet -> the read mark of a mail with nothing to read any
--- more: `quiet` (a mail past its date) draws no dot and no shadow, its
--- column kept, as a stuck mail's is.
-function MM.QuietMark(row, quiet)
+-- s39 f100. row, quiet, way -> the read mark of a mail with nothing to read
+-- yet or any more: `quiet` (a sale on its way, a mail past its date) draws
+-- no dot and no shadow, its column kept, as a stuck mail's is; `way` (a
+-- sale on its way) an hourglass in the dot's place, in the row's quiet
+-- ink, where the arrangement shows the dot. The hourglass is made the first
+-- time a row shows one (Theme.Glyph), hidden by every other bind (FillRow).
+function MM.QuietMark(row, quiet, way)
   local dot = row.Indicator
   if not quiet then return end
   if dot.__pbShade then dot.__pbShade:Hide() end
+  if not (way and dot:IsShown()) then return end
+  local T = ns.Theme
+  local mark = row.WayMark
+  if not mark then
+    mark = T.Glyph and T.Glyph(row, "hourglass", nil, "ARTWORK") or nil
+    if not mark then return end
+    mark:SetPoint("CENTER", dot, "CENTER", 0, 0)
+    row.WayMark = mark
+  end
+  T.SetColor(mark, "textSecondary", T.ROW)
+  mark:Show()
 end
 
 -- row, mail, now, cols, position [, onHeader [, realm [, name]]] -> the row
@@ -5551,6 +5685,8 @@ function MM.FillRow(row, mail, now, cols, position, onHeader, realm, name)
   -- A line of words is not a row of the list: no band of its own.
   if row._bg then row._bg:SetShown(not mail.note) end
   row.onHeader = onHeader
+  -- A sale's hourglass is shown again by the bind that wants it (MM.QuietMark).
+  if row.WayMark then row.WayMark:Hide() end
   if row.Divider then row.Divider:SetShown(mail.rule == true) end
   if mail.rule then
     -- The plain divider under the mail sent a box since its last visit
@@ -5731,9 +5867,10 @@ function MM.FillRow(row, mail, now, cols, position, onHeader, realm, name)
   local stuck = mail.stuck and true or false
   row.stuck = stuck
   local read = mail.read and not mail.pending
-  -- s39 f99: a mail past its date has nothing to read any more: no dot
-  -- (MM.QuietMark), its column kept.
-  local quiet = MM.IsGone(mail, now)
+  -- s39: a sale on its way has nothing to read yet, a mail past its date
+  -- nothing any more: no dot (MM.QuietMark), its column kept.
+  local way = mail.onWay and true or false
+  local quiet = way or MM.IsGone(mail, now)
   if quiet and not stuck then
     row.Indicator:SetVertexColor(1, 1, 1, 0)
   elseif R and R.PaintDot then
@@ -5834,7 +5971,7 @@ function MM.FillRow(row, mail, now, cols, position, onHeader, realm, name)
     T.FitText(row.Sender, senderWidth, senderText, nil)
     T.FitText(row.Subject, math.max(textWidth - senderWidth - 6, 20), subject, nil)
   end
-  MM.QuietMark(row, quiet and not stuck)
+  MM.QuietMark(row, quiet and not stuck, way)
 
   -- A mail past its date is PROBABLY gone (returned or deleted by the
   -- server); the row stays listed -- it was true when seen -- but visibly
@@ -5976,9 +6113,11 @@ function Arrivals.Row(p, gen)
   if not row then
     row = { pending = true, auction = true, sender = "", subject = "", read = false, stuck = false,
       kind = false, icon = false, count = false, items = 0, money = 0, cod = 0, paid = false, asked = false,
-      net = false, deposit = false, cut = false, link = false, id = false, at = false, onWay = false }
+      net = false, deposit = false, cut = false, link = false, id = false, at = false, onWay = false, each = false }
     Arrivals.rowOf[p] = row
   end
+  -- s39 f100: a commodity's price each, from its posting (A.Sold).
+  row.each = tonumber(p.each) or false
   -- When the notice came: what Mail Memory's wash reads (MM.Wash).
   row.at = tonumber(p.t) or false
   -- s33 mmcount: a sale whose gold has not landed (MM.OnItsWay) says so
@@ -6015,17 +6154,71 @@ function Arrivals.Row(p, gen)
   return row
 end
 
+-- s39 f100. watch, pending (LivePending's), now -> the one line that stands
+-- for this box's sales on their way, from two of them on, or nil: "AH Sold
+-- | 12 sales on the way", the hourglass in the dot's place, and when the
+-- first lands where a time left stands (`at`, the oldest notice: RowTexts).
+-- Its tooltip lists them by item (MM.WayLineTip, from `list`); `ways` says
+-- which notes it holds, so their rows are not listed too. A sale whose gold
+-- has landed is not in it, and has its own row again. One table a box,
+-- kept while its watch is (weakly keyed) and filled again on each list;
+-- its words made again only when its count moves.
+Arrivals.lineOf = setmetatable({}, { __mode = "k" })
+function Arrivals.WayLine(watch, pending, now)
+  if not watch then return nil end
+  local n, first = 0, nil
+  for i = 1, #pending do
+    local e = pending[i]
+    if MM.OnItsWay(e, now) then
+      n = n + 1
+      local t = tonumber(e.t) or 0
+      if not first or t < first then first = t end
+    end
+  end
+  if n < 2 then return nil end
+  local line = Arrivals.lineOf[watch]
+  if not line then
+    line = { pending = true, auction = true, wayLine = true, onWay = true, kind = "sold", sender = "",
+      subject = "", read = false, stuck = false, icon = "Interface\\Icons\\INV_Misc_Coin_01", count = false,
+      items = 0, money = 0, cod = 0, paid = false, asked = false, net = false, deposit = false, cut = false,
+      link = false, id = false, at = false, n = 0, ways = {}, list = {} }
+    Arrivals.lineOf[watch] = line
+  end
+  local ways, list = line.ways, line.list
+  for e in pairs(ways) do ways[e] = nil end
+  for k = #list, 1, -1 do list[k] = nil end
+  for i = 1, #pending do
+    local e = pending[i]
+    if MM.OnItsWay(e, now) then
+      ways[e] = true
+      list[#list + 1] = e
+    end
+  end
+  line.at = first
+  if line.n ~= n then
+    line.n = n
+    line.subject = ns.Plural("MEMORY_WAY_LINE", n)
+    searchText[line] = nil
+  end
+  return line
+end
+
 -- The rows (above): the auctions noted, newest first, then one for each
 -- sender the client names that is a row of its own, or the one that stands
 -- for an arrival nothing names -- under the auction house's name where the
 -- client says it is the auction house's.
-local function PendingRows(watch, arrived, from, snap)
+-- s39 f100: from two sales on their way, those sales are one line at the
+-- top (Arrivals.WayLine), each leaving it for its own row as its gold
+-- lands; `apart` (a search) lists them as rows, so an item can be found.
+local function PendingRows(watch, arrived, from, snap, apart)
   local out = {}
   local pending = LivePending(watch)
   local named = #pending > 0
   local gen = MM.PostsGen and MM.PostsGen() or 0
+  local line = (not apart) and Arrivals.WayLine(watch, pending, time()) or nil
+  if line then out[1] = line end
   for i = #pending, 1, -1 do
-    out[#out + 1] = Arrivals.Row(pending[i], gen)
+    if not (line and line.ways[pending[i]]) then out[#out + 1] = Arrivals.Row(pending[i], gen) end
   end
   if arrived then
     -- The auction house, where the client names it among the senders: the
@@ -7708,7 +7901,8 @@ function MM.RowsFor(realm, name, opts)
   -- At a mailbox the live look already holds what arrived: rows for it
   -- would list those mails twice.
   local atBox = me and state and state.mailboxOpen
-  local rows = atBox and {} or PendingRows(WatchFor(realm, name, false), arrived, from, snapshot)
+  local rows = atBox and {} or PendingRows(WatchFor(realm, name, false), arrived, from, snapshot,
+    (opts.query or "") ~= "")
   -- The record after the arrivals: as the box has it, or sorted in
   -- Order.list on its way (the arrivals stay first either way).
   local mails = snapshot and snapshot.mails
