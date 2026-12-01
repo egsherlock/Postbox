@@ -263,6 +263,10 @@ end
 -- forgets every verdict -- nothing watched the bags in between, so none can
 -- be trusted on the next visit -- and drops the events with them, so bag
 -- traffic away from a mailbox (every loot) never reaches this file.
+-- M.gen counts the times verdicts were forgotten: a slot judged at this
+-- count, with nothing else moved since, would be judged the same again
+-- (the Send tab's pass over the game's bags reads it, ST.JudgeClientBags).
+M.gen = 0
 local verdictCache = {}   -- guid -> verdict
 local provisional = {}    -- guid -> true: a verdict nothing decisive backed
 local judgedIn = {}       -- bag -> { guid = true }, the verdicts judged there
@@ -292,6 +296,7 @@ do
     for guid in pairs(verdictCache) do verdictCache[guid] = nil end
     for guid in pairs(provisional) do provisional[guid] = nil end
     for bag in pairs(judgedIn) do judgedIn[bag] = nil end
+    M.gen = M.gen + 1
   end
 
   watcher:SetScript("OnEvent", function(_, event, bag)
@@ -311,14 +316,17 @@ do
         verdictCache[guid] = nil
         provisional[guid] = nil
       end
+      M.gen = M.gen + 1
       return
     end
     -- Emptied in place: this fires on every loot all session, and a new
     -- table each time was garbage for nothing.
+    if next(provisional) == nil then return end
     for guid in pairs(provisional) do
       verdictCache[guid] = nil
       provisional[guid] = nil
     end
+    M.gen = M.gen + 1
   end)
 end
 

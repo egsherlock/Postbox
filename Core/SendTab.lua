@@ -563,6 +563,10 @@ local function Invalidate(panel, what)
   local dirty = panel._dirty
   if not dirty then dirty = {}; panel._dirty = dirty end
   dirty[what] = true
+  -- What a slot's mark is judged from may have moved (ST.JudgeClientBags):
+  -- every cause but the send frame's own news (ST._bagsNews), which moves
+  -- nothing in a bag that ITEM_LOCK_CHANGED or BAG_UPDATE does not say.
+  if what == "bags" and not ST._bagsNews then ST._markGen = ST._markGen + 1 end
 
   if panel._drainScheduled then return end
   panel._drainScheduled = true
@@ -5395,8 +5399,27 @@ function ST.Timed(kind, fn, ...)
   if at then perf.Done(kind, at) end
 end
 
+-- hookedSlots: every game bag button hooked, to true, or once the Send tab
+-- has judged it, to ST._markGen as it was then (ST.MarkGen).
 local overlaid    = setmetatable({}, { __mode = "k" })
 local hookedSlots = setmetatable({}, { __mode = "k" })
+
+-- What a slot's verdict is judged from, as one count: ST._markGen moves at
+-- every bag event, lock change, queue change and tab change (Invalidate,
+-- the events, the tab's activation), and with InventoryLock.gen, which
+-- moves when verdicts are forgotten. A game bag button judged at the count
+-- as it stands was judged after the last of those, most often by the
+-- game's own repaint through the hook, so the pass over the game's bags
+-- (ST.JudgeClientBags) leaves it: the same verdict on the same slot.
+ST._markGen, ST._bagsNews, ST._lockGen = 0, false, nil
+function ST.MarkGen()
+  local lockGen = InventoryLock.gen
+  if lockGen ~= ST._lockGen then
+    ST._lockGen = lockGen
+    ST._markGen = ST._markGen + 1
+  end
+  return ST._markGen
+end
 
 local function ClearOverlay(button)
   if not overlaid[button] then return end
@@ -5472,6 +5495,7 @@ local function RefreshSlotOverlay(button)
   else
     ClearOverlay(button)
   end
+  if hookedSlots[button] then hookedSlots[button] = ST.MarkGen() end
   if perfRec then
     perfRec.verdicts = perfRec.verdicts + 1
     if perfAt then perf.Done("verdict", perfAt) end
@@ -5492,8 +5516,11 @@ end
 -- verdict twice for the rest of the session. Hence the set, and hence the
 -- flag going down before the hook is installed rather than after.
 local function HookSlot(button)
-  if not IsSlotButton(button) or hookedSlots[button] then return end
+  -- The set first: every pass asks again of every button already hooked.
+  if hookedSlots[button] or not IsSlotButton(button) then return end
   hookedSlots[button] = true
+  -- A button never judged: the next pass over the bags walks them all.
+  ST._markGen = ST._markGen + 1
   hooksecurefunc(button, "UpdateItemContextMatching", RefreshSlotOverlay)
 end
 
@@ -5558,20 +5585,33 @@ end
 -- it. Clearing puts back the colour of an item Postbox greyed as spoken for
 -- (InventoryLock.UnmarkQueued), and leaves it grey where the client reports
 -- it locked: the colour the client's own redraw gives every slot.
+--
+-- On the Send tab a slot judged since anything it is judged from last moved
+-- (hookedSlots holding ST.MarkGen() as it stands) is left as it is: the
+-- game's own repaint of a bag runs the hook on every button, and a send's
+-- bag update used to be judged twice, once there and once here. A frame
+-- walked at the count as it stands (ST._walked) is not walked again: every
+-- slot in it was judged at that count then, and a slot judged since, by
+-- the hook, at the same count.
+ST._walked = setmetatable({}, { __mode = "k" })
 function ST.JudgeClientBags()
   local index = 0
+  local gen = ST.MarkGen()
+  local walked = ST._walked
   while true do
     local frame = ST.ClientBag(index)
     if not frame and index > 0 then break end
     local items = IsOnScreen(frame) and frame.Items
+    if sendTabActive and items and walked[frame] == gen then items = nil end
     if type(items) == "table" then
+      if sendTabActive then walked[frame] = gen end
       local size = type(frame.size) == "number" and frame.size or #items
       for i = 1, size do
         local button = items[i]
         if not button then break end
         if hookedSlots[button] then
           if sendTabActive then
-            RefreshSlotOverlay(button)
+            if hookedSlots[button] ~= gen then RefreshSlotOverlay(button) end
           else
             ClearOverlay(button)
             InventoryLock.UnmarkQueued(button)
@@ -5787,6 +5827,7 @@ end
 -- and a close after a switch back to Mail, ask no host for anything.
 function ST.ClearBagOverlays()
   sendTabActive = false
+  ST._markGen = ST._markGen + 1
   if next(overlaid) then ST.Timed("ungrey", ClearEveryOverlay) end
   if not ST._greyed then return end
   RepaintContainers()
@@ -5855,6 +5896,8 @@ end
 function ST.ActivateNativeSendMail()
   sendTabActive = true
   nativeArmWanted = true
+  -- Every verdict from before is of another tab's time (ST.JudgeClientBags).
+  ST._markGen = ST._markGen + 1
   -- One pass per transition: a switch to this tab comes here from the
   -- panel's own OnShow and again from the shell's SelectTab, in one frame.
   local pass = ST.PaintDue("activate")
@@ -5888,6 +5931,7 @@ end
 
 function ST.DeactivateNativeSendMail()
   sendTabActive = false
+  ST._markGen = ST._markGen + 1
   -- Down BEFORE the flag moves, or the guard would re-arm our own disarm.
   nativeArmWanted = false
   ST.SetArm(false)
@@ -6080,16 +6124,32 @@ RefreshQueueLabel = function(panel)
   -- The bags grey a queued item as they grey an attached one (section 17),
   -- from a set of the queued GUIDs rebuilt here, so a slot answers in one
   -- lookup on every container repaint.
-  -- One set, emptied and filled in place: this runs at every change of the
-  -- queue, each attach of a press's mails included.
+  -- One set, kept and filled in place: this runs at every change of the
+  -- queue, each attach of a press's mails included, and at every refresh
+  -- of the slots. The old names are marked false, the queue's set true, and
+  -- what stays false goes; whether any came or went says whether a slot's
+  -- mark can have moved (ST._markGen): a refresh that changed nothing asks
+  -- the bags' pass without it.
   local guids = Q.queuedGuids or {}
-  for guid in pairs(guids) do guids[guid] = nil end
+  local changed = false
+  for guid in pairs(guids) do guids[guid] = false end
   for i = 1, waiting do
     local guid = queue[i].guid
-    if guid then guids[guid] = true end
+    if guid then
+      if guids[guid] == nil then changed = true end
+      guids[guid] = true
+    end
+  end
+  for guid, held in pairs(guids) do
+    if not held then
+      guids[guid] = nil
+      changed = true
+    end
   end
   Q.queuedGuids = guids
+  ST._bagsNews = not changed
   Invalidate(panel, "bags")
+  ST._bagsNews = false
   -- What the bags can still add moved with the slots or the queue (18b).
   if ST.Kind then ST.Kind.Stale(panel) end
 end
@@ -9333,15 +9393,26 @@ local function InstallEvents(panel)
       ST.OnSendItemLock(event)
     end
 
+    -- The send frame's news (MAIL_SEND_INFO_UPDATE, MAIL_FAILED,
+    -- MAIL_SUCCESS) asks for the bags' pass without saying any slot moved:
+    -- an item locked or unlocked says so with ITEM_LOCK_CHANGED, and one
+    -- that came or went with BAG_UPDATE, as the game's own bags hear them.
+    -- So a slot the game's own repaint has judged since those (the hook on
+    -- each button) is not judged again (ST.JudgeClientBags, ST._markGen).
     if event == "MAIL_SEND_INFO_UPDATE" or event == "MAIL_FAILED" then
       Invalidate(self, "slots")
+      ST._bagsNews = true
       Invalidate(self, "bags")
+      ST._bagsNews = false
       Invalidate(self, "cost")
     elseif event == "ITEM_LOCK_CHANGED" then
       Invalidate(self, "slots")
+      ST._markGen = ST._markGen + 1
     elseif event == "BAG_UPDATE" or event == "MAIL_SUCCESS" then
       Invalidate(self, "slots")
+      ST._bagsNews = event == "MAIL_SUCCESS"
       Invalidate(self, "bags")
+      ST._bagsNews = false
     elseif event == "GUILD_ROSTER_UPDATE" or event == "FRIENDLIST_UPDATE"
         or event == "BN_FRIEND_INFO_CHANGED" or event == "BN_CONNECTED" then
       -- A contact source answered. Marking is all that happens here: whether
