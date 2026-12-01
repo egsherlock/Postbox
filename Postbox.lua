@@ -1910,7 +1910,9 @@ end
 -- would be misleading -- the host global was absent every time we looked, load
 -- order included.
 local function ReportSkinWithoutEllesmere()
-  if _G.ElvUI and ns.Skin then
+  -- Only ElvUI's own skin: with ElvUI loaded, the Postbox or Blizzard style
+  -- holds the slot as well.
+  if _G.ElvUI and ns.Skin and ns.Skin == ns.ElvUISkin then
     ns.Print("Skin: ElvUI.")
     return
   end
