@@ -253,6 +253,11 @@ local OPTION_DEFAULTS = {
   offerFriends    = true,
   offerRecent     = true,
   offerGrouped    = true,
+  -- The names the game itself would complete for what is typed in the To:
+  -- box, offered after every source above (ContactService's `other`). On:
+  -- as they always have been. Off, typing offers only the sources above,
+  -- favorites and names added by hand.
+  offerGame       = true,
 }
 -- What a mail row shows, and in what order, is no longer three switches here
 -- (rowGold, rowSlots, rowExpiry): it is the row's arrangement, UI.GetRowLayout
@@ -345,12 +350,12 @@ function UI.SetOption(key, value)
 end
 
 -- The Send tab's sources by the contact service's own names for them
--- (ContactService: "alts", "guild", "friends", "recent", "grouped"), each the
--- switch above that offers it. A name not here has no switch and is always
--- offered.
+-- (ContactService: "alts", "guild", "friends", "recent", "grouped", and
+-- "other" for the names the game itself completes), each the switch above
+-- that offers it. A name not here has no switch and is always offered.
 local OFFER_KEYS = {
   alts = "offerAlts", guild = "offerGuild", friends = "offerFriends",
-  recent = "offerRecent", grouped = "offerGrouped",
+  recent = "offerRecent", grouped = "offerGrouped", other = "offerGame",
 }
 
 -- bucket -> the switch's key, or nil where the source has none.

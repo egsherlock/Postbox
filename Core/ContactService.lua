@@ -1761,7 +1761,9 @@ end
 -------------------------------------------------------------
 
 -- bucket -> whether its names are offered. "alts", "guild", "friends",
--- "recent", "grouped" by their switches; anything else true.
+-- "recent", "grouped" by their switches, and "other" (the names the game
+-- itself completes for what is typed) by Offer names the game knows;
+-- anything else true.
 -- Allocation-free: the switches are read through MailboxUI's memo.
 function CS.SourceOn(bucket)
   local UI = ns.MailboxUI
@@ -1781,7 +1783,7 @@ end
 
 -- The switches as one build reads them, read once at its start (and by
 -- CS.HiddenIn): a table kept for the session, so a keystroke builds none.
-local offered = { recent = true, alts = true, friends = true, guild = true, grouped = true }
+local offered = { recent = true, alts = true, friends = true, guild = true, grouped = true, other = true }
 
 local function ReadOffered()
   for id in pairs(offered) do offered[id] = CS.SourceOn(id) end
@@ -2185,7 +2187,10 @@ function CS.BuildSuggestions(text, opts)
   -- These land in `other` and nowhere else. They used to be appended to the
   -- recent-allies bucket, which meant a list labelled for people you had
   -- grouped with was partly made of names the client happened to remember.
-  if query ~= "" then
+  --
+  -- Offer names the game knows switches them off as it does a source: the
+  -- game is not asked at all (Manage Recipients' includeOff still asks).
+  if query ~= "" and (all or offered.other) then
     local extraRaw = {}
     CollectQueryAutoComplete(clean, extraRaw)
     local extraSeen = {}

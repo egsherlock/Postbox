@@ -9236,6 +9236,9 @@ function Pages.send(col)
     { id = "friends", key = "offerFriends", title = "OPT_OFFER_FRIENDS", text = "OPT_OFFER_FRIENDS_DESC" },
     { id = "recent",  key = "offerRecent",  title = "OPT_OFFER_RECENT",  text = "OPT_OFFER_RECENT_DESC" },
     { id = "grouped", key = "offerGrouped", title = "OPT_OFFER_GROUPED", text = "OPT_OFFER_GROUPED_DESC" },
+    -- The names the game itself completes as you type (ContactService's
+    -- `other`): the last thing the To: box offers, and the last row.
+    { id = "game",    key = "offerGame",    title = "OPT_OFFER_GAME",    text = "OPT_OFFER_GAME_DESC" },
   }
   for i = 1, #sources do
     local src = sources[i]
