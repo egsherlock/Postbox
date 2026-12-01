@@ -1241,12 +1241,15 @@ local function FinishSend(outcome)
     -- accepted (8c). One plain line, and nothing to dismiss.
     if ns.Print then ns.Print(L["MSG_SEND_NOT_ACCEPTED"]) end
   else
+    local run = panel._run
     panel._run = nil
     ST.LineEnd()
     ST.HoldEnd(panel, true)
-    -- The client already shows its own red error for the underlying reason;
-    -- this only tells the user their draft is still there.
-    if ns.Print then ns.Print(L["MSG_SEND_FAILED"]) end
+    -- The client shows its own red error for the reason; this tells the
+    -- player which mail of a run did not go, the reason again where it was
+    -- heard (ST.OnSendWords), and that the draft, the queue with it, is
+    -- still there.
+    if ns.Print then ns.Print(ST.FailedLine(run, pending.words)) end
     -- Its words can follow a moment later (ST.OnSendRefusal).
     ST.failedAt, ST.failedPanel = GetTime(), panel
   end
@@ -1324,6 +1327,86 @@ function ST.SameDraft(pending)
   local panel = pending.panel
   if not (panel and panel.ToBox and panel.SubjectBox) then return false end
   return FieldText(panel.ToBox) == pending.toName and FieldText(panel.SubjectBox) == (pending.subject or "")
+end
+
+-------------------------------------------------------------
+-- 8e. A refusal the send's own answer does not carry
+--
+-- The server refuses a send in the client's words (UI_ERROR_MESSAGE) and
+-- with MAIL_FAILED. Two shapes of that answer used to leave a send waited
+-- for until the mailbox closed: a MAIL_FAILED naming an item, once a slow
+-- server's send was being waited for past SEND_TIMEOUT (taken for a take's
+-- failure), and the words with no MAIL_FAILED of the send's own. Either
+-- now ends the send as refused, at once, on both clients:
+--   * a MAIL_FAILED naming an item the waited-for send carries, with no
+--     take of Postbox's holding the channel (ST.FailNamesSend);
+--   * the client's words for a refused send (ST.REFUSALS: the mail
+--     errors only a send's answer gives, none an attach or a take gives
+--     on its own) while a send of Postbox's is out, Blizzard is not asking
+--     about it, and no take of Postbox's holds the channel (ST.OnSendWords).
+-- The words are kept on the send, so the line that says it did not go
+-- gives the game's reason with it (ST.FailedLine). Heard while the Send tab
+-- is showing, where UI_ERROR_MESSAGE is listened to; otherwise a send ends
+-- as it did before. Nothing runs between events.
+-------------------------------------------------------------
+
+ST.REFUSALS = {
+  "ERR_MAIL_DATABASE_ERROR", "ERR_MAIL_INVALID_ATTACHMENT", "ERR_MAIL_TOO_MANY_ATTACHMENTS",
+  "ERR_MAIL_TARGET_NOT_FOUND", "ERR_MAIL_TO_SELF", "ERR_MAIL_REACHED_CAP",
+  "ERR_MAIL_RECEPIENT_CANT_RECEIVE_MAIL", "ERR_MAIL_TARGET_CANNOT_RECEIVE_MAIL",
+  "ERR_MAIL_CANT_SEND_REALM", "ERR_MAIL_NOT_FRIEND_OR_GUILD", "ERR_MAIL_TARGET_IS_TRIAL",
+  "ERR_MAIL_CANT_SEND_SUPERDISTRICT", "ERR_FULL_NAME_REQUIRED",
+  "ERR_PLAYER_IS_SELF_FOUND_CANNOT_SEND_MAIL", "ERR_MAIL_RECEPIENT_IS_SELF_FOUND_CANNOT_RECEIVE_MAIL",
+}
+
+-- Whether a take of Postbox's holds the mail channel (either client).
+function ST.TakeBusy()
+  local M = ns.MailService
+  return M ~= nil and type(M.IsBusy) == "function" and M.IsBusy() and true or false
+end
+
+-- The client's words, while a send of Postbox's is out: a refusal of it
+-- ends it as failed.
+function ST.OnSendWords(message)
+  local pending = pendingSend
+  if not pending or pending.asking then return end
+  -- Never compared while the client marks it secret (12.x).
+  if type(issecretvalue) == "function" and issecretvalue(message) then return end
+  if type(message) ~= "string" or message == "" then return end
+  local list, known = ST.REFUSALS, false
+  for i = 1, #list do
+    if _G[list[i]] == message then known = true break end
+  end
+  if not known or ST.TakeBusy() then return end
+  pending.words = message
+  FinishSend("failed")
+end
+
+-- pending, the item ID a MAIL_FAILED names -> whether it is the refusal of
+-- a send waited for past SEND_TIMEOUT: an item that send carries, no take
+-- of Postbox's on the channel, and Blizzard not asking about it.
+function ST.FailNamesSend(pending, itemID)
+  local id = tonumber(itemID)
+  if not (id and pending and pending.late) or pending.asking or ST.TakeBusy() then return false end
+  local items = pending.record and pending.record.it
+  for i = 1, items and #items or 0 do
+    if tonumber((string.match(items[i].l or "", "|Hitem:(%d+)"))) == id then return true end
+  end
+  return false
+end
+
+-- The chat line for a send that did not go: which mail of a run, and the
+-- game's reason where it was heard (its closing period dropped, as it
+-- stands inside the line).
+function ST.FailedLine(run, words)
+  local reason = type(words) == "string" and (string.gsub(words, "[%.%s]+$", "")) or nil
+  if reason == "" then reason = nil end
+  if run and run.total > 1 then
+    if reason then return L("MSG_SEND_RUN_REFUSED", run.index, run.total, reason) end
+    return L("MSG_SEND_RUN_FAILED", run.index, run.total)
+  end
+  if reason then return L("MSG_SEND_REFUSED", reason) end
+  return L["MSG_SEND_FAILED"]
 end
 
 -------------------------------------------------------------
@@ -9104,12 +9187,17 @@ local function InstallEvents(panel)
       -- with no words while a take of Postbox's holds the channel: the
       -- take's own (a Cancel of the question about a stranger's gold), and
       -- the send is still with the server.
-      if not ((arg1 ~= nil or ST.TakeHoldsChannel()) and pendingSend and (pendingSend.late or pendingSend.asking)) then
+      -- Unless it names an item the waited-for send carries, with no take
+      -- of Postbox's on the channel: that is the server's refusal of the
+      -- send itself (ST.FailNamesSend).
+      if not ((arg1 ~= nil or ST.TakeHoldsChannel()) and pendingSend and (pendingSend.late or pendingSend.asking))
+         or ST.FailNamesSend(pendingSend, arg1) then
         FinishSend("failed")
       end
     elseif event == "UI_ERROR_MESSAGE" then
       ST.OnAttachRefused()
       ST.OnSendRefusal(arg2)
+      ST.OnSendWords(arg2)
       return
     elseif event == "MAIL_LOCK_SEND_ITEMS" or event == "MAIL_UNLOCK_SEND_ITEMS" then
       ST.OnSendItemLock(event)
