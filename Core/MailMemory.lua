@@ -573,6 +573,9 @@ end
 --   auctionAt /    an auction was posted, and its mail -- the gold, or the
 --   auctionsUntil  item back -- has had no visit to land in yet. Until is the
 --                  latest such auction could end (48h, the longest listing).
+--   auctionAfter   the first auction posted after the last visit, while
+--                  auctionAt is carried over that visit (_SettleWatch): what
+--                  Uncounted reads then. Cleared by the next visit.
 --   uncountedAt    the last time mail arrived that no notice named: the
 --                  unread flag up at login, an arrival or expiry event with
 --                  no auction house notice to go with it, a purchase, mail
@@ -848,7 +851,7 @@ function MM._SettleWatch(realm, name, now, snapshot)
     watch.pending, watch.pendingMore, watch.pendingMoreAt = nil, nil, nil
     watch.pendingMoreWay, watch.pendingMoreWayAt = nil, nil
   end
-  watch.uncountedAt = nil
+  watch.uncountedAt, watch.auctionAfter = nil, nil
   if watch.auctionsUntil and watch.auctionsUntil > now then
     watch.auctionAt = now
   else
@@ -892,9 +895,12 @@ local function Uncounted(watch, seenAt, now)
   -- An auction posted since the last visit has ended by 48 hours on, and
   -- every ending, sold, expired or canceled, sends mail. Only one posted
   -- AFTER the visit: one carried over a visit (auctionAt is then the
-  -- visit, _SettleWatch) may have sold and been collected already.
+  -- visit, _SettleWatch) may have sold and been collected already; the
+  -- first posted after it is kept apart then (auctionAfter).
+  local seen = tonumber(seenAt) or 0
   local posted = tonumber(watch.auctionAt)
-  return (posted ~= nil and posted > (tonumber(seenAt) or 0)
+  if posted ~= nil and posted <= seen then posted = tonumber(watch.auctionAfter) end
+  return (posted ~= nil and posted > seen
     and now - posted >= AUCTION_LONGEST and now - posted < UNSEEN_STOP) and true or false
 end
 
@@ -10291,7 +10297,15 @@ if bus then
     local watch = WatchFor(ns.Helpers.PlayerRealm(), ns.Helpers.PlayerName(), true)
     if not watch then return end
     local now = time()
-    watch.auctionAt = watch.auctionAt or now
+    -- Auctions carried over the last visit (auctionAt no later than it):
+    -- the first post since is kept apart, for Uncounted.
+    local carried = watch.auctionAt
+    if carried and not watch.auctionAfter then
+      local snap = StoredSnapshot()
+      local seen = snap and tonumber(snap.seenAt)
+      if seen and carried <= seen and now > seen then watch.auctionAfter = now end
+    end
+    watch.auctionAt = carried or now
     watch.auctionsUntil = math.max(watch.auctionsUntil or 0, now + AUCTION_LONGEST)
     CharactersChanged()
   end)

@@ -409,6 +409,10 @@
 - Mail Memory and the minimap icon: a /reload or a logout with the
   mailbox open keeps that visit, as closing the mailbox does, so the mail
   you took there is no longer counted again until your next visit.
+- Mail Memory and the minimap icon: auctions you post after a mailbox
+  visit, while auctions from before it are still running, now give that
+  character's count its "+" once they have surely ended (48 hours on),
+  as auctions do on a character with none running at the visit.
 
 ## 2.0.0
 
