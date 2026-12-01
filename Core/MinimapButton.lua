@@ -1051,9 +1051,12 @@ local function Glowing()
   return view.glow
 end
 
--- The number the icon wears now: at full size only (none small).
+-- The number the icon wears now: at full size only (none small). Small
+-- drawn full size (on EllesmereUI's button where their passes size the
+-- icon: EuiRestsSmall, `view.bigSmall`, set by its painter) has the room
+-- and wears it too.
 local function CountShown()
-  return view.full and view.count or 0
+  return (view.full or view.bigSmall) and view.count or 0
 end
 
 -- The grow (f88's Soft): with mail the small icon grows to full size in
@@ -2056,6 +2059,7 @@ ApplyEuiSkin = function()
   -- The size it is drawn at: small (lifted while pointed at) where it may
   -- be (EuiRestsSmall), else full.
   local small = view.small and EuiRestsSmall(btn, icon, prefs)
+  view.bigSmall = view.small and not small
   local k = small and MB.RestScale(side, overlay.__pbHover and MB.LIFT_SCALE or MB.REST_SCALE) or 1
 
   if prefs.icon == "blizzard" then
@@ -2487,6 +2491,7 @@ local function ApplyLook(button)
   -- Its size: small (lifted while pointed at) on Small, else full; the art
   -- holder is scaled, round its centre.
   local resting, small, bright = Resting(), view.small, view.bright
+  view.bigSmall = false
   local hover = small and button.__pbHover
   local k = small and MB.RestScale(size, hover and MB.LIFT_SCALE or MB.REST_SCALE) or 1
   local alpha = (not resting and 1) or (small and (hover and MB.LIFT_ALPHA or MB.REST_SMALL_ALPHA)) or REST_ALPHA
