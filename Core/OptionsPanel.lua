@@ -3975,26 +3975,30 @@ do
   MM.THIRDS, MM.HALVES = { 1 / 6, 1 / 2, 5 / 6 }, { 1 / 3, 2 / 3 }
 
   -- The look situation `id` gives the icon with the settings as they
-  -- stand, as MinimapButton.Evaluate decides it, or nil for none (Hidden);
-  -- and whether the marker is on it. New mail is unread mail waiting here
-  -- too, so the stronger of the two; mail about to expire is mail waiting
-  -- (on another character, as a rule), with the marker while Marker on the
-  -- icon is on, which keeps it at least Dimmed.
+  -- stand, as MinimapButton.Evaluate decides it ("hide" for none); whether
+  -- the marker is on it; and the kind that decides it. Evaluate's rule:
+  -- the first kind in the list that is true and not Hidden decides, one
+  -- on Hidden passing to the next, Nothing waiting where none is left. New
+  -- mail is mail waiting here too, but comes first and is never Hidden, so
+  -- its own look always shows (with Mail Memory off as well, where Mail
+  -- waiting here cannot be told). Mail waiting here and Mail on other
+  -- characters stand alone here, so one on Hidden passes to Nothing
+  -- waiting; mail about to expire is mail waiting on another character,
+  -- with the marker while Marker on the icon is on, which keeps it at
+  -- least Dimmed.
   function MM.SitLook(Icon, id)
-    local look
-    if id == "new" then
-      look = Icon.GetLook("new")
-      local here = Icon.GetLook("here")
-      if MM.LEVEL[here] > MM.LEVEL[look] then look = here end
-    elseif id == "expire" then
-      look = Icon.GetLook("alts")
+    local kind = (id == "expire") and "alts" or id
+    local look = Icon.GetLook(kind)
+    if look == "hide" then
+      kind = "none"
+      look = Icon.GetLook("none")
+    end
+    if id == "expire" then
       local marked = Icon.GetMarkerOn and Icon.GetMarkerOn() and true or false
       if marked and MM.LEVEL[look] < MM.LEVEL.dim then look = "dim" end
-      return look, marked
-    else
-      look = Icon.GetLook(id)
+      return look, marked, kind
     end
-    return look, false
+    return look, false, kind
   end
 
   function Ctx.minimap(card)
@@ -10166,8 +10170,9 @@ end
 -- of mail -- New mail, Mail waiting here, Mail on other characters,
 -- Nothing waiting -- each a dropdown of the looks it offers, strong to weak
 -- (MinimapButton.LookChoices: Glowing, Lit, Dimmed, Small, Hidden; the
--- other characters and Nothing waiting have no color, which means this
--- character's mail). When more than one is true the strongest look shows.
+-- other characters and Nothing waiting have no Glowing or Lit). When more
+-- than one is true the first in the list decides, one on Hidden passing to
+-- the next (MinimapButton's Evaluate).
 -- Under EllesmereUI's minimap too: Postbox keeps their button shown for as
 -- long as the icon is on the map (Core/MinimapButton.lua,
 -- SyncEuiButtonShown). Mail waiting here and Mail on other characters

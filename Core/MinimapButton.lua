@@ -8,7 +8,7 @@ local _, ns = ...
 --
 --   * Shows for new mail, as MinimapCluster.IndicatorFrame.MailFrame does
 --     for HasNewMail(), and for whatever else the player chose to see it
---     for (Show the icon for: mail waiting here, mail on other characters,
+--     for (For each kind of mail: mail waiting here, mail on other characters,
 --     nothing waiting; section 1b). It replaces that frame, which it
 --     suppresses while the feature is on by unregistering that frame's one
 --     event (UPDATE_PENDING_MAIL), so it never Shows and nothing that hooks
@@ -54,7 +54,7 @@ local DEFAULTS = {
   -- Pulse on: the styled icon should look its best the moment the feature
   -- is switched on -- the switch-on IS the opt-in, and the pulse has its
   -- own checkbox for anyone who wants it quieter. (The glow itself is a
-  -- look a row of Show the icon for chooses, Glowing: section 1b. `glow`,
+  -- look a kind of mail chooses, Glowing: section 1b. `glow`,
   -- the checkbox it replaced in 2.1, is no longer seeded: a saved one is
   -- read once, by the rows' carried looks.) The shadow starts off (Elliott,
   -- 2026-10-16): the painted icons carry their own depth, and it is one
@@ -71,7 +71,7 @@ local DEFAULTS = {
   -- sound plays something and Off while it is Off (SaleTone).
   alertFlash = false,
   lock     = false,  -- swallow shift-drag entirely: no accidental nudges
-  -- Show the icon for (section 1b): a look for each of four kinds of mail,
+  -- For each kind of mail (section 1b): a look for each of four kinds,
   -- `lookNew`, `lookHere`, `lookAlts` and `lookNone`, deliberately not
   -- seeded: an unset one is read from the settings it replaced in 2.1
   -- (When to show, `show`, seeded "new" by every version before; Stays,
@@ -338,9 +338,11 @@ end
 --
 --   lit     the game's unread-mail flag.
 --   look    the look the icon wears (LOOK: Glowing 4, Lit 3, Dimmed 2,
---           Small 1, Hidden 0), the strongest of the rows of Show the icon
---           for that are true now, or Nothing waiting's where none is; with
---           the marker showing, at least Dimmed.
+--           Small 1, Hidden 0): the look of `row`; with the marker
+--           showing, at least Dimmed.
+--   row     the kind of mail that decides it ("new", "here", "alts",
+--           "none"): the first in the list that is true now and not set
+--           to Hidden, else Nothing waiting.
 --   full    the icon at full size: Glowing, Lit or Dimmed.
 --   bright  the icon in color: Glowing or Lit.
 --   glow    the icon wears its glow (and its pulse, with Pulse on): Glowing.
@@ -363,8 +365,10 @@ end
 --           its Anchor and Offset put it, and lights nothing: color always
 --           means this character's mail, and the marker says why.
 --
--- Show the icon for: four kinds of mail, each with the look it gives the
--- icon (Looks). Several can be true at once; the strongest look wins.
+-- For each kind of mail: four kinds, each with the look it gives the icon
+-- (Looks). Several can be true at once; then the first in this list that
+-- is true decides the whole look, and one set to Hidden is passed over,
+-- so the next true kind decides (Nothing waiting where none is left).
 --   new   New mail: mail has come for this character since its mailbox was
 --         last opened (the game's flag up, and Mail Memory's arrival watch
 --         not saying otherwise: MailMemory.NewSinceVisit is false at a
@@ -406,11 +410,14 @@ MB.LOOKS = { "glow", "lit", "dim", "small", "hide" }
 MB.LOOK_ROWS = { "new", "here", "alts", "none" }
 
 -- prefs, row -> the look `row` reads while none is saved: what the icon
--- did there before 2.1, so nobody's icon changes on the update. From When
--- to show (`show`: New since last visit "since", New mail "new", Mail on
--- any character "any", Always "always", read as New mail with Stays on
--- Full size and gray), Stays (`rest`: unset, Full size and gray after a
--- saved Always, else Small and gray) and Glow (`glow`, on unless false).
+-- did there in 2.0, so a player updating from 2.0 keeps what 2.0 showed
+-- (where 2.0 hid the icon, it stays Hidden). From When to show (`show`:
+-- New since last visit "since", New mail "new", Mail on any character
+-- "any", Always "always", read as New mail with Stays on Full size and
+-- gray), Stays (`rest`, which 2.0 never saved: unset, Full size and gray
+-- after a saved Always, else Hidden, as 2.0 had the icon off the map
+-- there; a value saved by a 2.1 test build is read as it is) and Glow
+-- (`glow`, on unless false).
 -- The look of mail that brought the icon up: in color, Glowing with Glow
 -- on, else Lit; Stays' look: Small and gray -> Small, Full size and gray ->
 -- Dimmed, Hidden -> Hidden.
@@ -429,7 +436,7 @@ function Looks.Carried(prefs, id)
   local show = prefs.show
   if not Looks.SHOW[show] then return Looks.ROWS[id].fresh end
   local rest = prefs.rest
-  if not Looks.REST[rest] then rest = (show == "always") and "full" or "small" end
+  if not Looks.REST[rest] then rest = (show == "always") and "full" or "hide" end
   local lit = (prefs.glow == false) and "lit" or "glow"
   local stays = (rest == "full" and "dim") or (rest == "small" and "small") or "hide"
   if id == "new" then return lit end
@@ -659,9 +666,9 @@ MB._hold = { on = false, armed = false, checked = false }
 -- (Section 1b's fields; see Evaluate.) `fresh`: a reading of its own, made
 -- where the icon's look must be asked afresh without moving the one the
 -- painters read (EnsureEuiOverlay's OnShow).
-local view = { lit = false, shown = false, mine = 0, all = 0, count = 0, alert = false, look = 0,
+local view = { lit = false, shown = false, mine = 0, all = 0, count = 0, alert = false, look = 0, row = "none",
   full = false, bright = false, glow = false, small = false, holder = nil, anchor = nil, side = nil }
-MB._fresh = { lit = false, shown = false, mine = 0, all = 0, count = 0, alert = false, look = 0,
+MB._fresh = { lit = false, shown = false, mine = 0, all = 0, count = 0, alert = false, look = 0, row = "none",
   full = false, bright = false, glow = false, small = false }
 
 -- Warn about (General, Expiring mail): what the marker warns of, by the
@@ -718,18 +725,23 @@ local function Evaluate(v)
   local since = nil
   if memory and Memory and type(Memory.NewSinceVisit) == "function" then since = Memory.NewSinceVisit() end
   local new = lit and since ~= false
-  -- The strongest look of the rows that are true; Nothing waiting's where
-  -- none is. Without Mail Memory, only New mail can be told.
-  local look = -1
-  if new then look = Looks.Level(prefs, "new") end
-  if memory and (lit or mine > 0 or unnamed) then look = math.max(look, Looks.Level(prefs, "here")) end
-  if alts then look = math.max(look, Looks.Level(prefs, "alts")) end
-  if look < 0 then look = Looks.Level(prefs, "none") end
+  -- The first kind in the list that is true and not Hidden decides; one on
+  -- Hidden passes to the next, and where none is left, Nothing waiting's
+  -- look. Without Mail Memory, only New mail can be told.
+  local row = "none"
+  if new and Looks.Level(prefs, "new") > 0 then
+    row = "new"
+  elseif memory and (lit or mine > 0 or unnamed) and Looks.Level(prefs, "here") > 0 then
+    row = "here"
+  elseif alts and Looks.Level(prefs, "alts") > 0 then
+    row = "alts"
+  end
+  local look = Looks.Level(prefs, row)
   -- The marker keeps the icon at least Dimmed: full size, so it stands
   -- exactly where its Anchor and Offset put it.
   local alert = warn and marking
   if alert and look < Looks.LEVEL.dim then look = Looks.LEVEL.dim end
-  v.lit, v.mine, v.all, v.look, v.alert = lit, mine, all, look, alert and true or false
+  v.lit, v.mine, v.all, v.look, v.alert, v.row = lit, mine, all, look, alert and true or false, row
   v.full = look >= Looks.LEVEL.dim
   v.bright = look >= Looks.LEVEL.lit
   v.glow = look >= Looks.LEVEL.glow
@@ -738,11 +750,12 @@ local function Evaluate(v)
   v.count = (countMode == "me" and mine) or (countMode == "all" and all) or 0
   -- s33 mmcount. A sale on its way joins this character's mail or another's
   -- when its gold lands: while the icon wears a count, or a landing could
-  -- bring it up to a stronger look, Mail Memory arms its one timer for the
-  -- next landing (MailMemory.ArmLanding; nothing when none is on its way or
-  -- one is armed already).
+  -- hand the look to another kind (any but New mail, which a landing
+  -- cannot take over from), Mail Memory arms its one timer for the next
+  -- landing (MailMemory.ArmLanding; nothing when none is on its way or one
+  -- is armed already).
   if memory and Memory and type(Memory.ArmLanding) == "function"
-    and ((v.full and countMode ~= "off") or look < Looks.Level(prefs, "here") or look < Looks.Level(prefs, "alts")) then
+    and ((v.full and countMode ~= "off") or row ~= "new") then
     Memory.ArmLanding()
   end
   return v
@@ -1751,7 +1764,8 @@ local function EnsureEuiOverlay(btn)
 
   -- The one way the icon shows LESS than the flag: Mail waiting here on
   -- Hidden, with nothing new since the last visit (only mail already seen
-  -- then is unread, or a mailbox is open) and nothing else bringing it up.
+  -- then is unread, or a mailbox is open) and the kinds it passes to
+  -- (Mail on other characters, Nothing waiting) Hidden or not true.
   -- A pass of theirs that shows the button by the flag then is answered
   -- here, as the re-show above answers a hide: the button is hidden again
   -- inside their pass. Asked afresh (Evaluate into MB._fresh), never from a
@@ -3166,7 +3180,7 @@ end
 
 -- New mail is down the moment a mailbox opens (it is mail waiting here
 -- then): the icon asks again then, registered only while New mail's look
--- is stronger than Mail waiting here's, where that moves the icon.
+-- differs from Mail waiting here's, where that moves the icon.
 local openWatch = false
 
 local function SetOpenWatch(on)
@@ -3229,11 +3243,11 @@ Refresh = function()
 
   SetRuntimeActive(true)
   SetTimeWatch(MemoryOn())
-  SetOpenWatch(Looks.Level(prefs, "new") > Looks.Level(prefs, "here"))
+  SetOpenWatch(Looks.Get(prefs, "new") ~= Looks.Get(prefs, "here"))
   Evaluate()
 
   -- One invariant while enabled: the default indicator is silenced, in BOTH
-  -- modes and whatever Show the icon for says -- it answers the game's
+  -- modes and whatever each kind of mail is set to -- it answers the game's
   -- unread flag, which New mail and Mail waiting here already cover. Skin
   -- mode once left the Blizzard frame alive so EllesmereUI's Show/Hide
   -- hooks on it could drive their icon -- but those hooks answer
@@ -3353,7 +3367,7 @@ function MB.SetIcon(id)
   Refresh()
 end
 
--- Show the icon for: the look row `id` ("new", "here", "alts", "none";
+-- For each kind of mail: the look row `id` ("new", "here", "alts", "none";
 -- MB.LOOK_ROWS) gives the icon, one of its choices (MB.LookChoices) --
 -- saved, or carried from before 2.1 (section 1b). A pick is saved as it
 -- is; the settings it replaced are left as they are, read by the rows not
