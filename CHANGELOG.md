@@ -418,6 +418,9 @@
   sends it back, however long you keep History.
 - Mail Memory: the foot's "+N more were in the box but not shown" goes
   once that visit is 30 days old, as the counts beside it already do.
+- Options > General, The last 7 days: when History is full (History
+  holds) and its first days fall inside the week, Earned's and Spent's
+  tooltips say the first days of the week are not counted.
 
 ## 2.0.0
 

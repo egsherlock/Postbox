@@ -7312,7 +7312,9 @@ do
   -- (TipMuted), only while it
   -- matters: under Earned, that deposits and cut count from 1.70, with how
   -- many sales lack them when any do; under Spent, that deposits paid
-  -- count from 1.70, while the week reaches back past their record. Built
+  -- count from 1.70, while the week reaches back past their record. Under
+  -- both, a second when History's cap has cut the week's first days
+  -- (MM.Week's `short`). Built
   -- from the sums the
   -- card was painted from; the lines are the only strings a hover makes.
   -- Each part's gold is written as the card writes its figures and the
@@ -7387,6 +7389,7 @@ do
       TipGold("OPT_WEEK_GOLD_SENT", w.gold, "negative")
       TipGold("OPT_WEEK_DEP_PAID", w.depPaid, "negative")
       if w.partial then TipMuted(L["OPT_WEEK_SINCE_PAID"]) end
+      if w.short then TipMuted(L["OPT_WEEK_SHORT"]) end
     else
       TipHead("OPT_WEEK_EARNED", w.earned, "positive")
       TipGold("OPT_WEEK_SALES", w.sales, "positive")
@@ -7398,6 +7401,7 @@ do
       elseif w.partial then
         TipMuted(L["OPT_WEEK_SINCE"])
       end
+      if w.short then TipMuted(L["OPT_WEEK_SHORT"]) end
     end
     GameTooltip:Show()
   end

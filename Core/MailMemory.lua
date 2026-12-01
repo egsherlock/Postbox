@@ -1089,6 +1089,8 @@ end
 --              with a record, the hidden left out (asked of either scope)
 --   partial    the week reaches back past a counted character's first run of
 --              the deposits' record: its deposits and cut start there
+--   short      a counted character's History or Sent is at its cap (History
+--              holds) and begins inside the week: the cap cut its first days
 --   walked     the entries read, for a cost check
 -- Each record is oldest first, so it is read from its newest end back to
 -- the first entry older than the week and no further: one walk per
@@ -1098,7 +1100,7 @@ end
 do
   local WEEK = { earned = 0, spent = 0, collected = 0, sent = 0, walked = 0,
     sales = 0, depBack = 0, other = 0, cut = 0, unopened = 0,
-    bought = 0, cod = 0, gold = 0, depPaid = 0, chars = 0, partial = false }
+    bought = 0, cod = 0, gold = 0, depPaid = 0, chars = 0, partial = false, short = false }
   local HOUR = 3600
   local KEYS = { "mailHistory", "mailSent", "auctionDeposits" }
   local roots = {}
@@ -1167,13 +1169,24 @@ do
     return type(list) == "table" and list[1] ~= nil
   end
 
-  -- One character's three records, and whether its week reaches back past
-  -- the start of its deposits' record.
+  -- A History or Sent list at its cap (History holds) whose oldest entry
+  -- is inside the week: the cap, not the days kept, has cut the week short.
+  local function CutShort(list, cap, cutoff)
+    if not (list and #list >= cap) then return false end
+    local first = list[1]
+    return (type(first) == "table" and tonumber(first.t) or 0) > cutoff
+  end
+
+  -- One character's three records, whether its week reaches back past
+  -- the start of its deposits' record, and whether History's cap cut it.
   local function WeekCharacter(realm, name, cutoff)
     local hist, sent, deps = ListOf(roots[1], realm, name), ListOf(roots[2], realm, name), ListOf(roots[3], realm, name)
     local any = false
     if hist then any = WeekWalk(hist, cutoff, false) end
     if sent then any = WeekWalk(sent, cutoff, true) or any end
+    local UI = ns.MailboxUI
+    local cap = tonumber(UI and type(UI.GetHistoryCap) == "function" and UI.GetHistoryCap()) or 1000
+    if CutShort(hist, cap, cutoff) or CutShort(sent, cap, cutoff) then WEEK.short = true end
     if deps then DepositWalk(deps, math.floor(cutoff / HOUR)) end
     -- The record's start: the character's own (written before 1.70's
     -- release) or the account's, whichever is earlier.
@@ -1187,7 +1200,7 @@ do
     local w = WEEK
     w.earned, w.spent, w.collected, w.sent, w.walked = 0, 0, 0, 0, 0
     w.sales, w.depBack, w.other, w.cut, w.unopened = 0, 0, 0, 0, 0
-    w.bought, w.cod, w.gold, w.depPaid, w.chars, w.partial = 0, 0, 0, 0, 1, false
+    w.bought, w.cod, w.gold, w.depPaid, w.chars, w.partial, w.short = 0, 0, 0, 0, 1, false, false
     local myRealm, myName = Me()
     if not (myRealm and myName) then return w end
     local get = ns.Store and ns.Store.Get
