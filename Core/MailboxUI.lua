@@ -4432,6 +4432,14 @@ local function SyncSlotWidth()
   if ShouldDock() and not st.preview and frame and frame:IsShown() then
     -- In MailFrame's units: under a window scale Postbox's are its own.
     local width, own, slot = frame:GetWidth(), frame:GetEffectiveScale(), native:GetEffectiveScale()
+    -- MailFrame's scale (and, for its part, the window's) is never compared
+    -- while the client marks it secret: read as 1. A secret width sets
+    -- nothing.
+    if type(issecretvalue) == "function" then
+      if issecretvalue(slot) then slot = 1 end
+      if issecretvalue(own) then own = 1 end
+      if issecretvalue(width) then width = nil end
+    end
     if type(width) == "number" and type(own) == "number" and type(slot) == "number" and slot > 0 then
       want = width * own / slot
     end

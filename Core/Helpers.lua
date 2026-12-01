@@ -251,7 +251,7 @@ function H.PlayerRealm(normalized)
   if realmPlain then return realmPlain end
   if type(GetRealmName) ~= "function" then return nil end
   local realm = GetRealmName()
-  if type(realm) == "string" and realm ~= "" and not IsSecret(realm) then realmPlain = realm end
+  if type(realm) == "string" and not IsSecret(realm) and realm ~= "" then realmPlain = realm end
   return realm
 end
 

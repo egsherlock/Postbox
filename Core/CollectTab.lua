@@ -20890,6 +20890,8 @@ do
     local scroll = Fan.scroll
     local top, sTop = plate:GetTop(), scroll:GetTop()
     local ps, ts = plate:GetEffectiveScale(), GameTooltip:GetEffectiveScale()
+    -- The shared tooltip's scale can be a secret too: then read as 1.
+    if issecretvalue and issecretvalue(ts) then ts = 1 end
     GameTooltip:ClearAllPoints()
     local below = false
     -- The shared tooltip's height can be a secret (Theme's tipGap): then above.
