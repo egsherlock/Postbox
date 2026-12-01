@@ -9296,7 +9296,26 @@ function Pages.window(col)
     end,
   })
 
-  -- The Text size, in every style, live (Theme.SetTextScale): beside the
+  -- Window position, directly under the scale in every style: a list of
+  -- two, the saved switch (`gridDock`) as it was, true for Beside game
+  -- windows. The choice already made, picked again, changes nothing (a
+  -- dragged window stays where it was dragged), as a checkbox could not be
+  -- ticked twice.
+  Rows.Dropdown(col, {
+    title = L["GRID_TOGGLE_TITLE"], text = L["GRID_TOGGLE_DESC"],
+    items = { { id = "dock", name = L["GRID_POS_DOCK"] }, { id = "free", name = L["GRID_POS_FREE"] } },
+    get = function() return ns.MailboxUI.GetOption("gridDock") and "dock" or "free" end,
+    set = function(id)
+      local on = (id == "dock")
+      if on == (ns.MailboxUI.GetOption("gridDock") and true or false) then return end
+      ns.MailboxUI.SetOption("gridDock", on)
+      if on and ns.MailboxUI._state then ns.MailboxUI._state.freeMoved = false end
+      if ns.MailboxUI.ApplyWindowLayout then ns.MailboxUI.ApplyWindowLayout() end
+      Panel.DockChanged()
+    end,
+  })
+
+  -- The Text size, in every style, live (Theme.SetTextScale): under the
   -- scale here; the Postbox style and the creative ones keep it in their
   -- Text group, with the font it sizes.
   local T = ns.Theme
@@ -9341,24 +9360,6 @@ function Pages.window(col)
     })
     State.WeightRow(col, blizzText, Faced(blizzText.GetWeightChoices()))
   end
-
-  -- Window position: a list of two, the saved switch (`gridDock`) as it
-  -- was, true for Beside game windows. The choice already made, picked
-  -- again, changes nothing (a dragged window stays where it was dragged),
-  -- as a checkbox could not be ticked twice.
-  Rows.Dropdown(col, {
-    title = L["GRID_TOGGLE_TITLE"], text = L["GRID_TOGGLE_DESC"],
-    items = { { id = "dock", name = L["GRID_POS_DOCK"] }, { id = "free", name = L["GRID_POS_FREE"] } },
-    get = function() return ns.MailboxUI.GetOption("gridDock") and "dock" or "free" end,
-    set = function(id)
-      local on = (id == "dock")
-      if on == (ns.MailboxUI.GetOption("gridDock") and true or false) then return end
-      ns.MailboxUI.SetOption("gridDock", on)
-      if on and ns.MailboxUI._state then ns.MailboxUI._state.freeMoved = false end
-      if ns.MailboxUI.ApplyWindowLayout then ns.MailboxUI.ApplyWindowLayout() end
-      Panel.DockChanged()
-    end,
-  })
 
   -- The chosen style's own controls. Whichever skin claimed the window
   -- answers these; the panel does not know or care which one it is
