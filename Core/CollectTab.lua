@@ -3097,6 +3097,51 @@ do
     local mark = RV.FateTipMark("back")
     return mark and (mark .. word) or word
   end
+
+  -- A remembered mail past its date (Mail Memory's rows): `text`, the word
+  -- Expired, in the row's quiet ink, after the expiry mark of what the game
+  -- did with it (the bin, deleted; the arrow, sent back), the mark in that
+  -- same ink: the row says what happened, not a warning. With the Expiry
+  -- marks off, or no fate recorded, the word alone. Where its column cannot
+  -- hold both, the word alone (F.plain, as RV.FateText's time). Made once
+  -- per mark height, fate and ink, kept in RV.GONE by ground, registered
+  -- with the marked texts as ReturnedText's is.
+  RV.GONE = { list = { hex = false, clean = false, byH = {} }, row = { hex = false, clean = false, byH = {} } }
+  function RV.GoneText(text, fate, fs, ground)
+    local T = Th()
+    if (fate ~= "back" and fate ~= "gone") or not RV.MarksShown() then
+      return T.Colorize("textSecondary", text, ground)
+    end
+    local G = RV.GONE[ground and "row" or "list"]
+    local hex = T.InkHex("textSecondary", ground)
+    local clean = type(T.InkOnLight) == "function" and T.InkOnLight("textSecondary", ground) or false
+    if hex ~= G.hex or clean ~= G.clean then
+      for k in pairs(G.byH) do G.byH[k] = nil end
+      G.hex, G.clean = hex, clean
+    end
+    local size
+    if fs and fs.GetFont then size = select(2, fs:GetFont()) end
+    local h = RV.MarkHeight(size)
+    local set = G.byH[h]
+    if not set then
+      set = {}
+      G.byH[h] = set
+    end
+    local made = set[fate]
+    if not made or made.text ~= text then
+      local r, g, b = T.Ink("textSecondary", ground)
+      local esc, w = RV.FateEscape(fate, h, r, g, b, clean)
+      local word = T.Colorize("textSecondary", text, ground)
+      made = { text = text, full = esc and (esc .. word) or word, word = word, w = esc and w or 0 }
+      set[fate] = made
+    end
+    local full = made.full
+    if made.w > 0 and not F.marked[full] then
+      F.marked[full], F.plain[full] = made.w, made.word
+      F.n = F.n + 1
+    end
+    return full
+  end
 end
 
 -------------------------------------------------------------
@@ -4900,6 +4945,8 @@ do
   R.FateText, R.TipFate, R.ShortDays, R.FateMarkW = RV.FateText, RV.TipFate, RV.ShortDays, RV.FateMarkW
   -- A returned mail's mark (RV.ReturnedText) and its tooltip line.
   R.ReturnedText, R.ReturnedTip = RV.ReturnedText, RV.ReturnedTip
+  -- s39 f99: a remembered mail past its date, Expired with its mark.
+  R.GoneText = RV.GoneText
   -- kind -> whether it is an auction's mail (its row says the outcome, or
   -- "AH Mail" where none is known).
   function R.IsAuction(kind) return AUCTION_OUTCOME[kind] ~= nil end
@@ -6169,10 +6216,17 @@ function RV.ShapeRows(panel, rows, order, show)
     panel._avShaped = out
   end
   Clear(out)
-  local headAt
+  local headAt, goneAt
   for i = 1, #rows do
     local mail = rows[i]
-    if mail.header then
+    -- s39 f99: the line over a box's expired mail (Mail Memory's GoneTail)
+    -- goes when the filter leaves none of that mail, and counts what it
+    -- leaves; a box's own heading is not left bare by it.
+    if goneAt and mail.header then goneAt = RV.GoneClose(out, goneAt) end
+    if mail.gone then
+      goneAt = #out + 1
+      out[goneAt] = mail
+    elseif mail.header then
       if headAt and headAt == #out then out[headAt] = nil end
       out[#out + 1] = mail
       headAt = #out
@@ -6191,9 +6245,23 @@ function RV.ShapeRows(panel, rows, order, show)
       out[#out + 1] = mail
     end
   end
+  if goneAt then RV.GoneClose(out, goneAt) end
   if headAt and headAt == #out then out[headAt] = nil end
   if by then RV.SortRuns(out, by) end
   return out
+end
+
+-- out, at -> the expired mail's line at `at` closed (RV.ShapeRows): gone
+-- with nothing under it, else saying how many are (Mail Memory's GoneLabel,
+-- its words made again only when that moves). Nil, for the caller's mark.
+function RV.GoneClose(out, at)
+  local n = #out - at
+  if n <= 0 then
+    out[at] = nil
+  elseif ns.MailMemory and ns.MailMemory.GoneLabel then
+    ns.MailMemory.GoneLabel(out[at], n)
+  end
+  return nil
 end
 
 -- The menu's ids, "sort:<field>" and "show:<filter>", read back once each.
@@ -7567,8 +7635,10 @@ function AV.Build(panel, query)
   for i = 1, #rows do
     local mail = rows[i]
     -- What the box held when seen: not what is known to have come since,
-    -- nor the mail Postbox sent it since (Mail Memory's SentBlock).
-    if not mail.header and not mail.pending and not mail.sent and not mail.note then
+    -- nor the mail Postbox sent it since (Mail Memory's SentBlock), nor
+    -- mail whose time ran out since: it is no longer there to collect.
+    if not mail.header and not mail.pending and not mail.sent and not mail.note
+        and (tonumber(mail.expires) or 0) > now then
       earned = earned + (tonumber(mail.money) or 0)
       spent = spent + (tonumber(mail.paid) or 0) + (tonumber(mail.cod) or 0)
     end
@@ -7585,7 +7655,12 @@ function AV.Build(panel, query)
     if show then
       matched, chars = 0, 0
       for i = 1, #rows do
-        if rows[i].header then chars = chars + 1 else matched = matched + 1 end
+        -- The line over a box's expired mail (`note`) is no character's.
+        if rows[i].header then
+          if not rows[i].note then chars = chars + 1 end
+        else
+          matched = matched + 1
+        end
       end
     end
     note = ns.Plural("MEMORY_MATCHES", matched)
@@ -7596,7 +7671,14 @@ function AV.Build(panel, query)
     -- The name inked for the window the note stands on (Theme.OnWindow);
     -- handed on as it stands in the words, so a lit line underlines it.
     name = Memory.ClassName(who.realm, who.name, true, "window")
-    note = L()("ALT_NOTE", Memory.AgeText(info.snapshot), name)
+    -- Asked to log in only while mail still waits there (the tally's
+    -- `collect`, which every count reads); else said that nothing does.
+    if (tonumber(info.collect) or 0) > 0 then
+      note = L()("ALT_NOTE", Memory.AgeText(info.snapshot), name)
+    else
+      note = L()("ALT_NOTE_NONE", Memory.AgeText(info.snapshot))
+      name = nil
+    end
   else
     note = Memory.SeenText(info.snapshot)
   end

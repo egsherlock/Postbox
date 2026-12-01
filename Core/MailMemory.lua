@@ -4795,6 +4795,13 @@ end
 -- and the try-on where `dress` (an item there is something to try on). A
 -- tooltip's hint: the name inked for the tooltip.
 function MM.TakeHint(row, tile, dress)
+  -- s39 f99: a mail past its date has nothing left to take: a tile keeps
+  -- its item's gestures, anything else says nothing (nil).
+  local mail = row.mail
+  if mail and MM.IsGone(mail, time()) then
+    if tile then return L[dress and "TILE_HINT_LINK_DRESS" or "TILE_HINT_LINK"] end
+    return nil
+  end
   local myRealm, myName = Me()
   local realm, name = row.boxRealm or myRealm, row.boxName
   local on = name and not (name == myName and realm == myRealm)
@@ -4935,8 +4942,12 @@ function MM.RowTip(row, owner)
   end
 
   -- Time left, where the row does not show it; past its date, "expired".
+  -- s39 f99: past its date, how long ago it expired, always (the row's
+  -- cell says only that it did).
   local expiry = row.expiryTip
-  if expiry and not row.ColTime:IsShown() then
+  if MM.IsGone(mail, time()) then
+    T.TipFact(L["TIP_EXPIRED"], AgeText(mail.expires))
+  elseif expiry and not row.ColTime:IsShown() then
     local left = (tonumber(mail.expires) or 0) - time()
     local warn = left <= 0
     if not warn and R.ExpiryState then
@@ -5264,7 +5275,10 @@ local function Figures(mail, now, fs)
   end
   local expiry
   if expired then
-    expiry = fate and R.FateText(expiryText, fate, fs, T.ROW) or T.Colorize("warning", expiryText, T.ROW)
+    -- s39 f99: Expired, in the row's quiet ink with the mark of what the
+    -- game did with it (the rules' GoneText): gone, not a warning.
+    expiry = (R and R.GoneText) and R.GoneText(expiryText, fate, fs, T.ROW)
+      or T.Colorize("textSecondary", expiryText, T.ROW)
   elseif R then
     local show, warn = R.ExpiryState(left / 86400, hasCOD)
     if show then
@@ -5497,6 +5511,30 @@ function MM.PlaceSpec(list)
   return spec
 end
 
+-- row -> its heading's band and the hairline above it, made the first time
+-- the row is a heading (a character's, or the line over a box's expired
+-- mail), neutral; every other bind hides them.
+function MM.HeadParts(row)
+  if row.HeaderWash then return end
+  row.HeaderWash = row:CreateTexture(nil, "BACKGROUND", nil, 2)
+  row.HeaderWash:SetAllPoints()
+  ns.Theme.FillChrome(row.HeaderWash, 0.07)
+  row.HeaderRule = row:CreateTexture(nil, "ARTWORK")
+  row.HeaderRule:SetHeight(1)
+  row.HeaderRule:SetPoint("TOPLEFT", row, "TOPLEFT", 0, 0)
+  row.HeaderRule:SetPoint("TOPRIGHT", row, "TOPRIGHT", 0, 0)
+  ns.Theme.FillChrome(row.HeaderRule, 0.16)
+end
+
+-- s39 f99. row, quiet -> the read mark of a mail with nothing to read any
+-- more: `quiet` (a mail past its date) draws no dot and no shadow, its
+-- column kept, as a stuck mail's is.
+function MM.QuietMark(row, quiet)
+  local dot = row.Indicator
+  if not quiet then return end
+  if dot.__pbShade then dot.__pbShade:Hide() end
+end
+
 -- row, mail, now, cols, position [, onHeader [, realm [, name]]] -> the row
 -- bound to the mail. `onHeader(realm, name)` answers a click on a
 -- character's heading; `realm` is the realm of the box the mail is in (nil:
@@ -5575,6 +5613,13 @@ function MM.FillRow(row, mail, now, cols, position, onHeader, realm, name)
       row.HeaderWash:Hide()
       row.HeaderRule:Hide()
     end
+    -- s39 f99: the line over a box's expired mail stands under a hairline,
+    -- a heading's (MM.GoneTail), apart from the mail above it; first in
+    -- the list, it has none to stand apart from.
+    if mail.gone and (tonumber(position) or 1) > 1 then
+      MM.HeadParts(row)
+      row.HeaderRule:Show()
+    end
     row.HeaderHit:Hide()
     MM.Icons.Release(row.Icon)
     row.Icon:Hide()
@@ -5619,16 +5664,7 @@ function MM.FillRow(row, mail, now, cols, position, onHeader, realm, name)
     local crest = MM.PaintClassIcon(row.Icon, mail.realm, mail.name, ROW_ICON)
     -- A heading, not a mail: a quiet band of its own and a hairline above it,
     -- neutral (the name's class colour is the only colour it needs).
-    if not row.HeaderWash then
-      row.HeaderWash = row:CreateTexture(nil, "BACKGROUND", nil, 2)
-      row.HeaderWash:SetAllPoints()
-      ns.Theme.FillChrome(row.HeaderWash, 0.07)
-      row.HeaderRule = row:CreateTexture(nil, "ARTWORK")
-      row.HeaderRule:SetHeight(1)
-      row.HeaderRule:SetPoint("TOPLEFT", row, "TOPLEFT", 0, 0)
-      row.HeaderRule:SetPoint("TOPRIGHT", row, "TOPRIGHT", 0, 0)
-      ns.Theme.FillChrome(row.HeaderRule, 0.16)
-    end
+    MM.HeadParts(row)
     row.HeaderWash:Show()
     row.HeaderRule:Show()
     row.Icon:SetShown(crest)
@@ -5695,7 +5731,12 @@ function MM.FillRow(row, mail, now, cols, position, onHeader, realm, name)
   local stuck = mail.stuck and true or false
   row.stuck = stuck
   local read = mail.read and not mail.pending
-  if R and R.PaintDot then
+  -- s39 f99: a mail past its date has nothing to read any more: no dot
+  -- (MM.QuietMark), its column kept.
+  local quiet = MM.IsGone(mail, now)
+  if quiet and not stuck then
+    row.Indicator:SetVertexColor(1, 1, 1, 0)
+  elseif R and R.PaintDot then
     R.PaintDot(row.Indicator, read, stuck, T.ROW)
   else
     T.SetColor(row.Indicator, read and "read" or "unread")
@@ -5793,6 +5834,7 @@ function MM.FillRow(row, mail, now, cols, position, onHeader, realm, name)
     T.FitText(row.Sender, senderWidth, senderText, nil)
     T.FitText(row.Subject, math.max(textWidth - senderWidth - 6, 20), subject, nil)
   end
+  MM.QuietMark(row, quiet and not stuck)
 
   -- A mail past its date is PROBABLY gone (returned or deleted by the
   -- server); the row stays listed -- it was true when seen -- but visibly
@@ -7350,6 +7392,66 @@ end
 -- for every list, emptied as it is read.
 local sentScratch = {}
 
+-- s39 f99. mail, now -> whether a remembered mail's time ran out since its
+-- box was seen: the record says when it goes, and that is past. The rule
+-- the row's time cell follows (ExpiryText); never an arrival, a line of
+-- the list's own or the mail sent the box since.
+function MM.IsGone(mail, now)
+  if mail.pending or mail.sent or mail.header or mail.note then return false end
+  return (tonumber(mail.expires) or 0) <= now
+end
+
+-- Mail past its date, at the foot of its box's rows under a line of its
+-- own, "Expired since its last visit (7)", in whatever order the rest is:
+-- none of it waits any more, so it never stands among mail that does. The
+-- line is a heading of the box (header, its realm and name, as MM.SentNotes'
+-- is), drawn as words with a hairline over it (`gone`); one per record,
+-- kept while the record is (weakly keyed), its words made again only when
+-- its count moves. Listed until that character's next visit.
+do
+  local heads = setmetatable({}, { __mode = "k" })
+  local scratch = {}
+
+  -- head, n -> the line's words for n mails, made only when n moved.
+  function MM.GoneLabel(head, n)
+    if head.n ~= n then
+      head.n = n
+      head.label = string.format(L["MEMORY_EXPIRED_SINCE"], n)
+    end
+  end
+
+  -- rows, from, now, realm, name, snapshot -> rows[from..] with the mail
+  -- past its date moved, in its order, under its line at the end, in place;
+  -- how many moved. One table for every list, emptied as it is read.
+  function MM.GoneTail(rows, from, now, realm, name, snapshot)
+    if not snapshot then return 0 end
+    local n, k, w = #rows, 0, from - 1
+    for i = from, n do
+      local row = rows[i]
+      if MM.IsGone(row, now) then
+        k = k + 1
+        scratch[k] = row
+      else
+        w = w + 1
+        rows[w] = row
+      end
+    end
+    if k == 0 then return 0 end
+    local head = heads[snapshot]
+    if not head then
+      head = { header = true, note = true, gone = true, realm = realm, name = name, label = "", n = false }
+      heads[snapshot] = head
+    end
+    MM.GoneLabel(head, k)
+    rows[w + 1] = head
+    for i = 1, k do
+      rows[w + 1 + i] = scratch[i]
+      scratch[i] = nil
+    end
+    return k
+  end
+end
+
 -- rows, realm, name, snapshot, now, query, order -> rows with the mail sent
 -- that character since its last visit at their top, under their heading
 -- and over the box's own line (MM.SentNotes), each through the search as
@@ -7410,6 +7512,7 @@ local function SearchAll(query, now, order, all)
     local copy = (snap ~= nil and snap == live) and Frozen or nil
     local found = 0
     local headed = false
+    local start = #rows + 1
     if not st.hidden and not st.me and (st.sent or 0) > 0 then
       local sc = sentScratch
       local n = MM.SentRowsInto(sc, st.realm, st.name, snap and snap.seenAt or nil, now, order == "oldest")
@@ -7444,6 +7547,8 @@ local function SearchAll(query, now, order, all)
       end
     end
     if byExpiry and found > 0 then Order.Append(rows, found, now, copy, order) end
+    -- s39 f99: its mail past its date under its own line (MM.GoneTail).
+    if found > 0 and not copy then MM.GoneTail(rows, start, now, st.realm, st.name, snap) end
   end
   return rows, characters
 end
@@ -7626,6 +7731,9 @@ function MM.RowsFor(realm, name, opts)
   -- auction noted is one each; a row that says only "arrived" is "and more".
   local tally = MM.Tally(realm, name, now)
   info.box, info.more = tally.box, tally.more
+  -- s39 f99: what still waits there (the tally's `collect`), for a line
+  -- that asks to log in only while something does.
+  info.collect = tally.collect
 
   local query = opts.query or ""
   if query ~= "" then
@@ -7642,6 +7750,12 @@ function MM.RowsFor(realm, name, opts)
       rows = kept
       info.matched = #rows
     end
+  end
+  -- s39 f99: the mail past its date at the foot, under its own line
+  -- (MM.GoneTail; a search of every box does it under each box's heading).
+  -- This visit's look holds only mail the server still lists.
+  if not (query ~= "" and opts.all) and not (live and snapshot == live) then
+    MM.GoneTail(rows, 1, now, realm, name, snapshot)
   end
   -- The sent mail over the box (SentBlock), but in a search of every box,
   -- which lists it under each box's heading (SearchAll). `info.sent`: how
