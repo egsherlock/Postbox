@@ -2454,15 +2454,16 @@ do
 
   -- realm, name, seenAt, now -> how many of the mails sent to that
   -- character are newer than `seenAt` (its box's last visit; nil: none
-  -- recorded, every one) and still within the days History keeps. 0 while
-  -- History is off: nothing is recorded then.
+  -- recorded, every one) and still within the days History keeps, and no
+  -- older than mail lives (MAIL_LIFE): past that the game has sent it back.
+  -- 0 while History is off: nothing is recorded then.
   function MM.SentSince(realm, name, seenAt, now)
     local keep = HistoryKeep()
     if keep <= 0 then return 0 end
     local target = TargetFor(realm, name)
     local parts = target and target.parts
     if not parts then return 0 end
-    local after, cutoff = tonumber(seenAt) or -1, (now or time()) - keep
+    local after, cutoff = tonumber(seenAt) or -1, (now or time()) - math.min(keep, MAIL_LIFE)
     local n = 0
     for p = 1, #parts do
       local part = parts[p]
@@ -2528,7 +2529,7 @@ do
     local target = TargetFor(realm, name)
     local parts = target and target.parts
     if not parts then return 0 end
-    local after, cutoff = tonumber(seenAt) or -1, (now or time()) - keep
+    local after, cutoff = tonumber(seenAt) or -1, (now or time()) - math.min(keep, MAIL_LIFE)
     for p = 1, #parts do cursor[p] = #parts[p] end
     local at, n = #out, 0
     while true do

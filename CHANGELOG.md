@@ -413,6 +413,9 @@
   visit, while auctions from before it are still running, now give that
   character's count its "+" once they have surely ended (48 hours on),
   as auctions do on a character with none running at the visit.
+- Mail Memory and the minimap icon: mail you send your other characters
+  from the Send tab stops counting on theirs after 30 days, when the game
+  sends it back, however long you keep History.
 
 ## 2.0.0
 
