@@ -3071,7 +3071,10 @@ do
 
   -- An auction the client says was made (AUCTION_HOUSE_AUCTION_CREATED):
   -- its item, where the client can say what it was. Returns the item's id
-  -- (for its deposit, MM.DepositCreated), or nil.
+  -- (for its deposit, MM.DepositCreated) and the auction's link where the
+  -- game gave one (its name is the one the auction's mail will say: a
+  -- Forever suffix, "of Shadow Wrath", is in it and not in the id's name;
+  -- 2g's A.Created), or nil.
   function MM.PostCreated(auctionID)
     local house, api = C_AuctionHouse, C_Item
     if type(house) ~= "table" or type(house.GetAuctionInfoByID) ~= "function" then return end
@@ -3079,13 +3082,14 @@ do
     local key = ok and type(info) == "table" and info.itemKey or nil
     local itemID = type(key) == "table" and tonumber(key.itemID) or nil
     if not itemID then return end
-    local name = type(info.itemLink) == "string" and info.itemLink:match("|h%[(.-)%]|h") or nil
+    local link = type(info.itemLink) == "string" and info.itemLink or nil
+    local name = link and link:match("|h%[(.-)%]|h") or nil
     if not name and type(api) == "table" and type(api.GetItemNameByID) == "function" then
       local got, n = pcall(api.GetItemNameByID, itemID)
       if got then name = n end
     end
     Note(itemID, name)
-    return itemID
+    return itemID, link
   end
 
   -- An item name -> the id of the item this character (else any on the
@@ -3767,8 +3771,10 @@ do
   -- AUCTION_HOUSE_AUCTION_CREATED: the auction the game made, noted by its
   -- id from the oldest post still waiting for its item (`itemID`: the item
   -- where the game could say it, 2e's MM.PostCreated; else the oldest
-  -- waiting).
-  function A.Created(auctionID, itemID)
+  -- waiting). Its name is the one in the auction's `link` where the game
+  -- gave one, as its mail will name it (a Forever suffix is in the link and
+  -- not in the id's name), else the id's.
+  function A.Created(auctionID, itemID, link)
     auctionID, itemID = Num(auctionID), Num(itemID)
     local p, now = posts, Now()
     local k = 1
@@ -3804,7 +3810,7 @@ do
     if p.u[at] then note.u = p.u[at] end
     if p.m[at] and p.d[at] then note.d = p.d[at] end
     if p.h[at] then note.h = p.h[at] end
-    local name = NameOfID(p.i[at])
+    local name = itemID and LinkName(Text(link)) or NameOfID(p.i[at])
     if name then note.item = name end
     up[auctionID] = note
     p.left[at] = p.left[at] - 1
@@ -3851,6 +3857,8 @@ do
   -- character's at all. So it is a cancel only where this character's cancel
   -- of that auction was heard (CancelPlaced); any other is the auction's
   -- other signals' to say, or no mail of this character's.
+  -- Its name as its mail will say it: the notice's, else the link's the
+  -- cancel was heard with, else the posting's (A.Created), else the id's.
   function A.Ended(kind, src, auctionID, name)
     auctionID, name = Num(auctionID), Text(name)
     local slot = kind == "canceled" and RingFind(cancels, auctionID) or nil
@@ -3858,7 +3866,7 @@ do
     local note, up = UpOf(auctionID)
     local itemID = (note and tonumber(note.i)) or (slot and slot.i) or nil
     local link = slot and slot.l or nil
-    name = name or (note and Text(note.item)) or (slot and slot.item) or NameOfID(itemID)
+    name = name or (slot and slot.item) or (note and Text(note.item)) or NameOfID(itemID)
     if note then up[auctionID] = nil end
     if slot then slot.a = false end
     return Note(kind, src, auctionID, itemID, name or nil, nil, nil, link or nil)
@@ -10267,11 +10275,12 @@ if bus then
   registered.auctionPosted = bus.Register("AUCTION_HOUSE_AUCTION_CREATED", function(_, auctionID)
     -- Its item, for a sold auction's row (2e), whether or not Mail Memory is
     -- on, and the deposit that was waiting for it (2f).
-    local ok, itemID = pcall(MM.PostCreated, auctionID)
+    local ok, itemID, link = pcall(MM.PostCreated, auctionID)
     pcall(MM.DepositCreated, ok and itemID or nil)
     -- And the auction itself, by its id: what it is and what is asked for
-    -- it, for its row when it sells, runs out or is canceled (2g).
-    pcall(MM.Auctions.Created, auctionID, ok and itemID or nil)
+    -- it, named as its link names it, for its row when it sells, runs out or
+    -- is canceled (2g).
+    pcall(MM.Auctions.Created, auctionID, ok and itemID or nil, ok and link or nil)
     if not MemoryEnabled() then return end
     local watch = WatchFor(ns.Helpers.PlayerRealm(), ns.Helpers.PlayerName(), true)
     if not watch then return end
