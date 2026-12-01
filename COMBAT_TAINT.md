@@ -299,7 +299,14 @@ Notes:
     widens from it) and on a visit Postbox steps aside from on Forever
     (`UI.StepsAside`, a controller player's visit in Blizzard's own mailbox), the one
     path where the game's mail frame is used instead of Postbox's window; elsewhere it
-    stays at alpha 0 (the TSM notice and the options preview never show it). Docking on
+    stays at alpha 0 (the TSM notice and the options preview never show it). On such a
+    visit the width comes back after the game has placed the windows (the manager lays
+    out in `MailFrame_Show`, before `MAIL_SHOW` reaches `UI.StepsAside`): on Forever with
+    docking off, a gamepad visit after a keyboard one this session, with the character
+    sheet open, finds the sheet placed beside a 1-unit `MailFrame` (49), and the game's
+    own mailbox, 338 again and shown, overlaps it for that one visit, until the sheet is
+    next laid out. *Reasoned from the manager's order (review, 2026-12-01), not seen in
+    game.* Docking on
     is unchanged: a headless run of both versions against a stub `MailFrame` and a copy
     of the manager's formula gives identical widths, writes and combat syncs in twelve
     docked scenarios.
