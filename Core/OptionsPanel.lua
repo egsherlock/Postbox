@@ -3855,16 +3855,28 @@ do
   end
 
   -- What a figure wears, filled in place before each figure is painted: the
-  -- art, the switch, glow, pulse and shadow, the glow's colour, the marker
-  -- (on the icon or not, its shape, colour, anchor and offset) and the
-  -- count.
+  -- art, the switch, glow, pulse and shadow, the glow's colour, the art's
+  -- Color (gray, and the colour the gray art is multiplied by:
+  -- MinimapButton.Tint), the marker (on the icon or not, its shape,
+  -- colour, anchor and offset) and the count.
   local FIG = { spec = false, on = false, glowOn = false, pulseOn = false,
-    shadowOn = false, gr = 1, gg = 1, gb = 1, mark = false, shape = "dot", corner = "TOPRIGHT",
-    ox = 0, oy = 0, color = "red", count = 0 }
+    shadowOn = false, gr = 1, gg = 1, gb = 1, gray = false, tr = 1, tg = 1, tb = 1, mark = false, shape = "dot",
+    corner = "TOPRIGHT", ox = 0, oy = 0, color = "red", count = 0 }
 
-  -- `look`: "lit" (full colour, and the glow while P.glowOn: Glowing or
-  -- Lit), "rest" (Dimmed: gray, a step back, no glow) or "small" (Small: the
-  -- art at its resting share, gray, over its light ground). The icon's own
+  -- The figure's Color: kind `id`'s (or `mode`, one of its answers).
+  function MM.Tint(Icon, id, mode)
+    local P = FIG
+    if Icon.Tint then
+      P.gray, P.tr, P.tg, P.tb = Icon.Tint(id, mode)
+    else
+      P.gray, P.tr, P.tg, P.tb = false, 1, 1, 1
+    end
+  end
+
+  -- `look`: "lit" (full strength, and the glow while P.glowOn: Glowing or
+  -- Lit), "rest" (Dimmed: a step back, no glow) or "small" (Small: the art
+  -- at its resting share, over its light ground), each in the Color the
+  -- figure wears (P.gray, P.tr..). The icon's own
   -- parts as MinimapButton draws them (ApplyLook): glow 2.2 times the icon,
   -- shadow 1.8 and a unit down. `y`, the figure's middle above the strip's
   -- (0 unless given).
@@ -3887,8 +3899,8 @@ do
     fig:SetSize(size, size)
     if spec.atlas then icon:SetAtlas(spec.atlas) else icon:SetTexture(spec.texture) end
     icon:SetSize(size * k, size * (spec.aspect or 1) * k)
-    icon:SetVertexColor(1, 1, 1)
-    icon:SetDesaturated(rest or not P.on)
+    icon:SetVertexColor(P.tr, P.tg, P.tb)
+    icon:SetDesaturated(P.gray or not P.on)
     icon:SetAlpha((small and (Icon.REST_SMALL_ALPHA or 0.7)) or (rest and (Icon.REST_ALPHA or 0.65)) or 1)
     fig.Shadow:SetSize(size * 1.8 * k, size * 1.8 * k)
     fig.Shadow:SetAlpha(small and (Icon.REST_SHADOW_ALPHA or 0.45) or 0.9)
@@ -4103,10 +4115,11 @@ do
         local strip = strips[i]
         PlaceStrip(f, strip, top - math.floor((rowH - G.SIT_H) / 2), G.SIT_H, CTX_W - G.SIT_W, G.SIT_W)
         strip:SetAlpha(known and 1 or 0.4)
-        local look, marked = MM.SitLook(Icon, id)
+        local look, marked, kind = MM.SitLook(Icon, id)
         if MM.FIGURE[look] then
           P.glowOn = glowAll and look == "glow"
           P.mark = marked
+          MM.Tint(Icon, kind)
           PaintFigure(strip.figs[1], Icon, MM.FIGURE[look], G.CELL, math.floor(G.SIT_W / 2 + 0.5))
         end
       end
@@ -4126,6 +4139,8 @@ do
       P.oy = Icon.GetMarkerY and Icon.GetMarkerY() or 0
       P.color = Icon.GetMarkerColor and Icon.GetMarkerColor() or "red"
       P.count = MM.COUNT[Icon.GetCount and Icon.GetCount() or "off"] or 0
+      -- The icon as set is New mail's look, in New mail's Color.
+      MM.Tint(Icon, "new")
       if MM.SIT[mode] then
         f.PaintSits(Icon, on, mode)
         return

@@ -388,15 +388,21 @@ end
 
 -- The looks, strong to weak, as the rows offer them; each one's strength.
 -- Each row: its saved key, its choices (Mail on other characters and
--- Nothing waiting offer no color: color always means this character), the
--- look a new profile starts on, and its choices as a set (made below).
+-- Nothing waiting offer no Glowing or Lit: those say this character's
+-- mail), the look a new profile starts on, and its choices as a set (made
+-- below); then its Color (section 1c): the saved key, the key its Custom
+-- color is saved under, and the color a new profile starts on.
 local Looks = {
   LEVEL = { glow = 4, lit = 3, dim = 2, small = 1, hide = 0 },
   ROWS = {
-    new  = { key = "lookNew",  ids = { "glow", "lit" },                          fresh = "glow" },
-    here = { key = "lookHere", ids = { "glow", "lit", "dim", "small", "hide" }, fresh = "lit" },
-    alts = { key = "lookAlts", ids = { "dim", "small", "hide" },                 fresh = "dim" },
-    none = { key = "lookNone", ids = { "dim", "small", "hide" },                 fresh = "small" },
+    new  = { key = "lookNew",  ids = { "glow", "lit" },                          fresh = "glow",
+             color = "colorNew",  hex = "colorNewHex",  paint = "own" },
+    here = { key = "lookHere", ids = { "glow", "lit", "dim", "small", "hide" }, fresh = "lit",
+             color = "colorHere", hex = "colorHereHex", paint = "own" },
+    alts = { key = "lookAlts", ids = { "dim", "small", "hide" },                 fresh = "dim",
+             color = "colorAlts", hex = "colorAltsHex", paint = "blue" },
+    none = { key = "lookNone", ids = { "dim", "small", "hide" },                 fresh = "small",
+             color = "colorNone", hex = "colorNoneHex", paint = "gray" },
   },
   -- The settings they replaced in 2.1, as they could be saved.
   SHOW = { since = true, new = true, any = true, always = true },
@@ -552,7 +558,9 @@ MB.MARKER_COLORS = { "red", "gold", "accent", "class", "white", "custom" }
 
 -- Each Custom's colour, read from its key only when that changes: a paint
 -- builds no string. `hex` false until the first read.
-local CUSTOM = { glowHex = { hex = false, r = 1, g = 1, b = 1 }, markerHex = { hex = false, r = 1, g = 1, b = 1 } }
+local CUSTOM = { glowHex = { hex = false, r = 1, g = 1, b = 1 }, markerHex = { hex = false, r = 1, g = 1, b = 1 },
+  colorNewHex = { hex = false, r = 1, g = 1, b = 1 }, colorHereHex = { hex = false, r = 1, g = 1, b = 1 },
+  colorAltsHex = { hex = false, r = 1, g = 1, b = 1 }, colorNoneHex = { hex = false, r = 1, g = 1, b = 1 } }
 
 -- r, g, b of the colour saved under `key`, or nil where none is.
 local function CustomRGB(key, prefs)
@@ -647,6 +655,77 @@ local function MarkerRGB(mode)
   return ListRGB(mode, DEFAULTS.markerColor)
 end
 MB.MarkerRGB = MarkerRGB
+
+-------------------------------------------------------------
+-- 1c. A kind's color
+--
+-- Each kind of mail has a Color as well as a look (`colorNew`,
+-- `colorHere`, `colorAlts`, `colorNone`): "own" (Own colors, the art as
+-- painted), "gray", "blue", "green", "purple", "gold", "class" (the
+-- player's class color, ClassRGB) or "custom" (one of the player's own,
+-- saved beside it as "rrggbb": `colorNewHex` and so on, through the
+-- game's color picker as Glow color's is). The kind that decides the look
+-- (view.row) gives its color too. Look and Color are independent: Dimmed
+-- and Small keep their size and strength in any color.
+--
+-- A color other than Own colors is drawn the one way that reads on
+-- painted art: the art made gray first (SetDesaturated), then multiplied
+-- by the color (SetVertexColor); a multiply alone on the painted colors
+-- only darkens them (red times blue is dark red, nothing blue). Gray is
+-- the gray art at white. Set when the look is painted, never per frame.
+--
+-- Unset, a profile carried from 2.0 (one with When to show saved, as the
+-- looks read it: Looks.Carried) reads Own colors under Glowing or Lit and
+-- Gray under Dimmed, Small and Hidden, the way 2.1's looks drew them before
+-- there was a Color, so nobody's icon changes on the update; a new profile
+-- reads each row's `paint`: Own colors for New mail and Mail waiting here,
+-- Blue for Mail on other characters, Gray for Nothing waiting. A Custom
+-- with no color saved reads as unset. Reads write nothing.
+-------------------------------------------------------------
+Looks.COLORS = { own = true, gray = true, blue = true, green = true, purple = true, gold = true, class = true,
+  custom = true }
+MB.COLORS = { "own", "gray", "blue", "green", "purple", "gold", "class", "custom" }
+-- The named colors, as the art's gray is multiplied by them.
+Looks.TINT = {
+  gray = { 1, 1, 1 }, blue = { 0.45, 0.70, 1.0 }, green = { 0.55, 1.0, 0.55 }, purple = { 0.80, 0.55, 1.0 },
+  gold = { 1.0, 0.82, 0.35 },
+}
+
+-- prefs, row -> the Color `row` wears: the one saved, or the one it reads
+-- unset (above).
+function Looks.Color(prefs, id)
+  local row = Looks.ROWS[id]
+  local mode = prefs[row.color]
+  if mode == "custom" then
+    if CustomRGB(row.hex, prefs) then return mode end
+  elseif Looks.COLORS[mode] then
+    return mode
+  end
+  if Looks.SHOW[prefs.show] then
+    local look = Looks.Get(prefs, id)
+    return (look == "glow" or look == "lit") and "own" or "gray"
+  end
+  return row.paint
+end
+
+-- prefs, row[, mode] -> gray, r, g, b: whether the art is made gray, and
+-- the color it is multiplied by, for `row`'s Color (or `mode`, the
+-- options' answers). A class color nothing has, or a Custom with nothing
+-- saved, reads as Gray.
+function Looks.Tint(prefs, id, mode)
+  mode = mode or Looks.Color(prefs, id)
+  if mode == "own" then return false, 1, 1, 1 end
+  local rgb = Looks.TINT[mode]
+  if rgb then return true, rgb[1], rgb[2], rgb[3] end
+  local r, g, b
+  if mode == "class" then
+    r, g, b = ClassRGB()
+  elseif mode == "custom" then
+    r, g, b = CustomRGB(Looks.ROWS[id].hex, prefs)
+  end
+  if r then return true, r, g, b end
+  return true, 1, 1, 1
+end
 
 -- Mail Memory's own switch: off, nothing it recorded is offered anywhere.
 local function MemoryOn()
@@ -1918,7 +1997,6 @@ ApplyEuiSkin = function()
     elseif saved.atlas then icon:SetAtlas(saved.atlas)
     elseif saved.texture then icon:SetTexture(saved.texture) end
     icon:SetSize(euiSkin.saved.w, euiSkin.saved.h)
-    icon:SetVertexColor(1, 1, 1)
   else
     -- Their OnEnter/OnLeave/OnMouseDown swap the icon atlas from these two
     -- fields; nil means those scripts stand down, which is exactly what a
@@ -1930,15 +2008,17 @@ ApplyEuiSkin = function()
       icon:SetTexture(spec.texture)
     end
     icon:SetSize(side * k, side * (spec.aspect or 1) * k)
-    icon:SetVertexColor(1, 1, 1)
   end
-  -- At rest (Dimmed or Small), as Postbox's own button rests: small and
-  -- gray, or full size and gray. Their own chrome around it (the dark box
-  -- behind their row's buttons, the Classic ring) is theirs and stays:
-  -- their layout pass sets it on every pass.
+  -- At rest (Dimmed or Small), as Postbox's own button rests: small, or
+  -- full size, and a step back; in the Color of the kind that decides the
+  -- look, as on Postbox's own button (section 1c). Their own chrome around
+  -- it (the dark box behind their row's buttons, the Classic ring) is
+  -- theirs and stays: their layout pass sets it on every pass.
   local resting = Resting()
   local bright = view.bright
-  icon:SetDesaturated(resting)
+  local gray, tr, tg, tb = Looks.Tint(prefs, view.row)
+  icon:SetDesaturated(gray)
+  icon:SetVertexColor(tr, tg, tb)
   local alpha
   if not resting then
     alpha = euiSkin.saved.alpha or 1
@@ -1955,12 +2035,15 @@ ApplyEuiSkin = function()
   local glowing = Glowing()
   local wasK, wasBright, wasAlpha = overlay.__pbK, overlay.__pbBright, overlay.__pbAlpha
   local wasGlow, wasUp = overlay.__pbGlow, overlay.__pbUp
+  local wasGray, wasR, wasG, wasB = overlay.__pbGray, overlay.__pbR, overlay.__pbG, overlay.__pbB
+  local tinted = wasGray ~= gray or wasR ~= tr or wasG ~= tg or wasB ~= tb
   local up = view.shown
-  local changed = wasK ~= k or wasBright ~= bright or wasGlow ~= glowing
+  local changed = wasK ~= k or wasBright ~= bright or wasGlow ~= glowing or tinted
   if changed then Motion.Stop(mv) end
   local animate = changed and wasUp and up and wasK ~= nil and wasK ~= k
     and btn:IsVisible() and prefs.icon ~= "blizzard" and not icon._classicMasked
   overlay.__pbK, overlay.__pbBright, overlay.__pbAlpha, overlay.__pbGlow, overlay.__pbUp = k, bright, alpha, glowing, up
+  overlay.__pbGray, overlay.__pbR, overlay.__pbG, overlay.__pbB = gray, tr, tg, tb
   overlay.__pbHand = alpha
   if animate then
     local move = overlay.__pbMove
@@ -1978,9 +2061,10 @@ ApplyEuiSkin = function()
       art:SetTexture(spec.texture)
       twin:SetTexture(spec.texture)
     end
-    art:SetVertexColor(1, 1, 1)
-    twin:SetVertexColor(1, 1, 1)
-    art:SetDesaturated(resting)
+    -- The copy in the new color, its twin in the color before.
+    art:SetVertexColor(tr, tg, tb)
+    twin:SetVertexColor(wasR or 1, wasG or 1, wasB or 1)
+    art:SetDesaturated(gray)
     art:SetAlpha(alpha)
     move:Show()
     icon:SetAlpha(0)
@@ -2055,7 +2139,7 @@ ApplyEuiSkin = function()
 
   euiSkin.applied = true
   if animate then
-    Motion.Play(mv, wasK, k, bright ~= wasBright, not wasBright, wasAlpha or alpha, alpha, glowMove, pulseOn)
+    Motion.Play(mv, wasK, k, bright ~= wasBright or tinted, wasGray, wasAlpha or alpha, alpha, glowMove, pulseOn)
   end
   return true
 end
@@ -2323,10 +2407,10 @@ local function ApplyLook(button)
     twin:SetTexture(spec.texture)
   end
 
-  -- The art as it is drawn: the Minimal letter white, the painted icons in
-  -- their own colours. The glow wears Glow color (below).
-  icon:SetVertexColor(1, 1, 1)
-  twin:SetVertexColor(1, 1, 1)
+  -- The art in the Color of the kind that decides the look (section 1c):
+  -- as painted, or gray and multiplied by the color. The glow wears Glow
+  -- color (below).
+  local gray, tr, tg, tb = Looks.Tint(prefs, view.row)
   -- Its size: small (lifted while pointed at) on Small, else full; the art
   -- holder is scaled, round its centre.
   local resting, small, bright = Resting(), view.small, view.bright
@@ -2338,18 +2422,23 @@ local function ApplyLook(button)
 
   -- A change of size moves (Motion): from the size painted last, where the
   -- art was up and is up, on a button on the map. Anything else is drawn
-  -- at once, as it always was.
+  -- at once, as it always was. A change of color cross-fades within it,
+  -- the twin wearing the color before.
   local mv = button.mv
   local wasK, wasBright, wasAlpha, wasGlow, wasUp = button.__pbK, button.__pbBright, button.__pbAlpha,
     button.__pbGlow, button.__pbUp
+  local wasGray, wasR, wasG, wasB = button.__pbGray, button.__pbR, button.__pbG, button.__pbB
+  local tinted = wasGray ~= gray or wasR ~= tr or wasG ~= tg or wasB ~= tb
   local up = view.shown
-  local changed = wasK ~= k or wasBright ~= bright or wasGlow ~= glowing
+  local changed = wasK ~= k or wasBright ~= bright or wasGlow ~= glowing or tinted
   if changed then Motion.Stop(mv) end
   local animate = changed and wasUp and up and wasK ~= nil and wasK ~= k and button:IsShown()
   button.__pbK, button.__pbBright, button.__pbAlpha, button.__pbGlow, button.__pbUp = k, bright, alpha, glowing, up
+  button.__pbGray, button.__pbR, button.__pbG, button.__pbB = gray, tr, tg, tb
 
   art:SetScale(k)
-  icon:SetDesaturated(resting)
+  icon:SetDesaturated(gray)
+  icon:SetVertexColor(tr, tg, tb)
   icon:SetAlpha(alpha)
   if not Motion.Busy(mv) then twin:Hide() end
 
@@ -2395,7 +2484,8 @@ local function ApplyLook(button)
 
   Reposition(button)
   if animate then
-    Motion.Play(mv, wasK, k, bright ~= wasBright, not wasBright, wasAlpha or alpha, alpha, glowMove, pulseOn)
+    twin:SetVertexColor(wasR or 1, wasG or 1, wasB or 1)
+    Motion.Play(mv, wasK, k, bright ~= wasBright or tinted, wasGray, wasAlpha or alpha, alpha, glowMove, pulseOn)
   end
 end
 
@@ -3310,13 +3400,14 @@ MB.Refresh = Refresh
 -- visibility depends on, captured at the moment the report is built.
 function MB.Diagnose()
   return string.format(
-    "runtime %s | suppressing %s | eui candidate %s applied %s tries %d fallback %s | own button %s | mail waiting %s | looks new %s here %s alts %s none %s | now %s | count %s %d | marker %s %s | %s %s %s %+d,%+d | glow %s",
+    "runtime %s | suppressing %s | eui candidate %s applied %s tries %d fallback %s | own button %s | mail waiting %s | looks new %s here %s alts %s none %s | colors %s %s %s %s | now %s by %s | count %s %d | marker %s %s | %s %s %s %+d,%+d | glow %s",
     tostring(runtimeActive), tostring(suppressing),
     tostring((EuiSkinCandidate())), tostring(euiSkin.applied),
     euiSkin.tries, tostring(euiSkin.fallback),
     (MB._button and MB._button:IsShown()) and "shown" or "hidden/none",
     tostring((MailWaiting())), MB.GetLook("new"), MB.GetLook("here"), MB.GetLook("alts"), MB.GetLook("none"),
-    MB.LOOKS[#MB.LOOKS - (view.look or 0)] or "?",
+    MB.GetColor("new"), MB.GetColor("here"), MB.GetColor("alts"), MB.GetColor("none"),
+    MB.LOOKS[#MB.LOOKS - (view.look or 0)] or "?", tostring(view.row),
     CountMode(), view.count,
     MarkerOn() and "on" or "off", view.alert and "SHOWING" or "quiet",
     MarkerShape(), MarkerColorMode(), MarkerCorner(), MarkerOffset(Settings().markerX), MarkerOffset(Settings().markerY),
@@ -3527,6 +3618,51 @@ end
 function MB.PickMarkerColor(after)
   local r, g, b = MarkerRGB(MarkerColorMode())
   return PickColorFor("markerColor", "markerHex", r, g, b, after)
+end
+
+-- Each kind's Color (section 1c; MB.COLORS), saved or read unset; Custom
+-- is chosen through the picker (MB.PickColor), which saves its color with
+-- it.
+function MB.GetColor(id)
+  if not Looks.ROWS[id] then return nil end
+  return Looks.Color(Settings(), id)
+end
+
+function MB.SetColor(id, mode)
+  local row = Looks.ROWS[id]
+  if not (row and Looks.COLORS[mode]) or mode == "custom" then return end
+  Settings()[row.color] = mode
+  Refresh()
+end
+
+-- A choice's swatch in the options' list: none for Own colors (the art's
+-- own), a mid gray for Gray, else the color the gray art is multiplied by.
+function MB.ColorRGB(id, mode)
+  if not Looks.ROWS[id] or mode == "own" then return nil end
+  if mode == "gray" then return 0.62, 0.62, 0.62 end
+  local _, r, g, b = Looks.Tint(Settings(), id, mode)
+  return r, g, b
+end
+
+function MB.GetColorCustom(id)
+  local row = Looks.ROWS[id]
+  if not row then return nil end
+  return CustomRGB(row.hex)
+end
+
+-- The picker opens on the color the kind wears now.
+function MB.PickColor(id, after)
+  local row = Looks.ROWS[id]
+  if not row then return false end
+  local _, r, g, b = Looks.Tint(Settings(), id)
+  return PickColorFor(row.color, row.hex, r, g, b, after)
+end
+
+-- id[, mode] -> gray, r, g, b: how a kind's Color (or `mode`) is drawn on
+-- the art, for the options' drawings, as the map draws it.
+function MB.Tint(id, mode)
+  if not Looks.ROWS[id] then return false, 1, 1, 1 end
+  return Looks.Tint(Settings(), id, mode)
 end
 
 -- The count as the map draws it, for the options' preview's sample number.
