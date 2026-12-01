@@ -13,10 +13,10 @@
   Collect shown, the other buttons and a click on a mail take what they
   always did.
 - **Mail tab and Send tab: a progress line while a run works.** An All
-  mail run of three mails or more, or one press of Send that sends two
-  mails or more, draws a thin line in your accent under the title bar (a
-  gold thread in the Blizzard look), filling as each mail comes out or
-  goes. If
+  mail run with more than one thing to take, or one press of Send that
+  sends two mails or more, draws a thin line in your accent under the
+  title bar (a gold thread in the Blizzard look), filling as each item
+  comes out or each mail goes. If
   the run stops early, the line fades where it stopped; when the words
   beside it say why, it holds a moment in their color first. When a run
   has taken everything the line glows softly and trails away. The words
@@ -321,6 +321,8 @@
   Done mail, the Done tab's Delete all Done).
 - **Mail tab, All mail: the progress line moves with every item and gold
   taken**, so a mail of many stacks no longer leaves it standing still.
+  It shows whenever a run has more than one thing to take, one mail of
+  many stacks included, and glides more smoothly.
 - **Mail Memory and other characters' boxes: expired mail looks gone.**
   Mail whose time ran out gathers at the foot of the list under its own
   line, says Expired with what became of it, and no longer asks you to
