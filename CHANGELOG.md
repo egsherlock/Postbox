@@ -169,6 +169,13 @@
   switch between Stacked (a tile for each item) and Every stack (a tile
   for each stack, and a click takes that one stack). Right-click still
   shows the list, and the view you used last comes back.
+- **Turn off the gold line in chat** (Options > Mail tab > Collecting >
+  Gold summary in chat). Unticked, a run that moved gold prints no
+  "Earned" line; the title bar still says what was collected.
+- **Only the names you know** (Options > Send tab > Offer names the game
+  knows). Untick it and the Recipient box offers only your alts, guild,
+  friends and the people you have mailed or grouped with, never a name
+  the game alone suggests.
 - **Mail Memory: a sale says when its gold comes.** A sale whose gold is
   still on its way shows an hourglass and the time of day it arrives,
   about an hour after the buyer was found. Its tooltip says when it sold,
@@ -323,6 +330,10 @@
   mail taken from this version on.
 - Send tab: the Attachments tooltip says "Right-click: clear the slots
   and the queue".
+- Mail Memory: the character switcher's tooltip sits beside the window,
+  not over the name you are pointing at.
+- Send tab, with the game's own bags open: sending checks each bag slot
+  once a mail, where it checked twice.
 - Title bar: when All mail finds nothing to take it says "Nothing to
   collect". Options: Delete when Done; General's link to the expiring
   marker is named Marker on the icon, as the row it opens.

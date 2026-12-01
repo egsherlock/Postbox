@@ -119,6 +119,9 @@ instead, or be deleted the moment Postbox empties it (**Done mail**,
   alts are the characters you have logged into with Postbox installed.
   Collect shown, the other buttons and a click on a mail take what they
   always do.
+- **Gold summary in chat** (Options > Mail tab > Collecting) is the line
+  chat prints after a run that moved gold ("Earned 412g"). Untick it and
+  chat stays quiet; the title bar still says what was collected.
 - **Sort and filter:** the button at the end of the search box sorts by
   date, time left, gold or sender (click again to reverse) and can show only
   unread mail, mail with gold or mail with items, several at once. Each
@@ -339,7 +342,9 @@ Most mail, Name or Last played.
 
 - **Names complete in place** from your favorites, recent contacts, alts,
   guild, friends (Battle.net included) and players you grouped with
-  recently; **Options > Send tab** chooses which sources are offered. Tab
+  recently; **Options > Send tab** chooses which sources are offered,
+  the names the game itself suggests among them (**Offer names the game
+  knows**: untick it and only the people you know are offered). Tab
   and Shift+Tab walk the suggestions, Enter takes the whole name, and the
   realm is added only when it's another realm. Right-click a suggestion to
   hide it; the star at its end favorites it.
