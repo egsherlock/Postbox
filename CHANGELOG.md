@@ -315,6 +315,15 @@
 - **Send tab: through a press of several mails the Send button stays
   busy until the last mail has gone** ("Sending 2 of 3..."). It could be
   pressed again for a moment between two mails.
+- **Send tab: a mail the server refuses no longer leaves Send on
+  "Sending..."** The button comes back as soon as the game's refusal
+  arrives, your message and whatever is still queued are kept, and chat
+  says which mail of the run did not go, with the game's own reason. On
+  Forever the Send tab could wait until the mailbox was closed.
+- Send tab: the question before a run of mails, and the queue's tooltip,
+  count stacks, where they said items.
+- Options > Window: Window position sits right under Window scale in
+  every window style. Under the Blizzard style it stood further down.
 - Send tab, Forever: while Blizzard has C.O.D. switched off, the C.O.D.
   box shows a lock and a gray label, and its tooltip says Blizzard has
   turned it off, with the game's own words, instead of letting a C.O.D.
