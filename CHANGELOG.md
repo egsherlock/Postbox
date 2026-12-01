@@ -155,6 +155,19 @@
   With both loaded the list reads EllesmereUI, ElvUI, Blizzard, Postbox,
   so an ElvUI player running a piece of EllesmereUI can dress Postbox in
   ElvUI's look. Nothing changes until you pick it.
+- **Mail tab, one bag: Every stack.** Click the lit one-bag button to
+  switch between Stacked (a tile for each item) and Every stack (a tile
+  for each stack, and a click takes that one stack). Right-click still
+  shows the list, and the view you used last comes back.
+- **Mail Memory: a sale says when its gold comes.** A sale whose gold is
+  still on its way shows an hourglass and the time of day it arrives,
+  about an hour after the buyer was found. Its tooltip says when it sold,
+  about when the gold arrives, and the price each where Postbox knows it.
+  Two sales or more gather into one line, "12 sales on the way".
+- **Send tab, Attach by kind: Unbound gear lists warbound gear for your
+  own characters.** With one of your own characters in the To box,
+  weapons and armor that are warbound until equipped join their quality
+  lines; for anyone else they stay out.
 
 ### Improved
 
@@ -285,6 +298,20 @@
   still holds gold, items or a C.O.D.; Done is mail you have read with
   nothing left in it (the minimap icon's tooltip, Options > Mail tab >
   Done mail, the Done tab's Delete all Done).
+- **Mail tab, All mail: the progress line moves with every item and gold
+  taken**, so a mail of many stacks no longer leaves it standing still.
+- **Mail Memory and other characters' boxes: expired mail looks gone.**
+  Mail whose time ran out gathers at the foot of the list under its own
+  line, says Expired with what became of it, and no longer asks you to
+  log in for it. Earned and Spent count only what is still there, and the
+  line under them asks you to log in only while mail waits.
+- **History: a mail that came back says Returned** in its tooltip, for
+  mail taken from this version on.
+- Send tab: the Attachments tooltip says "Right-click: clear the slots
+  and the queue".
+- Title bar: when All mail finds nothing to take it says "Nothing to
+  collect". Options: Delete when Done; General's link to the expiring
+  marker is named Marker on the icon, as the row it opens.
 
 ### WoW Forever
 
@@ -324,6 +351,9 @@
   count stacks, where they said items.
 - Options > Window: Window position sits right under Window scale in
   every window style. Under the Blizzard style it stood further down.
+- Options > Window under ElvUI: the window's drawing follows ElvUI's
+  colors after you change them or switch its profile, as the window
+  itself does.
 - Send tab, Forever: while Blizzard has C.O.D. switched off, the C.O.D.
   box shows a lock and a gray label, and its tooltip says Blizzard has
   turned it off, with the game's own words, instead of letting a C.O.D.
