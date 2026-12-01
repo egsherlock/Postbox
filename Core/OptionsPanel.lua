@@ -3847,6 +3847,7 @@ do
     fade:SetToAlpha(0.55)
     fade:SetDuration(1.6)
     fade:SetSmoothing("IN_OUT")
+    pulse.__pbFade = fade
     local icon = fig:CreateTexture(nil, "ARTWORK")
     icon:SetPoint("CENTER", fig, "CENTER", 0, 0)
     fig.Shadow, fig.Glow, fig.Pulse, fig.Icon = shadow, glow, pulse, icon
@@ -3859,7 +3860,7 @@ do
   -- Color (gray, and the colour the gray art is multiplied by:
   -- MinimapButton.Tint), the marker (on the icon or not, its shape,
   -- colour, anchor and offset) and the count.
-  local FIG = { spec = false, on = false, glowOn = false, pulseOn = false,
+  local FIG = { spec = false, on = false, glowOn = false, pulseOn = false, pulse = "steady",
     shadowOn = false, gr = 1, gg = 1, gb = 1, gray = false, tr = 1, tg = 1, tb = 1, mark = false, shape = "dot",
     corner = "TOPRIGHT", ox = 0, oy = 0, color = "red", count = 0 }
 
@@ -3906,6 +3907,8 @@ do
     fig.Shadow:SetAlpha(small and (Icon.REST_SHADOW_ALPHA or 0.45) or 0.9)
     fig.Shadow:SetShown(P.shadowOn or small)
     glow:SetSize(size * 2.2, size * 2.2)
+    -- At Pulse's level, as the map's (MinimapButton.PulseTo).
+    if Icon.PulseTo then Icon.PulseTo(pulse, P.pulse) end
     if P.glowOn and not rest then
       glow:SetVertexColor(P.gr, P.gg, P.gb)
       glow:Show()
@@ -4129,7 +4132,8 @@ do
       local P = FIG
       P.spec, P.on = spec, on
       -- The glow as Glowing wears it; the icon as set is New mail's look.
-      P.glowOn, P.pulseOn, P.shadowOn = true, Icon.GetPulse() and true or false, Icon.GetShadow() and true or false
+      P.pulse = Icon.GetPulse() or "steady"
+      P.glowOn, P.pulseOn, P.shadowOn = true, P.pulse ~= "off", Icon.GetShadow() and true or false
       local glowId = Icon.GetGlowColor and Icon.GetGlowColor() or "gold"
       if Icon.GlowRGB then P.gr, P.gg, P.gb = Icon.GlowRGB(glowId) end
       P.mark = Icon.GetMarkerOn and Icon.GetMarkerOn() and true or false
@@ -7945,9 +7949,10 @@ end
 -- choices kept and one reason said for both (until it is on, the icon
 -- shows New mail's look while the game's own icon would, else Nothing
 -- waiting's); Count on icon while Mail Memory is off, which it is made
--- from; Count size while there is no count. New mail and Nothing waiting
--- never grey, and nor do Glow color and Pulse: they describe the Glowing
--- look, whichever row wears it. With the icon off the Minimap tab's block
+-- from; Count size while there is no count; Pulse while no kind of mail
+-- is Glowing, the one look whose glow it moves. New mail and Nothing
+-- waiting never grey, nor does Glow color: the flash on new mail wears it
+-- too. With the icon off the Minimap tab's block
 -- has its rows grey already, saying to turn the icon on.
 function State.MinimapRows()
   local Icon, rows = ns.MinimapButton, S.mmRows
@@ -7969,6 +7974,7 @@ function State.MinimapRows()
   if rows.here then Rows.SetEnabled(rows.here, memory, "OPT_MINIMAP_WHY_MEMORY_SHOW") end
   if rows.alts then Rows.SetEnabled(rows.alts, memory, "OPT_MINIMAP_WHY_MEMORY_SHOW") end
   if rows.count then Rows.SetEnabled(rows.count, memory, "OPT_MINIMAP_WHY_MEMORY") end
+  if rows.pulse then Rows.SetEnabled(rows.pulse, Icon.GetGlow and Icon.GetGlow() and true or false, "OPT_MINIMAP_WHY_PULSE") end
   if rows.countSize then
     local counting = Icon.GetCount and Icon.GetCount() ~= "off"
     Rows.SetEnabled(rows.countSize, memory and counting and true or false,
@@ -10096,7 +10102,28 @@ function Pages.minimap(col)
   })
   modes[glowRow.entry] = "glow"
   glowRow.entry.stage = "minimap"
-  Rows.Check(block, Effect("OPT_MINIMAP_PULSE_TITLE", "OPT_MINIMAP_PULSE_DESC", "GetPulse", "SetPulse"))
+  -- Pulse: how the glow breathes, one list (Off, Gentle, Steady, Strong).
+  -- Grey while no kind of mail is Glowing, the one look with a glow
+  -- (State.MinimapRows).
+  do
+    local pulseNames = {
+      off = L["OPT_MINIMAP_PULSE_OFF"], gentle = L["OPT_MINIMAP_PULSE_GENTLE"],
+      steady = L["OPT_MINIMAP_PULSE_STEADY"], strong = L["OPT_MINIMAP_PULSE_STRONG"],
+    }
+    local pulseItems = {}
+    for _, level in ipairs((Icon and Icon.PULSES) or { "steady" }) do
+      pulseItems[#pulseItems + 1] = { id = level, name = pulseNames[level] }
+    end
+    rows.pulse = Rows.Dropdown(block, {
+      title = L["OPT_MINIMAP_PULSE_TITLE"], text = L["OPT_MINIMAP_PULSE_DESC"], items = pulseItems,
+      get = function() return ns.MinimapButton and ns.MinimapButton.GetPulse() end,
+      set = function(id)
+        if ns.MinimapButton then ns.MinimapButton.SetPulse(id) end
+        Ctx.Repaint()
+      end,
+    })
+    Rows.Why(rows.pulse, "OPT_MINIMAP_WHY_PULSE")
+  end
 
   -- The number on it. EllesmereUI's button carries it too.
   local countNames = {
@@ -10218,6 +10245,8 @@ function Pages.MinimapLooks(block, modes, rows)
       get = function() return ns.MinimapButton and ns.MinimapButton.GetLook and ns.MinimapButton.GetLook(id) end,
       set = function(look)
         if ns.MinimapButton and ns.MinimapButton.SetLook then ns.MinimapButton.SetLook(id, look) end
+        -- Pulse greys while no kind is Glowing (State.MinimapRows).
+        State.MinimapRows()
         Ctx.Repaint()
       end,
     })

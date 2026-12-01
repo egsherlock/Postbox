@@ -51,16 +51,18 @@ local DEFAULTS = {
                      -- and kept in step with the corner presets otherwise
   -- (`accent`, Accent tint until 2026-10-16, is read by nothing: the
   -- Minimal letter is drawn white, and Glow color carries the accent.)
-  -- Pulse on: the styled icon should look its best the moment the feature
-  -- is switched on -- the switch-on IS the opt-in, and the pulse has its
-  -- own checkbox for anyone who wants it quieter. (The glow itself is a
+  -- Pulse Steady: the styled icon should look its best the moment the
+  -- feature is switched on -- the switch-on IS the opt-in, and Pulse has
+  -- Gentle and Off for anyone who wants it quieter (MB.PULSES; a saved
+  -- true, the checkbox it was before 2.1, reads Steady and false Off:
+  -- Looks.Pulse). (The glow itself is a
   -- look a kind of mail chooses, Glowing: section 1b. `glow`,
   -- the checkbox it replaced in 2.1, is no longer seeded: a saved one is
   -- read once, by the rows' carried looks.) The shadow starts off (Elliott,
   -- 2026-10-16): the painted icons carry their own depth, and it is one
   -- tick away for a busy map.
   shadow   = false,
-  pulse    = true,   -- the glow's slow breathe; shadows never pulse
+  pulse    = "steady", -- the glow's slow breathe; shadows never pulse
   -- Arrival notification. Both off by default: a sound and a moving icon
   -- are the two things an addon can do that a player cannot ignore, so
   -- they are asked for rather than assumed. The sound is a choice
@@ -413,6 +415,39 @@ for _, row in pairs(Looks.ROWS) do
   for i = 1, #row.ids do row.ok[row.ids[i]] = true end
 end
 MB.LOOKS = { "glow", "lit", "dim", "small", "hide" }
+
+-- Pulse (`pulse`): how the Glowing look's glow breathes, one setting for
+-- every kind: Off, Gentle, Steady (the pulse there always was) or Strong.
+-- Each level is the glow's alpha from 1 down to `to` and back, `d` seconds
+-- each way, eased in and out (BOUNCE). Set on the one animation group when
+-- the level moves (Looks.PulseTo); it plays only while the icon is Glowing,
+-- as before, and nothing runs at rest or hidden.
+MB.PULSES = { "off", "gentle", "steady", "strong" }
+MB.PULSE_SPEC = { gentle = { to = 0.78, d = 2.4 }, steady = { to = 0.55, d = 1.6 }, strong = { to = 0.15, d = 0.8 } }
+
+-- prefs -> the level: saved, or a saved switch read as it was (true
+-- Steady, false Off); unset, Steady.
+function Looks.Pulse(prefs)
+  local level = prefs.pulse
+  if level == false or level == "off" then return "off" end
+  if MB.PULSE_SPEC[level] then return level end
+  return "steady"
+end
+
+-- An animation group made by Postbox's pulse builders (its Alpha in
+-- `__pbFade`), set to `level` where it is not already; one playing stops,
+-- and the painter that asked plays it again at the new pace.
+function Looks.PulseTo(group, level)
+  if not group or group.__pbLvl == level then return end
+  group.__pbLvl = level
+  local spec, fade = MB.PULSE_SPEC[level], group.__pbFade
+  if spec and fade then
+    fade:SetToAlpha(spec.to)
+    fade:SetDuration(spec.d)
+  end
+  if group:IsPlaying() then group:Stop() end
+end
+MB.PulseTo = Looks.PulseTo
 MB.LOOK_ROWS = { "new", "here", "alts", "none" }
 
 -- prefs, row -> the look `row` reads while none is saved: what the icon
@@ -1921,6 +1956,7 @@ local function EuiGlow(btn, icon)
   fade:SetToAlpha(0.55)
   fade:SetDuration(1.6)
   fade:SetSmoothing("IN_OUT")
+  pulse.__pbFade = fade
   btn.__pbMailPulse = pulse
   return glow
 end
@@ -2094,7 +2130,9 @@ ApplyEuiSkin = function()
 
   local glow = EuiGlow(btn, icon)
   local pulse = btn.__pbMailPulse
-  local pulseOn = prefs.pulse ~= false
+  local level = Looks.Pulse(prefs)
+  Looks.PulseTo(pulse, level)
+  local pulseOn = level ~= "off"
   glow:SetSize(artW * 1.6, artH * 1.6)
   glow:SetVertexColor(GlowRGB(GlowColorMode(prefs)))
   local glowMove = nil
@@ -2418,7 +2456,9 @@ local function ApplyLook(button)
   local k = small and MB.RestScale(size, hover and MB.LIFT_SCALE or MB.REST_SCALE) or 1
   local alpha = (not resting and 1) or (small and (hover and MB.LIFT_ALPHA or MB.REST_SMALL_ALPHA)) or REST_ALPHA
   local glowing = Glowing()
-  local pulseOn = prefs.pulse ~= false
+  local level = Looks.Pulse(prefs)
+  Looks.PulseTo(button.pulse, level)
+  local pulseOn = level ~= "off"
 
   -- A change of size moves (Motion): from the size painted last, where the
   -- art was up and is up, on a button on the map. Anything else is drawn
@@ -3078,6 +3118,7 @@ local function Build()
   fade:SetToAlpha(0.55)
   fade:SetDuration(1.6)
   fade:SetSmoothing("IN_OUT")
+  pulse.__pbFade = fade
   button.pulse = pulse
 
   -- The arrival halo, behind the icon (BACKGROUND, one sublevel above the
@@ -3698,10 +3739,12 @@ function MB.SetShadow(on)
   Refresh()
 end
 
-function MB.GetPulse() return Settings().pulse ~= false end
+-- Pulse's level (MB.PULSES; Looks.Pulse).
+function MB.GetPulse() return Looks.Pulse(Settings()) end
 
-function MB.SetPulse(on)
-  Settings().pulse = on == true
+function MB.SetPulse(level)
+  if level ~= "off" and not MB.PULSE_SPEC[level] then return end
+  Settings().pulse = level
   Refresh()
 end
 
