@@ -6916,7 +6916,9 @@ end
 --                    ("Recipes" on the classic-rules client, which has no
 --                    gems)
 --   Unbound gear     weapons and armor that bind when equipped and are not
---                    bound yet, one line for each quality, in the game's
+--                    bound yet (and, to one of the player's own characters,
+--                    those warbound until equipped), one line for each
+--                    quality, in the game's
 --                    order and named and colored as the game names and
 --                    colors that quality (Kind.Gear)
 -- Each line carries the game's icon for its kind (Kind.ICONS), the kind's
@@ -6947,8 +6949,11 @@ end
 -- A stack counts only where a pick would really take it: not locked (at a
 -- mailbox that is attached), not queued, not bound in any way, not a quest
 -- item. Bound is stricter than the padlock's verdict, which lets an
--- account-bound item through for a mail to an alt: a sweep cannot know who
--- the mail is for, and no tooltip is read to find out. Each line's tooltip
+-- account-bound item through for a mail to an alt: no tooltip is read to
+-- find out. One exception, on retail: gear warbound until equipped is
+-- listed under its quality while the To box holds one of the player's own
+-- characters, as MailRules knows them (Kind.Warbound), and to anyone else
+-- is left out as before. Each line's tooltip
 -- lists the items it would add, and each heading's the items of every line
 -- under it, so what a pick holds is seen before the click.
 --
@@ -7018,6 +7023,11 @@ do
   -- the same number on both clients).
   Kind.ON_EQUIP = (type(Enum) == "table" and type(Enum.ItemBind) == "table"
     and tonumber(Enum.ItemBind.OnEquip)) or 2
+  -- Warbound until equipped (Enum.ItemBind, since 11.0.0): listed only for
+  -- a mail to one of the player's own characters (Kind.Warbound). nil on
+  -- the classic-rules client, which has none.
+  Kind.WARBAND = (not ns.IsForever) and ((type(Enum) == "table" and type(Enum.ItemBind) == "table"
+    and tonumber(Enum.ItemBind.ToBnetAccountUntilEquipped)) or 9) or nil
   -- Materials' subclasses the classic-rules client still files a few items
   -- under while naming them "Trade Goods (OBSOLETE)" (0) and "Explosives
   -- (OBSOLETE)" (2): those items stand on the Other line, named as Other
@@ -7209,22 +7219,84 @@ do
   -- account-bound). Only gear that passes all three has its slot's record
   -- read, for its quality: an item's own, which its bonuses can raise above
   -- its ID's.
+  -- Warbound until equipped is the one exception, on retail: while the To
+  -- box holds one of the player's own characters (Kind.Own), that gear is
+  -- listed too, with its quality, and the third answer says it is
+  -- (Kind.Warbound). Whether the client calls it bound, and which bind type
+  -- the item's ID carries, is asked both ways, so it is found either way.
+  -- To anyone else every question and its order are as they were.
   function Kind.Gear(bag, slot, id)
     local location = Kind.Point(bag, slot)
     local api = C_Item.IsBound
+    local warbound = false
     -- A question the client cannot answer here leaves the item to the
     -- record's own isBound (Kind.At).
-    if location and type(api) == "function" and Kind.Yes(pcall(api, location)) then return nil end
-    api = C_Item.GetItemInfo or _G.GetItemInfo
-    if type(api) ~= "function" then return nil end
-    local ok, _, _, _, _, _, _, _, _, _, _, _, _, _, bindType = pcall(api, id)
-    if not ok or Kind.Plain(bindType) ~= Kind.ON_EQUIP then return nil end
-    api = C_Item.IsBoundToAccountUntilEquip
-    if location and type(api) == "function" and Kind.Yes(pcall(api, location)) then return nil end
+    if location and type(api) == "function" and Kind.Yes(pcall(api, location)) then
+      if not Kind.Warbound(location) then return nil end
+      warbound = true
+    else
+      api = C_Item.GetItemInfo or _G.GetItemInfo
+      if type(api) ~= "function" then return nil end
+      local ok, _, _, _, _, _, _, _, _, _, _, _, _, _, bindType = pcall(api, id)
+      bindType = ok and Kind.Plain(bindType) or nil
+      if bindType == Kind.ON_EQUIP then
+        api = C_Item.IsBoundToAccountUntilEquip
+        if location and type(api) == "function" and Kind.Yes(pcall(api, location)) then
+          if not Kind.Warbound(location, true) then return nil end
+          warbound = true
+        end
+      elseif bindType == nil or bindType ~= Kind.WARBAND or not Kind.Warbound(location) then
+        return nil
+      else
+        warbound = true
+      end
+    end
     local info = Q.ContainerInfo(bag, slot)
     local quality = info and tonumber((Kind.Plain(info.quality)))
     if not (quality and Kind.GROUPS[4].names[quality]) then return nil end
-    return quality, info
+    return quality, info, warbound
+  end
+
+  -- Gear the To box decides (bound, or of the warbound bind type), through
+  -- the one location -> whether it is warbound until equipped and the mail
+  -- goes to one of the player's own characters. The cheap answer first: the
+  -- name, kept from the last time it was asked (Kind.Own); the client is
+  -- asked about the item only for an own character, and not again where it
+  -- already said so (`known`). Retail only: the classic-rules client has no
+  -- warbound gear, and is never asked.
+  function Kind.Warbound(location, known)
+    if Kind.WARBAND == nil then return false end
+    local own = Kind.Own(Kind.panel)
+    Kind.lookOwn = own
+    if not own then return false end
+    if known then return true end
+    local api = C_Item.IsBoundToAccountUntilEquip
+    if not (location and type(api) == "function") then return false end
+    local ok, v = pcall(api, location)
+    -- A secret answer leaves the item out.
+    if not ok or (issecretvalue and issecretvalue(v)) then return false end
+    return v and true or false
+  end
+
+  -- panel -> whether its To box holds one of the player's own characters,
+  -- not the one sending (MailRules' knownOwnCharacter, the fact the
+  -- question before a press is skipped by: ST.OwnPress). Asked again only
+  -- when the name has changed since it was last asked (and on each visit's
+  -- first look: the Send tab's show forgets it, as MailRules forgets its
+  -- own lists then), so a look of the bags makes no table.
+  function Kind.Own(panel)
+    local box = panel and panel.ToBox
+    local text = box and box:GetText()
+    if type(text) ~= "string" or text == "" then return false end
+    if text == Kind.ownTo then return Kind.ownIs end
+    local MR = ns.MailRules
+    local own = false
+    if type(MR) == "table" and type(MR.Inspect) == "function" then
+      local out = MR.Inspect(text)
+      own = (out and out.knownOwnCharacter and not out.isSelf) and true or false
+    end
+    Kind.ownTo, Kind.ownIs = text, own
+    return own
   end
 
   -- classID, subID -> the heading an item stands under and its line's key
@@ -7255,11 +7327,11 @@ do
     if not ok then return false end
     local g, k = Kind.Where(classID, subID)
     if not g then return false end
-    local info
+    local info, warbound
     if k == false then
       -- Gear: its quality, from its record where it is listed at all.
       if want and want.g ~= g then return false end
-      k, info = Kind.Gear(bag, slot, id)
+      k, info, warbound = Kind.Gear(bag, slot, id)
       if not k then return false end
       subName = Kind.GROUPS[g].names[k]
     elseif g == 1 and k ~= subID then
@@ -7268,7 +7340,9 @@ do
     end
     if want and (want.g ~= g or (want.key ~= nil and want.key ~= k)) then return false end
     info = info or Q.ContainerInfo(bag, slot)
-    if not info or info.isLocked or info.isBound then return false end
+    -- Warbound gear, for one of the player's own characters, is bound to
+    -- the Warband already: the record may say so (Kind.Gear).
+    if not info or info.isLocked or (info.isBound and not warbound) then return false end
     if Kind.IsQuest(bag, slot) then return false end
     local guid = Kind.Guid(bag, slot)
     if not guid then return false end
@@ -7280,7 +7354,7 @@ do
     if pending and pending.entry.guid == guid then return false end
     local whole = Kind.GROUPS[g].whole
     if whole and whole[classID] then subName = typeName end
-    return true, info, g, k, subName, classID, icon
+    return true, info, g, k, subName, classID, icon, warbound
   end
 
   -- A line under the heading `group` for its key `k`, from the spare ones:
@@ -7329,7 +7403,7 @@ do
   -- The line (or heading) counts nothing: its item records stay, for the
   -- next count.
   function Kind.Clear(line)
-    line.stacks, line.n, line.cut = 0, 0, false
+    line.stacks, line.n, line.cut, line.wb = 0, 0, false, 0
     for id in pairs(line.index) do line.index[id] = nil end
   end
 
@@ -7374,9 +7448,15 @@ do
 
   -- One stack found by a look on the line (or heading) `line`: under a
   -- C.O.D. a pick stops at the free slots, and the line counts what it would
-  -- take, in the bag order the sweep takes it.
-  function Kind.Count(line, info, limit)
-    if limit and line.stacks >= limit then line.cut = true else Kind.Add(line, info) end
+  -- take, in the bag order the sweep takes it. `warbound`: warbound gear,
+  -- counted apart too (`wb`), for the tooltip's words (Kind.RowTip).
+  function Kind.Count(line, info, limit, warbound)
+    if limit and line.stacks >= limit then
+      line.cut = true
+    else
+      Kind.Add(line, info)
+      if warbound then line.wb = line.wb + 1 end
+    end
   end
 
   -- One look through the bags: the lines, each with what a pick of it would
@@ -7404,18 +7484,21 @@ do
     end
     local limit = Kind.Limit(panel)
     Kind.limit, Kind.fresh = limit, not keep
+    -- Whose the To box is, asked only if the look meets gear it decides
+    -- (Kind.Warbound): what it answered stays with the look (Kind.Fresh).
+    Kind.panel, Kind.lookOwn = panel, nil
     if Kind.Ready() and not Kind.Busy(panel) and limit ~= 0 then
       for bag = 0, Q.LAST_BAG do
         local ok, count = pcall(C_Container.GetContainerNumSlots, bag)
         for slot = 1, (ok and tonumber(count)) or 0 do
-          local takes, info, g, k, name, classID, icon = Kind.At(bag, slot)
+          local takes, info, g, k, name, classID, icon, warbound = Kind.At(bag, slot)
           if takes then
             local group = G[g]
             local line = group.by[k]
             if not line and not keep then line = Kind.Line(group, k, name, classID, icon) end
             if line then
-              Kind.Count(line, info, limit)
-              Kind.Count(group, info, limit)
+              Kind.Count(line, info, limit, warbound)
+              Kind.Count(group, info, limit, warbound)
             end
           end
         end
@@ -7502,10 +7585,15 @@ do
     local muted = Theme.TIP_MUTED
     Theme.TipBegin(row, "ANCHOR_RIGHT")
     Theme.TipTitle(line == group and L[group.head] or line.name)
-    -- Gear: what it is, in the game's own words for its binding; then each
-    -- item, alone (no stacks to count).
+    -- Gear: what it is, in the game's own words for its binding (each
+    -- binding the line holds: binds when equipped, warbound until equipped);
+    -- then each item, alone (no stacks to count).
     local gear = group.gear and true or false
-    if gear then Theme.TipLine(Theme.TipTone("muted", L("KIND_GEAR_TIP", _G.ITEM_BIND_ON_EQUIP or "Binds when equipped"))) end
+    local wb = gear and line.wb or 0
+    if gear and line.stacks > wb then Theme.TipLine(Theme.TipTone("muted", L("KIND_GEAR_TIP", _G.ITEM_BIND_ON_EQUIP or "Binds when equipped"))) end
+    if wb > 0 then
+      Theme.TipLine(Theme.TipTone("muted", _G.ITEM_ACCOUNTBOUND_UNTIL_EQUIP or _G.ITEM_BIND_TO_ACCOUNT_UNTIL_EQUIP or "Warbound until equipped"))
+    end
     local shown = min(line.n, Kind.TIP_ITEMS)
     for i = 1, shown do
       local it = line.items[i]
@@ -7520,6 +7608,9 @@ do
     if line.n > shown then
       GameTooltip:AddLine(L("MEMORY_WAITING_MORE", line.n - shown), muted, muted, muted)
     end
+    -- Warbound gear goes only to the player's own characters: listed for
+    -- the one in the To box (Kind.Warbound).
+    if wb > 0 then Theme.TipLine(Theme.TipTone("muted", L["KIND_WARBOUND_TIP"])) end
     -- More than the free slots: why the count stops there.
     if line.cut then Theme.TipLine(Theme.TipTone("muted", L["ERR_COD_QUEUE"])) end
     GameTooltip:Show()
@@ -7540,6 +7631,8 @@ do
     if line == nil then line = group end
     if not (panel and line) or line.stacks == 0 or Kind.Busy(panel) then return end
     GameTooltip:Hide()
+    -- The sweep asks whose the To box is as it stands now (Kind.Own).
+    Kind.panel = panel
     local added = Q.AttachMatching(panel, Kind.At, line)
     if added > 0 then
       Q.stats.kind = (Q.stats.kind or 0) + 1
@@ -7693,8 +7786,12 @@ do
 
   -- The look the pointer or the click asks for: the one just made while
   -- nothing has moved since, else a new one. -> how many lines.
+  -- A look that met gear the To box decides is old too once the name there
+  -- turns from one of the player's own characters to anyone else, or back
+  -- (Kind.Own: asked again only for a name not asked before).
   function Kind.Fresh(panel)
-    if Kind.fresh and Kind.limit == Kind.Limit(panel) then return Kind.count end
+    if Kind.fresh and Kind.limit == Kind.Limit(panel)
+       and (Kind.lookOwn == nil or Kind.lookOwn == Kind.Own(panel)) then return Kind.count end
     Kind.count = Kind.Look(panel)
     return Kind.count
   end
@@ -9277,6 +9374,8 @@ local function InstallEvents(panel)
     if ns.MailRules and type(ns.MailRules.Invalidate) == "function" then
       ns.MailRules.Invalidate()
     end
+    -- And Attach by kind's answer for the name in the To box (18b).
+    if ST.Kind then ST.Kind.ownTo = nil end
     ST.RefreshAttachmentSlots(self)
     ST.SyncCOD(self)
     ST.UpdateSendCost(self)
