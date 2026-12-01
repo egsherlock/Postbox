@@ -7085,9 +7085,12 @@ do
   -- colors them (its ITEM_QUALITYn_DESC words, already in the player's
   -- language, and C_Item.GetItemQualityColor): read once, here, so a look
   -- builds no name. A quality the client names nothing has no line.
+  -- `colors` is the game's own color as an escape (the chat line's);
+  -- `rgb` the same color, which the menu writes through Theme's guard
+  -- (Kind.QualityInk).
   do
     local gear = Kind.GROUPS[4]
-    gear.names, gear.colors = {}, {}
+    gear.names, gear.colors, gear.rgb, gear.inks = {}, {}, {}, {}
     local color = type(C_Item) == "table" and C_Item.GetItemQualityColor
     for q = 0, 8 do
       local name = _G["ITEM_QUALITY" .. q .. "_DESC"]
@@ -7096,9 +7099,31 @@ do
         local ok, r, g, b = pcall(color, q)
         if ok and type(r) == "number" and type(g) == "number" and type(b) == "number" then
           gear.colors[q] = string.format("|cff%02x%02x%02x", floor(r * 255 + 0.5), floor(g * 255 + 0.5), floor(b * 255 + 0.5))
+          gear.rgb[q] = { r, g, b }
         end
       end
     end
+  end
+
+  -- A quality's color for the menu's lines, made legible on the menu's
+  -- ground ("card") by Theme.InkFor, as any other colored word on Postbox's
+  -- own looks is; on a look whose guard leaves colors alone, the game's
+  -- own. The escape is kept per quality with the ink it was made from and
+  -- made again only when that ink moves (a look, an opacity, a mode), so a
+  -- look of the bags builds no string and no table.
+  function Kind.QualityInk(group, q)
+    local c = group.rgb and group.rgb[q]
+    if not c then return nil end
+    local r, g, b = Theme.InkFor(c[1], c[2], c[3], "card")
+    local e = group.inks[q]
+    if e and e[1] == r and e[2] == g and e[3] == b then return e.hex end
+    if not e then
+      e = {}
+      group.inks[q] = e
+    end
+    e[1], e[2], e[3] = r, g, b
+    e.hex = string.format("|cff%02x%02x%02x", floor(r * 255 + 0.5), floor(g * 255 + 0.5), floor(b * 255 + 0.5))
+    return e.hex
   end
 
   -- Whether this client has what a look needs.
@@ -7406,7 +7431,9 @@ do
         local line = lines[i]
         line.off = line.stacks == 0
         if not line.off then
-          line.text = (line.hex and (line.hex .. line.name .. "|r") or line.name)
+          -- A quality's name in its color, legible on the menu (Kind.QualityInk).
+          local ink = line.gear and Kind.QualityInk(group, line.key) or line.hex
+          line.text = (ink and (ink .. line.name .. "|r") or line.name)
             .. Theme.Colorize("textSecondary", " \194\183 " .. ns.Plural(unit, line.stacks))
         end
       end
