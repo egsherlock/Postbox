@@ -2889,9 +2889,19 @@ function TIP.Heading(Memory, me)
   GameTooltip:AddLine(string.format(L["MINIMAP_TIP_MAILBOX"], who), TIP.MUTED, TIP.MUTED, TIP.MUTED)
 end
 
+-- st (one of MailMemory.Characters) -> whether it has mail waiting, as the
+-- icon counts it: the tally's `collect` (unread, or still holding gold,
+-- items or a C.O.D., and what is known to be on its way), or mail that came
+-- uncounted. Done mail alone is not waiting. (The character list and Mail
+-- Memory's top count the whole box, MailMemory.HasMail.)
+function TIP.Waiting(st)
+  return (tonumber(st.collect) or 0) > 0 or st.uncounted == true
+end
+
 -- The other characters with something to say, warnings first --
 -- MailMemory.Characters' own order: shown when another character has mail
--- waiting or a warning (the expiry alert must be able to say whose). This
+-- waiting or a warning (the expiry alert must be able to say whose), each
+-- with the number of mails waiting, as the icon's own count has it. This
 -- character is the heading above, never a line here; the hidden ones say
 -- nothing.
 function TIP.Characters(Memory)
@@ -2901,8 +2911,8 @@ function TIP.Characters(Memory)
   local warns = Memory.Warns
   local mode = TIP.mode
   -- Mail that came uncounted is mail: "new", or "N+" (MailMemory.CountText).
-  local hasMail = Memory.HasMail
-  if not (hasMail and Memory.CountText) then return end
+  local hasMail = TIP.Waiting
+  if not Memory.CountText then return end
   for i = 1, #list do
     local st = list[i]
     if not (st.me or st.hidden) and (hasMail(st) or (warns and warns(st, mode))) then
@@ -2920,7 +2930,7 @@ function TIP.Characters(Memory)
       if shown < TIP.CHARACTERS then
         shown = shown + 1
         GameTooltip:AddDoubleLine(TIP.CharacterName(Memory, st),
-          Memory.CountText(st.count, st.uncounted), 1, 1, 1, 1, 1, 1)
+          Memory.CountText(st.collect, st.uncounted), 1, 1, 1, 1, 1, 1)
       else
         extra = extra + 1
       end
