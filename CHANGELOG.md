@@ -406,6 +406,9 @@
   pet in their tooltip.
 - Send tab, the game's own bags: Postbox marks unmailable items itself,
   without asking the game to redraw its bags.
+- Mail Memory and the minimap icon: a /reload or a logout with the
+  mailbox open keeps that visit, as closing the mailbox does, so the mail
+  you took there is no longer counted again until your next visit.
 
 ## 2.0.0
 

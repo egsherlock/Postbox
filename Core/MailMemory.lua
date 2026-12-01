@@ -10258,6 +10258,12 @@ if bus then
   registered.interaction = bus.Register("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", function(_, kind)
     if ns.Helpers.IsMailInteraction(kind) then OnMailboxClosed() end
   end)
+  -- A /reload or a logout at an open mailbox sends neither close event:
+  -- the visit is saved as a close saves it, before the game writes the
+  -- saved variables. PersistOnClose returns at once with no visit open;
+  -- what it reads of the game (MM.ReadMailFlags) is protected and secret-
+  -- checked already.
+  registered.logout = bus.Register("PLAYER_LOGOUT", function() pcall(PersistOnClose) end)
   registered.show = bus.Register("MAIL_SHOW", OnMailboxOpened)
   registered.showInteraction = bus.Register("PLAYER_INTERACTION_MANAGER_FRAME_SHOW", function(_, kind)
     if ns.Helpers.IsMailInteraction(kind) then OnMailboxOpened() end
