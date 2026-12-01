@@ -3339,10 +3339,13 @@ end
 -- 3b. The run's line
 --
 -- While a run of three mails or more collects, a thin line on the seam under
--- the title bar fills from the left by the mails the run has done out of the
--- mails it queued: the count the words beside it give ("Remaining: N",
--- CollectTab's RefreshRunStatus hands it here), so the line is never ahead
--- of the run and never a guess. A click on one row, opening a mail and
+-- the title bar fills from the left by the items and gold the run has taken
+-- out of all it queued to take, read from the mails' headers as it begins:
+-- each stack one step, a mail's gold one, a mail it passes without taking
+-- all of it its whole share (CollectTab, Run.Shares and Run.Took), so a
+-- mail of many stacks moves the line with each one and the line is never
+-- ahead of the run and never a guess. The words beside it still count
+-- mails ("Remaining: N"). A click on one row, opening a mail and
 -- taking from the reading view are no run and never draw it; a run of one or
 -- two is over before a line could say anything (one comparison, at its start).
 -- A press of Send that posts two mails or more draws it too (SendTab's
@@ -3362,11 +3365,11 @@ end
 -- passes it: from rest, and with a target that only rises, such a follower
 -- cannot overshoot (its speed is also capped at what keeps that so when its
 -- rate changes). Its speed carries over from one step to the next, so at a
--- steady pace the line glides on through each mail rather than stopping at
+-- steady pace the line glides on through each step rather than stopping at
 -- it; and its rate comes from the pace measured so far, each step settling
--- in about the time a mail has been taking, never quicker than a quarter of
+-- in about the time a step has been taking, never quicker than a quarter of
 -- a second nor slower than one: a slow take is a slower glide. At a steady
--- pace it trails the truth by about half a mail.
+-- pace it trails the truth by about half a step.
 --
 -- How it ends. A run that took all it queued: the line reaches the end,
 -- glows along its length for a moment, softly, and fades out, slowing as it
@@ -3410,11 +3413,11 @@ do
     -- for the beat. "leave": a held line going.
     phase = nil,
     -- The fraction shown, its speed (fractions a second), the true one; the
-    -- mails done and queued it is of.
+    -- steps done and queued it is of.
     s = 0, v = 0, target = 0, done = 0, total = 0,
     w = 0,              -- the track's width, in units
     k = 16,             -- the spring's rate (1/s): 4 over the settling time
-    pace = 0, at = 0,   -- seconds a mail, smoothed; when the last step came
+    pace = 0, at = 0,   -- seconds a step, smoothed; when the last step came
     -- Seconds since it came in, since its phase began, and since it arrived
     -- where that phase takes it.
     born = 0, t = 0, e = 0,
@@ -3708,18 +3711,20 @@ do
     end
   end
 
-  -- A run starts on `total` mails. `floor`, the fewest it draws for (nil:
-  -- three, All mail's; a press of Send gives two, his f89 F05 answer, as
-  -- the mails and their items going is what wants saying). `who` names
+  -- A run starts on `total` steps: All mail's items and gold, a press of
+  -- Send's mails. `count`, the mails (nil: `total`), and `floor`, the
+  -- fewest mails it draws for (nil: three, All mail's; a press of Send
+  -- gives two, his f89 F05 answer, as the mails and their items going is
+  -- what wants saying). `who` names
   -- the run ("send"; nil is All mail's): the line follows one run at a
   -- time, and every step and end must name it. All mail and a press of
   -- Send can overlap (the tabs switch freely while a run goes on), so
   -- while one run's line is running, a second run draws none rather than
   -- take the line over with a count that is not the first's; a line
   -- already ending is taken over.
-  function UI.RunLineBegin(total, floor, who)
+  function UI.RunLineBegin(total, floor, who, count)
     total = tonumber(total) or 0
-    if total < (tonumber(floor) or 3) then return end
+    if (tonumber(count) or total) < (tonumber(floor) or 3) then return end
     if RL.phase == "run" and RL.who ~= (who or "mail") then return end
     -- Progress line (Options > General > Alerts) off: no line at all.
     if not UI.GetOption("runLine") then return end
@@ -3804,9 +3809,10 @@ do
     RL.Arm()
   end
 
-  -- The run has done `done` of its `total` mails (CollectTab, once per mail
-  -- and on each list refresh: the same count twice is one comparison;
-  -- SendTab, once per mail the server takes). `who` as RunLineBegin's.
+  -- The run has done `done` of its `total` steps (CollectTab, once per take
+  -- that lands, once per mail and on each list refresh: the same count
+  -- twice is one comparison; SendTab, once per mail the server takes).
+  -- `who` as RunLineBegin's.
   function UI.RunLineStep(done, total, who)
     if RL.phase ~= "run" or RL.who ~= (who or "mail") then return end
     done, total = tonumber(done) or 0, tonumber(total) or 0
@@ -3815,7 +3821,7 @@ do
     if done == RL.done and total == RL.total then return end
     local frac = done / total
     if done > RL.done then
-      -- The pace: seconds a mail since the last step, smoothed.
+      -- The pace: seconds a step since the last one, smoothed.
       local now = GetTime()
       local each = (now - RL.at) / (done - RL.done)
       RL.pace = RL.pace > 0 and (RL.pace + each) / 2 or each

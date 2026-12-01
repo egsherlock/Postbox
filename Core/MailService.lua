@@ -3607,6 +3607,8 @@ local plan = {
   pending = nil,
   -- An item passed over at the slots kept free, while special room was left.
   kept = false,
+  -- The caller's word for each take that lands (opts.onTake), or nil.
+  onTake = nil,
   pool = {}, entries = {},
 }
 
@@ -3749,6 +3751,7 @@ local function PlanLanded()
   local at = TrackWhere(p.index)
   TrackSettled(type(at) == "number" and Mail.MoneyLeft(at) <= 0 and Mail.AttachmentsLeft(at) == 0
     and not Mail.HasOwnText(at))
+  if p.onTake then p.onTake() end
 end
 
 local PlanStep
@@ -4194,9 +4197,10 @@ end
 
 -- `whole`, where the caller is taking the whole mail (Mail.CollectMail),
 -- stands for the `attempt` described above.
-local function RunPlan(index, fingerprint, list, done, record, keepFree, whole, clicked)
+local function RunPlan(index, fingerprint, list, done, record, keepFree, whole, clicked, onTake)
   local p = plan
   p.index, p.fingerprint, p.list, p.done, p.keepFree, p.clicked = index, fingerprint, list, done, keepFree, clicked
+  p.onTake = onTake
   p.whole, p.noted = whole and true or false, false
   for id in pairs(p.limits) do p.limits[id] = nil end
   p.cursor, p.refused, p.missed = 0, 0, 0
@@ -4893,7 +4897,8 @@ function JobExecute()
   -- An attempt on everything in the mail (RunPlan's `whole`) unless it takes
   -- one thing alone, whose refusals join what the registry has, as a tile's
   -- take's do.
-  RunPlan(index, j.fingerprint, list, JobPlanDone, j.record, j.opts and j.opts.keepFree, only == nil, j.clicked)
+  RunPlan(index, j.fingerprint, list, JobPlanDone, j.record, j.opts and j.opts.keepFree, only == nil, j.clicked,
+    j.opts and j.opts.onTake)
 end
 
 -- The channel is idle: the fetch, or the plan where none is needed.
@@ -4956,6 +4961,10 @@ end
 --                 "collected" once none of that one thing is left, whatever
 --                 else the mail still holds; and its takes are one History
 --                 record.
+-- opts.onTake     called with nothing each time one of the mail's takes
+--                 lands (its gold, or one stack): a collect run's progress
+--                 line (CollectTab, Run.Took). One function the caller keeps,
+--                 not one made per mail.
 function Mail.CollectMail(index, onDone, opts)
   if testHold then
     if onDone then onDone("closed", 0, nil) end

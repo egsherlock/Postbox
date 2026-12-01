@@ -15364,6 +15364,14 @@ local Run = {
   -- them, while it went on for what fits a special bag or the reagent bag
   -- (Run.OnCollected).
   kept = 0,
+  -- The line under the title bar counts what there is to take: each
+  -- place's share (its stacks, and one for its gold; at least one), the
+  -- shares before it, and all of them, read from the headers as the run
+  -- begins (Run.Shares). `taken` counts the takes landed in place `takenAt`
+  -- (Run.Took), and `lineDone` is what the line was last told: it only
+  -- rises (Run.LineTo).
+  units = {}, before = {}, unitTotal = 0,
+  taken = 0, takenAt = 0, lineDone = 0,
 }
 
 function CT.IsRunning()
@@ -15501,10 +15509,11 @@ end
 
 function CT.RefreshRunStatus()
   if not Run.active then return end
-  -- The line under the title bar: the mails done of the mails queued, the
-  -- count the words give (MailboxUI, 3b).
+  -- The line under the title bar: the items and gold taken or passed of
+  -- all the run has to take (Run.LineTo; MailboxUI, 3b). The words count
+  -- mails.
   local UI = ns.MailboxUI
-  if UI and UI.RunLineStep then UI.RunLineStep(#Run.queue - Remaining(), #Run.queue) end
+  if UI and UI.RunLineStep then UI.RunLineStep(Run.lineDone, Run.unitTotal) end
   -- While Blizzard asks about gold from a stranger, the line says so.
   if Mail().StrangerAsking and Mail().StrangerAsking() then
     StatusActivity(L()["STATUS_STRANGER_GOLD"], "warning")
@@ -15569,6 +15578,9 @@ local function ResetRun()
   Run.reason = nil
   Run.reasonMixed = false
   Run.others = 0
+  Clear(Run.units)
+  Clear(Run.before)
+  Run.unitTotal, Run.taken, Run.takenAt, Run.lineDone = 0, 0, 0, 0
 end
 
 -- One line, at the end of a run, for the money that changed hands during it.
@@ -15737,8 +15749,10 @@ local function FinishRun(left, stopReason)
   -- Mail All mail left for who sent it: no part of `left`, which is mail
   -- the run was stopped short of, and nothing the record below keeps.
   local others = Run.others or 0
-  -- For the line under the title bar: the places queued, and those given up on.
+  -- For the line under the title bar: the places queued, and those given up
+  -- on; where the line was told last, and all it had to take.
   local queued, dropped = #Run.queue, Run.dropped or 0
+  local lineDone, unitTotal = Run.lineDone, Run.unitTotal
   ResetRun()
 
   -- A bad ending is written down for next visit; a clean one erases the note.
@@ -15869,18 +15883,20 @@ local function FinishRun(left, stopReason)
   -- name something holds a beat where it stopped, in the colour they wear
   -- (its own for the kept slots alone, which wear none), then fades.
   -- The places it passed: all but those it was stopped short of; a place
-  -- given up on was passed.
+  -- given up on was passed. Every place passed, the line has all it had to
+  -- take, whatever stayed in a mail; stopped short, it stays where it was.
   local UI = ns.MailboxUI
   if UI and UI.RunLineEnd then
     local passed = queued - left + dropped
+    local done = passed >= queued and unitTotal or lineDone
     if left > 0 and stopReason ~= "bags" and stopReason ~= "keep" then
-      UI.RunLineEnd(passed, queued, true, "negative", true)
+      UI.RunLineEnd(done, unitTotal, true, "negative", true)
     elseif stuck > 0 or waiting > 0 then
-      UI.RunLineEnd(passed, queued, true, "warning", stopReason == "keep")
+      UI.RunLineEnd(done, unitTotal, true, "warning", stopReason == "keep")
     elseif stopReason == "keep" then
-      UI.RunLineEnd(passed, queued, true, nil, true)
+      UI.RunLineEnd(done, unitTotal, true, nil, true)
     else
-      UI.RunLineEnd(passed, queued)
+      UI.RunLineEnd(done, unitTotal)
     end
   end
 
@@ -15944,6 +15960,11 @@ local function RunStep()
   until index
 
   Run.current = index
+  -- The line: every place before this one is passed, its share whole
+  -- (taken, skipped, refused, kept back or given up). A place taken again
+  -- after "moved" keeps the takes counted in it.
+  if Run.takenAt ~= Run.cursor then Run.takenAt, Run.taken = Run.cursor, 0 end
+  Run.LineTo(Run.before[Run.cursor])
   CT.RefreshRunStatus()
   RequestRefresh(Run.panel)
 
@@ -16111,6 +16132,51 @@ function Run.Moved()
   RunStep()
 end
 
+-- The line under the title bar to `n` of the run's shares, never back.
+function Run.LineTo(n)
+  n = tonumber(n) or 0
+  if n <= Run.lineDone then return end
+  Run.lineDone = n
+  local UI = ns.MailboxUI
+  if UI and UI.RunLineStep then UI.RunLineStep(n, Run.unitTotal) end
+end
+
+-- A take of the place being taken landed (MailService, opts.onTake): one
+-- more of its share, never past it -- a header that counted short leaves the
+-- line waiting at the share's end until the run moves on.
+function Run.Took()
+  local i = Run.cursor
+  if not Run.active or Run.takenAt ~= i then return end
+  local u = Run.units[i]
+  if not u then return end
+  local n = Run.taken + 1
+  Run.taken = n
+  Run.LineTo(Run.before[i] + (n < u and n or u))
+end
+-- One function for every mail of every run, set once.
+Run.opts.onTake = Run.Took
+
+-- Each place's share of the line, from its header as the run begins: its
+-- stacks and one for its gold, at least one (a letter, a C.O.D. the run
+-- leaves); one each where the run takes one thing alone. In place, in the
+-- run's own arrays: `before[i]` the shares ahead of place i, and
+-- `before[#queue + 1]` all of them.
+function Run.Shares(only)
+  local units, before, sum = Run.units, Run.before, 0
+  for i = 1, #Run.queue do
+    local u = 1
+    if only == nil then
+      local _, _, _, _, money, _, _, items = GetInboxHeaderInfo(Run.at[i] or Run.queue[i])
+      u = (tonumber(items) or 0) + (((tonumber(money) or 0) > 0) and 1 or 0)
+      if u < 1 then u = 1 end
+    end
+    units[i], before[i] = u, sum
+    sum = sum + u
+  end
+  before[#Run.queue + 1] = sum
+  Run.unitTotal = sum
+end
+
 -- Place `i`'s money into the run's, once.
 function Run.Tally(i)
   if Run.tallied[i] or Run.econE[i] == nil then return end
@@ -16157,10 +16223,11 @@ local function BeginRun(panel, queue, ids, subset, others, only)
   -- Indices shift under a run; an overlay addressed by index cannot survive it.
   if panel.Detail then panel.Detail:Hide() end
   RV.FanClose(true)
-  -- The line under the title bar, for a run of three mails or more
-  -- (MailboxUI, 3b).
+  -- The line under the title bar, for a run of three mails or more, by
+  -- the items and gold there are to take (MailboxUI, 3b).
+  Run.Shares(only)
   local UI = ns.MailboxUI
-  if UI and UI.RunLineBegin then UI.RunLineBegin(#Run.queue) end
+  if UI and UI.RunLineBegin then UI.RunLineBegin(Run.unitTotal, nil, nil, #Run.queue) end
   CT.RefreshRunStatus()
   RunStep()
 end
