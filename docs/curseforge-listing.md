@@ -51,7 +51,7 @@
 <p style="text-align:center"><img src="https://raw.githubusercontent.com/egsherlock/Postbox/main/docs/screenshots/arrange.gif" width="704" alt="Dragging a column to a new place"></p>
 <p>&nbsp;</p>
 <h2 style="text-align:center">A minimap icon that tells you more</h2>
-<p style="text-align:center">A count of what's waiting and a marker when mail is about to expire, in two dozen styles. Choose how strongly it shows for new mail, mail waiting, your other characters' mail and nothing waiting; with nothing waiting it can wait small, and grows when mail comes. Off until you turn it on.</p>
+<p style="text-align:center">A count of what's waiting and a marker when mail is about to expire, in two dozen styles. Give new mail, mail waiting, your other characters' mail and nothing waiting each a look and a color; with nothing waiting it can wait small, and grows when mail comes. Ctrl-click it to quiet new mail until more comes, with nothing marked read. Off until you turn it on.</p>
 <p style="text-align:center">New mail can flash it and play a sound you choose, and a sold auction can play a sound of its own.</p>
 <p style="text-align:center"><img src="https://raw.githubusercontent.com/egsherlock/Postbox/main/docs/screenshots/icons.gif" width="730" alt="Pointing at minimap icon options while the panel beside them previews each one"></p>
 <p>&nbsp;</p>
@@ -62,6 +62,7 @@
 <h2 style="text-align:center">And more</h2>
 <ul>
 <li><strong><span style="color:#e5e5e5">The last 7 days:</span></strong> gold earned and spent by mail, for all your characters or the one you're on (Options &gt; General).</li>
+<li><strong><span style="color:#e5e5e5">One bag:</span></strong> the button after Sort shows the mail on screen as one bag, a tile for each item or for each stack; a click takes it (Mail tab).</li>
 <li><strong><span style="color:#e5e5e5">A search in the options</span></strong> that finds any setting and takes you to it.</li>
 <li><strong><span style="color:#e5e5e5">A sold auction</span></strong> wears the icon of the item that sold.</li>
 <li><strong><span style="color:#e5e5e5">The window's place:</span></strong> it opens beside the game's other windows and goes back there at each mailbox. To keep it wherever you drag it, even after a reload, set Window position to Where I leave it (Options &gt; Window).</li>

@@ -54,8 +54,8 @@
   search, the sort and the filters, and it works on another character's
   box and in History, where it shows what is there and takes nothing.
   While you search every character, a click on a tile or on a
-  character's name goes to that character's box. Click or right-click
-  the button for the list again. Rather
+  character's name goes to that character's box. Right-click the button
+  for the list again. Rather
   not have it? Options > Mail tab > One-bag button takes the button away
   and gives Search its room back.
 - **Send tab: pin a subject, as you pin a recipient.** The Subject box
@@ -79,8 +79,8 @@
   where the game gives it, its price. A purchase, a win, an expiry or a
   cancel adds one to that character's mail count at once; a sale adds one
   when its gold lands, an hour after "A buyer has been found". Until
-  then its row says On its way, and the minimap icon's tooltip counts it
-  under On its way, so the icon's number is what the mailbox will hold.
+  then its row wears an hourglass, and the minimap icon's tooltip counts
+  it under On its way, so the icon's number is what the mailbox will hold.
 - **Mail tab: send back or delete a mail from its row.** Hold Alt and a
   return arrow shows in place of the read dot on every mail that can go
   back, and Done mail keeps its x: the Return and Delete marks.
@@ -123,24 +123,34 @@
   still plays the game's loot coins until you choose.
 - **Options > Minimap: Count size** (Small, Normal, Large) for the count
   on the icon.
-- **Minimap icon: choose how it shows for each kind of mail** (Options >
-  Minimap > Show the icon for): New mail, Mail waiting here, Mail on
-  other characters and Nothing waiting, each Glowing, Lit, Dimmed, Small
-  or Hidden. The strongest look of those true at once shows, and color
-  always means this character's mail. New setups start on Glowing, Lit,
-  Dimmed and Small. It replaces When to show and Glow.
-- **Minimap icon: your settings carry over, with three differences.**
-  Read mail still holding gold, items or a C.O.D. now counts as waiting.
-  Where the icon lit and glowed for mail in the box it is now Lit; the
-  glow is for new mail. Done mail alone no longer brings the icon up.
+- **Minimap icon: a look and a color for each kind of mail** (Options >
+  Minimap > For each kind of mail): New mail, Mail waiting here, Mail on
+  other characters and Nothing waiting. Each has a Look (Glowing, Lit,
+  Dimmed, Small or Hidden; Glowing and Lit are for this character's mail)
+  and a Color (Own colors, Gray, Blue, Green, Purple, Gold, Class color
+  or Custom). When several are true, the first in the list decides, and
+  one set to Hidden passes to the next. New setups start on Glowing, Lit,
+  Dimmed in blue and Small in gray. It replaces When to show and Glow.
+- **Minimap icon: Ctrl-click quiets New mail until more mail comes.** The
+  icon takes the next kind's look; nothing is marked read and nothing is
+  sent to the server. It lasts through a reload or a logout, and ends
+  when more mail comes or you open the mailbox. Ctrl-click again shows it
+  as new, and the tooltip says when you quieted it.
+- **Minimap icon: Pulse has levels** (Options > Minimap > Icon): Off,
+  Gentle, Steady (as before) or Strong, for the glow of the Glowing look.
+- **Minimap icon: your settings carry over from 2.0.** Where 2.0 kept the
+  icon off the map, it stays off, and it keeps the colors 2.0 drew. Two
+  things differ: read mail still holding gold, items or a C.O.D. now
+  counts as waiting, and mail you have already seen is Lit, not Glowing:
+  the glow is for new mail.
 - **Minimap icon: with nothing waiting it can stay on the map, small**
   (Nothing waiting: Small, the default for new setups). It is one click
   from Mail Memory and one right-click from the options, lifts a little
   when you point at it, and grows softly to full size when mail comes,
   its color warming in just after.
-- **Options > Minimap reads in three groups:** Show the icon for, then
-  Icon (style, size, shadow, Glow color, Pulse, the count and its
-  place), then Expiring mail.
+- **Options > Minimap reads in three groups:** For each kind of mail
+  (each kind's Look, with its Color under it), then Icon (style, Glow
+  color, Pulse, shadow, the count, size and place), then Expiring mail.
 - **Minimap icon: the expiring-mail marker never moves.** Marker on the
   icon (Options > Minimap > Expiring mail) is a checkbox; while the
   marker shows, the icon is at least Dimmed and full size, so the marker
@@ -279,9 +289,8 @@
   and the fee. On WoW Forever the cut is the faction house's or the
   goblin house's, by where it was posted; a sale Postbox cannot place
   keeps the price asked.
-- **One mail count everywhere:** Mail Memory, the minimap icon's tooltip
-  and the character list (Mail tab > Inbox) give the same number for a
-  mailbox. It includes the mail the game has not listed yet and read
+- **One mail count everywhere:** Mail Memory and the character list (Mail
+  tab > Inbox) give the same number for a mailbox. It includes the mail the game has not listed yet and read
   mail you keep in the box, which only Mail Memory used to count.
 - **Minimap icon: the count is the mail waiting, as a plain number**
   (Count on icon): unread mail, or mail still holding gold, items or a
@@ -293,7 +302,12 @@
   mail past the 100 the game lists at a time. Done mail, read with
   nothing left in it, has a line of its own, Done (read), with a gray
   number apart from the count. Last seen stands a little apart under
-  them.
+  them. Each of your other characters counts its mail waiting, as the
+  icon's count does; one holding only Done mail is listed only when it
+  has a warning.
+- **Minimap icon under EllesmereUI's minimap: Count on icon shows on
+  Small** where EllesmereUI keeps the icon full size (Icon style Blizzard,
+  its Classic ring, its WoW Forever look), as on any full-size icon.
 - **One word for each kind of mail:** Waiting is mail that is unread or
   still holds gold, items or a C.O.D.; Done is mail you have read with
   nothing left in it (the minimap icon's tooltip, Options > Mail tab >

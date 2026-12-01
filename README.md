@@ -84,14 +84,15 @@ row**), what it says (your own words too), its count, its icon and its colors
 are yours to choose (**Bar look**, **Bar says**, **Count**, **Bar icon**,
 **Bar color**, **Shadow color**). Done mail can go to a **Done** tab
 instead, or be deleted the moment Postbox empties it (**Done mail**,
-**Where it goes**: **Delete when done**).
+**Where it goes**: **Delete when Done**).
 
 - **All mail** collects everything still holding something, one server
   command at a time, in the order the list shows. Under a search it collects
   what's shown; with rows selected (Shift-click a range, Ctrl-click one) it
   collects your picks. C.O.D. mail is never swept. A run of three mails
-  or more draws a thin line under the title bar as it goes, as does one
-  press of Send that sends two mails or more; if it stops
+  or more draws a thin line under the title bar that moves with every
+  item and gold taken (one press of Send that sends two mails or more
+  draws it too, mail by mail); if it stops
   early, the line fades where it stopped, holding a moment first in the
   color of the words beside it when they say why. **Progress line**
   (Options > General > Alerts) turns the line off.
@@ -151,9 +152,11 @@ instead, or be deleted the moment Postbox empties it (**Done mail**,
   once before anything is paid; unread letters with nothing attached have
   a line under the tiles ("2 unread letters"; one letter opens on a click). It follows a search, the sort and the filters,
   and shows another character's box and History too, where a click takes
-  nothing and a small lock says so. Click or
-  right-click the button for the list; Options > Mail tab > One-bag
-  button takes it away.
+  nothing and a small lock says so. While the bag shows, a click on the
+  button switches between **Stacked** (a tile for each item) and **Every
+  stack** (a tile for each stack, and a click takes that one stack), and
+  a right-click goes back to the list; the bag comes back in the view
+  you used last. Options > Mail tab > One-bag button takes it away.
 - **All mail can show a slot count** at its right end ("94 slots"), off
   by default: **Show slot count on All mail button** (Options > Mail tab).
 - **Past the 100 mails the game lists at a time**, the list ends with a
@@ -218,7 +221,8 @@ instead, or be deleted the moment Postbox empties it (**Done mail**,
 
 The clock beside Inbox lists what Postbox collected on this character, newest
 first: when, from whom, what came out and what it was worth, with the
-letter's text kept after the mail is gone. **Received** and **Sent** switch
+letter's text kept after the mail is gone; a mail of yours that came
+back says Returned in its tooltip. **Received** and **Sent** switch
 between that and the mail you sent: who each went to, exactly as you
 addressed it, what it carried, its gold and any C.O.D. After a send, the line
 above Send mail says who it went to (click it, or the clock at the left of
@@ -261,7 +265,7 @@ One-line rows (shared with Mail Memory), Larger mail rows and History each
 keep their own arrangement. **Test mail** fills the list with sample mail
 while you arrange, or on its own from the **Test mail** switch over the
 Preview in the options, which reads **Testing** while it is on. The samples show what your
-settings do: under **Delete when done** there is no read mail and no
+settings do: under **Delete when Done** there is no read mail and no
 bar, and resting on an item icon lists its items or fans them out, as
 **Attachments on hover** is set, though nothing can be taken. **Arrange**
 works away from a mailbox too, opening the window beside the options.
@@ -292,12 +296,20 @@ Most mail, Name or Last played.
   sells, cancels or lets run out is a row in its box at once, with its
   item and, where the game gives it, its price, and counts as one mail
   until the next mailbox visit lists the mail itself (a sale counts once
-  its gold lands, an hour later; until then it is On its way). A sold auction's
+  its gold lands, an hour later). A sold auction's
   row says the gold its mail will hold (the price less the cut, plus your
   deposit), with the price asked in its tooltip.
-- **One count everywhere:** Mail Memory, the character list and the
-  minimap icon's tooltip give the same number for a mailbox, the mail the
-  game has not listed yet and read mail you keep included.
+- **Sales on the way:** until its gold lands, a sale wears an hourglass
+  and the time of day the gold arrives; its tooltip says when it sold and
+  the price each where Postbox knows it. Two sales or more share one
+  line, "12 sales on the way", whose tooltip lists them by item.
+- **Expired mail** (time run out since that box's last visit) gathers at
+  the foot of the box under its own line, says Expired with what became
+  of it, and no longer asks you to log in for it; Earned and Spent count
+  only what is still there.
+- **One count everywhere:** Mail Memory and the character list give the
+  same number for a mailbox, the mail the game has not listed yet and
+  read mail you keep included.
 - **Warnings** name any character with mail holding gold or items (or a
   C.O.D.) under three days (one for C.O.D.) from expiring, or with mail
   known to be on its way and no mailbox visit in over three weeks, the
@@ -341,17 +353,19 @@ Most mail, Name or Last played.
 - **A guidance line** says whether the mail arrives instantly or in about an
   hour, and whether a cross-realm send can carry what's attached. It advises;
   it never blocks.
-- **Past twelve items**, right-clicks keep queuing; one press sends the rest
+- **Past twelve stacks**, right-clicks keep queuing; one press sends the rest
   as further mails to the same person, after one confirmation (none for
   your own characters unless gold goes too). Right-click
-  "Attachments" clears them all.
+  "Attachments" to clear the slots and the queue.
 - **Every stack at once:** Alt-right-click a bag item and every stack of
   it is attached. The small + after "Attachments" does the same for a
   kind: it lists what is in your bags in the game's own words under
   Materials (Cloth, Herb, Metal & Stone), Consumables, Gems and recipes
   (one entry, Recipes, on WoW Forever), and Unbound gear (weapons and
   armor that bind when equipped and are not bound yet, a line for each
-  quality), each line with the game's icon and how many stacks or items
+  quality; on retail, with one of your own characters in To, warbound
+  gear too),
+  each line with the game's icon and how many stacks or items
   it would add. Click a heading
   for everything under it; a line's or a heading's tooltip lists the
   items first. Bound and quest items are left out of a kind. Either way,
@@ -391,16 +405,22 @@ lists.
 Optional, and off until you turn it on; while it's on, the game's own mail
 icon steps aside.
 
-- **Show the icon for:** how strongly the icon shows for each kind of
-  mail: **New mail** (come since you last opened this character's
-  mailbox), **Mail waiting here** (unread, or still holding gold, items
-  or a C.O.D.), **Mail on other characters** (as far as Mail Memory
-  knows) and **Nothing waiting**. Each is Glowing, Lit, Dimmed, Small or
-  Hidden (New mail Glowing or Lit; the last two Dimmed, Small or Hidden,
-  since color always means this character's mail). When more than one is
-  true, the strongest look shows. New setups start on Glowing, Lit,
-  Dimmed and Small: with nothing waiting the icon waits small on the map
-  and grows when mail comes. Settings from before 2.1 carry over.
+- **For each kind of mail:** a **Look** and a **Color** for **New mail**
+  (come since you last opened this character's mailbox), **Mail waiting
+  here** (unread, or still holding gold, items or a C.O.D.), **Mail on
+  other characters** (as far as Mail Memory knows) and **Nothing
+  waiting**. The Look is Glowing, Lit, Dimmed, Small or Hidden (Glowing
+  and Lit only for this character's mail); the Color is Own colors, Gray,
+  Blue, Green, Purple, Gold, Class color or Custom. When more than one
+  kind is true, the first in the list decides; one set to Hidden passes
+  to the next. New setups start on Glowing, Lit, Dimmed in blue and Small
+  in gray: with nothing waiting the icon waits small on the map and grows
+  when mail comes. Settings from 2.0 carry over, and where 2.0 kept the
+  icon off the map it stays off.
+- **Ctrl-click the icon** to quiet New mail until more mail comes: it
+  takes the next kind's look, nothing is marked read, and the tooltip
+  says when you quieted it. It lasts through a reload, and ends when more
+  mail comes or you open the mailbox; Ctrl-click again shows it as new.
 - **Expiring mail:** a small marker, red unless you pick another color, when
   mail on any character is about to be deleted or sent back. **Marker on
   the icon** (Options > Minimap > Expiring mail) switches it on, and
@@ -414,16 +434,17 @@ icon steps aside.
   all; always the plain number, a long one drawn smaller to fit, the same
   size for every number with as many digits) in a **Count size** of
   Small, Normal or Large, shadow, and the glow of the Glowing look with
-  its **Pulse** and a
+  its **Pulse** (Off, Gentle, Steady or Strong) and a
   **Glow color** of gold, your accent, your class color, white or any color
   you pick. **Flash on new mail** (Options > General) swells a
   halo in that color when mail arrives.
-- **The Minimap tab** reads in three groups (Show the icon for; Icon, with
-  Position and Lock position; Expiring mail). Its preview draws the icon large beside a copy at
+- **The Minimap tab** reads in three groups (For each kind of mail, each
+  kind's Look with its Color under it; Icon, with Position and Lock
+  position; Expiring mail). Its preview draws the icon large beside a copy at
   its real size, wearing every setting; settings with choices show them
-  side by side, a row of Show the icon for lists each situation with the
-  icon as the map will show it, and a grayed-out setting says what turns
-  it on. What needs Mail Memory (Mail waiting here, Mail on other
+  side by side, each kind of mail shows the icon as the map will show it
+  in a small cell beside its name, and a grayed-out setting says what
+  turns it on. What needs Mail Memory (Mail waiting here, Mail on other
   characters, Count on icon, the marker) is grayed out while it is off,
   and the marker's look also while Warn about expiring mail is Off.
 - Two dozen hand-painted styles from 16 to 40 px, on the minimap's rim or
@@ -433,7 +454,8 @@ icon steps aside.
   mails the game lists at a time, **Done (read)** for read mail you keep
   with nothing left in it, and **Last seen**. Then
   each of your other
-  characters with mail. Click for Mail Memory, right-click for the options.
+  characters with mail waiting, and how much. Click for Mail Memory,
+  right-click for the options.
 - Under EllesmereUI's minimap it restyles *their* mail button in place, and
   EllesmereUI keeps its size, place and its own Hide Mail setting.
 
@@ -450,8 +472,8 @@ it. **General** comes first: every character's mail and your last 7 days on
 cards across the top, with **Mail Memory**, **Character Groups** and
 **Manage Recipients** beside them; under them **Memory and history**
 (Remember mailboxes, Keep History for, History holds), **Alerts** (Warn
-about expiring mail, **Sound on new mail**, **Sound on a sale**, Minimap
-marker, whose button
+about expiring mail, **Sound on new mail**, **Sound on a sale**, Marker
+on the icon, whose button
 opens the Minimap tab at the marker, Chat line at login, Flash on new mail
 and Progress line)
 and **Characters** (Class icons, Character order, Hidden characters). The
