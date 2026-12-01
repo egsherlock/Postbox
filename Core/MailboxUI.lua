@@ -222,8 +222,8 @@ local OPTION_DEFAULTS = {
   -- mailbox closes, and Mail Memory's when its window does
   -- (UI.LetGoListSort). Filters are let go at close either way.
   rememberSort    = true,
-  -- The progress line under the title bar while All mail works through
-  -- three mails or more (section 3b, UI.RunLineBegin). On: it is the 2.1
+  -- The progress line under the title bar while All mail takes more than
+  -- one thing (section 3b, UI.RunLineBegin). On: it is the 2.1
   -- feature. Off, no line is made or shown; the words beside it are the
   -- same either way.
   runLine         = true,
@@ -3348,16 +3348,18 @@ end
 -------------------------------------------------------------
 -- 3b. The run's line
 --
--- While a run of three mails or more collects, a thin line on the seam under
--- the title bar fills from the left by the items and gold the run has taken
--- out of all it queued to take, read from the mails' headers as it begins:
+-- While a run with more than one thing to take collects, a thin line on the
+-- seam under the title bar fills from the left by the items and gold the
+-- run has taken out of all it queued to take, read from the mails' headers
+-- as it begins:
 -- each stack one step, a mail's gold one, a mail it passes without taking
 -- all of it its whole share (CollectTab, Run.Shares and Run.Took), so a
 -- mail of many stacks moves the line with each one and the line is never
 -- ahead of the run and never a guess. The words beside it still count
 -- mails ("Remaining: N"). A click on one row, opening a mail and
--- taking from the reading view are no run and never draw it; a run of one or
--- two is over before a line could say anything (one comparison, at its start).
+-- taking from the reading view are no run and never draw it; nor does a run
+-- with one thing to take, one stack or one mail's gold alone (one comparison,
+-- at its start). One mail of twelve stacks draws it (his note on f98).
 -- A press of Send that posts two mails or more draws it too (SendTab's
 -- ST.LineBegin, his f89 F05 answer), by the mails the server has taken; one
 -- run's line at a time (RunLineBegin's `who`).
@@ -3379,7 +3381,9 @@ end
 -- it; and its rate comes from the pace measured so far, each step settling
 -- in about the time a step has been taking, never quicker than a quarter of
 -- a second nor slower than one: a slow take is a slower glide. At a steady
--- pace it trails the truth by about half a step.
+-- pace it trails the truth by about half a step. All mail's line is softer
+-- (RL.Rate, his pick on f98): 1.6 over the pace where Send's is 4, trailing
+-- by one and a half to two takes, sliding on into a slow answer.
 --
 -- How it ends. A run that took all it queued: the line reaches the end,
 -- glows along its length for a moment, softly, and fades out, slowing as it
@@ -3523,9 +3527,21 @@ do
   end
 
   -- The spring's rate from the pace: a step settles in about the time a
-  -- mail has been taking, bounded.
-  function RL.Rate()
+  -- step has been taking, bounded. All mail's line glides softer (his pick
+  -- on f98, "soft"): 1.6 over the pace, the pace bounded 0.3 .. 1 s, so it
+  -- trails its takes by about one and a half and keeps sliding on into a
+  -- slow answer rather than stopping at each take. A press of Send's line
+  -- keeps the brisker 4 over the pace, bounded 0.25 .. 1 s, and so does All
+  -- mail's once its run has stopped short or is held for its words
+  -- (`brisk`, UI.RunLineEnd): the line settles where it stopped, and takes
+  -- its held colour, at the rate it always has.
+  function RL.Rate(brisk)
     local d = RL.pace
+    if RL.who == "mail" and not brisk then
+      if d < 0.3 then d = 0.3 elseif d > 1 then d = 1 end
+      RL.k = 1.6 / d
+      return
+    end
     if d < 0.25 then d = 0.25 elseif d > 1 then d = 1 end
     RL.k = 4 / d
   end
@@ -3722,10 +3738,11 @@ do
   end
 
   -- A run starts on `total` steps: All mail's items and gold, a press of
-  -- Send's mails. `count`, the mails (nil: `total`), and `floor`, the
-  -- fewest mails it draws for (nil: three, All mail's; a press of Send
-  -- gives two, his f89 F05 answer, as the mails and their items going is
-  -- what wants saying). `who` names
+  -- Send's mails. `count`, what the floor is counted in (nil: `total`), and
+  -- `floor`, the fewest it draws for (nil: three). All mail gives two
+  -- against its steps, so any run with more than one thing to take draws
+  -- it, one mail of many stacks included (his note on f98); a press of
+  -- Send gives two mails, his f89 F05 answer. `who` names
   -- the run ("send"; nil is All mail's): the line follows one run at a
   -- time, and every step and end must name it. All mail and a press of
   -- Send can overlap (the tabs switch freely while a run goes on), so
@@ -3862,6 +3879,9 @@ do
     if RL.phase ~= "run" or RL.who ~= (who or "mail") then return end
     if done and total then UI.RunLineStep(done, total, who) end
     local whole = RL.total > 0 and RL.done >= RL.total
+    -- All mail's softer glide is for a run under way: stopped short or held
+    -- for its words, its line settles at the brisk rate (RL.Rate).
+    if RL.who == "mail" and (said or not whole) and RL.pace > 0 then RL.Rate(true) end
     if said then
       if not tone then
         RL.hr, RL.hg, RL.hb = RL.r, RL.g, RL.b

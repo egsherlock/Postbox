@@ -16314,11 +16314,12 @@ local function BeginRun(panel, queue, ids, subset, others, only)
   -- Indices shift under a run; an overlay addressed by index cannot survive it.
   if panel.Detail then panel.Detail:Hide() end
   RV.FanClose(true)
-  -- The line under the title bar, for a run of three mails or more, by
-  -- the items and gold there are to take (MailboxUI, 3b).
+  -- The line under the title bar, by the items and gold there are to take,
+  -- for a run with more than one (MailboxUI, 3b): one mail of many stacks
+  -- draws it, one stack or one mail's gold alone does not.
   Run.Shares(only)
   local UI = ns.MailboxUI
-  if UI and UI.RunLineBegin then UI.RunLineBegin(Run.unitTotal, nil, nil, #Run.queue) end
+  if UI and UI.RunLineBegin then UI.RunLineBegin(Run.unitTotal, 2) end
   CT.RefreshRunStatus()
   RunStep()
 end
