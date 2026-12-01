@@ -2071,12 +2071,14 @@ do
     if not own then
       -- A host's or Blizzard's window: its fill at the opacity and an edge
       -- standing for its frame (MW.PaintHost); under ElvUI, ElvUI's own
-      -- template, which the real window wears.
+      -- template, which the real window wears. Its own flag: `template`
+      -- is ElvUI's field, which its later passes (a backdrop colour edited,
+      -- a profile switch) read to re-template the frame.
       win.Fill = win:CreateTexture(nil, "BACKGROUND", nil, -8)
       win.Fill:SetAllPoints()
       win.Edges = MW.Edges(win, "BORDER", 6)
       if HostSkinName() == "ElvUI" and type(win.SetTemplate) == "function" then
-        win.template = pcall(win.SetTemplate, win, "Transparent")
+        win.elvTemplate = pcall(win.SetTemplate, win, "Transparent")
       end
     end
 
@@ -2229,7 +2231,7 @@ do
   function MW.PaintHost(win)
     local T = ns.Theme
     local e = win.Edges
-    if win.template then
+    if win.elvTemplate then
       win.Fill:Hide()
       for i = 1, 4 do e[i]:Hide() end
       return
