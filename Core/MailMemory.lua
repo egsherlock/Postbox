@@ -8018,7 +8018,9 @@ function MM.RowsFor(realm, name, opts)
   end
 
   local info = { realm = realm, name = name, me = me, snapshot = snapshot, total = count, sent = 0 }
-  info.hidden = snapshot and math.max(0, (tonumber(snapshot.total) or count) - count) or 0
+  -- The foot's "+N more": what the counts call unlisted (Unlisted), gone
+  -- with them once the look is as old as mail lives.
+  info.hidden = Unlisted(snapshot, now)
   -- Another character's box: the mail sent it since its last visit, which
   -- the box holds too (MM.SentSince), listed at the top below.
   local sentN = me and 0 or MM.SentSince(realm, name, snapshot and snapshot.seenAt or nil, now)

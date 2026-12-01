@@ -416,6 +416,8 @@
 - Mail Memory and the minimap icon: mail you send your other characters
   from the Send tab stops counting on theirs after 30 days, when the game
   sends it back, however long you keep History.
+- Mail Memory: the foot's "+N more were in the box but not shown" goes
+  once that visit is 30 days old, as the counts beside it already do.
 
 ## 2.0.0
 
