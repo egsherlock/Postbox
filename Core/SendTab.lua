@@ -1308,6 +1308,9 @@ end
 -- Free Trial recipient. Blizzard's own words, as the client said them;
 -- taken only while a send of Postbox's is out or has just failed.
 function ST.OnSendRefusal(message)
+  -- Never compared while the client marks it secret (12.x), as ST.OnSendWords
+  -- reads the same message after it.
+  if type(issecretvalue) == "function" and issecretvalue(message) then return end
   if not ns.IsForever or type(message) ~= "string" or message == "" then return end
   if message ~= ERR_MAIL_CANT_SEND_SUPERDISTRICT and message ~= ERR_FULL_NAME_REQUIRED
      and message ~= ERR_MAIL_TARGET_IS_TRIAL and message ~= ERR_PLAYER_IS_SELF_FOUND_CANNOT_SEND_MAIL
