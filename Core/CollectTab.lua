@@ -11463,6 +11463,9 @@ function HV.RowTip(row)
   local named = (entry.s ~= "" and entry.s) or nil
   T.TipBegin(row)
   T.TipTitle((entry.sub and entry.sub ~= "") and entry.sub or named or L0["SENDER_UNKNOWN"])
+  -- A mail of the player's that came back, as the Inbox tooltip said it
+  -- (`rt`, kept from the header when the entry was written).
+  if entry.rt then T.TipLine(T.TipTone("muted", RV.ReturnedTip())) end
   if named then T.TipFact(L0["TIP_FROM"], RV.TipSender(named, row.tipRealm)) end
   HV.TipStacks(entry.it)
   local m, c, p = entry.m or 0, entry.c or 0, entry.p or 0

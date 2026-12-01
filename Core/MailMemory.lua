@@ -2522,7 +2522,7 @@ end
 -- or nil when its header has not arrived. Its first confirmed take turns it
 -- into an entry.
 function MM.HistoryBegin(index)
-  local _, _, sender, subject, _, cod = GetInboxHeaderInfo(index)
+  local _, _, sender, subject, _, cod, _, _, _, wasReturned = GetInboxHeaderInfo(index)
   if sender == nil and subject == nil then return nil end
   local service = ns.MailService
   local kind = service and service.ClassifyMail and service.ClassifyMail(index) or "other"
@@ -2530,6 +2530,9 @@ function MM.HistoryBegin(index)
     sender = tostring(sender or ""), subject = tostring(subject or ""),
     kind = kind, cod = tonumber(cod) or 0,
   }
+  -- A mail of the player's that came back (the header's 10th answer, as the
+  -- Inbox tooltip reads it): its entry keeps `rt` (MM.HistoryTook).
+  if not (issecretvalue and issecretvalue(wasReturned)) and wasReturned then ctx.returned = true end
   -- The auction house's mail whose subject never arrived (MailService's
   -- Mail.SubjectPending) is recorded under what the Mail tab shows in the
   -- placeholder's place (MM.HistoryShown); `raw` keeps the game's subject,
@@ -2636,6 +2639,10 @@ function MM.HistoryTook(ctx, what, value, count)
       k = MM.HistoryKind(ctx.kind),
       sub = ctx.subject,
     }
+    -- Returned: kept only on a mail that came back, so History's tooltip
+    -- can say so (HV.RowTip); nothing on any other entry, and an entry
+    -- written before it was kept has none and says nothing.
+    if ctx.returned then entry.rt = true end
     list[#list + 1] = entry
     ctx.entry = entry
     PruneHistory(list, entry.t)
