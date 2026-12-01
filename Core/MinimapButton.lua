@@ -303,6 +303,18 @@ local function IsSecret(value)
   return type(issecretvalue) == "function" and issecretvalue(value)
 end
 
+-- A number read from a frame that is not Postbox's own (EllesmereUI's
+-- mail button, the game's Minimap): its size, level, point count, centre,
+-- scale or alpha. On 12.x such a read can come back secret, and arithmetic
+-- or a compare on it raises; so every one is taken through here, and a
+-- secret (or anything but a number) reads as `fallback`, the value that
+-- keeps the icon where and as big as it would be by default. Nothing
+-- changes while nothing is secret.
+function MB.Num(v, fallback)
+  if IsSecret(v) or type(v) ~= "number" or v ~= v then return fallback end
+  return v
+end
+
 local function MailWaiting()
   if type(HasNewMail) ~= "function" then return false end
   local ok, pending = pcall(HasNewMail)
@@ -1537,8 +1549,9 @@ local function PaintMark(holder, anchor, size, on, shape, corner, ox, oy, color,
   local px = T and T.OnePixel and T.OnePixel(holder) or 1
   box = box or MARK_NO_BOX
   local aw, ah = anchor:GetSize()
-  if type(aw) ~= "number" or aw <= 0 then aw = size end
-  if type(ah) ~= "number" or ah <= 0 then ah = size end
+  aw, ah = MB.Num(aw, size), MB.Num(ah, size)
+  if aw <= 0 then aw = size end
+  if ah <= 0 then ah = size end
   if dot.__pbSize ~= size or dot.__pbAnchor ~= anchor or dot.__pbPx ~= px or dot.__pbCorner ~= corner
     or dot.__pbX ~= ox or dot.__pbY ~= oy or dot.__pbBox ~= box
     or dot.__pbW ~= aw or dot.__pbH ~= ah then
@@ -1815,7 +1828,7 @@ local function EnsureEuiOverlay(btn)
 
   local overlay = CreateFrame("Button", nil, btn)
   overlay:SetAllPoints(btn)
-  overlay:SetFrameLevel((btn:GetFrameLevel() or 1) + 2)
+  overlay:SetFrameLevel(MB.Num(btn:GetFrameLevel(), 1) + 2)
   overlay:EnableMouse(true)
   overlay:RegisterForClicks("LeftButtonUp", "RightButtonUp")
   overlay.__pbTooltipOwner = true
@@ -1829,7 +1842,7 @@ local function EnsureEuiOverlay(btn)
   -- wrong instinct: a mail addon has no business running a timer to watch
   -- another addon's opacity. There is no idle cost here at all now.
   local function Reachable()
-    return btn:IsVisible() and (btn:GetEffectiveAlpha() or 1) > 0.15
+    return btn:IsVisible() and MB.Num(btn:GetEffectiveAlpha(), 1) > 0.15
   end
 
   -- Pointed at, the small icon lifts (Small, section 1b); let go,
@@ -1917,11 +1930,12 @@ end
 local function EuiArtSize(btn, icon)
   if icon._classicMasked then
     local mask = btn._classicMask
-    local side = mask and mask.GetWidth and mask:GetWidth()
-    if type(side) ~= "number" or side <= 0 then side = 16 end
+    local side = MB.Num(mask and mask.GetWidth and mask:GetWidth(), 16)
+    if side <= 0 then side = 16 end
     return side, side + 6, side + 6
   end
-  local w, h = btn:GetWidth(), btn:GetHeight()
+  -- Their button's own 22 where its size cannot be read.
+  local w, h = MB.Num(btn:GetWidth(), 22), MB.Num(btn:GetHeight(), 22)
   return math.max(10, math.min(w, h) - 6), w, h
 end
 
@@ -1934,8 +1948,8 @@ end
 -- and gray instead, its look on Dimmed, and never fights them.
 local function EuiRestsSmall(btn, icon, prefs)
   if prefs.icon == "blizzard" or icon._classicMasked then return false end
-  local n = icon.GetNumPoints and icon:GetNumPoints()
-  if IsSecret(n) or type(n) ~= "number" then return false end
+  local n = MB.Num(icon.GetNumPoints and icon:GetNumPoints(), nil)
+  if not n then return false end
   return n <= 1
 end
 
@@ -2003,6 +2017,7 @@ ApplyEuiSkin = function()
 
   if not euiSkin.saved then
     local w, h = icon:GetSize()
+    w, h = MB.Num(w, 16), MB.Num(h, 16 * 15 / 19.5)
     -- The atlas fields alone cannot restore a button whose _upAtlas was nil,
     -- so the icon's actual art is snapshotted alongside them.
     euiSkin.saved = { up = btn._upAtlas, over = btn._overAtlas, w = w, h = h,
@@ -2012,9 +2027,10 @@ ApplyEuiSkin = function()
   -- Their button stands at our icon's level while dressed (MB.ICON_LEVEL),
   -- over the map pins. Its own level is kept once, so a re-apply never takes
   -- the raised one for it; the restore puts it back and forgets it.
-  if euiSkin.saved.level == nil then euiSkin.saved.level = btn:GetFrameLevel() end
-  btn:SetFrameLevel(((_G.Minimap and _G.Minimap:GetFrameLevel()) or 2) + MB.ICON_LEVEL)
-  btn.__pbOverlay:SetFrameLevel(btn:GetFrameLevel() + 2)
+  if euiSkin.saved.level == nil then euiSkin.saved.level = MB.Num(btn:GetFrameLevel(), nil) end
+  local raised = MB.Num(_G.Minimap and _G.Minimap:GetFrameLevel(), 2) + MB.ICON_LEVEL
+  btn:SetFrameLevel(raised)
+  btn.__pbOverlay:SetFrameLevel(MB.Num(btn:GetFrameLevel(), raised) + 2)
 
   local prefs = Settings()
   local spec = ICONS[IconId(prefs.icon)]
@@ -2084,7 +2100,7 @@ ApplyEuiSkin = function()
   if animate then
     local move = overlay.__pbMove
     local w, h = side, side * (spec.aspect or 1)
-    move:SetFrameLevel(btn:GetFrameLevel() + 1)
+    move:SetFrameLevel(MB.Num(btn:GetFrameLevel(), raised) + 1)
     move:SetSize(w, h)
     move:SetScale(k)
     local art, twin = move.Art, move.Twin
@@ -2252,7 +2268,7 @@ local function SyncEuiButtonShown()
   -- Show()/Hide() poke fires it -- sync, then anchor -- and their module
   -- alpha-zeroes that frame, so nothing is seen. Gated on the missing
   -- points, this fires at most once per session; anchors persist once set.
-  if waiting and btn:GetNumPoints() == 0 then
+  if waiting and MB.Num(btn:GetNumPoints(), 1) == 0 then
     local mail = DefaultIndicator()
     if mail then
       pcall(mail.Show, mail)
@@ -2335,7 +2351,7 @@ end
 -- half the button plus a hair. This is an INDICATOR that lives inside the map,
 -- not an addon launcher riding the edge.
 local function RimOffset(minimap)
-  local radius = (minimap:GetWidth() or 140) / 2
+  local radius = MB.Num(minimap:GetWidth(), 140) / 2
   local radians = math.rad(CurrentAngle())
   local cos, sin = math.cos(radians), math.sin(radians)
 
@@ -2356,8 +2372,9 @@ end
 -- The button's level (MB.ICON_LEVEL) and, over its art holder, the frame
 -- the marker and the count stand on (Build).
 local function Lift(button, minimap)
-  button:SetFrameLevel((minimap:GetFrameLevel() or 2) + MB.ICON_LEVEL)
-  local level = button:GetFrameLevel()
+  local want = MB.Num(minimap:GetFrameLevel(), 2) + MB.ICON_LEVEL
+  button:SetFrameLevel(want)
+  local level = MB.Num(button:GetFrameLevel(), want)
   if button.art then button.art:SetFrameLevel(level + 1) end
   if button.over then button.over:SetFrameLevel(level + 2) end
 end
@@ -2404,8 +2421,9 @@ end
 local function AngleFromCursor()
   local minimap = _G.Minimap
   local centerX, centerY = minimap:GetCenter()
-  if not centerX then return nil end
-  local scale = minimap:GetEffectiveScale()
+  centerX, centerY = MB.Num(centerX, nil), MB.Num(centerY, nil)
+  if not (centerX and centerY) then return nil end
+  local scale = MB.Num(minimap:GetEffectiveScale(), nil)
   if not scale or scale == 0 then return nil end
   local cursorX, cursorY = GetCursorPosition()
   local dx = cursorX / scale - centerX
@@ -3013,8 +3031,9 @@ local function OnDragUpdate(button)
   if prefs.position == "FREE" then
     local minimap = _G.Minimap
     local centerX, centerY = minimap:GetCenter()
-    local scale = minimap:GetEffectiveScale()
-    if not centerX or not scale or scale == 0 then return end
+    centerX, centerY = MB.Num(centerX, nil), MB.Num(centerY, nil)
+    local scale = MB.Num(minimap:GetEffectiveScale(), nil)
+    if not (centerX and centerY) or not scale or scale == 0 then return end
     local cursorX, cursorY = GetCursorPosition()
     prefs.offsetX = cursorX / scale - centerX
     prefs.offsetY = cursorY / scale - centerY
