@@ -8780,15 +8780,52 @@ local function BuildSearch(frame)
   frame.SearchAllButton = search.All
 end
 
+-- The plate's tooltip stands beside the window, never over the plate or the
+-- list it is for: to its left, its right edge TIP_GAP from the window's
+-- left edge and its top level with the plate's; to its right where the
+-- screen has no room on the left for it. The room is told from Postbox's
+-- own frames and from the tooltip's words measured on Postbox's own font
+-- string (Theme.TipTextWidth, `width`), never from the game's tooltip.
+-- TIP_GAP: units between the window and the tooltip; TIP_INSET: the
+-- tooltip's own room either side of its words.
+function MM.PlateTipShow(frame, owner, width)
+  local TIP_GAP, TIP_INSET = 6, 24
+  local tip = GameTooltip
+  local fs = frame:GetEffectiveScale() or 1
+  local ts = tip:GetEffectiveScale()
+  if type(issecretvalue) == "function" and issecretvalue(ts) then ts = nil end
+  ts = ts or UIParent:GetEffectiveScale() or 1
+  local top, ftop = owner:GetTop(), frame:GetTop()
+  local left, right = frame:GetLeft(), frame:GetRight()
+  tip:ClearAllPoints()
+  if not (top and ftop and left and right) then
+    tip:SetPoint("BOTTOMLEFT", owner, "TOPRIGHT", 0, 0)
+    tip:Show()
+    return
+  end
+  local dy = (top * (owner:GetEffectiveScale() or fs) - ftop * fs) / ts
+  local need = ((width or 0) + TIP_INSET + TIP_GAP) * ts
+  local screen = (UIParent:GetRight() or 0) * (UIParent:GetEffectiveScale() or 1)
+  local roomL, roomR = left * fs, screen - right * fs
+  if need <= roomL or roomL >= roomR then
+    tip:SetPoint("TOPRIGHT", frame, "TOPLEFT", -TIP_GAP * fs / ts, dy)
+  else
+    tip:SetPoint("TOPLEFT", frame, "TOPRIGHT", TIP_GAP * fs / ts, dy)
+  end
+  tip:Show()
+end
+
 -- The plate's tooltip while the picker lies over it: the whole name, realm
 -- and all (the plate may show only its start), then its clicks -- the way
--- back only while there is one to take.
+-- back only while there is one to take. Beside the window (MM.PlateTipShow).
 local function PickerButtonTip(frame)
   -- None while its list is open: it would stand over the list (MM.OpenPicker).
   if MM.PickerOpen(frame.Picker) then return end
   local T = ns.Theme
-  T.TipBegin(frame.Picker, "ANCHOR_TOPRIGHT")
-  T.TipTitle(frame.Who and frame.Who.fullName or L["PICKER_TITLE"])
+  T.TipBegin(frame.Picker, "ANCHOR_NONE")
+  local title = frame.Who and frame.Who.fullName or L["PICKER_TITLE"]
+  T.TipTitle(title)
+  local width = T.TipTextWidth(title, "head")
   -- With no list to open (Refresh's `picking`), the name alone, as the
   -- plate's own tooltip has it.
   if frame.picking then
@@ -8796,11 +8833,19 @@ local function PickerButtonTip(frame)
     -- counts them (the Mail tab's Inbox says the same, AV.PickerTip).
     local _, hidden = MM.HasOthers()
     hidden = tonumber(hidden) or 0
-    if hidden > 0 then T.TipLine(T.TipTone("muted", string.format(L["PICKER_HIDDEN"], hidden))) end
+    if hidden > 0 then
+      local said = string.format(L["PICKER_HIDDEN"], hidden)
+      T.TipLine(T.TipTone("muted", said))
+      width = math.max(width, T.TipTextWidth(said))
+    end
     T.TipHint(L["PICKER_SWITCH_HINT"])
+    width = math.max(width, T.TipTextWidth(L["PICKER_SWITCH_HINT"], "hint"))
   end
-  if frame.viewing then T.TipHint(L["PICKER_BACK_HINT"]) end
-  GameTooltip:Show()
+  if frame.viewing then
+    T.TipHint(L["PICKER_BACK_HINT"])
+    width = math.max(width, T.TipTextWidth(L["PICKER_BACK_HINT"], "hint"))
+  end
+  MM.PlateTipShow(frame, frame.Picker, width)
 end
 
 -- A right-click on the picker while another character's box is on screen:
@@ -8879,9 +8924,9 @@ local function BuildHeader(frame)
   plate:HookScript("OnEnter", function(self)
     if not self.fullName then return end
     local T = ns.Theme
-    T.TipBegin(self, "ANCHOR_TOPRIGHT")
+    T.TipBegin(self, "ANCHOR_NONE")
     T.TipTitle(self.fullName)
-    GameTooltip:Show()
+    MM.PlateTipShow(frame, self, T.TipTextWidth(self.fullName, "head"))
   end)
   plate:HookScript("OnLeave", function(self)
     if GameTooltip:IsOwned(self) then GameTooltip:Hide() end
