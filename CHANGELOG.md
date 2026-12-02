@@ -263,6 +263,10 @@
   the first sale's gold arrives, where it said "Nothing waiting." Once
   that gold has arrived, it asks you to log in on that character as
   before.
+- **Options > Window: the words under EllesmereUI's or ElvUI's look say
+  when your changes there reach Postbox.** A change you make there shows
+  here at once; under ElvUI, a font change shows when the window next
+  opens. They no longer say "live".
 - **Mail tab, History: a mail's tooltip reads as the whole record.** It
   always says who sent it and the gold it held in full, and lists every
   stack that came out, one line each.

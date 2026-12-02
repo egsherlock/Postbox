@@ -8299,7 +8299,10 @@ function State.Inheritance()
   if painter then
     S.badgeGreen, S.hostKey = true, "OPT_STYLE_INHERIT"
     title = L("OPT_STYLE_INHERIT", painter)
-    text = L("OPT_STYLE_INHERIT_DESC", painter)
+    -- s40 K02: ElvUI's font reaches Postbox's text when a window next opens
+    -- (Theme.CheckHostFonts), not at once as its colors do: said in words
+    -- of its own.
+    text = L(painter == "ElvUI" and "OPT_STYLE_INHERIT_ELVUI_DESC" or "OPT_STYLE_INHERIT_DESC", painter)
   elseif stockName then
     S.badgeGreen, S.hostKey = true, "OPT_STYLE_FOLLOW"
     title = L("OPT_STYLE_FOLLOW", host)
