@@ -1399,9 +1399,9 @@ end
 function ST.FailNamesSend(pending, itemID)
   local id = tonumber(itemID)
   if not (id and pending and pending.late) or pending.asking or ST.TakeBusy() then return false end
-  local items = pending.record and pending.record.it
-  for i = 1, items and #items or 0 do
-    if tonumber((string.match(items[i].l or "", "|Hitem:(%d+)"))) == id then return true end
+  local record, Memory = pending.record, ns.MailMemory
+  for i = 1, (record and Memory) and Memory.Stacks(record) or 0 do
+    if tonumber((string.match(Memory.Stack(record, i) or "", "|Hitem:(%d+)"))) == id then return true end
   end
   return false
 end

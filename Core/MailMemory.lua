@@ -1206,7 +1206,7 @@ do
         end
         -- Collected: a mail gold or items were taken from (a C.O.D. paid
         -- gave its items); a letter only read is in History, not here.
-        if m > 0 or c > 0 or (type(e.it) == "table" and e.it[1] ~= nil) then
+        if m > 0 or c > 0 or MM.Stacks(e) > 0 then
           w.collected = w.collected + 1
         end
       end
@@ -1786,6 +1786,149 @@ function MM.NoteSentTo(toName, recorded)
 end
 
 -------------------------------------------------------------
+-- 2c. What an entry carried: its stacks
+--
+-- A History, Sent or Returned entry keeps what it carried in itself, from
+-- [1] on, each stack its link and then its count:
+--   { t = ..., s = ..., sub = ..., "|cff...|Hitem:...|h[Mycobloom]|h|r", 200, <link>, 5 }
+-- Before 2.1 the stacks were a list of tables, `it` = { { l = link, n =
+-- count }, ... }: three tables an entry where one does. Every entry is made
+-- lean once (MM.LeanRecords, at load: Postbox.lua, 4b) and each new one as
+-- it is kept; one an older Postbox writes, after a player goes back to it,
+-- keeps `it` until the next load makes it lean. So no reader knows which
+-- shape an entry has: each asks here. A count the entry never held is kept
+-- as false and read back as nil, and so is a missing link, as `it` had them.
+-- Nothing here makes a table.
+-------------------------------------------------------------
+
+do
+  local floor = math.floor
+
+  -- entry -> how many stacks it holds.
+  function MM.Stacks(e)
+    local it = e.it
+    if it ~= nil then return type(it) == "table" and #it or 0 end
+    return floor(#e / 2)
+  end
+end
+
+-- entry, k -> the k-th stack's link and count (each nil where the entry has
+-- none).
+function MM.Stack(e, k)
+  local it = e.it
+  if it ~= nil then
+    local s = type(it) == "table" and it[k] or nil
+    if type(s) ~= "table" then return nil, nil end
+    return s.l, s.n
+  end
+  local l, n = e[2 * k - 1], e[2 * k]
+  if l == false then l = nil end
+  if n == false then n = nil end
+  return l, n
+end
+
+-- entry, link, count[, merge] -> one more stack on the entry, after the
+-- others; `merge`: onto the stack of that link where it has one, its count
+-- added (a nil count counted as 1).
+function MM.AddStack(e, link, count, merge)
+  local it = e.it
+  if type(it) == "table" then
+    if merge then
+      for i = 1, #it do
+        if it[i].l == link then
+          it[i].n = (it[i].n or 1) + count
+          return
+        end
+      end
+    end
+    it[#it + 1] = { l = link, n = count }
+    return
+  end
+  local n = #e
+  if merge then
+    for k = 1, n - 1, 2 do
+      if e[k] == link then
+        e[k + 1] = (e[k + 1] or 1) + count
+        return
+      end
+    end
+  end
+  if link == nil then link = false end
+  if count == nil then count = false end
+  e[n + 1], e[n + 2] = link, count
+end
+
+-- entry -> its `it` list into the entry itself, and `it` let go; true when
+-- it was made lean. Only a plain list of { l = link, n = count } (a string
+-- or nothing, a number or nothing) is: anything else is left as it is and
+-- read as before. The stacks are written before `it` goes, so an entry
+-- caught between the two still reads by its `it`, and is written over the
+-- next time.
+function MM.LeanEntry(e)
+  local it = e.it
+  if type(it) ~= "table" then return false end
+  local n, keys = #it, 0
+  for _ in pairs(it) do keys = keys + 1 end
+  if keys ~= n then return false end
+  for i = 1, n do
+    local s = it[i]
+    if type(s) ~= "table" then return false end
+    local l, c = s.l, s.n
+    if (l ~= nil and type(l) ~= "string") or (c ~= nil and type(c) ~= "number") then return false end
+    for key in pairs(s) do
+      if key ~= "l" and key ~= "n" then return false end
+    end
+  end
+  for i = 1, n do
+    local s = it[i]
+    local l, c = s.l, s.n
+    if l == nil then l = false end
+    if c == nil then c = false end
+    e[2 * i - 1], e[2 * i] = l, c
+  end
+  for i = #e, 2 * n + 1, -1 do e[i] = nil end
+  e.it = nil
+  return true
+end
+
+do
+  local ROOTS = { "mailHistory", "mailSent", "mailReturned" }
+
+  -- Every character's History, Sent and Returned entries made lean
+  -- (MM.LeanEntry), in place; at load, before anything has read them
+  -- (Postbox.lua, 4b). -> how many were made lean, and how many were left
+  -- as they were (not a plain list). An entry already lean is passed over.
+  function MM.LeanRecords()
+    local made, left = 0, 0
+    local get = ns.Store and ns.Store.Get
+    for r = 1, #ROOTS do
+      local root = get and get(ROOTS[r])
+      if type(root) == "table" then
+        for _, byRealm in pairs(root) do
+          if type(byRealm) == "table" then
+            for _, list in pairs(byRealm) do
+              if type(list) == "table" then
+                for i = 1, #list do
+                  local e = list[i]
+                  if type(e) == "table" and e.it ~= nil then
+                    if MM.LeanEntry(e) then made = made + 1 else left = left + 1 end
+                  end
+                end
+              end
+            end
+          end
+        end
+      end
+    end
+    if made > 0 then
+      MM.recordWrites = MM.recordWrites + 1
+      MM.sentGen = MM.sentGen + 1
+    end
+    return made, left
+  end
+end
+
+-------------------------------------------------------------
 -- 2c. What came out of the box
 --
 -- A short record of what Postbox collected on each character: as many days
@@ -2168,7 +2311,8 @@ end
 --   s    the recipient as addressed, its realm resolved and kept
 --        (Recipients.Qualify: "Name-Realm"; Forever's full name)
 --   sub  the subject it went with
---   it   what it carried, { l = link, n = count } per item, as History's
+--   [1]  what it carried, a link and a count per stack, as History's
+--        (2c, MM.Stack)
 --   m    the gold it carried, c the C.O.D. it asked (copper)
 --   h    true when the game takes about an hour to deliver it (MailRules:
 --        items, gold or C.O.D. to someone not known as the player's own)
@@ -2220,6 +2364,8 @@ do
     local list = SentList(true)
     if not list then return nil end
     entry.t = entry.t or time()
+    -- Its stacks into the entry (2c), as every entry keeps them.
+    MM.LeanEntry(entry)
     list[#list + 1] = entry
     MM.recordWrites = MM.recordWrites + 1
     -- What is built from the records for the player's own characters'
@@ -2518,7 +2664,8 @@ do
   -- A mail Postbox returned, the server CONFIRMED (Core/MailService.lua,
   -- Mail.ReturnMail: the mail has left the inbox by that command), as read
   -- just before the command went: `entry` { s = its sender as the inbox
-  -- named it, sub, it = { { l = link, n = count } }, m = gold, c = C.O.D. }.
+  -- named it, sub, it = { { l = link, n = count } }, m = gold, c = C.O.D. },
+  -- its stacks moved into the entry as it is kept (2c).
   -- Kept only when that sender is one of the player's own characters (by
   -- the census's key, as a Sent entry's recipient is matched), so its box
   -- lists the mail on its way back with what was sent it (SentRow, marked
@@ -2556,6 +2703,7 @@ do
       byRealm[name] = list
       MM.SentChanged()
     end
+    MM.LeanEntry(entry)
     list[#list + 1] = entry
     MM.recordWrites = MM.recordWrites + 1
     local gen = MM.sentGen
@@ -2606,23 +2754,20 @@ do
     if part.realm ~= toRealm and not ns.Helpers.TwoPartNames() then
       sender = part.name .. "-" .. (part.realm:gsub("[%s%-]", ""))
     end
-    local list, first, firstId = nil, nil, nil
-    if type(e.it) == "table" then
-      for k = 1, #e.it do
-        local item = e.it[k]
-        local link = type(item) == "table" and item.l or nil
-        local id = type(link) == "string" and tonumber((link:match("item:(%d+)"))) or nil
-        if id then
-          list = list or {}
-          local at = #list
-          list[at + 1] = id
-          list[at + 2] = tonumber(item.n) or 1
-          if not first then first, firstId = item, id end
-        end
+    local list, first, firstN, firstId = nil, nil, nil, nil
+    for k = 1, MM.Stacks(e) do
+      local link, n = MM.Stack(e, k)
+      local id = type(link) == "string" and tonumber((link:match("item:(%d+)"))) or nil
+      if id then
+        list = list or {}
+        local at = #list
+        list[at + 1] = id
+        list[at + 2] = tonumber(n) or 1
+        if not first then first, firstN, firstId = link, n, id end
       end
     end
     local subject = type(e.sub) == "string" and e.sub or ""
-    if subject == "" and first then subject = first.l:match("|h%[(.-)%]|h") or "" end
+    if subject == "" and first then subject = first:match("|h%[(.-)%]|h") or "" end
     local icon
     if firstId and C_Item and type(C_Item.GetItemIconByID) == "function" then icon = C_Item.GetItemIconByID(firstId) end
     -- A mail returned to the box (MM.ReturnRecord) says so, and shows no
@@ -2630,8 +2775,8 @@ do
     local returned = part.returned and true or false
     row = { sent = true, returned = returned, t = tonumber(e.t), stuck = false, icon = icon or LETTER, sender = sender,
       subject = subject, money = tonumber(e.m) or 0, cod = (not returned) and (tonumber(e.c) or 0) or 0,
-      items = list and #list / 2 or 0, read = false, link = first and first.l or false, id = firstId, kind = false,
-      paid = false, count = first and (tonumber(first.n) or 1) or false, it = list }
+      items = list and #list / 2 or 0, read = false, link = first or false, id = firstId, kind = false,
+      paid = false, count = first and (tonumber(firstN) or 1) or false, it = list }
     rowOf[e] = row
     return row
   end
@@ -2852,14 +2997,7 @@ function MM.HistoryTook(ctx, what, value, count)
   -- (CollectTab, CT.SoldLearn).
   local CT = ns.CollectTab
   if CT and type(CT.SoldLearn) == "function" then pcall(CT.SoldLearn, value) end
-  entry.it = entry.it or {}
-  for i = 1, #entry.it do
-    if entry.it[i].l == value then
-      entry.it[i].n = (entry.it[i].n or 1) + (tonumber(count) or 1)
-      return
-    end
-  end
-  entry.it[#entry.it + 1] = { l = value, n = tonumber(count) or 1 }
+  MM.AddStack(entry, value, tonumber(count) or 1, true)
 end
 
 -------------------------------------------------------------
@@ -10692,7 +10830,7 @@ do
       for i = list and #list or 0, 1, -1 do
         local e = list[i]
         if (tonumber(e.t) or 0) < log.at then break end
-        if e.m or e.it or e.c then
+        if e.m or e.c or MM.Stacks(e) > 0 then
           v[19] = v[19] + 1
           local k = KINDS[e.k]
           if k then v[19 + k] = v[19 + k] + 1 end

@@ -584,13 +584,10 @@ function BV.TallyHistory(panel)
     else
       local money = tonumber(e.m) or 0
       if money > 0 and not e.r then Gold(s, money, e, false) end
-      local items = e.it
-      if type(items) == "table" then
-        for j = 1, #items do
-          local it = items[j]
-          local link = type(it) == "table" and it.l or nil
-          if link then Item(s, BV.IdOf(link), link, nil, it.n, e, link) end
-        end
+      local Memory = ns.MailMemory
+      for j = 1, Memory.Stacks(e) do
+        local link, count = Memory.Stack(e, j)
+        if link then Item(s, BV.IdOf(link), link, nil, count, e, link) end
       end
     end
   end

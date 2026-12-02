@@ -6144,7 +6144,7 @@ end
 function RV.HistoryShows(on, entry, sent)
   if sent then
     if on.gold and (entry.m or 0) <= 0 then return false end
-    if on.items and not (entry.it ~= nil and #entry.it > 0) then return false end
+    if on.items and ns.MailMemory.Stacks(entry) <= 0 then return false end
     -- A mail returned (`r`) asked no C.O.D. of anyone: what it held is the
     -- other character's.
     if on.cod and ((entry.c or 0) <= 0 or entry.r) then return false end
@@ -8627,12 +8627,10 @@ do
         if m.price then entry.p = m.price end
         -- A sold sample's item, as History keeps one it could tell.
         if m.kind == "sold" and m.icon ~= COIN_ICON then entry.ic = m.icon end
+        local Memory = ns.MailMemory
         for k = 1, #m.items do
           local it = m.items[k]
-          if it.link then
-            entry.it = entry.it or {}
-            entry.it[#entry.it + 1] = { l = it.link, n = it.count or 1 }
-          end
+          if it.link then Memory.AddStack(entry, it.link, it.count or 1) end
         end
         out[#out + 1] = entry
       end
@@ -9300,16 +9298,17 @@ do
     local map = {}
     local get = ns.Store and ns.Store.Get
     local history = get and get("mailHistory")
-    if type(history) == "table" then
+    local Memory = ns.MailMemory
+    if type(history) == "table" and Memory then
       for _, byRealm in pairs(history) do
         if type(byRealm) == "table" then
           for _, list in pairs(byRealm) do
             if type(list) == "table" then
               for i = 1, #list do
-                local items = type(list[i]) == "table" and list[i].it
-                if type(items) == "table" then
-                  for k = 1, #items do
-                    local id, name = FromLink(type(items[k]) == "table" and items[k].l)
+                local e = list[i]
+                if type(e) == "table" then
+                  for k = 1, Memory.Stacks(e) do
+                    local id, name = FromLink((Memory.Stack(e, k)))
                     Learn(map, id, name)
                   end
                 end

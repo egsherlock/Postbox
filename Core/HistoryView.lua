@@ -295,11 +295,13 @@ end
 -- came out. The count is left to the icon when `iconSays` (it writes it:
 -- RV.SaysCount).
 function HV.HistoryWhat(entry, iconSays)
-  local items = entry.it
-  if items and items[1] then
-    local text = HV.ItemName(items[1].l) or ""
-    if (items[1].n or 1) > 1 and not iconSays then text = text .. " x" .. items[1].n end
-    if #items > 1 then text = text .. "  +" .. (#items - 1) end
+  local Memory = ns.MailMemory
+  local n = Memory.Stacks(entry)
+  if n > 0 then
+    local link, count = Memory.Stack(entry, 1)
+    local text = HV.ItemName(link) or ""
+    if (count or 1) > 1 and not iconSays then text = text .. " x" .. count end
+    if n > 1 then text = text .. "  +" .. (n - 1) end
     return text
   end
   return Helpers().ShortSubject(entry.sub or "")
@@ -400,16 +402,18 @@ function HV.BindHistoryRow(panel, row, entry, position, now, style, realm)
   if T.RowGround then T.RowGround(row, position, ROW_GAP) end
 
   local icon, quality
-  local first = entry.it and entry.it[1]
-  if first and first.l then
+  local Memory = ns.MailMemory
+  local stacks = Memory.Stacks(entry)
+  local first, firstN = Memory.Stack(entry, 1)
+  if first then
     if C_Item and type(C_Item.GetItemIconByID) == "function" then
-      icon = C_Item.GetItemIconByID(first.l)
+      icon = C_Item.GetItemIconByID(first)
     end
     -- The item's quality, for its icon's edge; nil while the client does
     -- not know it (the next bind asks again, never a loop of its own).
     -- None on the unknown item's question mark (Theme.SlotQ.NOT_ITEM).
     if icon and not Th().SlotQ.NOT_ITEM[icon] and type(C_Item.GetItemQualityByID) == "function" then
-      quality = C_Item.GetItemQualityByID(first.l)
+      quality = C_Item.GetItemQualityByID(first)
     end
   end
   -- A sold auction's gold: the item that sold, kept with the entry when it
@@ -422,13 +426,13 @@ function HV.BindHistoryRow(panel, row, entry, position, now, style, realm)
   row.Icon:SetTexture(icon or "Interface\\Icons\\INV_Letter_02")
   -- The first item's quality mark on the icon's corner or before its name,
   -- as the list has it.
-  local mark = first and RV.MarkOf(first.l) or nil
+  local mark = stacks > 0 and RV.MarkOf(first) or nil
   RV.PaintQuality(row, mark, layout)
   RV.PaintNameMark(row, mark)
   -- Its count on the icon, the stack edge for more than one item, and the
   -- item's quality on the icon's edge.
-  local firstCount = first and first.n or 0
-  RV.PaintCount(row, firstCount, entry.it and #entry.it or 0, layout, quality, 0)
+  local firstCount = stacks > 0 and firstN or 0
+  RV.PaintCount(row, firstCount, stacks, layout, quality, 0)
 
   -- History's arrangement (HV.Layout), with the columns History has: the
   -- age, the icon, the sender, what came out, and the money. Lined up, the
@@ -509,21 +513,22 @@ function HV.MoneyOnRow(row, kind, amount)
   return ns.Core.Formatting.FormatMoneyCompact(amount, true) == Helpers().FormatMoney(amount)
 end
 
--- items -> one line per stack a History entry kept (`it`), as the Mail
--- tab's icon lists a mail's (RV.ItemLine): its icon, its name in its
--- quality's colour with the crafting mark its link's name carries, its
--- count. Received and Sent alike; nothing for none.
-function HV.TipStacks(items)
-  local n = items and #items or 0
+-- entry -> one line per stack a History entry kept (MailMemory's
+-- MM.Stack), as the Mail tab's icon lists a mail's (RV.ItemLine): its icon,
+-- its name in its quality's colour with the crafting mark its link's name
+-- carries, its count. Received and Sent alike; nothing for none.
+function HV.TipStacks(entry)
+  local Memory = ns.MailMemory
+  local n = Memory.Stacks(entry)
   if n == 0 then return end
   local iconOf = C_Item and C_Item.GetItemIconByID
   local qualityOf = C_Item and C_Item.GetItemQualityByID
   for i = 1, n do
-    local link = items[i].l
+    local link, count = Memory.Stack(entry, i)
     local itemName = type(link) == "string" and link:match("%[(.-)%]") or nil
     local icon = (type(iconOf) == "function" and link) and iconOf(link) or nil
     local quality = (itemName and type(qualityOf) == "function") and qualityOf(link) or nil
-    RV.ItemLine(icon or "Interface\\Icons\\INV_Misc_QuestionMark", itemName, quality, nil, items[i].n)
+    RV.ItemLine(icon or "Interface\\Icons\\INV_Misc_QuestionMark", itemName, quality, nil, count)
   end
 end
 
@@ -572,7 +577,7 @@ end
 function RV.TookFacts(entry, empty)
   if not empty then return end
   local T, L0, H = Th(), L(), Helpers()
-  HV.TipStacks(entry.it)
+  HV.TipStacks(entry)
   local m, c = tonumber(entry.m) or 0, tonumber(entry.c) or 0
   if m > 0 then T.TipFact(L0["TIP_HELD"], T.TipTone("positive", H.FormatMoney(m))) end
   if c > 0 then T.TipFact(L0["LABEL_COD"], T.TipTone("negative", H.FormatMoney(c))) end
@@ -619,7 +624,7 @@ function HV.RowTip(row)
   -- (`rt`, kept from the header when the entry was written).
   if entry.rt then T.TipLine(T.TipTone("muted", RV.ReturnedTip())) end
   if named then T.TipFact(L0["TIP_FROM"], RV.TipSender(named, row.tipRealm)) end
-  HV.TipStacks(entry.it)
+  HV.TipStacks(entry)
   local m, c, p = entry.m or 0, entry.c or 0, entry.p or 0
   if m > 0 then T.TipFact(L0["TIP_HELD"], T.TipTone("positive", H.FormatMoney(m))) end
   -- A sale's breakdown, from its invoice as it was kept when the gold was
@@ -740,12 +745,13 @@ end
 -- read (not whole UTF-8), which a search box never gives.
 HV.searchParts = {}
 function HV.Haystack(entry)
-  local items = entry.it or HV.NONE
+  local Memory = ns.MailMemory
+  local n = Memory.Stacks(entry)
   local outcome = AUCTION_OUTCOME[entry.k]
   local names = HV.searchParts
-  for j = 1, #items do names[j] = HV.ItemName(items[j].l) or "" end
-  local text = Helpers().SearchHaystack(entry.s, outcome and L()[outcome.key], entry.sub, names, #items)
-  for j = #items, 1, -1 do names[j] = nil end
+  for j = 1, n do names[j] = HV.ItemName((Memory.Stack(entry, j))) or "" end
+  local text = Helpers().SearchHaystack(entry.s, outcome and L()[outcome.key], entry.sub, names, n)
+  for j = n, 1, -1 do names[j] = nil end
   return text
 end
 
@@ -783,13 +789,14 @@ function HV.Finds(entry, query, pat, cross, markOff)
       return true
     end
   end
-  local items = entry.it
-  if not items then return false end
+  local Memory = ns.MailMemory
+  local items = Memory.Stacks(entry)
+  if items == 0 then return false end
   local names = HV.names
   -- An item's link is always a string: History records an item only by
   -- its link (MailMemory's HistoryTook), and Sent by the links it posted.
-  for j = 1, #items do
-    local link = items[j].l
+  for j = 1, items do
+    local link = (Memory.Stack(entry, j))
     local name = names[link]
     if name == nil then name = HV.LinkName(link, markOff) end
     if name then
@@ -1668,13 +1675,12 @@ function HV.SentTip(owner, entries, who, hint)
   for k = 1, #entries do
     local e = entries[k]
     if many then GameTooltip:AddLine(L0("SENT_TIP_MAIL", k), T.TIP_MUTED, T.TIP_MUTED, T.TIP_MUTED) end
-    local items = e.it or HV.NONE
-    for i = 1, #items do
-      local link = items[i].l
+    for i = 1, Memory.Stacks(e) do
+      local link, count = Memory.Stack(e, i)
       local itemName = type(link) == "string" and link:match("%[(.-)%]") or nil
       local icon = (type(iconOf) == "function" and link) and iconOf(link) or nil
       local quality = (itemName and type(qualityOf) == "function") and qualityOf(link) or nil
-      RV.ItemLine(icon or "Interface\\Icons\\INV_Misc_QuestionMark", itemName, quality, nil, items[i].n)
+      RV.ItemLine(icon or "Interface\\Icons\\INV_Misc_QuestionMark", itemName, quality, nil, count)
     end
     -- A mail returned (`r`): said so, with the arrow its row wears; its
     -- gold the other character's, not spent; no C.O.D. said, since nothing
@@ -1714,7 +1720,7 @@ function HV.SentRowTip(row)
   else
     T.TipTitle(L0("SENT_TIP_TO", HV.SentFull(e.s)))
   end
-  HV.TipStacks(e.it)
+  HV.TipStacks(e)
   -- A mail returned (`r`): said so, with the arrow its row wears; its gold
   -- the other character's, not spent; no C.O.D. said (HV.SentTip).
   if e.r then

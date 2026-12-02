@@ -533,6 +533,32 @@ local function SettleGroupOrder(fresh)
   UI.SetGridLayout(entries)
 end
 
+-- 2.1: a History, Sent or Returned entry keeps what it carried in itself
+-- (Core/MailMemory.lua, 2c: MM.Stack), not in two tables of its own, so
+-- every character's entries are made lean, once, here, before anything
+-- reads them (MM.LeanRecords): nothing is dropped or changed but where the
+-- stacks are kept. Its own mark at the root, written after the work; and
+-- done again at the first load after an older Postbox saved these
+-- (`savedBy` before 2.1), which keeps a new entry the old way. An entry
+-- already lean is passed over, so doing it again changes nothing, and one
+-- stopped short reads as it was (MM.LeanEntry). `fresh`: no saved
+-- variables; `savedBy`: SavedByRelease's answer, read before this load
+-- stamped it.
+local HISTORY_SHAPE = "historyShape"
+local RELEASE_210 = 2001000
+
+local function SettleHistoryShape(fresh, savedBy)
+  local db = PostboxDB
+  if type(db) ~= "table" then return end
+  if db[HISTORY_SHAPE] == 2 and not (savedBy and savedBy < RELEASE_210) then return end
+  if not fresh then
+    local MM = ns.MailMemory
+    if not (MM and type(MM.LeanRecords) == "function") then return end
+    MM.LeanRecords()
+  end
+  db[HISTORY_SHAPE] = 2
+end
+
 -------------------------------------------------------------
 -- 5. Error capture
 --
@@ -3238,7 +3264,7 @@ ns.Events.Register("ADDON_LOADED", function(_, loadedAddon)
   -- Each settled once, as Upgrade runs its steps: one that fails is
   -- reported, and the rest of the setup below goes on.
   for _, settle in ipairs({ SettleGridDefault, SettleGroupOrder, SettleGridShown, SettleHiddenRecipients,
-      SettleAttachHover }) do
+      SettleAttachHover, SettleHistoryShape }) do
     local ok, err = pcall(settle, ns.freshInstall, savedBy)
     if not ok then NoteError(err) end
     if not ok and type(geterrorhandler) == "function" then
