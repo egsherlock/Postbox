@@ -291,6 +291,9 @@ end
 local settingsMemo = { opt = {}, gold = {}, expiry = {} }
 
 local function ForgetSettings()
+  -- A mark that moves with every forgetting: the Mail tab's run binds a
+  -- row again in full once it has moved (CollectTab, RV.SKIP).
+  UI.settingsGen = (UI.settingsGen or 0) + 1
   local memo = settingsMemo
   local opt = memo.opt
   for key in pairs(opt) do opt[key] = nil end

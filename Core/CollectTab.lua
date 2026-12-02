@@ -1670,8 +1670,20 @@ end
 -- appears in.
 -------------------------------------------------------------
 
-local function RequestRefresh(panel)
+-- What lets a collect run leave a row it already drew as it is (BindRow, "the
+-- skip"): `gen`, a mark every row bound in full keeps, moved by anything that
+-- may change what a row shows other than the run's own takes -- every refresh
+-- asked for but the run's, every refresh, rebind or pass made directly, and
+-- the look, the settings or the list's measures moving under the list
+-- (RV.SkipWorld). A row whose mark is not the current one is bound in full.
+RV.SKIP = { gen = 0 }
+
+-- `fromRun`: true only where a collect run asks for the list after a take
+-- (RunStep, Run.OnCollected, MAIL_SUCCESS); its rows may then be left as they
+-- are where nothing they show has moved. Any other ask moves the mark.
+local function RequestRefresh(panel, fromRun)
   if not panel then return end
+  if not fromRun then RV.SKIP.gen = RV.SKIP.gen + 1 end
   panel._dirty = true
   if panel._refreshQueued then return end
   panel._refreshQueued = true
@@ -1683,7 +1695,11 @@ local function RequestRefresh(panel)
   if not run then
     run = function()
       panel._refreshQueued = false
-      if panel._dirty then CT.RefreshMailList(panel) end
+      if panel._dirty then
+        -- The refresh asked for, rather than one made directly (RV.SKIP).
+        panel._skipQueued = true
+        CT.RefreshMailList(panel)
+      end
     end
     panel._refreshRun = run
   end
@@ -10789,6 +10805,257 @@ do
 end
 
 -------------------------------------------------------------
+-- Mail rows :: the skip
+--
+-- A collect run refreshes the list after every take, and every refresh used
+-- to bind every row on screen again, though a take changes one mail and,
+-- when that mail goes, moves the ones after it. A row a run's refresh finds
+-- showing the same mail, at the same place, with every fact it shows the
+-- same, and nothing it stands on moved, is left as it is: what a bind would
+-- draw there is what is drawn there already.
+--
+-- What a bind draws comes from two kinds of thing, and both are compared:
+--   the row's own (RV.SkipSame, kept on the row as it is bound): the mail's
+--     index and place, the row's size, whether it is finished; the
+--     header's two icons, sender, subject, gold, C.O.D., item count and read
+--     mark; its kind and C.O.D. flag; why it is stuck; the time left as the
+--     row writes it (shown or not, warning or not, the words); the slot
+--     scan's eight answers (stacks left, items, the icon's slot and count,
+--     how many, the one kind's name and id, the quality its icon's border
+--     wears); the art in the icon's slot; a
+--     sold auction's item; the quality mark; the invoice's type, item,
+--     price, deposit and cut, where the row writes any of it; on a mail
+--     holding something whose time left warns, what the server does with
+--     it at expiry; and the sender's class. Each is read as the
+--     bind reads it, so whatever arrives later (an item's name, art or mark,
+--     an invoice, a class) is a change like any other.
+--   the list's (RV.SkipWorld, once a pass): the settings (MailboxUI's
+--     settingsGen, moved by every write to the settings the rows read), the
+--     look, its fonts, grounds, skin and the rows' inks, the Theme's row
+--     measures, the row size, the list's width and scale, the columns'
+--     widths, the room kept for the delete mark, the sender column, and the
+--     marks' and coins' state.
+-- Anything else that may change what a row shows asks for a refresh, or
+-- makes one, or rebinds, and every one of those but a run's own moves
+-- RV.SKIP.gen, the mark a row keeps from its last whole bind: such a row is
+-- bound in full. A pass made any other way binds every row in full, and so
+-- does a pass while the arrange mode is open, over Preview mail, with
+-- Forever's first or last names (they read the whole list), or on two-line
+-- rows writing the sender on their second line (its colour is baked into the
+-- line). A row let go, or bound as anything but the inbox's mail, keeps no
+-- mark. The lanes a list in columns publishes for the arrange mode
+-- (RV.Place) are the list's, from the list's half alone: a row left as it
+-- is leaves them to the next row placed, or to the last pass, which stood
+-- on the same.
+--
+-- What a row left as it is still gets: its inbox mark (row._gen, which
+-- every action checks), the hover's end, the selection, its alpha, the
+-- delete mark and its idle tint, and the icon's hover area -- the parts of a
+-- bind that the pointer, a click or the Alt marks can have changed since.
+-------------------------------------------------------------
+
+-- w, i, v -> whether slot i of a stamp held v already; it holds v after.
+function RV.SkipPut(w, i, v)
+  if w[i] == v then return true end
+  w[i] = v
+  return false
+end
+
+-- The list's half (above), once a pass: what every row of this pass stands
+-- on, compared with the last pass's, and the mark moved where any of it
+-- differs. -> true. One stamp and one copy of the columns per panel, made
+-- once.
+function RV.SkipWorld(panel, compact, height)
+  local T = Th()
+  local M = T.Metrics
+  local UI = ns.MailboxUI
+  local inks = T._rowInks
+  local w = panel._skWorld
+  if not w then
+    w = {}
+    panel._skWorld = w
+  end
+  local put = RV.SkipPut
+  local same = put(w, 1, UI and UI.settingsGen)
+  same = put(w, 2, T) and same
+  same = put(w, 3, ns.Skin) and same
+  same = put(w, 4, type(T.FontGeneration) == "function" and T.FontGeneration() or nil) and same
+  same = put(w, 5, type(T.GroundGeneration) == "function" and T.GroundGeneration() or nil) and same
+  same = put(w, 6, type(T.SkinGeneration) == "function" and T.SkinGeneration() or nil) and same
+  same = put(w, 7, T.ROW) and same
+  same = put(w, 8, inks) and same
+  same = put(w, 9, inks and inks.gen) and same
+  same = put(w, 10, inks and inks.mode) and same
+  same = put(w, 11, M) and same
+  same = put(w, 12, M.inset) and same
+  same = put(w, 13, M.gap) and same
+  same = put(w, 14, M.tightGap) and same
+  same = put(w, 15, M.rowHeight) and same
+  same = put(w, 16, compact) and same
+  same = put(w, 17, height) and same
+  same = put(w, 18, UsableWidth(panel.MailListChild, FALLBACK_PANEL_WIDTH - 2 * M.inset)) and same
+  same = put(w, 19, panel._markReserve) and same
+  same = put(w, 20, RV.SenderCol(panel, panel._cols)) and same
+  same = put(w, 21, RV.markGen) and same
+  same = put(w, 22, RV.FATE.n > 0) and same
+  same = put(w, 23, RV.COIN.n > 0) and same
+  same = put(w, 24, panel:GetEffectiveScale()) and same
+  same = put(w, 25, panel._measureGen) and same
+  same = put(w, 26, compact and RV.Layout() or RV.LargeLayout()) and same
+  -- The columns' widths, each (a held record inside is not one).
+  local cols, copy = panel._cols, panel._skCols
+  if not copy then
+    copy = {}
+    panel._skCols = copy
+  end
+  for key, value in pairs(cols) do
+    if type(value) ~= "table" and copy[key] ~= value then
+      copy[key] = value
+      same = false
+    end
+  end
+  for key in pairs(copy) do
+    if cols[key] == nil then
+      copy[key] = nil
+      same = false
+    end
+  end
+  if not same then RV.SKIP.gen = RV.SKIP.gen + 1 end
+  return true
+end
+
+-- The row's half (above), in two steps. First what the bind has read
+-- already -- the mail's place and size, its header, its kind and why it is
+-- stuck; where any of it differs from what the row was bound from, it is
+-- kept on the row and the answer is false (the bind reads the rest, and
+-- RV.SkipKeep keeps it). Only where all of that is the same, the rest: the
+-- slot scan, the icon's sources, the quality mark, the invoice, what the
+-- server does with the mail at expiry, and the sender's class. Where any of
+-- that differs it is kept on the row, for the bind to use rather than ask
+-- again, and the answer is "read". `gen` is the mark the pass began at.
+-- -> true where the row may be left as it is.
+function RV.SkipSame(panel, row, index, position, compact, done, pkgIcon, letterIcon, sender, subject, money,
+    cod, daysLeft, itemCount, wasRead, kind, hasCOD, stuck, gen)
+  local days = row._skDays
+  if not (row._skGen == gen and gen == RV.SKIP.gen and row._skIndex == index and row._skPos == position
+      and row._skCompact == compact and row._skDone == done and row._skPkg == pkgIcon
+      and row._skLetter == letterIcon and row._skSender == sender and row._skSubject == subject
+      and row._skMoney == money and row._skCod == cod and row._skItems == itemCount and row._skRead == wasRead
+      and row._skKind == kind and row._skCOD == hasCOD and row._skStuck == stuck
+      and (days == daysLeft or RV.SkipSameTime(days, daysLeft, hasCOD, compact))) then
+    row._skGen = nil
+    row._skIndex, row._skPos, row._skCompact, row._skDone = index, position, compact, done
+    row._skPkg, row._skLetter, row._skSender, row._skSubject = pkgIcon, letterIcon, sender, subject
+    row._skMoney, row._skCod, row._skItems, row._skRead = money, cod, itemCount, wasRead
+    row._skKind, row._skCOD, row._skStuck, row._skDays = kind, hasCOD, stuck, daysLeft
+    return false
+  end
+  -- The time left the row writes is the same (above): kept at the figure
+  -- the client gives now.
+  row._skDays = daysLeft
+  local S = RV.LIVE
+  local remaining, quantity, iconSlot, iconCount, stacks, heldName, heldID, quality = S.Attachments(index, itemCount)
+  local sold = RV.SkipSold(panel, kind, itemCount, subject)
+  local texture = RV.SkipTexture(index, iconSlot)
+  local mark = (iconSlot and RV.MarkAny()) and S.Mark(index, iconSlot) or nil
+  local invType, invName, invBid, invDep, invCon = RV.SkipInvoice(row, index)
+  local fate = RV.SkipFate(index, daysLeft, hasCOD, (tonumber(money) or 0) > 0 or (tonumber(itemCount) or 0) > 0)
+  -- The sender's class, asked as the row's paint asks it, against the class
+  -- the row's sender wears (RV.PaintSender keeps it on the string).
+  local class = false
+  local CS = ns.ContactService
+  if sender and not AUCTION_OUTCOME[kind] and CS and CS.ClassOf then class = CS.ClassOf(sender, nil) or false end
+  if row._skLeft == remaining and row._skQty == quantity and row._skSlot == iconSlot
+      and row._skCount == iconCount and row._skStacks == stacks and row._skHeldName == heldName
+      and row._skHeldID == heldID and row._skQuality == quality and row._skSold == sold
+      and row._skTexture == texture and row._skMark == mark and row._skInvType == invType and row._skInvName == invName and row._skInvBid == invBid
+      and row._skInvDep == invDep and row._skInvCon == invCon and row._skFate == fate
+      and row.Sender.__pbClass == class then
+    return true
+  end
+  row._skLeft, row._skQty, row._skSlot, row._skCount = remaining, quantity, iconSlot, iconCount
+  row._skStacks, row._skHeldName, row._skHeldID, row._skQuality = stacks, heldName, heldID, quality
+  row._skSold, row._skTexture, row._skMark = sold, texture, mark
+  row._skInvType, row._skInvName, row._skInvBid, row._skInvDep, row._skInvCon = invType, invName, invBid, invDep, invCon
+  row._skFate = fate
+  return "read"
+end
+
+-- was, now (the client's time left at the row's bind, and now), hasCOD,
+-- compact -> whether the row writes the two alike: shown or not, in the
+-- warning tone or not, and the same words (ExpiryState, Helpers.TimeLeft:
+-- all a bind takes from it). Whether the client counts the figure down
+-- between two looks is not known; where it does, a row is bound again only
+-- when what it writes moves.
+function RV.SkipSameTime(was, now, hasCOD, compact)
+  if was == nil or now == nil then return false end
+  local layout = compact and RV.Layout() or RV.LargeLayout()
+  local show1, warn1 = ExpiryState(was, hasCOD, layout)
+  local show2, warn2 = ExpiryState(now, hasCOD, layout)
+  if show1 ~= show2 or warn1 ~= warn2 then return false end
+  local H = Helpers()
+  return H.TimeLeft(was) == H.TimeLeft(now)
+end
+
+-- The sold auction's item the icon shows, asked as the bind asks it (nil
+-- where the bind asks nothing).
+function RV.SkipSold(panel, kind, itemCount, subject)
+  if kind == "sold" and (tonumber(itemCount) or 0) == 0 and RV.SoldShowsItem() then
+    return RV.SoldIcon(subject, panel._bindGen)
+  end
+  return nil
+end
+
+-- The art in the slot the icon comes from (RV.LIVE.Attachments' iconSlot,
+-- the first slot with art, the one Mail.GetMailIcon shows), or nil. With
+-- the header's own icons and item count, it is all the mail's icon is made
+-- from.
+function RV.SkipTexture(index, iconSlot)
+  if not iconSlot then return nil end
+  local _, _, texture = GetInboxItem(index, iconSlot)
+  return texture
+end
+
+-- row, index -> the invoice's type, item, price, deposit and cut, every
+-- part of it a row writes; nothing for a row whose bind reads none of it.
+-- A bind reads it for a won auction's price (MoneyText, on a mail with no
+-- gold and no C.O.D.), for an auction mail's item (RV.PendingSubject: an
+-- "auction" mail, or a subject the game never filled in) and on a two-line
+-- row (its second line's figures). Which of those a row is comes from the
+-- first step's answers, kept on the row and the same as now (RV.SkipSame).
+function RV.SkipInvoice(row, index)
+  if row._skCompact and ((tonumber(row._skMoney) or 0) > 0 or row._skCOD) and row._skKind ~= "auction"
+      and row._skSubject ~= RETRIEVING_DATA then
+    return nil
+  end
+  if type(GetInboxInvoiceInfo) ~= "function" then return nil end
+  local invType, invName, _, invBid, _, invDep, invCon = GetInboxInvoiceInfo(index)
+  return invType, invName, invBid, invDep, invCon
+end
+
+-- What the server does with the mail at expiry, where a bind reads it: a
+-- mail still holding something whose time left warns (ExpiryState's own
+-- test); false everywhere else. Whether it warns is compared with the time
+-- left (RV.SkipSameTime), so a row that starts to warn is bound again.
+function RV.SkipFate(index, daysLeft, hasCOD, holds)
+  if not (holds and daysLeft and daysLeft < RV.ShortDays(hasCOD)) then return false end
+  return RV.LIVE.Fate(index) or false
+end
+
+-- After a whole bind whose first step differed (RV.SkipSame): the rest it
+-- read kept, and what it did not, read as RV.SkipSame reads it; then the
+-- pass's mark, which lets the next pass leave the row as it is.
+function RV.SkipKeep(row, index, remaining, quantity, iconSlot, iconCount, stacks, heldName, heldID, quality, sold,
+    mark, fate, gen)
+  row._skLeft, row._skQty, row._skSlot, row._skCount = remaining, quantity, iconSlot, iconCount
+  row._skStacks, row._skHeldName, row._skHeldID, row._skQuality = stacks, heldName, heldID, quality
+  row._skSold, row._skTexture, row._skMark = sold, RV.SkipTexture(index, iconSlot), mark
+  row._skInvType, row._skInvName, row._skInvBid, row._skInvDep, row._skInvCon = RV.SkipInvoice(row, index)
+  row._skFate = fate
+  row._skGen = gen
+end
+
+-------------------------------------------------------------
 -- Mail rows :: the bind
 --
 -- `position` is the row's DISPLAYED position, not its inbox index. The list is
@@ -10803,7 +11070,7 @@ end
 -- view, which is the whole of what makes the all view work.
 -------------------------------------------------------------
 
-local function BindRow(panel, row, index, position, compact, done)
+local function BindRow(panel, row, index, position, compact, done, skip)
   local T = Th()
   local M = T.Metrics
   -- Where the mail's facts are read from: the inbox, or while the arrange
@@ -10812,7 +11079,7 @@ local function BindRow(panel, row, index, position, compact, done)
   -- index is a row remembered past the list (RV.REM).
   local S = (index < 0 and RV.REM) or (panel._preview and RV.SAMPLE) or RV.LIVE
 
-  local _, _, sender, subject, money, cod, daysLeft, itemCount, wasRead = S.Header(index)
+  local pkgIcon, letterIcon, sender, subject, money, cod, daysLeft, itemCount, wasRead = S.Header(index)
   local kind, hasCOD = S.Classify(index)
   local moneyValue = tonumber(money) or 0
   local codValue = tonumber(cod) or 0
@@ -10822,6 +11089,32 @@ local function BindRow(panel, row, index, position, compact, done)
   -- Free when nothing has been refused this visit -- the domain answers from
   -- an empty registry without touching the inbox.
   local stuckReason = S.Stuck(index)
+
+  -- A run's refresh (`skip`, the mark its pass began at): an inbox mail's
+  -- row showing what it would be bound to show is left as it is, but for
+  -- what the pointer, a click or the Alt marks may have changed on it since
+  -- (RV.SKIP). `known`: the slot scan, the sold item and the quality mark
+  -- read there already, kept on the row.
+  local keyed = skip ~= nil and S == RV.LIVE
+  local known = false
+  if keyed then
+    local same = RV.SkipSame(panel, row, index, position, compact, showDelete, pkgIcon, letterIcon, sender,
+      subject, money, cod, daysLeft, itemCount, wasRead, kind, hasCOD, stuckReason, skip)
+    if same == true then
+      row._gen = panel._bindGen
+      T.StyleMailRow(row, position, false)
+      PaintRowSelection(panel, row)
+      row:SetAlpha(showDelete and 0.6 or 1)
+      row.Delete:SetShown(showDelete)
+      if showDelete then T.SetColor(row.Delete.Glyph, "textSecondary", T.ROW) end
+      row.IconHit:SetShown(row.Icon:IsShown())
+      row:Show()
+      return
+    end
+    known = (same == "read")
+  else
+    row._skGen = nil
+  end
 
   -- A sample names no mail: nothing can act on it or ask the inbox about it.
   row.mailIndex = (S == RV.LIVE) and index or nil
@@ -10856,15 +11149,18 @@ local function BindRow(panel, row, index, position, compact, done)
   -- A sold auction's gold: the item that sold, where it can be told
   -- (RV.SoldIcon); with the coin chosen (RV.SoldShowsItem), the mail's own
   -- icon, and a sample (whose own is the item's) the coin.
-  local icon
-  if kind == "sold" and (tonumber(itemCount) or 0) == 0 then
+  local icon, sold
+  if known then
+    -- Asked already, as below (RV.SkipSold).
+    sold = row._skSold
+  elseif kind == "sold" and (tonumber(itemCount) or 0) == 0 then
     if not RV.SoldShowsItem() then
       if S ~= RV.LIVE then icon = "Interface\\Icons\\INV_Misc_Coin_01" end
     elseif S == RV.LIVE then
-      icon = RV.SoldIcon(subject, panel._bindGen)
+      sold = RV.SoldIcon(subject, panel._bindGen)
     end
   end
-  row.Icon:SetTexture(icon or S.Icon(index))
+  row.Icon:SetTexture(icon or sold or S.Icon(index))
   row.Delete:SetShown(showDelete)
   -- Back to the idle tint, for the same reason StyleMailRow above re-asserts the
   -- unhovered row: this row is being bound to a different mail, so whatever
@@ -10877,7 +11173,13 @@ local function BindRow(panel, row, index, position, compact, done)
   -- The attachments left, their total count, the slot the row's icon came
   -- from, that item's count and how many items the mail holds, for the
   -- icon's corner (RV.PaintCount) and its tooltip (RV.LIVE.Attachments).
-  local remaining, quantity, iconSlot, iconCount, stacks, heldName, heldID, iconQuality = S.Attachments(index, itemCount)
+  local remaining, quantity, iconSlot, iconCount, stacks, heldName, heldID, iconQuality
+  if known then
+    remaining, quantity, iconSlot, iconCount = row._skLeft, row._skQty, row._skSlot, row._skCount
+    stacks, heldName, heldID, iconQuality = row._skStacks, row._skHeldName, row._skHeldID, row._skQuality
+  else
+    remaining, quantity, iconSlot, iconCount, stacks, heldName, heldID, iconQuality = S.Attachments(index, itemCount)
+  end
   iconCount, stacks = iconCount or 0, stacks or 0
   row.iconSlot = iconSlot
   row.iconItems = stacks
@@ -10927,7 +11229,12 @@ local function BindRow(panel, row, index, position, compact, done)
     quantity > 0 and stacks == 1 and RV.SaysCount(iconCount, layout))
   -- The crafting quality mark, as the item's own link draws it: on the
   -- icon's corner, before or after the name, or both.
-  local mark = (iconSlot and RV.MarkAny()) and S.Mark(index, iconSlot) or nil
+  local mark
+  if known then
+    mark = row._skMark
+  else
+    mark = (iconSlot and RV.MarkAny()) and S.Mark(index, iconSlot) or nil
+  end
   if mark and RV.MarkOnName() then displaySubject = RV.WithMark(displaySubject, mark) end
   RV.PaintQuality(row, mark, layout)
   RV.PaintNameMark(row, mark)
@@ -11077,6 +11384,14 @@ local function BindRow(panel, row, index, position, compact, done)
   end
 
   row:Show()
+  -- Bound in full: what the row was bound from kept, with the pass's mark
+  -- (RV.SkipSame, RV.SkipKeep).
+  if known then
+    row._skGen = skip
+  elseif keyed then
+    RV.SkipKeep(row, index, remaining, quantity, iconSlot, iconCount, stacks, heldName, heldID, iconQuality, sold,
+      mark, RV.SkipFate(index, daysLeft, hasCOD, moneyValue > 0 or (tonumber(itemCount) or 0) > 0), skip)
+  end
 end
 
 -------------------------------------------------------------
@@ -12643,6 +12958,12 @@ function RV.ContentHeight(panel, listed, stride)
 end
 
 local function UpdateVisibleRows(panel)
+  -- A pass a collect run's refresh makes may leave rows as they are
+  -- (RV.SKIP); any other binds every row in full, and so does the next
+  -- pass if this one binds none.
+  local skip = panel._skipPass
+  panel._skipPass = nil
+  if not skip then RV.SKIP.gen = RV.SKIP.gen + 1 end
   -- While the bag is drawn in the list's place (Core/BagView.lua) the list
   -- is out of sight and its rows are not bound: the bag binds them once as
   -- the list comes back (BV.Refresh, CT.RebindRows). Only the stride is
@@ -12727,6 +13048,23 @@ local function UpdateVisibleRows(panel)
   panel._rowSpec.publish = true
   panel._markReserve = (compact and not historyView and not away and RV.LinedUp())
     and RV.MarkReserve(RV.Layout(), panel._cols, panel._markHas, panel._markAny, true) or false
+  -- Whether this pass may leave a row as it is (RV.SKIP): never while the
+  -- arrange mode is open anywhere or points at a column, nor over Preview
+  -- mail; and what the rows stand on is looked at, a change of it moving
+  -- the mark (RV.SkipWorld).
+  if skip then
+    skip = not (historyView or away or panel._preview or (A ~= nil and A.host ~= nil) or RV.Focus() ~= nil) or nil
+    -- Nor where a row's sender reads the whole list (Forever's first or
+    -- last names, RV.Firsts) or is written into a two-line row's second
+    -- line in its class's colour (RV.InlineSender).
+    local layout = compact and RV.Layout() or RV.LargeLayout()
+    if skip and (RV.Firsts.On(layout.arrangement)
+        or (not compact and layout.shown.sender and RV.SenderLine(layout) == 2)) then
+      skip = nil
+    end
+    -- The mark this pass binds at, once what the rows stand on is looked at.
+    if skip and RV.SkipWorld(panel, compact, height) then skip = RV.SKIP.gen end
+  end
   -- The line is put away below unless this pass places it.
   local lineWas = panel._lineUp
   panel._lineUp = false
@@ -12777,7 +13115,7 @@ local function UpdateVisibleRows(panel)
     row:ClearAllPoints()
     row:SetPoint("TOPLEFT", panel.MailListChild, "TOPLEFT", 0, y)
     row:SetPoint("TOPRIGHT", panel.MailListChild, "TOPRIGHT", 0, y)
-    BindRow(panel, row, filtered[i], i, compact, filteredDone[i])
+    BindRow(panel, row, filtered[i], i, compact, filteredDone[i], skip)
     end
   end
   if lineWas and not panel._lineUp then panel.MoreLine:Hide() end
@@ -12794,6 +13132,8 @@ local function UpdateVisibleRows(panel)
     row.rem = nil
     row.stuckReason = nil
     row.tipMoney = nil
+    -- Bound in full when it is used again (RV.SKIP).
+    row._skGen = nil
     row.Warning:Hide()
     row:Hide()
     if row._mkKind then RV.Marks.Clear(row) end
@@ -13018,7 +13358,13 @@ local function UpdateHint(panel, numItems, totalItems)
 end
 
 function CT.RefreshMailList(panel)
-  if not panel or not panel.MailListChild then return end
+  if not panel then return end
+  -- Asked for (RequestRefresh), or made directly: a direct one binds every
+  -- row in full, and so does the next pass if this one is not made (RV.SKIP).
+  local queued = panel._skipQueued
+  panel._skipQueued = nil
+  if not queued then RV.SKIP.gen = RV.SKIP.gen + 1 end
+  if not panel.MailListChild then return end
   -- Refreshing a panel nobody can see is wasted work; the OnShow handler drains
   -- the flag.
   if not panel:IsShown() then
@@ -13367,6 +13713,9 @@ function CT.RefreshMailList(panel)
   if scroll.UpdateScrollChildRect then scroll:UpdateScrollChildRect() end
 
   if perfAt then perf.Walk(perfAt) end
+  -- A refresh a collect run asked for may leave the rows it already drew as
+  -- they are (BindRow, RV.SKIP); this pass alone, read and let go by it.
+  panel._skipPass = (queued and CT.IsRunning()) and true or nil
   UpdateVisibleRows(panel)
 
   -- One sentence per view, each true of exactly that view: "nothing to collect"
@@ -13477,7 +13826,7 @@ end
 function CT.OnMailSuccess()
   local UI = ns.MailboxUI
   local panel = UI and UI._frame and UI._frame.Tabs and UI._frame.Tabs.collect
-  RequestRefresh(panel)
+  RequestRefresh(panel, true)
 end
 
 -------------------------------------------------------------
@@ -14556,7 +14905,7 @@ local function RunStep()
   if Run.takenAt ~= Run.cursor then Run.takenAt, Run.taken = Run.cursor, 0 end
   Run.LineTo(Run.before[Run.cursor])
   CT.RefreshRunStatus()
-  RequestRefresh(Run.panel)
+  RequestRefresh(Run.panel, true)
 
   -- Read BEFORE the mail's first take, because the take is what removes the
   -- evidence: a mail emptied of its money reports zero, and one emptied
@@ -14588,7 +14937,7 @@ end
 function Run.OnCollected(status, refused, reason, refusal, _, took, record)
   local i, index, before = Run.step, Run.stepIndex, Run.stepBefore
   Run.current = nil
-  RequestRefresh(Run.panel)
+  RequestRefresh(Run.panel, true)
 
   if not Run.active then return end
   Run.record[i] = record
@@ -18747,6 +19096,8 @@ end
 -- The rows on screen bound again where they are -- the arrange mode's pointer
 -- moved -- without the walk a refresh makes.
 function CT.RebindRows(panel)
+  -- Bound in full (RV.SKIP), and so is the next pass if this one is not made.
+  RV.SKIP.gen = RV.SKIP.gen + 1
   if panel and panel.MailListChild and panel:IsShown() then UpdateVisibleRows(panel) end
 end
 
