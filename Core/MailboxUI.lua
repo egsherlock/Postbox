@@ -42,6 +42,11 @@ UI._state = UI._state or {
   -- inboxFirst: seconds from the open to its first update, nil until one
   -- came; openedAt: GetTime() at the open; asked: what InboxAsk did this
   -- visit ("now", "later"), nil when it did not ask. All /postbox debug's.
+  -- late: what the status line says of this visit's list while it has not
+  -- come ("asking": InboxAsk asked again; "failed": that brought nothing
+  -- either), nil on every other visit; lateGap / lateExpect: Mail Memory's
+  -- count of the box less what the game lists, and that count, taken once
+  -- as InboxAsk asks, nil unless Mail Memory expects more (InboxAsk.Gap).
   activeTab      = "collect",
   freeMoved      = false,     -- the user dragged the window this session (grid mode)
   attachRows     = 1,         -- rows of attachment slots the compose screen shows
@@ -3297,12 +3302,28 @@ function UI.UpdateStatusSummary()
   -- to pass. Colouring the text itself keeps the warning with the warning.
   local theme = ns.Theme
   local colorize = theme and theme.Colorize
-  if waiting > 0 then
+  -- First, an open whose list the game has not sent (InboxAsk, state.late):
+  -- the line says so, in its own gray while Postbox asks again ("No list
+  -- yet: about 197 more", the gap Mail Memory expects, or "asking again"),
+  -- in the warning tone once that ask has brought nothing too. It stands
+  -- alone: the bags and stuck parts below would count a list that is not
+  -- the box. The visit's first update takes it down (inboxSeen). One
+  -- comparison on every other visit.
+  local state = UI._state
+  local late = state.late ~= nil and state.mailboxOpen and not state.inboxSeen and state.late or nil
+  if late == "failed" then
+    local text = L("STATUS_LIST_OLD")
+    if colorize then text = colorize("warning", text, "strip") end
+    status.summary = text
+  elseif late then
+    status.summary = state.lateGap and LF("STATUS_LIST_GAP", state.lateGap) or L("STATUS_LIST_ASKING")
+  end
+  if waiting > 0 and not late then
     local text = LF("STATUS_BAGS_FULL", waiting)
     if colorize then text = colorize("warning", text, "strip") end
     status.summary = text
   end
-  if stuck > 0 then
+  if stuck > 0 and not late then
     local text = LF("STATUS_STUCK", stuck)
     -- In the accent while it is filtering the inbox: a pressed control, not
     -- a warning, for as long as the list shows only these.
@@ -3317,7 +3338,7 @@ function UI.UpdateStatusSummary()
   -- title bar drags from under it like anywhere else.
   local frame = UI._frame
   local hover = frame and frame.StatusHover
-  if hover and hover.SetMouseClickEnabled then hover:SetMouseClickEnabled(stuck > 0 and not UI._state.preview) end
+  if hover and hover.SetMouseClickEnabled then hover:SetMouseClickEnabled(stuck > 0 and not late and not UI._state.preview) end
 
   -- The saved record renders NOTHING of its own. Its stuck fingerprints were
   -- seeded into the live registry at mail open, so anything that still
@@ -5730,6 +5751,25 @@ local function BuildFrame()
       local short = text == status.rendered and status.full ~= text
       if short then text = status.full end
 
+      -- A list the game has not sent, while the line says so (its summary
+      -- layer shows: no run's line over it, no Test mail, no preview): why,
+      -- what the list is, what Postbox does, how much Mail Memory expects,
+      -- and once asking again has failed, what a /reload does. Nothing else
+      -- is said with it, as the line says nothing else.
+      local state = UI._state
+      local late = state.late ~= nil and state.mailboxOpen and not state.inboxSeen and state.late or nil
+      if late and not status.activity and not status.outcome and not state.preview and not UI.IsTestMail() then
+        theme.TipBegin(self, "ANCHOR_BOTTOMRIGHT")
+        theme.TipTitle(text)
+        theme.TipLine(L(late == "failed" and "LIST_TIP_NOT_SENT" or "LIST_TIP_NOT_YET"))
+        theme.TipLine(L("LIST_TIP_LAST"))
+        if late ~= "failed" then theme.TipLine(L("LIST_TIP_ASKING")) end
+        if state.lateExpect then theme.TipLine(ns.Plural("LIST_TIP_EXPECT", state.lateExpect)) end
+        if late == "failed" then theme.TipNote(L("LIST_TIP_RELOAD")) end
+        GameTooltip:Show()
+        return
+      end
+
       -- Four things worth a tooltip: a line said in part or cut (the whole
       -- text), full bags (what waits for room, and what brings it back),
       -- a stuck count (WHICH mails, one line each, in the same words the
@@ -6112,7 +6152,32 @@ end
 --   still to come belongs to a visit that has ended, and does nothing. Equal
 --   waits run in the order they began, so the last to run is the current
 --   open's, which then checks for itself.
-local InboxAsk = { AFTER = 5, pending = 0 }
+--
+-- An open that asks says so on the status line (UI.UpdateStatusSummary,
+-- state.late) until its first update comes, and looks once more, AFTER
+-- seconds after the ask has really gone out (at once, or when the
+-- server's throttle lets the waiting retry send it): still nothing, and the
+-- line names the /reload. A healthy open runs none of this.
+--   lateVisit / lateDue: the visit that look is for and the GetTime() it is
+--   due at. One function serves every stuck open, as Check does; the waits
+--   differ (the throttle), so a look that runs early for the visit named, or
+--   for another visit, is an ended visit's, and does nothing.
+local InboxAsk = { AFTER = 5, pending = 0, lateVisit = nil, lateDue = 0 }
+
+-- Mail Memory's count of this character's box (MM.Tally: with no list yet
+-- this visit, the last visit's record and what was noted since) against the
+-- game's own total, once per stuck open: kept only when Mail Memory is on
+-- and expects more. A prediction, so the line says "about".
+function InboxAsk.Gap(state)
+  state.lateGap, state.lateExpect = nil, nil
+  if not UI.GetOption("mailMemory") or type(GetInboxNumItems) ~= "function" then return end
+  local memory = ns.MailMemory
+  if not (memory and type(memory.Tally) == "function") then return end
+  local tally = memory.Tally()
+  local expect = tally and tonumber(tally.count) or 0
+  local total = tonumber((select(2, GetInboxNumItems()))) or 0
+  if expect > total then state.lateGap, state.lateExpect = expect - total, expect end
+end
 
 function InboxAsk.Check()
   local pending = InboxAsk.pending - 1
@@ -6122,8 +6187,25 @@ function InboxAsk.Check()
   if not state.mailboxOpen or state.inboxSeen then return end
   local service = ns.MailService
   if service and type(service.RequestInboxRefresh) == "function" then
-    state.asked = service.RequestInboxRefresh(state.visit)
+    local asked, wait = service.RequestInboxRefresh(state.visit)
+    state.asked = asked
+    if not asked then return end
+    InboxAsk.Gap(state)
+    state.late = "asking"
+    local after = (tonumber(wait) or 0) + InboxAsk.AFTER
+    InboxAsk.lateVisit, InboxAsk.lateDue = state.visit, GetTime() + after
+    C_Timer.After(after, InboxAsk.Late)
+    UI.UpdateStatusSummary()
   end
+end
+
+function InboxAsk.Late()
+  local state = UI._state
+  if InboxAsk.lateVisit ~= state.visit or GetTime() < InboxAsk.lateDue - 0.25 then return end
+  InboxAsk.lateVisit = nil
+  if not state.mailboxOpen or state.inboxSeen then return end
+  state.late = "failed"
+  UI.UpdateStatusSummary()
 end
 
 -- A mailbox opened. Three different triggers report it -- MAIL_SHOW, the
@@ -6165,7 +6247,7 @@ local function OnMailShow()
   local state = UI._state
   state.inboxSeen = false
   state.visit = (state.visit or 0) + 1
-  state.inboxUpdates, state.inboxFirst, state.asked = 0, nil, nil
+  state.inboxUpdates, state.inboxFirst, state.asked, state.late = 0, nil, nil, nil
   state.openedAt = GetTime()
   -- One check of this open's list, later (InboxAsk, above).
   if C_Timer and type(C_Timer.After) == "function" then
@@ -6673,10 +6755,15 @@ function UI.Diagnose()
         canCheck = string.format("false %ds", ceil(wait))
       end
     end
-    answers = string.format("updates %d, first %s, asked %s, blizz checking %s/%s, canCheck %s",
+    -- The status line's word on it (InboxAsk): "asking" or "failed", with
+    -- Mail Memory's gap where it expects more; "-" on a visit that never
+    -- asked.
+    answers = string.format("updates %d, first %s, asked %s, line %s%s, blizz checking %s/%s, canCheck %s",
       state.inboxUpdates or 0,
       state.inboxFirst and string.format("%.1fs", state.inboxFirst) or "-",
-      state.asked or "no", checking, queued, canCheck)
+      state.asked or "no", state.late or "-",
+      state.late and state.lateGap and string.format(" (gap %d)", state.lateGap) or "",
+      checking, queued, canCheck)
   end
 
   return string.format(
