@@ -5051,8 +5051,8 @@ end
 -- row[, owner] -> the tooltip of a remembered mail's row, in the Mail tab
 -- rows' format (CollectTab's RV.RowTip): the subject; From, where the row
 -- shows less of the sender; Holds, what the snapshot says it held; the
--- price a won auction cost, where the row does not show it; Time left,
--- where the row does not; State; then where it can be collected. Read
+-- price a won auction cost, where the row does not show it; Expires, the
+-- day and the time; State; then where it can be collected. Read
 -- from the record on hover; a bind makes no string for it. Whether there
 -- was a mail to describe.
 function MM.RowTip(row, owner)
@@ -5171,20 +5171,22 @@ function MM.RowTip(row, owner)
   -- When it was collected, as History says it.
   if took and empty then R.TookTime(took) end
 
-  -- Time left, where the row does not show it; past its date, "expired".
-  -- s39 f99: past its date, how long ago it expired, always (the row's
-  -- cell says only that it did).
+  -- Expires: the day and the time it ends, on every mail the record dates
+  -- (f117 T01, the Mail tab's RV.RowTip), in the warning tone where the
+  -- row's time would warn; past its date, "expired". s39 f99: past its
+  -- date, how long ago it expired, always (the row's cell says only that
+  -- it did).
   local expiry = row.expiryTip
   if MM.IsGone(mail, time()) then
     T.TipFact(L["TIP_EXPIRED"], AgeText(mail.expires))
-  elseif expiry and not row.ColTime:IsShown() then
+  elseif expiry and R.TipExpires then
     local left = (tonumber(mail.expires) or 0) - time()
     local warn = left <= 0
     if not warn and R.ExpiryState then
       local _, short = R.ExpiryState(left / 86400, cod > 0)
       warn = short
     end
-    T.TipFact(L["TIP_TIME_LEFT"], warn and T.TipTone("warning", expiry) or expiry)
+    R.TipExpires(mail.expires, warn)
   end
 
   -- On expiry: what the server does with it, as the visit recorded it, on

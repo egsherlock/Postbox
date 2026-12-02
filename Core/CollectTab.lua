@@ -4663,9 +4663,9 @@ CT.RowRules = {
 --
 -- One format for every mail tooltip (Theme's "Tooltips"): the subject as
 -- the title; then the facts, each a muted label and a bright value, in one
--- order -- From, Holds, the invoice's breakdown, Time left, State -- each
+-- order -- From, Holds, the invoice's breakdown, Expires, State -- each
 -- left out when it is not true for this mail or when the row already shows
--- it in full; then the gestures. Built on hover from the mail as it is now:
+-- it in full (Expires, the day and the time, always); then the gestures. Built on hover from the mail as it is now:
 -- a bind makes no string for it, and a hover makes no table.
 --
 -- The Holds line is shared with Mail Memory, whose rows say the same of a
@@ -4895,16 +4895,13 @@ do
     -- When it was collected, as History says it.
     if took and empty then RV.TookTime(took) end
 
-    -- Time left, where the row does not show it: its column hidden, or the
-    -- time longer than the player asked to see.
+    -- Expires: the day and the time it ends (f117 T01), on every mail, from
+    -- the days left the header says, in the warning tone where the row's
+    -- time would warn (RV.TipExpires, as History dates Collected). The row
+    -- says how long; this says when, which the row cannot.
     if daysLeft then
-      local shown
-      if compact then shown = row.ColTime:IsShown() else shown = row.tipTime and not lineCut end
-      if not shown then
-        local _, warn = ExpiryState(daysLeft, cod > 0, layout)
-        local text = H.TimeLeft(daysLeft)
-        T.TipFact(L0["TIP_TIME_LEFT"], warn and T.TipTone("warning", text) or text)
-      end
+      local _, warn = ExpiryState(daysLeft, cod > 0, layout)
+      RV.TipExpires(time() + (tonumber(daysLeft) or 0) * 86400, warn)
     end
 
     -- On expiry: what the server will do with it, on any mail that holds

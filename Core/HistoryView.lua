@@ -522,13 +522,16 @@ end
 
 -- label, t -> a History tooltip's time fact: the day, as the player's own
 -- choice of date writes it (the day and the month's name, in the
--- language's order, where the row says an age), and the time.
-function HV.TipTime(label, t)
+-- language's order, where the row says an age), and the time. `tone`,
+-- optional: the value in that tone ("warning").
+function HV.TipTime(label, t, tone)
   t = tonumber(t)
   if not t or type(date) ~= "function" then return end
   local style = HV.AgeStyle()
   if not HV.DATE_KEYS[style] then style = (GetLocale() == "enUS") and "date_md" or "date_dm" end
-  Th().TipFact(label, HV.DateText(t, style, time()) .. " " .. date("%H:%M", t))
+  local T = Th()
+  local text = HV.DateText(t, style, time()) .. " " .. date("%H:%M", t)
+  T.TipFact(label, tone and T.TipTone(tone, text) or text)
 end
 
 -- f109 A01, A02: what Postbox took from a mail, said on the mail's own
@@ -573,9 +576,19 @@ function RV.TookTime(entry)
   HV.TipTime(L()["TIP_COLLECTED"], entry.t)
 end
 
+-- expires, warn -> a waiting mail's Expires: the day and the time it ends,
+-- dated as Collected is (f117 T01), in the warning tone where the row's
+-- time would warn. The Mail tab's RV.RowTip (from the header's days left)
+-- and Mail Memory's MM.RowTip (from the record) say it where Time left
+-- stood.
+function RV.TipExpires(expires, warn)
+  HV.TipTime(L()["ROWS_REM_EXPIRES"], expires, warn and "warning" or nil)
+end
+
 do
   local R = CT.RowRules
   R.TookEntry, R.TookFacts, R.TookTime, R.WORDS_LINES = RV.TookEntry, RV.TookFacts, RV.TookTime, RV.WORDS_LINES
+  R.TipExpires = RV.TipExpires
 end
 
 -- row -> the tooltip of a History row, in the mail rows' format (RV.RowTip).
