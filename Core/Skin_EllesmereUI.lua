@@ -121,12 +121,41 @@ local function RepaintShimMarks()
   for tick in pairs(shimTicks) do tick:SetVertexColor(r, g, b, 1) end
 end
 
--- Resolve the user's window style the way 8.6.7's GetThirdPartySkinStyle does:
--- a majority vote across their per-window choices. Reading EllesmereUIDB is a
--- shim-only concession -- 8.6.6 exposes no accessor -- and it is read-only.
+-- Resolve the user's window style the way their EllesmereUI's
+-- GetThirdPartySkinStyle does. Before 10 that was a majority vote across their
+-- per-window choices; from 10 a third-party window follows the one Background
+-- setting (blizzWindowBackground: "custom" is the Modern backdrop), and the
+-- vote is kept only for accounts migrated with per-window backgrounds
+-- (blizzWindowLegacyBackgrounds), each window voting Modern where its
+-- background is custom. EllesmereUI's own answer first where it is loaded
+-- (it lives in Blizz UI Enhanced, so on this backend it mostly is not).
+-- Reading EllesmereUIDB is a shim-only concession -- 8.6.6 exposes no
+-- accessor -- and it is read-only. It feeds the diagnostic Style: line and
+-- the change detector only: nothing the shim draws reads it.
 local function ShimStyle()
-  local styles = EllesmereUIDB and EllesmereUIDB.blizzWindowSkinStyles
+  if EUI and type(EUI.GetThirdPartySkinStyle) == "function" then
+    local ok, style = pcall(EUI.GetThirdPartySkinStyle)
+    if ok and (style == "eui" or style == "modern") then return style end
+  end
+  local db = EllesmereUIDB
+  local styles = type(db) == "table" and db.blizzWindowSkinStyles or nil
+  local background = type(db) == "table" and db.blizzWindowBackground or nil
+  local legacy = type(db) == "table" and db.blizzWindowLegacyBackgrounds or nil
+  if background ~= nil and type(legacy) ~= "table" then
+    return background == "custom" and "modern" or "eui"
+  end
   if type(styles) ~= "table" then return "eui" end
+  if type(legacy) == "table" then
+    local eui, modern = 0, 0
+    for key, v in pairs(styles) do
+      if v ~= "blizzard" and v ~= "off" then
+        local custom
+        if background == nil then custom = v == "modern" else custom = background == "custom" and legacy[key] ~= false end
+        if custom then modern = modern + 1 else eui = eui + 1 end
+      end
+    end
+    return (modern > eui) and "modern" or "eui"
+  end
   local eui, modern = 0, 0
   for _, v in pairs(styles) do
     if v == "modern" then modern = modern + 1 else eui = eui + 1 end
