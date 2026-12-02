@@ -194,6 +194,11 @@
   (EllesmereUI 10, Relaxed Animations): off there, or on an older
   EllesmereUI, lists open at once as before. The Blizzard and ElvUI
   looks open them at once.
+- **EllesmereUI: the Mail window fades in as it opens** when your
+  Blizzard Windows animation is on (EllesmereUI 10, Relaxed Animations)
+  and EllesmereUI's Blizz UI Enhanced module is off; with that module on,
+  EllesmereUI already fades it. A third of a second, to exactly the
+  opacity you set; closing stays instant.
 
 ### Improved
 

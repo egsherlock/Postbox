@@ -517,7 +517,9 @@ you open the options, and one on What's new? stays until you read it.
 
 - **EllesmereUI:** its font for all of Postbox's text, its accent, and **Match
   EllesmereUI** opacity and border (the default), so Postbox matches the
-  windows beside it, atrocityEssentials' included. Under EllesmereUI's
+  windows beside it, atrocityEssentials' included. With EllesmereUI 10's
+  Relaxed Animations on, its dropdown lists unroll (Menus & Popups) and
+  its window fades in (Blizzard Windows), as EllesmereUI's own do. Under EllesmereUI's
   Blizzard Style or Classic WoW UI, or with EllesmereUI's skinning off for
   Postbox, Postbox wears its Blizzard look to match.
 - **ElvUI:** its accent (value color) and class colors, live.

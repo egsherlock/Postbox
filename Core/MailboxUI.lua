@@ -6394,9 +6394,13 @@ function UI.OpenPreview(arrange, opener)
   end
 
   st.visible = true
+  local was = frame:IsShown()
   frame:SetAlpha(1)
   frame:Show()
   frame:Raise()
+  -- Fades in as the mailbox's window does (UI.Show).
+  local skin = ns.Skin
+  if not was and skin and type(skin.ArriveWindow) == "function" then skin.ArriveWindow(frame) end
   -- The options it opened beside stand by it from now on: on the side
   -- opposite the one it took, following it while docking is on.
   local options = ns.OptionsPanel
@@ -6452,8 +6456,14 @@ function UI.Show(shouldShow)
 
   if show then
     HideNativeMailFrame()
+    local was = frame:IsShown()
     frame:SetAlpha(1)
     frame:Show()
+    -- A window that was not up fades in where EllesmereUI's Blizzard
+    -- Windows animation asks it and nothing of EllesmereUI's does it already
+    -- (Skin_EllesmereUI: the compat backend only); elsewhere nothing.
+    local skin = ns.Skin
+    if not was and skin and type(skin.ArriveWindow) == "function" then skin.ArriveWindow(frame) end
   else
     -- Deliberately does not restore MailFrame: hiding our window while the
     -- session is live routes through the OnHide hook, which ends the session,

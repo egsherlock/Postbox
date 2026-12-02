@@ -181,6 +181,24 @@ function Skin.HostMotion(kind)
   return m
 end
 
+-- Postbox's window as it opens (MailboxUI's UI.Show and its preview): on the
+-- compat backend, where nothing of EllesmereUI's hooks the window's show, it
+-- fades in as EllesmereUI fades the Blizzard windows it skins, by the
+-- engine's own ArriveBlizzard, while the player has Blizzard Windows on. On
+-- the api backend EllesmereUI's shell already does exactly this on the
+-- window's OnShow, and a second fade would fight it: nothing here. Never a
+-- fade out. The engine fades the window's own alpha from 0 to the alpha it
+-- has now (Postbox's 1, set right before the show; the player's opacity is
+-- the fill's, never the window's) and stops writing the moment anything else
+-- changes it.
+function Skin.ArriveWindow(frame)
+  if BACKEND ~= "compat" or ns.Skin ~= Skin or not frame then return end
+  local m = Skin.HostMotion("blizzwindows")
+  if not (m and type(m.ArriveBlizzard) == "function") then return end
+  local alpha = frame:GetAlpha()
+  if not pcall(m.ArriveBlizzard, frame) and type(alpha) == "number" then frame:SetAlpha(alpha) end
+end
+
 -------------------------------------------------------------
 -- The windows beside Postbox
 -------------------------------------------------------------
