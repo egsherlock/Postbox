@@ -146,6 +146,42 @@ local function ModernBackdrop()
 end
 
 -------------------------------------------------------------
+-- Relaxed Animations (EllesmereUI 10's EllesmereUI_Motion.lua)
+-------------------------------------------------------------
+-- The player's own animation picks, followed where Postbox wears this look.
+-- The engine hands its table to every function appended to
+-- EllesmereUI.Motion.setters (nil while every kind is off), as its own files
+-- take it; Postbox appends one, Feed, the first time it asks, so nothing is
+-- added to EllesmereUI before then and nothing at all where the engine is
+-- absent (before 10). Appended with list[#list + 1], never table.insert: the
+-- list's metatable hands the table over at once while the engine is on. The
+-- table is undocumented: every piece is checked before use and every call
+-- is made in a pcall, and any piece missing means no animation.
+Skin.Motion = { joined = false }
+
+function Skin.Motion.Feed(m) Skin.Motion.m = m end
+
+function Skin.Motion.Join(setters) setters[#setters + 1] = Skin.Motion.Feed end
+
+-- The engine's table while the player has `kind` on (EllesmereUI's category
+-- keys: "menus" is Menus & Popups, "blizzwindows" Blizzard Windows), or nil.
+function Skin.HostMotion(kind)
+  local mo = Skin.Motion
+  if not mo.joined then
+    local engine = EUI and EUI.Motion
+    local setters = type(engine) == "table" and engine.setters or nil
+    if type(setters) ~= "table" then return nil end
+    mo.joined = true
+    if not pcall(mo.Join, setters) then return nil end
+  end
+  local m = mo.m
+  if type(m) ~= "table" or type(m.On) ~= "function" then return nil end
+  local ok, on = pcall(m.On, kind)
+  if not (ok and on == true) then return nil end
+  return m
+end
+
+-------------------------------------------------------------
 -- The windows beside Postbox
 -------------------------------------------------------------
 -- "Match EllesmereUI" means: look like the windows the player sees beside

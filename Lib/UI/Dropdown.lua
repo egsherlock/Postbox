@@ -135,6 +135,144 @@ local function Watch()
   end
 end
 
+-- A list or menu unrolls as it opens (owner 2026-12-02): laid out whole and
+-- shown, it starts START physical pixels tall (its two border lines) and its
+-- free edge glides out to its height over DUR seconds, eased out, on whole
+-- physical pixels; its rows stay where they stand and are clipped until the
+-- edge reaches them, and its alpha rises from FROM of its own over the first
+-- FADE seconds. Closing stays instant. Only the open moves: the list ends on
+-- exactly the height, clip and alpha it was shown with, and a close, a pick
+-- or a reopen mid-glide lands it there first (Land, from its OnHide).
+--   Which open a list has is one rule, MOTION.Mode: Postbox's own unroll in
+-- the Postbox look; EllesmereUI's in its look, while the player has its
+-- Menus & Popups animations on (EllesmereUI 10's Relaxed Animations, asked
+-- through the skin: Skin_EllesmereUI's HostMotion); at once in every other
+-- look, and wherever any piece of that is missing.
+--   Postbox's own runs on the list's OnUpdate, set as the glide starts and
+-- cleared as it lands: one function for every list (Step), its state in a
+-- few fields on the list, nothing made per open or per frame. A list hung
+-- from its foot (it opens upward, PlaceList) glides its top edge up from the
+-- button instead, its rows riding with that edge; one held by the screen's
+-- edge (the clamp would push it as it grew) opens at once.
+--   EllesmereUI's is the engine's own Unroll, as its dropdowns use it, and
+-- its fade (Arrive, "menu") where Unroll says no or the list opens upward,
+-- as its own dropdowns do. Postbox keeps the height, clip and alpha it hands
+-- over and puts them back at Land, whatever the engine did.
+local MOTION = { DUR = 0.20, FADE = 0.12, FROM = 0.35, START = 2, MIN = 8 }
+
+-- -> "own" (Postbox's unroll), "host" and the engine's table (EllesmereUI's),
+-- or nil (the list appears at once). The one place this is decided.
+function MOTION.Mode()
+  local skin = ns.Skin
+  if not skin then return nil end
+  if skin == ns.PostboxSkin then return "own" end
+  if skin == ns.SkinEllesmere and type(skin.HostMotion) == "function" then
+    local m = skin.HostMotion("menus")
+    if type(m) == "table" and type(m.Unroll) == "function" and type(m.Settle) == "function" then
+      return "host", m
+    end
+  end
+  return nil
+end
+
+-- One frame of Postbox's own glide. A height written by anyone else while it
+-- glides (the list laid out again) is the list's new height: it lands there.
+function MOTION.Step(list, elapsed)
+  local t = list._moT + (tonumber(elapsed) or 0)
+  list._moT = t
+  local now = list:GetHeight()
+  if type(now) == "number" and math.abs(now - list._moCur) > 0.01 then
+    list._moH = now
+    MOTION.Land(list)
+    return
+  end
+  if t >= MOTION.DUR then
+    MOTION.Land(list)
+    return
+  end
+  local q = 1 - t / MOTION.DUR
+  local base, to, px = list._moStart, list._moH, list._moPx
+  local h = math.floor((base + (to - base) * (1 - q * q)) / px + 0.5) * px
+  if h < base then h = base elseif h > to then h = to end
+  if h ~= list._moCur then
+    list._moCur = h
+    list:SetHeight(h)
+  end
+  local a = list._moA
+  if t < MOTION.FADE then
+    local r = 1 - t / MOTION.FADE
+    a = a * (MOTION.FROM + (1 - MOTION.FROM) * (1 - r * r))
+  end
+  list:SetAlpha(a)
+end
+
+-- The list shown, laid out at its height and placed: its open starts, or
+-- nothing does.
+function MOTION.Open(list)
+  MOTION.Land(list)
+  local mode, m = MOTION.Mode()
+  if not mode or type(list.SetClipsChildren) ~= "function" or type(list.DoesClipChildren) ~= "function" then return end
+  local h, a = list:GetHeight(), list:GetAlpha()
+  if type(h) ~= "number" or h < MOTION.MIN or type(a) ~= "number" or a <= 0 then return end
+  local point = list:GetPoint(1)
+  local up = point == "BOTTOMLEFT" or point == "BOTTOMRIGHT" or point == "BOTTOM"
+  if not up and point ~= "TOPLEFT" and point ~= "TOPRIGHT" and point ~= "TOP" then return end
+  -- Held by the screen's edge where it grows: the clamp would push it.
+  local es = list:GetEffectiveScale() or 1
+  if up then
+    local top, screen = list:GetTop(), UIParent and UIParent:GetTop()
+    local ues = UIParent and UIParent:GetEffectiveScale() or 1
+    if not (top and screen) or top * es > screen * ues - 1 then up = nil end
+  else
+    local bottom = list:GetBottom()
+    if not bottom or bottom * es < 1 then up = nil end
+  end
+  list._moH, list._moA, list._moClip = h, a, list:DoesClipChildren() and true or false
+  if mode == "host" then
+    list._moOn, list._moM = "host", m
+    local fine = pcall(m.Settle, list)
+    local ok, went = false, false
+    if up == false then
+      ok, went = pcall(m.Unroll, list)
+      fine = fine and ok
+    end
+    if not (ok and went) and type(m.Arrive) == "function" then fine = pcall(m.Arrive, list, "menu") and fine end
+    -- An engine that raised has left the list as it stood: it stands whole now.
+    if not fine then MOTION.Land(list) end
+    return
+  end
+  if up == nil then return end
+  local themed = ns.Theme
+  local px = themed and type(themed.OnePixel) == "function" and themed.OnePixel(list) or 1
+  if type(px) ~= "number" or px <= 0 then px = 1 end
+  local start = MOTION.START * px
+  if start >= h then return end
+  list._moOn, list._moT, list._moPx, list._moStart, list._moCur = "own", 0, px, start, start
+  list:SetClipsChildren(true)
+  list:SetHeight(start)
+  list:SetAlpha(a * MOTION.FROM)
+  list:SetScript("OnUpdate", MOTION.Step)
+end
+
+-- The open lands: the list at the height, clip and alpha it was shown with
+-- (or the height it was laid out at since), its OnUpdate cleared. Nothing
+-- when no open is under way.
+function MOTION.Land(list)
+  local on = list._moOn
+  if not on then return end
+  list._moOn = nil
+  if on == "host" then
+    local m = list._moM
+    list._moM = nil
+    if type(m) == "table" and type(m.Settle) == "function" then pcall(m.Settle, list) end
+  else
+    list:SetScript("OnUpdate", nil)
+  end
+  if list:GetHeight() ~= list._moH then list:SetHeight(list._moH) end
+  if (list:DoesClipChildren() and true or false) ~= list._moClip then list:SetClipsChildren(list._moClip) end
+  if list:GetAlpha() ~= list._moA then list:SetAlpha(list._moA) end
+end
+
 -- One mark for a chosen row, in every list and menu here as on the mail
 -- rows and the character picker: a wash of the accent over the whole row,
 -- an accent bar at its left edge, and its words in the accent's bright tone.
@@ -1021,7 +1159,8 @@ function Dropdown.Create(parent, opts)
     if onList then onList(container, open) end
   end
 
-  local function ListHidden()
+  local function ListHidden(self)
+    MOTION.Land(self)
     Watch()
     Tell(false)
   end
@@ -1333,6 +1472,9 @@ function Dropdown.Create(parent, opts)
 
   local function CloseList()
     if list and list:IsShown() then list:Hide() end
+    -- Its open lands even where the hide raised no OnHide (its window
+    -- already hidden).
+    if list then MOTION.Land(list) end
     -- Unconditional: hiding the owning window fires OnHide on its children too,
     -- and the order of those is not guaranteed.
     Watch()
@@ -1423,6 +1565,8 @@ function Dropdown.Create(parent, opts)
         list._setOffset(top - (list._viewport - rowHeight) / 2)
       end
     end
+    -- Laid out whole, placed and painted: its open (MOTION).
+    MOTION.Open(list)
   end
 
   toggle:SetScript("OnClick", function()
@@ -1893,7 +2037,8 @@ function Dropdown.Menu(owner, items, opts)
       end
     end
     list:SetHeight((footY or y) + LIST_PADDING)
-    list:SetScript("OnHide", function()
+    list:SetScript("OnHide", function(self)
+      MOTION.Land(self)
       Watch()
       if opts.onClose then opts.onClose() end
     end)
@@ -2016,6 +2161,7 @@ function Dropdown.Menu(owner, items, opts)
 
   function menu:Close()
     if list and list:IsShown() then list:Hide() end
+    if list then MOTION.Land(list) end
     Watch()
   end
 
@@ -2037,6 +2183,8 @@ function Dropdown.Menu(owner, items, opts)
       list._setOffset(0)
     end
     PaintMarks(true)
+    -- Laid out whole, placed and painted: its open (MOTION).
+    MOTION.Open(list)
     Watch()
     if opts.onOpen then opts.onOpen() end
   end
