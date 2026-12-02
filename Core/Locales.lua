@@ -1057,6 +1057,7 @@ L["MINIMAP_TIP_STUCK"]         = "Stuck"
 L["MINIMAP_TIP_UNLISTED"]      = "Not listed by the game yet"
 L["MINIMAP_TIP_UNLISTED_WHY"]  = "The game lists 100 mails at a time."
 L["MINIMAP_TIP_DONE"]          = "Done (read)"
+L["MINIMAP_TIP_BOX"]           = "In the mailbox"
 -- s33 mmcount
 L["MEMORY_ON_WAY"]             = "On its way"
 L["MEMORY_WAY_SOLD"]           = "Sold: "
@@ -2933,6 +2934,7 @@ if GetLocale() == "frFR" then
   L["MINIMAP_TIP_UNLISTED"]      = "Pas encore affichés par le jeu"
   L["MINIMAP_TIP_UNLISTED_WHY"]  = "Le jeu affiche 100 courriers à la fois."
   L["MINIMAP_TIP_DONE"]          = "Terminé (lu)"
+  L["MINIMAP_TIP_BOX"]           = "Dans la boîte"
   -- s33 mmcount
   L["MEMORY_ON_WAY"]             = "En route"
   L["MEMORY_WAY_SOLD"]           = "Vendu : "
@@ -4317,6 +4319,7 @@ if GetLocale() == "deDE" then
   L["MINIMAP_TIP_UNLISTED"]      = "Vom Spiel noch nicht angezeigt"
   L["MINIMAP_TIP_UNLISTED_WHY"]  = "Das Spiel zeigt 100 Briefe auf einmal an."
   L["MINIMAP_TIP_DONE"]          = "Erledigt (gelesen)"
+  L["MINIMAP_TIP_BOX"]           = "Im Briefkasten"
   -- s33 mmcount
   L["MEMORY_ON_WAY"]             = "Unterwegs"
   L["MEMORY_WAY_SOLD"]           = "Verkauft: "
@@ -5825,6 +5828,7 @@ if esLocale == "esES" or esLocale == "esMX" then
   L["MINIMAP_TIP_UNLISTED"]      = "Aún no mostrados por el juego"
   L["MINIMAP_TIP_UNLISTED_WHY"]  = "El juego muestra 100 correos a la vez."
   L["MINIMAP_TIP_DONE"]          = "Hecho (leído)"
+  L["MINIMAP_TIP_BOX"]           = "En el buzón"
   -- s33 mmcount
   L["MEMORY_ON_WAY"]             = "En camino"
   L["MEMORY_WAY_SOLD"]           = "Vendido: "
@@ -7400,6 +7404,7 @@ L["MINIMAP_TIP_STUCK"]         = "Застряло"
 L["MINIMAP_TIP_UNLISTED"]      = "Ещё не показаны игрой"
 L["MINIMAP_TIP_UNLISTED_WHY"]  = "Игра показывает по 100 писем за раз."
 L["MINIMAP_TIP_DONE"]          = "Готово (прочитано)"
+L["MINIMAP_TIP_BOX"]           = "В ящике"
 -- s33 mmcount
 L["MEMORY_ON_WAY"]             = "В пути"
 L["MEMORY_WAY_SOLD"]           = "Продано: "
@@ -8809,6 +8814,7 @@ if GetLocale() == "zhCN" then
   L["MINIMAP_TIP_UNLISTED"]     = "游戏尚未列出"
   L["MINIMAP_TIP_UNLISTED_WHY"] = "游戏每次列出 100 封邮件。"
   L["MINIMAP_TIP_DONE"]         = "完成（已读）"
+  L["MINIMAP_TIP_BOX"]          = "邮箱中"
   -- s33 mmcount
   L["MEMORY_ON_WAY"]            = "在途中"
   L["MEMORY_WAY_SOLD"]          = "售出于："
@@ -10294,6 +10300,7 @@ if GetLocale() == "zhTW" then
   L["MINIMAP_TIP_UNLISTED"]     = "遊戲尚未列出"
   L["MINIMAP_TIP_UNLISTED_WHY"] = "遊戲每次列出 100 封郵件。"
   L["MINIMAP_TIP_DONE"]         = "完成（已讀）"
+  L["MINIMAP_TIP_BOX"]          = "信箱中"
   -- s33 mmcount
   L["MEMORY_ON_WAY"]            = "在途中"
   L["MEMORY_WAY_SOLD"]          = "售出於："

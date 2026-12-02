@@ -3013,6 +3013,19 @@ ShowTooltip = function(button, hostMode)
   end
 
   if state then
+    -- In the mailbox (f112 M01, "first"): the whole box, the number Mail
+    -- Memory's plate and the Mail tab's Inbox say (the tally's `count`):
+    -- Waiting, Stuck and Done (read), the lines under it that make it. Set
+    -- a touch apart (TIP.SEEN_ROOM, Last seen's room) from a new-mail list
+    -- above it; with none, as the game spaces lines. With "+" where more
+    -- came than can be counted, as Waiting's.
+    local waiting = tonumber(state.waiting) or 0
+    local finished = tonumber(state.finished) or 0
+    local box = waiting + (tonumber(state.stuck) or 0) + finished
+    if box > 0 then
+      TIP.Fact(L["MINIMAP_TIP_BOX"], Memory.CountText and Memory.CountText(box, state.more) or box)
+      if state.arrived then ns.Theme.TipRoom(TIP.SEEN_ROOM) end
+    end
     -- The number the icon wears (MailMemory's tally), less the stuck mail
     -- and the read mail kept, each said apart below, so the lines add up to
     -- it: the mail in the record still waiting, by sender
@@ -3021,7 +3034,6 @@ ShowTooltip = function(button, hostMode)
     -- with a footnote under it that says why. With "+" where more came
     -- than can be counted (MailMemory.CountText): the icon itself never
     -- wears one.
-    local waiting = tonumber(state.waiting) or 0
     if waiting > 0 or state.stuckGroups then
       if waiting > 0 then
         TIP.Fact(L["MINIMAP_TIP_WAITING"], Memory.CountText and Memory.CountText(waiting, state.more) or waiting)
@@ -3047,8 +3059,16 @@ ShowTooltip = function(button, hostMode)
       -- mail it would be the snapshot's stale answer.
       GameTooltip:AddLine(L["MEMORY_NOTHING_WAITING"], TIP.MUTED, TIP.MUTED, TIP.MUTED)
     end
+    -- Read mail kept in the box with nothing in it: a line of its own, in
+    -- the Mail tab's word for it, set apart from mail to collect by its
+    -- number, gray where theirs is white.
+    if finished > 0 then
+      local m = TIP.MUTED
+      GameTooltip:AddDoubleLine(L["MINIMAP_TIP_DONE"], tostring(finished), m, m, m, m, m, m)
+    end
     -- s33 mmcount. The sales whose gold has not landed yet: in no count, so
-    -- a line of their own, with the auction house's word for them under it.
+    -- a line of their own, with the auction house's word for them under it;
+    -- under the box's parts (f112 M01), as it is not in the box yet.
     local onWay = tonumber(state.onWay) or 0
     if onWay > 0 then
       TIP.Fact(L["MEMORY_ON_WAY"], onWay)
@@ -3056,14 +3076,6 @@ ShowTooltip = function(button, hostMode)
       local label = R and R.OutcomeSender and R.OutcomeSender("sold", "tooltip") or L["MEMORY_FROM_AH"]
       local m = TIP.MUTED
       GameTooltip:AddDoubleLine(TIP.INDENT .. label, "x" .. onWay, m, m, m, m, m, m)
-    end
-    -- Read mail kept in the box with nothing in it: a line of its own, in
-    -- the Mail tab's word for it, set apart from mail to collect by its
-    -- number, gray where theirs is white.
-    local finished = tonumber(state.finished) or 0
-    if finished > 0 then
-      local m = TIP.MUTED
-      GameTooltip:AddDoubleLine(L["MINIMAP_TIP_DONE"], tostring(finished), m, m, m, m, m, m)
     end
     TIP.Warning(myWarning)
     TIP.seen.seenAt = state.seenAt
