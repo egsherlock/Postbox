@@ -267,6 +267,11 @@
   the first sale's gold arrives, where it said "Nothing waiting." Once
   that gold has arrived, it asks you to log in on that character as
   before.
+- **Mail tab, Island look: a mailbox with nothing to collect opens calm.**
+  When only Done mail is there, the list says "Nothing to collect." and
+  the island waits at its foot; click it or scroll down and it flies up,
+  open, over your letters, and stays open for that visit. Hairline and
+  Full row are unchanged.
 - **Options > Window: the words under EllesmereUI's or ElvUI's look say
   when your changes there reach Postbox.** A change you make there shows
   here at once; under ElvUI, a font change shows when the window next

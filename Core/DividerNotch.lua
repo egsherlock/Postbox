@@ -1184,8 +1184,10 @@ end
 -- its stand, the room's margin over the view's foot; while the place is
 -- below the stand, in the room over its shadow, the rows seen through it.
 -- It opens while its place's top is in the view, and closes once it is
--- not.
-function DN.Update(panel, at, offset, viewport, stride, band, compact)
+-- not. `held` (CollectTab's RV.HoldBar): the bar waits at the foot, as
+-- though its place were below the view, until it is let go; that pass
+-- then sees its place come up and flies it there, opening.
+function DN.Update(panel, at, offset, viewport, stride, band, compact, held)
   local N = panel.Notch
   if not (at and N) or viewport <= 0 then
     DN.Off(panel)
@@ -1194,6 +1196,7 @@ function DN.Update(panel, at, offset, viewport, stride, band, compact)
   local P = Parts()
   local m = (P.BarSlot(compact) - band) / 2
   local place = (at - 1) * stride - offset
+  if held and place < viewport then place = viewport end
   local stand = viewport - band - m
   local y = place
   if y > stand then y = stand end
@@ -1261,5 +1264,6 @@ function DN.State(panel)
   if e ~= to then s = s .. string.format(" (moving, %d%%)", floor(e * 100 + 0.5)) end
   if (panel._barYO or 0) ~= 0 then s = s .. string.format(", flying %d", floor(panel._barYO + 0.5)) end
   if panel._glideTo then s = s .. string.format(", gliding to %d", floor(panel._glideTo + 0.5)) end
+  if panel._barHeldNow then s = s .. ", held" end
   return s
 end

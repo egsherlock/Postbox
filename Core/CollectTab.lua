@@ -12828,6 +12828,56 @@ function RV.SetFolded(folded, panel)
   if UI and type(UI.SetOption) == "function" then UI.SetOption("readFolded", folded and true or false) end
 end
 
+-- s40 I01. A mailbox that opens with nothing to collect and only Done mail
+-- under the bar: in the Island look the bar waits as the island at the
+-- list's foot, the list saying "Nothing to collect." over it, until a click
+-- on it or a wheel step down over the list lets it go (RV.Unhold). Its
+-- Done mail is not listed meanwhile, as when folded (the fold kept).
+-- Decided once a visit, at its open: on every pass until the visit's inbox
+-- has come (on what the list then holds) and on the first pass once it
+-- has; never again that visit. So a bar let go stays open for the visit,
+-- the Send tab and back included; a run that empties the box leaves an
+-- open bar open; mail arriving while it waits lists over it and the island
+-- stays. Only where the bar can be an island: the Island look, the inbox's
+-- own list, no search, no Done tab, not the Preview mail. Hairline and Full
+-- row keep their bar at the top as before.
+-- This is only where the bar WAITS: how it opens once let go is the list's
+-- next pass (DN.Update's flight from the foot to its place), so another
+-- opening can stand in RV.Unhold without touching this.
+-- `applies`: this pass is such a list; `idle`: it lists nothing to collect
+-- and the bar has Done mail under it. -> whether this pass holds the bar.
+function RV.HoldBar(panel, applies, idle)
+  local UI = ns.MailboxUI
+  local st = UI and UI._state
+  if not (st and st.mailboxOpen) then
+    panel._barHeld = false
+    return false
+  end
+  if panel._heldVisit ~= st.visit then
+    panel._barHeld = (applies and idle) and true or false
+    if st.inboxSeen then panel._heldVisit = st.visit end
+  end
+  return applies and panel._barHeld or false
+end
+
+-- The bar let go of its wait (a click on the island, a wheel step down over
+-- the list): its Done mail listed again, unfolded where it was folded, as a
+-- click on the island does (RV.GoToBar), and the list drawn again; that
+-- pass flies the island from the foot to its place, opening.
+function RV.Unhold(panel)
+  if not panel._barHeld then return end
+  panel._barHeld = false
+  if RV.Folded(panel) then RV.SetFolded(false, panel) end
+  CT.RefreshMailList(panel)
+end
+
+-- A wheel step down over the list while the bar waits (the list's scroll
+-- frame's OnMouseWheel, hooked once; nothing scrolls there then).
+function RV.HeldWheel(scroll, delta)
+  local panel = scroll.__pbPanel
+  if panel and panel._barHeldNow and (tonumber(delta) or 0) < 0 then RV.Unhold(panel) end
+end
+
 -------------------------------------------------------------
 -- The bar over the read mail (Options, Mail page: Finished mail, Bar says)
 --
@@ -14441,7 +14491,7 @@ local function UpdateVisibleRows(panel)
     end
   elseif Notch then
     RV.PinOff(panel)
-    Notch.Update(panel, at, offset, (historyView or away) and 0 or viewport, stride, band, compact)
+    Notch.Update(panel, at, offset, (historyView or away) and 0 or viewport, stride, band, compact, panel._barHeldNow)
   elseif divider and divider:IsShown() then
     RV.PaintBar(panel, divider, compact)
     RV.ApplyBar(divider, 1)
@@ -14883,10 +14933,16 @@ function CT.RefreshMailList(panel)
   -- no divider at all.
   panel._readCount = #tail
   panel._dividerAt = nil
+  -- s40 I01: the bar waiting at the foot this pass (RV.HoldBar), its Done
+  -- mail not listed meanwhile.
+  local held = RV.HoldBar(panel, view ~= VIEW_DONE and view ~= VIEW_HISTORY and not AV.Active(panel)
+      and not panel._preview and query == "" and RV.Mode() ~= "tab" and RV.LookOf() == "notch",
+    #filtered == 0 and toCollectCount == 0 and #tail > 0)
+  panel._barHeldNow = held
   -- Whether a row the list shows carries the delete mark: a finished mail
   -- listed, and not folded away (RV.MarkReserve). By what is listed, never
   -- by what is scrolled into view.
-  panel._markAny = #tail > 0 and (view == VIEW_DONE or (RV.Mode() ~= "tab" and not RV.Folded(panel)))
+  panel._markAny = #tail > 0 and (view == VIEW_DONE or (RV.Mode() ~= "tab" and not RV.Folded(panel) and not held))
   -- Each group in the sort's order, in place: the mail to collect unless
   -- the Done tab is on screen, and the read mail where it is listed.
   if order ~= "mailbox" then
@@ -14908,7 +14964,7 @@ function CT.RefreshMailList(panel)
     filtered[#filtered + 1] = DIVIDER
     filteredDone[#filtered] = true
     panel._dividerAt = #filtered
-    if not RV.Folded(panel) then
+    if not RV.Folded(panel) and not held then
       for i = 1, #tail do
         filtered[#filtered + 1] = tail[i]
         filteredDone[#filtered] = true
@@ -15004,7 +15060,9 @@ function CT.RefreshMailList(panel)
     emptyText = L()["EMPTY_LIST_COLLECT"]
   end
   panel.Empty:SetText(emptyText)
-  panel.Empty:SetShown(listed == 0)
+  -- The bar waiting at the foot with nothing to collect over it (RV.HoldBar):
+  -- the list's words stand where it would stand open.
+  panel.Empty:SetShown(listed == 0 or (held and panel._dividerAt == 1))
   RV.PaintEmptyClear(panel, emptyFilter)
 
   UpdateBanner(panel, earned, spent)
@@ -21609,6 +21667,8 @@ function CT.Build(parent)
   -- is the same Delete all.
   local notch = RV.BuildBar(panel, panel.MailListChild, true)
   notch:SetScript("OnClick", function()
+    -- Waiting at the foot (RV.HoldBar): let go, and it flies up open.
+    if panel._barHeldNow then return RV.Unhold(panel) end
     if (panel._barK or 0) > 0 then return RV.GoToBar(panel) end
     if Searching(panel) or RV.Arranging(panel) then return end
     RV.SetFolded(not RV.Folded(panel), panel)
@@ -21654,6 +21714,9 @@ function CT.Build(parent)
   -- After the template's own handler, which sets the bar from the client's
   -- measure of the list (RV.HoldRange).
   scroll:HookScript("OnScrollRangeChanged", RV.HoldRange)
+  -- A wheel step down lets the bar waiting at the foot go (RV.HeldWheel).
+  scroll.__pbPanel = panel
+  scroll:HookScript("OnMouseWheel", RV.HeldWheel)
 
   panel.Empty = T.CreateText(panel.MailListArea, "secondary")
   panel.Empty:SetPoint("TOPLEFT", panel.MailListArea, "TOPLEFT", M.inset * 2, -M.inset * 2)
