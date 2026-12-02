@@ -7202,16 +7202,17 @@ end
 -------------------------------------------------------------
 -- 8b. The hint
 --
--- A few short lines, centred, on a small card of its own in the small font:
--- for a control whose gestures want saying but not a full tooltip's weight
--- (the resize grips: "Drag: resize" over "Right-click: reset"). It opens just
--- under the cursor, where the eye already is, and its ground is a shade
--- lighter than a popup's -- a note, not a window. Untagged, so no host skin
--- repaints it: it is the one surface that is Postbox's own everywhere.
--- One frame for the whole addon.
+-- A few short lines, centred, on a small card of its own in the hint font,
+-- the tooltips' footnotes' (HintFont: the tooltip's text at 5/6), with
+-- tight padding (f117 Z01, "smaller"): for a control whose gestures want
+-- saying but not a full tooltip's weight (the resize grips: "Drag: resize"
+-- over "Right-click: reset"). It opens just under the cursor, where the eye
+-- already is, and its ground is a shade lighter than a popup's -- a note,
+-- not a window. Untagged, so no host skin repaints it: it is the one
+-- surface that is Postbox's own everywhere. One frame for the whole addon.
 -------------------------------------------------------------
 
-local HINT_PAD_X, HINT_PAD_Y, HINT_GAP = 7, 5, 2
+local HINT_PAD_X, HINT_PAD_Y, HINT_GAP = 5, 3, 1
 local HINT_BACKDROP = {
   bgFile = WHITE, edgeFile = WHITE, edgeSize = 1,
   insets = { left = 1, right = 1, top = 1, bottom = 1 },
@@ -7247,6 +7248,9 @@ function Theme.ShowHint(owner, lines, anchor)
   -- and centres in it, and the height is the lines' own, not a guessed
   -- pitch that left more room under the text than over it.
   local width, lineH = 0, 0
+  -- The hint font as the tooltip's text is now (a named font object of
+  -- Postbox's own, made once); the small font where there is none.
+  local font = HintFont()
   for i = 1, #lines do
     local fs = hint.lines[i]
     if not fs then
@@ -7256,6 +7260,7 @@ function Theme.ShowHint(owner, lines, anchor)
       fs:SetWordWrap(false)
       hint.lines[i] = fs
     end
+    if font and fs:GetFontObject() ~= font then fs:SetFontObject(font) end
     -- The card is dark on every palette, so its text is the dark palette's
     -- ink and shadow on every palette too: a light palette's dark ink and
     -- white shadow (Letters, Daylight, Light mode) would stand on the card at
