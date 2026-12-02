@@ -196,9 +196,10 @@ instead, or be deleted the moment Postbox empties it (**Done mail**,
 - **A sold auction wears the item that sold** in the Inbox, History and
   Mail Memory, where Postbox can tell which it was; **AH Sold icon** on the
   Item icon's card in Arrange brings back the gold coin.
-- **One tooltip format everywhere:** the subject, then only what the row
-  doesn't already show, and last what you can click, one gesture per line
-  in smaller type.
+- **One tooltip format everywhere:** the subject and who sent it, then
+  only what the row doesn't already show, and last what you can click,
+  one gesture per line in smaller type. A letter you collected from also
+  says what it held, when, and the first two lines of what it said.
 
 <br clear="all" />
 

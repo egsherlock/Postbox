@@ -2658,11 +2658,14 @@ function RV.ItemLine(texture, name, quality, mark, count)
   local line = "|T" .. tostring(texture) .. ":14:14:0:0:64:64:5:59:5:59|t "
     .. (name or RETRIEVING_ITEM_INFO or "") .. (mark and (" " .. mark) or "")
   count = tonumber(count) or 1
-  if count > 1 then
-    GameTooltip:AddDoubleLine(line, ("x%d"):format(count), r, g, b, 0.82, 0.82, 0.82)
+  local right = count > 1 and ("x%d"):format(count) or nil
+  if right then
+    GameTooltip:AddDoubleLine(line, right, r, g, b, 0.82, 0.82, 0.82)
   else
     GameTooltip:AddLine(line, r, g, b)
   end
+  -- A mail row's tooltip measures its lines (Theme.TipRow).
+  Th().TipWiden(line, nil, right)
 end
 
 -- money, cod -> the gold and the C.O.D. price as facts, exact, in their
@@ -4794,7 +4797,7 @@ do
     -- full.
     local lineCut = (not compact) and row.Detail.__pbOverflowText ~= nil
 
-    T.TipBegin(row)
+    T.TipRow(row)
     -- The auction house's mail whose subject never arrived: the item it
     -- holds in the placeholder's place, as its row says (RV.PendingSubject).
     local pending = subject == RETRIEVING_DATA and Mail().SubjectPending(sender, subject)
@@ -4805,12 +4808,13 @@ do
     -- reading view say it: the row itself does not.
     if wasReturned then T.TipLine(T.TipTone("muted", RV.ReturnedTip())) end
 
-    -- From: whole, where the row shows less of it -- shortened, cut, or its
-    -- column hidden. An auction mail's row says its outcome, and its title
-    -- says it too; on Forever, which has three auction houses (Alliance,
-    -- Horde, Blackwater), its tooltip says which.
-    if sender and sender ~= "" and (not layout.shown.sender or row.tipShort
-        or row.Sender.__pbOverflowText or (ns.IsForever and AUCTION_OUTCOME[row.tipKind])) then
+    -- From: the sender whole, as History says it (f109 A01). An auction
+    -- mail's row says its outcome, and its title says it too: its From only
+    -- where the row shows less of the sender (shortened, cut, or its column
+    -- hidden); on Forever, which has three auction houses (Alliance, Horde,
+    -- Blackwater), always, to say which.
+    if sender and sender ~= "" and (not AUCTION_OUTCOME[row.tipKind] or not layout.shown.sender or row.tipShort
+        or row.Sender.__pbOverflowText or ns.IsForever) then
       T.TipFact(L0["TIP_FROM"], RV.TipSender(sender))
     end
 
@@ -4849,6 +4853,14 @@ do
     RV.TipMoney(buf, money, cod, goldShown)
     if #buf > 0 then T.TipFact(L0["TIP_HOLDS"], concat(buf)) end
 
+    -- What Postbox took from it, from History (f109 A01): only on a read
+    -- mail that History has exactly one entry for (RV.TookEntry); on one
+    -- with nothing left in it, the stacks and the gold it held.
+    local took = wasRead and RV.TookEntry(nil, nil, sender, pending and title or subject,
+      time() + (tonumber(daysLeft) or 0) * 86400) or nil
+    local empty = money == 0 and (tonumber(itemCount) or 0) == 0
+    if took then RV.TookFacts(took, empty) end
+
     -- The invoice's breakdown, where the row does not draw it: a one-line
     -- row never does, a two-line row does on its second line. Here it is
     -- whole, the sale's price first, as History's and Mail Memory's
@@ -4880,6 +4892,8 @@ do
         end
       end
     end
+    -- When it was collected, as History says it.
+    if took and empty then RV.TookTime(took) end
 
     -- Time left, where the row does not show it: its column hidden, or the
     -- time longer than the player asked to see.
@@ -4907,25 +4921,30 @@ do
     RV.TipState(Mail().StuckReason(index), unread)
     -- "AH Mail": why the row names no outcome (RV.TipWhy).
     RV.TipWhy(row.tipKind)
+    -- What the letter said, its first lines, where History kept it.
+    if took then T.TipWords(took.b, RV.WORDS_LINES) end
 
     -- The gestures beyond the plain click, as the active mapping has them;
-    -- a finished mail has none (every button opens it). While the marks
+    -- a finished mail's click, which opens it under either mapping (every
+    -- button does), since every other row's collects. While the marks
     -- show, held or kept on, the one click the row has then, or why it has
     -- none (RV.Marks.Hint); with no marks up, on a mail that can go back,
     -- holding Alt shows its Return, and on finished mail its delete
     -- (f71 W07), wherever Alt would bring the marks (RV.Marks.Eligible:
-    -- the switch on, the Inbox's own list at a mailbox).
+    -- the switch on, the Inbox's own list at a mailbox), each a gesture
+    -- line of its own.
     if RV.Marks.goal == 1 then
       RV.Marks.Hint(row, index)
     elseif not row.mailDone and not RV.Marks.Holding() then
       T.TipHint(PreviewOnClick() and RawKey("HINT_ROW_COLLECT") or RawKey("HINT_ROW_PREVIEW"))
       if RV.Marks.goal ~= 1 and RV.Marks.Eligible(row.panel) and RV.Offers(index, cod > 0, money > 0 or (tonumber(itemCount) or 0) > 0, wasRead) then
-        T.TipNote(RawKey("HINT_ROW_HOLD_ALT"))
+        T.TipHint(RawKey("HINT_ROW_HOLD_ALT"))
       end
-    elseif row.mailDone and RV.Marks.Eligible(row.panel) then
-      T.TipHint(RawKey("HINT_ROW_HOLD_ALT_DELETE"))
+    elseif row.mailDone then
+      T.TipHint(RawKey("HINT_ROW_OPEN"))
+      if RV.Marks.Eligible(row.panel) then T.TipHint(RawKey("HINT_ROW_HOLD_ALT_DELETE")) end
     end
-    GameTooltip:Show()
+    T.TipRowShow(row)
     return true
   end
 
@@ -7478,7 +7497,9 @@ end
 -- opens it (the plate lit, and a list to open: on an unlit one the click is
 -- the plate's own, back to that Inbox, and the plate's name says so), and
 -- the way back only while there is one to take. With no list at all, none:
--- Inbox without a cap has no tooltip either.
+-- Inbox without a cap has no tooltip either. Beside the window, its top
+-- level with the plate's, as Mail Memory's plate has it (his f109 R03 pick:
+-- MM.PlateTipShow, measured on Postbox's own font string).
 function AV.PickerTip(picker, panel)
   if not panel._picking then return end
   -- None while its list is open: it would stand over the list (MM.OpenPicker).
@@ -7487,21 +7508,35 @@ function AV.PickerTip(picker, panel)
   local T = Th()
   local host = picker.host
   local name = host and host == (panel.ViewToggle and panel.ViewToggle.alt) and host.fullName
-  T.TipBegin(picker, "ANCHOR_TOPRIGHT")
-  T.TipTitle(name or (host and host.baseLabel) or L()["VIEW_INBOX"])
+  local beside = Memory and Memory.PlateTipShow
+  T.TipBegin(picker, beside and "ANCHOR_NONE" or "ANCHOR_TOPRIGHT")
+  local title = name or (host and host.baseLabel) or L()["VIEW_INBOX"]
+  T.TipTitle(title)
+  local width = T.TipTextWidth(title, "head")
   -- The characters the player hid that the list would offer, as its foot
   -- counts them: the list keeps them under that foot.
   if Memory then
     local _, hidden = Memory.HasOthers()
     hidden = tonumber(hidden) or 0
-    if hidden > 0 then T.TipLine(T.TipTone("muted", string.format(L()["PICKER_HIDDEN"], hidden))) end
+    if hidden > 0 then
+      local said = string.format(L()["PICKER_HIDDEN"], hidden)
+      T.TipLine(T.TipTone("muted", said))
+      width = max(width, T.TipTextWidth(said))
+    end
   end
   -- As the picker's click decides it.
   if not (host and not host.isSelected and host:GetScript("OnClick")) then
     T.TipHint(L()["PICKER_SWITCH_HINT"])
+    width = max(width, T.TipTextWidth(L()["PICKER_SWITCH_HINT"], "hint"))
   end
-  if AV.Other(panel) then T.TipHint(L()["PICKER_BACK_HINT"]) end
-  GameTooltip:Show()
+  if AV.Other(panel) then
+    T.TipHint(L()["PICKER_BACK_HINT"])
+    width = max(width, T.TipTextWidth(L()["PICKER_BACK_HINT"], "hint"))
+  end
+  -- The window: the panel stands in its content frame.
+  local content = panel:GetParent()
+  local window = content and content:GetParent() or panel
+  if beside then beside(window, picker, width) else GameTooltip:Show() end
 end
 
 -- A character's heading among every box's matches, clicked: that box.
@@ -9075,23 +9110,24 @@ do
   end
 
   -- row, owner -> a remembered row's tooltip (from RV.RowTip, or its
-  -- icon's hover): its subject, that the game does not list it yet and
-  -- where Postbox knows it from, when it expires (a tally's: how many, in
-  -- how many mails), and why it takes no click.
-  -- Built on hover, never on a bind.
+  -- icon's hover): its subject; that the game does not list it yet, said
+  -- as the one fact it is, with no label (his f109 R01 pick and note); a
+  -- tally's how many, in how many mails; when it expires, wherever Postbox
+  -- knows it; its money; then two footnotes: where Postbox knows it from,
+  -- and why the game does not list it and when Postbox asks again. No
+  -- hints: it takes no click. Built on hover, never on a bind.
   local FROM = { sold = "ROWS_REM_SOLD", bought = "ROWS_REM_BOUGHT", canceled = "ROWS_REM_CANCELED",
     expired = "ROWS_REM_EXPIRED", visit = "ROWS_REM_VISIT" }
   function RV.RemTip(row, owner)
     local m = row.rem
     if not m then return false end
     local T, L0 = Th(), L()
-    T.TipBegin(owner or row)
+    owner = owner or row
+    T.TipRow(owner)
     local title = m.subject
     if not title or title == "" then title = m.sender or L0["SENDER_UNKNOWN"] end
     T.TipTitle(title)
-    T.TipLine(L0["MINIMAP_TIP_UNLISTED"])
-    local from = FROM[m.src]
-    if from then T.TipLine(T.TipTone("muted", L0[from])) end
+    T.TipLine(L0["ROWS_REM_UNLISTED"])
     -- A tally's row (s33 tiles) names no mail: how many, in how many
     -- mails, and no time left.
     if m.tally and m.kind == "sold" then
@@ -9138,9 +9174,10 @@ do
         end
       end
     end
-    T.TipHint(L0["ROWS_REM_HINT_WAIT"])
-    T.TipHint(L0["ROWS_REM_HINT_ASK"])
-    GameTooltip:Show()
+    local from = FROM[m.src]
+    if from then T.TipNote(L0[from]) end
+    T.TipNote(L0["ROWS_REM_WHY"])
+    T.TipRowShow(owner)
     return true
   end
 end
@@ -11528,6 +11565,53 @@ function HV.TipTime(label, t)
   Th().TipFact(label, HV.DateText(t, style, time()) .. " " .. date("%H:%M", t))
 end
 
+-- f109 A01, A02: what Postbox took from a mail, said on the mail's own
+-- tooltip (the Mail tab's RV.RowTip, Mail Memory's MM.RowTip) as History
+-- says it. The inbox tells only what is left in a mail; what was taken,
+-- when, and the letter's words are in the History entry its take wrote
+-- (MailMemory's MM.HistoryTook). No guess: the entry is the one of the
+-- box's character's History for the same sender and subject, written no
+-- earlier than the mail could have arrived (`expires` less a mail's
+-- longest life, MAIL_DAYS), and only where exactly one is
+-- (MM.HistoryFind). The caller asks only for a read mail: a take reads a
+-- mail, so an unread one was never taken from. Nothing here calls the
+-- game, and a hover makes no table.
+RV.MAIL_DAYS = 30
+-- How many lines of the letter's words a mail's tooltip shows (his f109
+-- A02 pick, "two"); History's shows the whole letter.
+RV.WORDS_LINES = 2
+
+-- realm, name (nil, nil: this character), sender, subject, expires -> the
+-- History entry, or nil.
+function RV.TookEntry(realm, name, sender, subject, expires)
+  local Memory = ns.MailMemory
+  if not (Memory and Memory.HistoryFind) then return nil end
+  return Memory.HistoryFind(realm, name, sender, subject, (tonumber(expires) or 0) - RV.MAIL_DAYS * 86400)
+end
+
+-- entry, empty -> on a mail with nothing left in it (`empty`), what it
+-- held: each stack a line (HV.TipStacks), the gold (Held, positive), the
+-- C.O.D. it cost (negative), as History's tooltip has them. A mail still
+-- holding something says what it holds now (Holds), and nothing here.
+function RV.TookFacts(entry, empty)
+  if not empty then return end
+  local T, L0, H = Th(), L(), Helpers()
+  HV.TipStacks(entry.it)
+  local m, c = tonumber(entry.m) or 0, tonumber(entry.c) or 0
+  if m > 0 then T.TipFact(L0["TIP_HELD"], T.TipTone("positive", H.FormatMoney(m))) end
+  if c > 0 then T.TipFact(L0["LABEL_COD"], T.TipTone("negative", H.FormatMoney(c))) end
+end
+
+-- entry -> Collected: the day and the time, as History writes them.
+function RV.TookTime(entry)
+  HV.TipTime(L()["TIP_COLLECTED"], entry.t)
+end
+
+do
+  local R = CT.RowRules
+  R.TookEntry, R.TookFacts, R.TookTime, R.WORDS_LINES = RV.TookEntry, RV.TookFacts, RV.TookTime, RV.WORDS_LINES
+end
+
 -- row -> the tooltip of a History row, in the mail rows' format (RV.RowTip).
 -- History is the record, so it repeats who and what the mail held whatever
 -- the row shows: the subject; From, the sender whole; every stack, a line
@@ -11543,7 +11627,7 @@ function HV.RowTip(row)
   if row.sentRow then return HV.SentRowTip(row) end
   local T, L0, H = Th(), L(), Helpers()
   local named = (entry.s ~= "" and entry.s) or nil
-  T.TipBegin(row)
+  T.TipRow(row)
   T.TipTitle((entry.sub and entry.sub ~= "") and entry.sub or named or L0["SENDER_UNKNOWN"])
   -- A mail of the player's that came back, as the Inbox tooltip said it
   -- (`rt`, kept from the header when the entry was written).
@@ -11577,7 +11661,7 @@ function HV.RowTip(row)
     T.TipBlank()
     GameTooltip:AddLine(entry.b, T.TIP_MUTED, T.TIP_MUTED, T.TIP_MUTED, true)
   end
-  GameTooltip:Show()
+  T.TipRowShow(row)
   return true
 end
 
@@ -12636,7 +12720,7 @@ function HV.SentRowTip(row)
   local e = row.entry
   if not e then return false end
   local T, L0, H = Th(), L(), Helpers()
-  T.TipBegin(row)
+  T.TipRow(row)
   local sub = e.sub
   if type(sub) == "string" and sub ~= "" then
     T.TipTitle(sub)
@@ -12657,7 +12741,7 @@ function HV.SentRowTip(row)
   HV.TipTime(L0["TIP_SENT"], e.t)
   local t = tonumber(e.t)
   if e.h and t and time() - t < 3600 then T.TipNote(L0["SENT_TIP_ARRIVES"]) end
-  GameTooltip:Show()
+  T.TipRowShow(row)
   return true
 end
 

@@ -1884,6 +1884,40 @@ function MM.History()
   return list
 end
 
+-- realm, name, sender, subject, after -> the one History entry of that
+-- character (nil: this one's realm, name) for a mail from `sender` titled
+-- `subject`, taken from at `after` or later (no earlier than the mail
+-- could have arrived), or nil where none or more than one is. What a
+-- mail's tooltip says of what Postbox took from it (CollectTab's
+-- RV.TookFacts). Read from the newest back, stopping at the first entry
+-- older than `after` or than the days History keeps; nothing is pruned,
+-- made or written.
+function MM.HistoryFind(realm, name, sender, subject, after)
+  if type(sender) ~= "string" or sender == "" or type(subject) ~= "string" then return nil end
+  local keep = HistoryKeep()
+  if keep <= 0 then return nil end
+  local myRealm, myName = Me()
+  realm, name = realm or myRealm, name or myName
+  local root = ns.Store and ns.Store.Get and ns.Store.Get("mailHistory")
+  local byRealm = type(root) == "table" and realm and root[realm] or nil
+  local list = type(byRealm) == "table" and byRealm[name] or nil
+  if type(list) ~= "table" then return nil end
+  local since = time() - keep
+  if (tonumber(after) or 0) > since then since = after end
+  local found
+  for i = #list, 1, -1 do
+    local entry = list[i]
+    if type(entry) == "table" then
+      if (tonumber(entry.t) or 0) < since then break end
+      if entry.s == sender and entry.sub == subject then
+        if found then return nil end
+        found = entry
+      end
+    end
+  end
+  return found
+end
+
 -- Every character's History, for the Mail tab's search of all of them
 -- (CollectTab's HV.BuildHistoryList): this character first, then the others
 -- by name, a hidden character left out as the search of every box leaves it
@@ -4883,6 +4917,13 @@ function MM.TakeHint(row, tile, dress)
   if mail and mail.onWay and not tile then
     return L("MEMORY_WAY_HINT", MM.ClockText((tonumber(mail.at) or 0) + MM.SALE_LANDS))
   end
+  -- A mail holding nothing (a plain letter, or one already emptied) has
+  -- nothing to collect: no hint. A sale noted before its mail (`pending`)
+  -- holds the gold its mail will bring.
+  if mail and not tile and not mail.pending and (tonumber(mail.money) or 0) == 0
+      and (tonumber(mail.items) or 0) == 0 and (tonumber(mail.cod) or 0) == 0 then
+    return nil
+  end
   local myRealm, myName = Me()
   local realm, name = row.boxRealm or myRealm, row.boxName
   local on = name and not (name == myName and realm == myRealm)
@@ -4945,7 +4986,8 @@ do
   function MM.WayLineTip(row, owner)
     local line = row.mail
     local T = ns.Theme
-    T.TipBegin(owner or row)
+    owner = owner or row
+    T.TipRow(owner)
     T.TipTitle(ns.Plural("MEMORY_WAY_LINE", line.n or 0))
     local A = MM.Auctions
     local list, k = line.list or {}, 0
@@ -4975,8 +5017,8 @@ do
       local item = names[i]
       names[i], counts[item], firsts[item], lasts[item] = nil, nil, nil, nil
     end
-    T.TipLine(T.TipTone("muted", L["MEMORY_WAY_NOTE"]))
-    GameTooltip:Show()
+    T.TipNote(L["MEMORY_WAY_NOTE"])
+    T.TipRowShow(owner)
     return true
   end
 end
@@ -4994,7 +5036,8 @@ function MM.RowTip(row, owner)
   if not (mail and R and R.TipItem) then return false end
   if mail.wayLine then return MM.WayLineTip(row, owner) end
   local T = ns.Theme
-  T.TipBegin(owner or row)
+  owner = owner or row
+  T.TipRow(owner)
   local subject = mail.subject
   local named = (mail.sender ~= "" and mail.sender) or nil
   local title = (subject and subject ~= "") and subject or named or L["MEMORY_SENDER_UNKNOWN"]
@@ -5005,10 +5048,13 @@ function MM.RowTip(row, owner)
     T.TipLine(T.TipTone("muted", (R.ReturnedTip and R.ReturnedTip()) or L["STATUS_RETURNED"]))
   end
 
-  -- An auction's row says its outcome; on Forever the tooltip says which of
-  -- its three houses (the Mail tab's RV.RowTip).
-  if named and (not R.Shows("sender") or row.tipShort or row.Sender.__pbOverflowText
-      or (ns.IsForever and R.IsAuction and R.IsAuction(mail.kind))) then
+  -- From: the sender whole, as History says it (f109 A01). An auction's
+  -- row says its outcome: its From only where the row shows less of the
+  -- sender; on Forever always, to say which of its three houses (the Mail
+  -- tab's RV.RowTip).
+  local auction = R.IsAuction and R.IsAuction(mail.kind)
+  if named and (not auction or not R.Shows("sender") or row.tipShort or row.Sender.__pbOverflowText
+      or ns.IsForever) then
     T.TipFact(L["TIP_FROM"], R.TipSender(named, row.boxRealm))
   end
 
@@ -5051,6 +5097,14 @@ function MM.RowTip(row, owner)
   R.TipMoney(buf, money, cod, goldShown)
   if #buf > 0 then T.TipFact(L["TIP_HOLDS"], table.concat(buf)) end
 
+  -- What Postbox took from it, from the box's character's History (f109
+  -- A01, the Mail tab's RV.RowTip): only on a read mail that History has
+  -- exactly one entry for; on one with nothing left in it, what it held.
+  local took = R.TookEntry and mail.read and not mail.pending and mail.expires
+    and R.TookEntry(row.boxRealm, row.boxName, named, subject, mail.expires) or nil
+  local empty = money == 0 and cod == 0 and (tonumber(mail.items) or 0) == 0
+  if took then R.TookFacts(took, empty) end
+
   -- What a won auction cost, exact, unless the row shows exactly that
   -- amount (its short form drops the smaller coins), as the gold above.
   local paid = tonumber(mail.paid) or 0
@@ -5087,8 +5141,10 @@ function MM.RowTip(row, owner)
     if mail.each then
       T.TipFact(L["MEMORY_WAY_PRICE"], L("MEMORY_WAY_EACH", ns.Helpers.FormatMoney(mail.each)))
     end
-    T.TipLine(T.TipTone("muted", L["MEMORY_WAY_QTY"]))
+    T.TipNote(L["MEMORY_WAY_QTY"])
   end
+  -- When it was collected, as History says it.
+  if took and empty then R.TookTime(took) end
 
   -- Time left, where the row does not show it; past its date, "expired".
   -- s39 f99: past its date, how long ago it expired, always (the row's
@@ -5117,8 +5173,10 @@ function MM.RowTip(row, owner)
   TipState(R, row, true)
   -- "AH Mail": why the row names no outcome (CollectTab's RV.TipWhy).
   if R.TipWhy then R.TipWhy(mail.kind) end
+  -- What the letter said, its first lines, where History kept it.
+  if took then T.TipWords(took.b, R.WORDS_LINES) end
   T.TipHint(MM.TakeHint(row))
-  GameTooltip:Show()
+  T.TipRowShow(owner)
   return true
 end
 

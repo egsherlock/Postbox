@@ -1772,15 +1772,17 @@ BV.FROM = { sold = "ROWS_REM_SOLD", bought = "ROWS_REM_BOUGHT", canceled = "ROWS
 BV.who = {}
 
 -- Why a tile cannot simply be taken, as the last of its facts: not listed
--- by the game yet, and where Postbox knows it from (the remembered rows'
--- own words); or held back, in the warning tone.
+-- by the game yet, then where Postbox knows it from and why the game does
+-- not list it, as footnotes (the remembered rows' own lines, RV.RemTip);
+-- or held back, in the warning tone.
 function BV.TipWhy(kind)
   local T, L0 = Th(), L()
   if kind.sect.look == 2 then
-    T.TipLine(L0["MINIMAP_TIP_UNLISTED"])
+    T.TipLine(L0["ROWS_REM_UNLISTED"])
     local first = kind.ref[1]
     local from = type(first) == "table" and BV.FROM[first.src] or nil
-    if from then T.TipLine(T.TipTone("muted", L0[from])) end
+    if from then T.TipNote(L0[from]) end
+    T.TipNote(L0["ROWS_REM_WHY"])
   elseif model.src == "inbox" and kind.why and (kind.look == 1 or not kind.cod) then
     -- Some or all of it in mail a run leaves.
     GameTooltip:AddLine(T.TipTone("warning", BV.Why(kind)), 1, 1, 1, true)
@@ -1798,7 +1800,6 @@ function BV.TipHints(kind)
   local linkHint = (not kind.gold) and L0[dress and "TILE_HINT_LINK_DRESS" or "TILE_HINT_LINK"] or nil
   local mailsHint = (not kind.gold) and L0["BAG_HINT_MAILS"] or nil
   if s.look == 2 then
-    T.TipHint(L0["ROWS_REM_HINT_WAIT"])
     T.TipHint(linkHint)
   elseif src == "inbox" then
     if kind.cod then

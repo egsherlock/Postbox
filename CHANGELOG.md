@@ -257,6 +257,23 @@
   it.
 - **Mail tab, one bag: the gold tile's tooltip gives each mail's gold in
   full** and names each sender in their class color.
+- **Mail tab and Mail Memory: a letter you collected from says what it
+  held.** Its tooltip gives the gold and the items Postbox took from it
+  and when, as History does, and the first two lines of what it said.
+  It needs History to still have the mail; an unread letter is never
+  opened to show it.
+- **Mail tab and Mail Memory: every mail's tooltip names its sender in
+  full,** except auction house mail, whose row already says what
+  happened.
+- **Mail tab: a finished mail's tooltip says "Click: open".**
+- **Mail tab, History and Mail Memory: a mail's tooltip opens to the
+  left** when the screen has no room for it on the right, so it stays
+  clear of the window.
+- **Mail tab: the Inbox name plate's tooltip sits beside the window,**
+  as Mail Memory's does.
+- **Mail tab and one bag: a mail the game has not listed yet says so in
+  one line,** with where Postbox knows it from and why it is not listed
+  as small notes under it, and still says when it expires.
 - **Mail tab: the line at the foot of the list is a little brighter** in
   History and in another character's box, so it reads at a glance.
 - **Mail tab: right-click the History button to leave History**, or
@@ -336,6 +353,12 @@
   and the queue".
 - Mail Memory: the character switcher's tooltip sits beside the window,
   not over the name you are pointing at.
+- Mail Memory: a mail with nothing left in it no longer says to log in
+  and collect it.
+- Mail Memory: the notes under a sale on its way are in the small type
+  of a note.
+- Mail tab, in French, Spanish and Russian: a mail the game has not
+  listed yet is named in the singular in its tooltip.
 - Send tab, with the game's own bags open: sending checks each bag slot
   once a mail, where it checked twice.
 - Title bar: when All mail finds nothing to take it says "Nothing to

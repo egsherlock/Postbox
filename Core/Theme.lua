@@ -4109,6 +4109,14 @@ local tipHint = {
   was = {}, lines = {},
   parts = {}, count = 0, LIMIT = 200,
   watch = false,
+  -- A mail row's tooltip (Theme.TipRow): its widest line so far, measured
+  -- on Postbox's own font string while `measure` is on, for the side it
+  -- stands on (Theme.TipRowShow). INSET: the tooltip's own room either
+  -- side of its words.
+  measure = false, wide = 0, INSET = 24,
+  -- A letter's words under a mail's facts (Theme.TipWords): each line at
+  -- most this many times the tooltip's text size wide (240 at 12).
+  WORDS_EM = 20,
 }
 Theme._tipHint = tipHint
 
@@ -4303,6 +4311,7 @@ end
 -- Postbox tooltip, and what lets TipHint put its blank line in once.
 function Theme.TipBegin(owner, anchor)
   tipHinted = false
+  tipHint.measure = false
   RestoreHintLines()
   GameTooltip:SetOwner(owner, anchor or "ANCHOR_RIGHT")
   GameTooltip:ClearLines()
@@ -4343,11 +4352,180 @@ end
 -- The title: white, wrapped, unless a colour is given (a name, an item).
 function Theme.TipTitle(text, r, g, b)
   GameTooltip:SetText(text or "", r or 1, g or 1, b or 1, 1, true)
+  if tipHint.measure then Theme.TipWiden(text, "head") end
 end
 
 -- A bright wrapped line: what a control does, where its name does not say.
 function Theme.TipLine(text)
-  if text and text ~= "" then GameTooltip:AddLine(text, 1, 1, 1, true) end
+  if text and text ~= "" then
+    GameTooltip:AddLine(text, 1, 1, 1, true)
+    if tipHint.measure then Theme.TipWiden(text) end
+  end
+end
+
+-- A mail row's tooltip, begun: owned by `owner` with no anchor of the
+-- game's, every line measured as it is added (Theme.TipWiden), so that
+-- Theme.TipRowShow can stand it where it fits. Ends with TipRowShow, never
+-- a bare Show.
+function Theme.TipRow(owner)
+  Theme.TipBegin(owner, "ANCHOR_NONE")
+  tipHint.measure, tipHint.wide = true, 0
+  return GameTooltip
+end
+
+-- text[, kind[, right]] -> while a row's tooltip is measured, its widest
+-- line takes this one's width: `text` in `kind`'s type (Theme.TipTextWidth),
+-- and `right`, the right half of a double line, beside it.
+function Theme.TipWiden(text, kind, right)
+  if not (tipHint.measure and text) then return end
+  local w = Theme.TipTextWidth(text, kind)
+  if right then w = w + 16 + Theme.TipTextWidth(right, kind) end
+  if w > tipHint.wide then tipHint.wide = w end
+end
+
+-- owner -> a mail row's tooltip shown where a row's has always stood, its
+-- bottom left on the row's top right (the game's ANCHOR_RIGHT, set by
+-- hand); on the other side, its bottom right on the row's top left (the
+-- mirror, ANCHOR_LEFT), only where the screen has no room right of the row
+-- for the tooltip's widest line and more room on its left. The room is
+-- told from Postbox's own frames and from the lines measured on Postbox's
+-- own font string, never from the game's tooltip (MailMemory's
+-- MM.PlateTipShow reads the same). Placed once per hover.
+function Theme.TipRowShow(owner)
+  local tip = GameTooltip
+  local wide = tipHint.wide
+  tipHint.measure = false
+  tip:ClearAllPoints()
+  local left, right = owner:GetLeft(), owner:GetRight()
+  local flip = false
+  if wide > 0 and left and right then
+    local oscale = owner:GetEffectiveScale() or 1
+    local ts = tip:GetEffectiveScale()
+    if type(issecretvalue) == "function" and issecretvalue(ts) then ts = nil end
+    ts = ts or UIParent:GetEffectiveScale() or 1
+    local screen = (UIParent:GetRight() or 0) * (UIParent:GetEffectiveScale() or 1)
+    local need = (wide + tipHint.INSET) * ts
+    local roomR, roomL = screen - right * oscale, left * oscale
+    flip = need > roomR and roomL > roomR
+  end
+  if flip then
+    tip:SetPoint("BOTTOMRIGHT", owner, "TOPLEFT", 0, 0)
+  else
+    tip:SetPoint("BOTTOMLEFT", owner, "TOPRIGHT", 0, 0)
+  end
+  tip:Show()
+  return flip
+end
+
+-- text, n -> what a letter said, under a mail's facts: the blank line,
+-- then its first `n` lines, muted, each at most WORDS_EM times the
+-- tooltip's text size wide (measured on Postbox's own font string), a
+-- line of the letter's own starting a new one; cut at a word (inside one
+-- only where a single word is wider than the line, as Chinese has none),
+-- never inside a character, and ending in "..." where words were left.
+-- The hints after it get a blank line of their own. History's tooltip
+-- shows the whole letter, wrapped; this is the Mail tab's and Mail
+-- Memory's. Strings only, made on hover.
+function Theme.TipWords(text, n)
+  if type(text) ~= "string" or text == "" then return end
+  local W, find, sub, byte = Theme.TipTextWidth, string.find, string.sub, string.byte
+  local base = _G.GameTooltipText
+  local size = base and type(base.GetFont) == "function" and select(2, base:GetFont()) or nil
+  local room = (tonumber(size) or 12) * tipHint.WORDS_EM
+  local dots = "\226\128\166"
+  local len, pos = #text, 1
+  local v = TIP_MUTED
+  local said = false
+  for line = 1, n do
+    pos = find(text, "%S", pos)
+    if not pos then break end
+    local nl = find(text, "\n", pos, true)
+    local stop = (nl or (len + 1)) - 1
+    while stop > pos and (byte(text, stop) or 0) <= 32 do stop = stop - 1 end
+    local last = line == n
+    local full = W(sub(text, pos, stop))
+    -- Words left after this line: the rest of its own line of the letter,
+    -- or, on the last line, any after it.
+    local tail = full > room or (last and find(text, "%S", stop + 1) ~= nil)
+    local fit = (last and tail) and (room - W(dots)) or room
+    local cut, nextPos = stop, stop + 1
+    local cutAt = false
+    local sp = (full > fit) and find(text, " ", pos + 1, true) or nil
+    if sp and sp <= stop then
+      -- At a word: from the last space inside the share of the line's
+      -- bytes its width allows, on while the next word fits, back while
+      -- this one does not, so a line costs a probe or two.
+      local guess = pos + math.floor((stop - pos + 1) * fit / full)
+      local at, s = sp, sp
+      while s and s <= stop and s <= guess + 1 do
+        at = s
+        s = find(text, " ", s + 1, true)
+      end
+      if W(sub(text, pos, at - 1)) <= fit then
+        cutAt = at
+        while true do
+          local nxt = find(text, " ", cutAt + 1, true)
+          if not nxt or nxt > stop or W(sub(text, pos, nxt - 1)) > fit then break end
+          cutAt = nxt
+        end
+      else
+        while true do
+          local prev, s2 = nil, sp
+          while s2 and s2 < at do
+            prev = s2
+            s2 = find(text, " ", s2 + 1, true)
+          end
+          if not prev then break end
+          at = prev
+          if W(sub(text, pos, at - 1)) <= fit then
+            cutAt = at
+            break
+          end
+        end
+      end
+    end
+    if cutAt then
+      cut, nextPos = cutAt - 1, cutAt + 1
+      while cut > pos and (byte(text, cut) or 0) <= 32 do cut = cut - 1 end
+    elseif full > fit then
+      -- No space to cut at (a word wider than the line, or Chinese): the
+      -- longest start that fits, ending on a whole character.
+      local good, lo, hi = pos - 1, pos, stop
+      while lo <= hi do
+        local mid = math.floor((lo + hi) / 2)
+        local e = mid
+        while e >= lo and (byte(text, e + 1) or 0) >= 0x80 and (byte(text, e + 1) or 0) < 0xC0 do e = e - 1 end
+        local forward = e < lo
+        if forward then
+          e = mid
+          while (byte(text, e + 1) or 0) >= 0x80 and (byte(text, e + 1) or 0) < 0xC0 do e = e + 1 end
+        end
+        if W(sub(text, pos, e)) <= fit then
+          good, lo = e, e + 1
+        elseif forward then
+          break
+        else
+          hi = e - 1
+        end
+      end
+      if good < pos then
+        good = pos
+        while (byte(text, good + 1) or 0) >= 0x80 and (byte(text, good + 1) or 0) < 0xC0 do good = good + 1 end
+      end
+      cut, nextPos = good, good + 1
+    end
+    local words = sub(text, pos, cut)
+    if last and tail then words = words .. dots end
+    if not said then
+      Theme.TipBlank()
+      said = true
+    end
+    GameTooltip:AddLine(words, v, v, v, false)
+    if tipHint.measure then Theme.TipWiden(words) end
+    pos = nextPos
+  end
+  -- The hints that follow stand under a blank line of their own.
+  if said then tipHinted = false end
 end
 
 -- token, text -> the text in a fixed tone: "positive" (gold arriving),
@@ -4368,7 +4546,9 @@ function Theme.TipFact(label, value)
     prefix = "|cff" .. tipTone.muted .. tostring(label or "") .. "|r"
     tipLabels[label] = prefix
   end
-  GameTooltip:AddLine(prefix .. value, 1, 1, 1, true)
+  local line = prefix .. value
+  GameTooltip:AddLine(line, 1, 1, 1, true)
+  if tipHint.measure then Theme.TipWiden(line) end
 end
 
 -- The blank line between what a thing is and what can be done with it,
@@ -4385,7 +4565,10 @@ function Theme.TipHint(text)
   if not text or text == "" then return end
   Theme.TipBlank()
   local parts = HintParts(text)
-  for i = 1, #parts do AddHintLine(parts[i]) end
+  for i = 1, #parts do
+    AddHintLine(parts[i])
+    if tipHint.measure then Theme.TipWiden(parts[i], "hint") end
+  end
 end
 
 -- A footnote under a tooltip's facts: one muted wrapped line in the hint
@@ -4440,6 +4623,7 @@ end
 function Theme.TipNote(text, gap)
   if not text or text == "" then return end
   AddHintLine(text)
+  if tipHint.measure then Theme.TipWiden(text, "hint") end
   gap = tonumber(gap)
   if gap and gap ~= 0 then GapLastLine(tipGap.SPACE + gap) end
 end
