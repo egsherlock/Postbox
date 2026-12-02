@@ -387,7 +387,7 @@ Most mail, Name or Last played.
   its words back.
 - Shift-click an attached item to link it, Ctrl-click to try it on.
 - Unmailable items in your bags are grayed with a padlock while you compose,
-  in the default bags, Baganator and EllesmereUI bags.
+  in the default bags, Baganator, EllesmereUI bags and ElvUI's bags.
 
 **Manage Recipients** (`/postbox recipients`, works anywhere) is a table,
 one line per name (Category, Class, Level, Played, Mailed, Note):

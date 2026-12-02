@@ -187,6 +187,10 @@
   lines; for anyone else they stay out.
 - **The bar over Done mail can say Letters** (Options > Mail tab > Bar
   says), beside Done, Nothing left, Collected and Custom.
+- **Send tab: ElvUI's bags mark what cannot be mailed too.** While you
+  compose, an item you cannot mail is grayed under a padlock and a queued
+  item is grayed, as on the game's bags, EllesmereUI's and Baganator's;
+  the marks go when you leave the Send tab.
 - **Dropdown lists and menus unroll as they open, in the Postbox style
   and under EllesmereUI.** The list's edge glides out from its button in
   a fifth of a second while its rows stand still; closing stays instant.

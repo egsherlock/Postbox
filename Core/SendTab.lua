@@ -5708,8 +5708,49 @@ local function AdoptBaganatorButton(details)
   externalSlots[button] = true
 end
 
+-- s40 K03. ElvUI: its bag window, ElvUI_ContainerFrame (found by name), keeps
+-- its slots at .Bags[bagID][slot], each a button on the client's own
+-- container template, and ElvUI runs every slot's UpdateItemContextMatching
+-- on each of its slot updates (retail and Forever), so the ordinary hook
+-- rides its repaints. Each slot is hooked once and remembered, so the sweep
+-- (ST.RefreshExternalSlots) judges the ones on screen. Its tables are only
+-- read: Postbox calls no ElvUI code. A walk is table reads, no garbage.
+function ST.AdoptElvUIButtons()
+  local frame = _G["ElvUI_ContainerFrame"]
+  local bags = type(frame) == "table" and frame.Bags or nil
+  if type(bags) ~= "table" then return end
+  for _, bag in pairs(bags) do
+    if type(bag) == "table" then
+      for _, button in ipairs(bag) do
+        if IsSlotButton(button) then
+          HookSlot(button)
+          externalSlots[button] = true
+        end
+      end
+    end
+  end
+end
+
+-- ElvUI repaints a slot only on its own events, and Postbox never asks it
+-- to: off the Send tab, the gray Postbox laid on a queued item in its bags
+-- is put back here (InventoryLock.UnmarkQueued, which leaves the client's
+-- own gray on an attached item). The padlocks went with every overlay.
+function ST.UngrayElvUIButtons()
+  local frame = _G["ElvUI_ContainerFrame"]
+  local bags = type(frame) == "table" and frame.Bags or nil
+  if type(bags) ~= "table" then return end
+  for _, bag in pairs(bags) do
+    if type(bag) == "table" then
+      for _, button in ipairs(bag) do
+        if type(button) == "table" and button.pbQueuedGrey then InventoryLock.UnmarkQueued(button) end
+      end
+    end
+  end
+end
+
 function ST.HookExternalBags()
   if type(hooksecurefunc) ~= "function" then return end
+  ST.AdoptElvUIButtons()
   for _, name in ipairs({ "EUI_Bags", "EUI_BagsReagent" }) do
     local frame = _G[name]
     if not hostsHooked[name] and type(frame) == "table" and type(frame.RefreshInventory) == "function" then
@@ -5761,6 +5802,7 @@ function ST.RepaintExternalBags()
     -- this repaint silently never happened.
     ST.Timed("baganator", pcall, api.RequestItemButtonsRefresh)
   end
+  if not sendTabActive then ST.UngrayElvUIButtons() end
   for _, name in ipairs({ "EUI_Bags", "EUI_BagsReagent" }) do
     local frame = _G[name]
     if type(frame) == "table" and type(frame.RefreshInventory) == "function"
