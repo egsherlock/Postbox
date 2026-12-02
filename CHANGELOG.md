@@ -187,6 +187,10 @@
   lines; for anyone else they stay out.
 - **The bar over Done mail can say Letters** (Options > Mail tab > Bar
   says), beside Done, Nothing left, Collected and Custom.
+- **Send tab: other addons can fill it for you.** An addon that sends
+  materials to your alts can now ask Postbox to put them in the Send tab,
+  addressed and attached; you still check the mail and press Send. For
+  addon authors: docs/PostboxAPI.md on GitHub.
 - **Send tab: ElvUI's bags mark what cannot be mailed too.** While you
   compose, an item you cannot mail is grayed under a padlock and a queued
   item is grayed, as on the game's bags, EllesmereUI's and Baganator's;

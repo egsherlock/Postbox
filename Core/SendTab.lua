@@ -7008,6 +7008,50 @@ function Q.AttachMatching(panel, test, arg, firstBag, firstSlot)
   return added
 end
 
+-- s40 A03. Another addon's stacks for this mail (PostboxAPI.PrepareMail,
+-- Core/PublicAPI.lua, which has checked the call and the draft): each stack
+-- a table { bag =, slot =, itemID = (optional), count = (optional) }. Only a
+-- bag Alt+right-click's sweep reads (0 to Q.LAST_BAG, never the bank), a
+-- slot that bag has, and an item still there as described (the same item
+-- ID, the same count where one is given): anything else is skipped, never
+-- guessed at. Each goes through Q.TryEnqueue as a sweep's would, so every
+-- rule a right-click meets holds (nothing unmailable, locked or queued
+-- twice, the client's own question for a refundable item on its turn), and
+-- into the free slots as Alt+right-click's do (TopUpFromQueue); the rest
+-- waits in the queue. -> how many were queued, how many skipped.
+function ST.HandOffStacks(panel, stacks)
+  local added, skipped = 0, 0
+  local slotsOf = C_Container and C_Container.GetContainerNumSlots
+  for i = 1, #stacks do
+    local s = stacks[i]
+    local bag, slot = s.bag, s.slot
+    local ok = type(bag) == "number" and type(slot) == "number" and bag == math.floor(bag) and slot == math.floor(slot)
+      and bag >= 0 and bag <= Q.LAST_BAG and slot >= 1
+    if ok and type(slotsOf) == "function" then
+      local fine, count = pcall(slotsOf, bag)
+      ok = fine and slot <= (tonumber(count) or 0)
+    end
+    local info = ok and Q.ContainerInfo(bag, slot) or nil
+    if info and s.itemID ~= nil and info.itemID ~= s.itemID then info = nil end
+    if info and s.count ~= nil and info.stackCount ~= s.count then info = nil end
+    if info and Q.TryEnqueue(panel, bag, slot, true) then
+      added = added + 1
+    else
+      skipped = skipped + 1
+    end
+  end
+  if added > 0 then TopUpFromQueue(panel) end
+  return added, skipped
+end
+
+-- What PostboxAPI.PrepareMail reads of the draft before it writes to it:
+-- the To box's text, how many items are attached or queued, and whether
+-- gold or a C.O.D. price is written in. Reads only.
+function ST.HandOffDraft(panel)
+  local held = AttachmentCount() + (panel._queue and #panel._queue or 0)
+  return FieldText(panel.ToBox), held, (IsCODArmed(panel) or ComposedCopper(panel) > 0) and true or false
+end
+
 -------------------------------------------------------------
 -- 18b. Attach by kind
 --

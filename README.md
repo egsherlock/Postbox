@@ -575,6 +575,9 @@ you open the options, and one on What's new? stays until you read it.
   inbox moves.
 - **One skin contract.** A look claims the window at login and answers
   `Apply`/`Refresh`; see [ELLESMEREUI_SKINNING.md](ELLESMEREUI_SKINNING.md).
+- **A hand-off for other addons.** `PostboxAPI` lets an addon that sends
+  materials to your alts fill the Send tab for you; you still press Send.
+  See [docs/PostboxAPI.md](docs/PostboxAPI.md).
 
 ## Languages
 
