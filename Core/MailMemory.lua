@@ -769,6 +769,31 @@ function MM.LandsLater(t, now)
   return MM.OnItsWay(probe, now)
 end
 
+-- s40 L01. watch, now -> when the first sale noted there that is still on
+-- its way lands (its note's time + SALE_LANDS): the time the box's sales
+-- line shows (Arrivals.WayLine's `at`), counted from one sale too. Sales let
+-- go past the cap (`pendingMoreWayAt`, the newest of them) answer only where
+-- no noted one is on its way. nil when none is. Reads only; makes nothing.
+function MM.FirstLanding(watch, now)
+  if type(watch) ~= "table" then return nil end
+  local pending = type(watch.pending) == "table" and watch.pending or nil
+  local first
+  if pending then
+    for i = 1, #pending do
+      local e = pending[i]
+      if MM.OnItsWay(e, now) then
+        local t = tonumber(e.t) or 0
+        if not first or t < first then first = t end
+      end
+    end
+  end
+  if not first then
+    local way, at = tonumber(watch.pendingMoreWay), tonumber(watch.pendingMoreWayAt)
+    if way and way > 0 and at and MM.LandsLater(at, now) then first = at end
+  end
+  return first and first + MM.SALE_LANDS or nil
+end
+
 -- The notifications' rows still describing mail that exists: an auction's
 -- mail lands within the hour and lives thirty days. `landed`: only the
 -- ones that are mail by now (a sale on its way left out).
@@ -8105,6 +8130,11 @@ function MM.RowsFor(realm, name, opts)
   -- s39 f99: what still waits there (the tally's `collect`), for a line
   -- that asks to log in only while something does.
   info.collect = tally.collect
+  -- s40 L01: the sales still on their way there (the tally's `onWay`, in no
+  -- count) and when the first one's gold lands (MM.FirstLanding), for the
+  -- line under a box that holds nothing else to collect.
+  info.onWay = tonumber(tally.onWay) or 0
+  info.wayAt = info.onWay > 0 and MM.FirstLanding(WatchFor(realm, name, false), now) or nil
 
   local query = opts.query or ""
   if query ~= "" then

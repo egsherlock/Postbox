@@ -257,6 +257,12 @@
   character's name is underlined; in History and a search of every
   character it reads "Nothing to take here" for a moment, then its own
   words come back. Nothing is added under the line and nothing moves.
+- **Mail tab, another character's box: the line under it says when its
+  sales' gold comes.** A box holding nothing to collect but sales on
+  their way reads "Seen 2h ago. Gold on its way from 16:03.", the time
+  the first sale's gold arrives, where it said "Nothing waiting." Once
+  that gold has arrived, it asks you to log in on that character as
+  before.
 - **Mail tab, History: a mail's tooltip reads as the whole record.** It
   always says who sent it and the gold it held in full, and lists every
   stack that came out, one line each.

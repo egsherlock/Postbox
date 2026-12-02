@@ -7710,6 +7710,13 @@ function AV.Build(panel, query)
     -- `collect`, which every count reads); else said that nothing does.
     if (tonumber(info.collect) or 0) > 0 then
       note = L()("ALT_NOTE", Memory.AgeText(info.snapshot), name)
+    elseif info.wayAt and Memory.ClockText then
+      -- s40 L01: nothing to collect yet, but sales on their way: when the
+      -- first one's gold lands (MailMemory's info.wayAt), the time the
+      -- sales line over it shows. Nothing runs for it: once it has landed,
+      -- the next refresh counts it to collect and asks to log in.
+      note = L()("ALT_NOTE_WAY", Memory.AgeText(info.snapshot), Memory.ClockText(info.wayAt))
+      name = nil
     else
       note = L()("ALT_NOTE_NONE", Memory.AgeText(info.snapshot))
       name = nil
