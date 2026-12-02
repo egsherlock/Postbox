@@ -62,7 +62,7 @@
 <h2 style="text-align:center">And more</h2>
 <ul>
 <li><strong><span style="color:#e5e5e5">The last 7 days:</span></strong> gold earned and spent by mail, for all your characters or the one you're on (Options &gt; General).</li>
-<li><strong><span style="color:#e5e5e5">One bag:</span></strong> the button after Sort shows the mail on screen as one bag, a tile for each item or for each stack; a click takes it (Mail tab).</li>
+<li><strong><span style="color:#e5e5e5">One bag:</span></strong> the button after Sort shows the mail on screen as one bag: a tile for each item or for each stack, a line for each mail, or the items under headings by kind; a click takes it (Mail tab).</li>
 <li><strong><span style="color:#e5e5e5">A search in the options</span></strong> that finds any setting and takes you to it.</li>
 <li><strong><span style="color:#e5e5e5">A sold auction</span></strong> wears the icon of the item that sold.</li>
 <li><strong><span style="color:#e5e5e5">The window's place:</span></strong> it opens beside the game's other windows and goes back there at each mailbox. To keep it wherever you drag it, even after a reload, set Window position to Where I leave it (Options &gt; Window).</li>

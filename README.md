@@ -159,10 +159,14 @@ instead, or be deleted the moment Postbox empties it (**Done mail**,
   a line under the tiles ("2 unread letters"; one letter opens on a click). It follows a search, the sort and the filters,
   and shows another character's box and History too, where a click takes
   nothing and a small lock says so. While the bag shows, a click on the
-  button switches between **Stacked** (a tile for each item) and **Every
-  stack** (a tile for each stack, and a click takes that one stack), and
-  a right-click goes back to the list; the bag comes back in the view
-  you used last. Options > Mail tab > One-bag button takes it away.
+  button opens a small menu of its views: **Stacked** (a tile for each
+  item), **Every stack** (a tile for each stack, and a click takes that
+  one stack), **By mail** (a line for each mail, who sent it and its
+  subject, with its gold and stacks under it, a click taking one stack)
+  and **By kind** (the tiles under Materials, Consumables, Gems and
+  recipes, Gear and Other). A right-click, or Show the list in the menu,
+  goes back to the list; the bag comes back in the view you used last.
+  Options > Mail tab > One-bag button takes it away.
 - **All mail can show a slot count** at its right end ("94 slots"), off
   by default: **Show slot count on All mail button** (Options > Mail tab).
 - **Past the 100 mails the game lists at a time**, the list ends with a

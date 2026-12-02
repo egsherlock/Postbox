@@ -20,12 +20,17 @@
 --
 -- That is the bag's first view, Stacked. It has others (BV.LOOKS, a list
 -- of views as data: each its name and the rule that lays its tiles out),
--- and the lit button's click steps to the next, round in order; its
--- right-click goes back to the list from any of them. Every stack shows
--- each stack as a tile of its own, the same item side by side; a click on
--- one takes that one stack (section 6, BV.TakeStack). A view changes only
--- how the bag as built is laid out: switching is one layout and one bind,
--- never a new tally.
+-- and the lit button's click opens a small menu of them, the one shown
+-- checked, with the way back to the list last; its right-click goes back
+-- to the list from any of them. Every stack shows each stack as a tile of
+-- its own, the same item side by side; a click on one takes that one stack
+-- (section 6, BV.TakeStack). By mail is a line a mail, who sent it and its
+-- subject, with that mail's gold and stacks under it, a tile a stack, as
+-- Every stack's. By kind is Stacked under the headings the Send tab's
+-- Attach by kind sorts a bag by (Materials, Consumables, Gems and recipes)
+-- and two of its own, Gear and Other. A view changes only how the bag as
+-- built is laid out: switching is one layout and one bind, never a new
+-- tally.
 --
 -- A click on a tile takes every stack of that item as ONE collect run
 -- (CollectTab's StartCategoryRun with `only`, MailService's opts.only): the
@@ -103,6 +108,10 @@ local model = {
   -- `cells` (`cn` in use, `ctop` the most that held anything), and which
   -- view (`laid`).
   view = nil, vn = 0, cells = {}, cn = 0, ctop = 0, laid = nil,
+  -- A view that stands other lines than the sections' (By mail, By kind):
+  -- the order it stands them in (`vlist`), and its own lines, from the
+  -- pool `ents` (`etop` the most that held anything; BV.Ent).
+  vlist = {}, ents = {}, etop = 0,
 }
 BV.model = model
 
@@ -179,19 +188,22 @@ function BV.Active(panel)
   return not BV.Gray(panel)
 end
 
--- The bag's views, in the order the lit button's click steps through them
--- (round again to the first): `id` is what profile.bagLook saves, `name`
--- the view's name in the button's tooltip, `to` the click's hint that
--- leads to it, `lay` the rule that lays the bag as built out (section 3:
--- which sections stand, and each one's tiles), `refill` where its tiles
--- are not the kinds themselves, the rule that reads them again while a run
--- holds the bag in place. The first is the default.
+-- The bag's views, in the order the lit button's menu names them (section
+-- 4, BV.ViewMenu): `id` is what profile.bagLook saves, `name` the view's
+-- name in the menu and the button's tooltip, `lay` the rule that lays the
+-- bag as built out (section 3: which lines stand, and each one's tiles),
+-- `refill` where its tiles are not the kinds themselves, the rule that
+-- reads them again while a run holds the bag in place. The first is the
+-- default.
 -- A view added later is one more entry and one more rule; the clicks read
 -- only what a tile is bound to (a kind, or one of its stacks), never the
--- view.
+-- view: a tile that is every stack of an item (Stacked, By kind) takes
+-- them all, a tile that is one stack (Every stack, By mail) takes that one.
 BV.LOOKS = {
-  { id = "stacked", name = "BAG_VIEW_STACKED", to = "BAG_TIP_TO_STACKED", lay = "LayStacked" },
-  { id = "each", name = "BAG_VIEW_EACH", to = "BAG_TIP_TO_EACH", lay = "LayEach", refill = "RefillEach" },
+  { id = "stacked", name = "BAG_VIEW_STACKED", lay = "LayStacked" },
+  { id = "each", name = "BAG_VIEW_EACH", lay = "LayEach", refill = "RefillEach" },
+  { id = "mail", name = "BAG_VIEW_MAIL", lay = "LayMail", refill = "RefillMail" },
+  { id = "kind", name = "BAG_VIEW_KIND", lay = "LayKind" },
 }
 BV.LOOK_BY = {}
 for i = 1, #BV.LOOKS do
@@ -207,12 +219,6 @@ function BV.GetLook()
   local store = ns.Store
   local id = store and store.Get and store.Get("profile.bagLook") or nil
   return BV.LOOK_BY[id] or BV.LOOKS[1]
-end
-
--- look -> the view after it, round again to the first.
-function BV.NextLook(look)
-  local looks = BV.LOOKS
-  return looks[(look.at % #looks) + 1]
 end
 
 -- id -> saved; the default is saved as unset, so Reset settings and a
@@ -238,8 +244,11 @@ local function Sect(head, look)
   local s = m.sects[k]
   if not s then
     -- `cells`: its tiles in a view that opens a kind out into its stacks
-    -- (BV.LayEach), kept as `list` is.
-    s = { list = {}, by = {}, cells = {} }
+    -- (BV.LayEach), kept as `list` is. `wk`, `wj`: every stack put in it,
+    -- in the order the list's walk met them, as its kind and which of that
+    -- kind's stacks (Put; `wn` in use, `wtop` the most that held one), so
+    -- By mail stands each mail's stacks under it (BV.LayMail).
+    s = { list = {}, by = {}, cells = {}, wk = {}, wj = {}, wn = 0, wtop = 0 }
     m.sects[k] = s
   end
   local by = s.by
@@ -249,6 +258,9 @@ local function Sect(head, look)
   s.plain = nil
   -- The line for the letters with nothing attached (BV.TallyLetters).
   s.letters = false
+  -- A C.O.D. mail's own section (TallyCOD); a line of the view's own,
+  -- never a section (BV.Ent), is the only `mail`.
+  s.wn, s.cod, s.mail = 0, false, false
   return s
 end
 
@@ -263,8 +275,10 @@ local function Kind(s, key)
   m.n = k
   kind = m.kinds[k]
   if not kind then
-    -- `ref` .. `fre`: a line a mail; `sw` .. `sm`: a line a stack (Put).
-    kind = { ref = {}, cnt = {}, stk = {}, fre = {}, top = 0, sw = {}, sc = {}, ss = {}, sf = {}, sm = {}, stop = 0 }
+    -- `ref` .. `fre`: a line a mail; `sw` .. `sm`: a line a stack (Put);
+    -- `cl`: which stacks a pass of By mail's has given a tile (BV.Claim).
+    kind = { ref = {}, cnt = {}, stk = {}, fre = {}, top = 0, sw = {}, sc = {}, ss = {}, sf = {}, sm = {}, stop = 0,
+      cl = {} }
     m.kinds[k] = kind
   end
   kind.key, kind.sect = key, s
@@ -313,6 +327,14 @@ local function Put(kind, count, where, free, why, slot)
     kind.stk[m], kind.fre[m] = 1, free and true or false
   end
   kind.sm[j] = m
+  -- On its section's walk, but while the bag is held in place (a run), when
+  -- the walk stays the one the bag was laid out from.
+  if not model.frozen then
+    local s = kind.sect
+    local w = s.wn + 1
+    s.wn = w
+    s.wk[w], s.wj[w] = kind, j
+  end
 end
 
 -- link -> its item id, read once a link.
@@ -368,6 +390,7 @@ end
 -- price or the sender of that place changed.
 local function TallyCOD(P, index, sender, cod, itemCount, slots, held)
   local s = Sect(nil, 0)
+  s.cod = true
   if s.codAmount ~= cod or s.codFrom ~= sender then
     s.codAmount, s.codFrom = cod, sender
     s.codText = P.RV.Fan.MoneyText(true, cod) .. P.RV.SLOT_DOT .. tostring(sender or L()["SENDER_UNKNOWN"])
@@ -666,17 +689,30 @@ function BV.Layout()
       for k = kind.stacks + 1, kind.stop do kind.sw[k] = nil end
       kind.stop = kind.stacks
     end
+    local wk = s.wk
+    for k = s.wn + 1, s.wtop do wk[k] = nil end
+    s.wtop = s.wn
   end
   local look = BV.GetLook()
+  m.en = 0
   BV[look.lay](m)
   m.laid = look.id
   -- Stacks no longer drawn let go of the mail they named.
   local cells = m.cells
   for i = m.cn + 1, m.ctop do
     local cell = cells[i]
-    cell.parent, cell.ref[1], cell.sect = nil, nil, nil
+    cell.parent, cell.ref[1], cell.sect, cell.ow = nil, nil, nil, nil
   end
   m.ctop = m.cn
+  -- And lines of the view's own no longer laid let go of their tiles.
+  local ents = m.ents
+  for i = m.en + 1, m.etop do
+    local e = ents[i]
+    local tiles = e.tiles
+    for k = #tiles, 1, -1 do tiles[k] = nil end
+    e.tn, e.where, e.sect = 0, nil, nil
+  end
+  m.etop = m.en
   local y = BV.PAD
   local shown, tail = 0, 0
   local view = m.view
@@ -807,6 +843,249 @@ function BV.RefillEach(m)
       end
     end
   end
+end
+
+-- No tiles: a section whose line stands in a view that lays its tiles
+-- under lines of the view's own (By mail).
+BV.NO_TILES = {}
+
+-- The i-th line of a view's own (a mail's in By mail, a heading in By
+-- kind), from the pool, emptied: shaped as a section is where Layout and
+-- Bind read one (its words `head`, its `tiles` and `tn`, `n` whether it has
+-- any), and never one of the sections the bag was built in, so nothing it
+-- holds is a tile's `sect`. Its words are kept on it apart (BV.MailWords).
+function BV.Ent(i)
+  local ents = model.ents
+  local e = ents[i]
+  if not e then
+    e = { tiles = {}, tn = 0 }
+    ents[i] = e
+  end
+  e.head, e.n, e.tn, e.mail, e.where, e.sect, e.sent = nil, 0, 0, false, nil, nil, false
+  e.rem, e.letters, e.shown, e.y, e.plain, e.name, e.realm = false, false, false, 0, nil, nil, nil
+  return e
+end
+
+-- e, cell -> the tile put at the end of the line's.
+function BV.EntAdd(e, tile)
+  local t = e.tn + 1
+  e.tn, e.n = t, t
+  e.tiles[t] = tile
+end
+
+-- e -> what its tiles held past the ones it now has let go.
+function BV.EntEnd(e)
+  local tiles = e.tiles
+  for k = #tiles, e.tn + 1, -1 do tiles[k] = nil end
+end
+
+-- m, vn -> the view's list ends at vn.
+function BV.ViewEnd(m, vn)
+  local view = m.vlist
+  for i = #view, vn + 1, -1 do view[i] = nil end
+  m.view, m.vn = view, vn
+end
+
+-- By mail: a line a mail, in the order the list shows them (each section's
+-- walk, BV.Put), who sent it and its subject, and under it that mail's gold
+-- and each of its stacks, a tile a stack, as Every stack's (BV.FillCell; the
+-- gold one mail's gold). A section with a line of its own -- a character's
+-- in a search of every box, Mail Memory's "arrived since" -- keeps its line
+-- over its mails' lines. What Every stack keeps whole is kept whole here,
+-- as it stands in Stacked: a C.O.D. mail's section (its line already names
+-- the mail and its price, and one click asks once), the letters' line, and
+-- the mail not listed yet under the list's line (the gray).
+-- Each inbox mail's sender and subject are read here, once a layout, for
+-- its line's words and for finding its stacks again while a run holds the
+-- bag in place (BV.RefillMail); a record's are its own.
+function BV.LayMail(m)
+  local P = Parts()
+  local HV = P and P.HV
+  local sent = model.src == "history" and HV and type(HV.Sent) == "function" and HV.Sent(BV.panel) or false
+  local Mail0 = Mail()
+  local view, vn, en, cn = m.vlist, 0, 0, 0
+  local sects = m.sects
+  for si = 1, m.sn do
+    local s = sects[si]
+    if s.look == 2 or s.cod or s.letters then
+      s.tiles, s.tn = s.list, s.n
+      vn = vn + 1
+      view[vn] = s
+    else
+      if s.head ~= nil then
+        s.tiles, s.tn = BV.NO_TILES, 0
+        vn = vn + 1
+        view[vn] = s
+      end
+      local wk, wj = s.wk, s.wj
+      local e, at = nil, nil
+      for w = 1, s.wn do
+        local kind, j = wk[w], wj[w]
+        -- A walk from before a run held the bag (a view chosen mid-run):
+        -- only the stacks its kinds still have, each under its own mail.
+        if j <= kind.stacks then
+          local where = kind.sw[j]
+          if e == nil or where ~= at then
+            if e then BV.EntEnd(e) end
+            en = en + 1
+            e = BV.Ent(en)
+            e.mail, e.head, e.where, e.sect, e.sent = true, false, where, s, sent
+            if type(where) == "number" then
+              local _, _, sender, subject = GetInboxHeaderInfo(where)
+              e.ws, e.wsub, e.wk = sender, subject, Mail0.ClassifyMail(where)
+            else
+              e.ws, e.wsub = where.sender or where.s, where.subject or where.sub
+              e.wk = where.kind or where.k or false
+            end
+            vn = vn + 1
+            view[vn] = e
+            at = where
+          end
+          cn = cn + 1
+          local cell = BV.Cell(cn)
+          BV.FillCell(cell, kind, j)
+          if kind.gold then cell.gold = true end
+          -- What it was laid out as, to be found again (BV.Claim).
+          cell.ow, cell.os, cell.oc = where, kind.ss[j], kind.sc[j]
+          BV.EntAdd(e, cell)
+        end
+      end
+      if e then BV.EntEnd(e) end
+    end
+  end
+  m.cn, m.en = cn, en
+  BV.ViewEnd(m, vn)
+end
+
+-- By kind: Stacked, the section the list's own mail is in laid out under
+-- the headings the Send tab's Attach by kind sorts a bag by, from the
+-- item's own class (ST.Kind.Where, read once a build: BV.GroupOf), then
+-- Gear (weapons and armor: mail holds nothing bound, so not "Unbound gear")
+-- and Other (everything else, and an item known only by its name). The gold
+-- first with no line, as in Stacked; a heading with nothing under it is not
+-- shown; under each, the kinds in the order the list meets them. Every
+-- other section (a C.O.D. mail's, the letters', the mail not listed yet,
+-- a character's in a search of every box) stands after it as in Stacked.
+BV.KIND_HEADS = { "KIND_HEAD_MATERIALS", "KIND_HEAD_CONSUMABLES", "KIND_HEAD_GEMS", "BAG_HEAD_GEAR", "BAG_HEAD_OTHER" }
+
+function BV.LayKind(m)
+  local view, vn, en = m.vlist, 0, 1
+  local sects = m.sects
+  local main = sects[1]
+  local list = main.list
+  local e = BV.Ent(1)
+  local gold = main.by[0]
+  if gold then BV.EntAdd(e, gold) end
+  BV.EntEnd(e)
+  vn = vn + 1
+  view[vn] = e
+  for g = 1, #BV.KIND_HEADS do
+    en = en + 1
+    e = BV.Ent(en)
+    e.head = BV.KindHead(g)
+    for i = 1, main.n do
+      local kind = list[i]
+      if not kind.gold and BV.GroupOf(kind) == g then BV.EntAdd(e, kind) end
+    end
+    BV.EntEnd(e)
+    if e.tn > 0 then
+      vn = vn + 1
+      view[vn] = e
+    end
+  end
+  for si = 2, m.sn do
+    local s = sects[si]
+    s.tiles, s.tn = s.list, s.n
+    vn = vn + 1
+    view[vn] = s
+  end
+  m.cn, m.en = 0, en
+  BV.ViewEnd(m, vn)
+end
+
+-- g -> its heading's words: the Send tab's own for its three (Gems and
+-- recipes, or Recipes on the classic-rules client, as Attach by kind says
+-- it there: ST.Kind.GROUPS), the bag's for Gear and Other.
+function BV.KindHead(g)
+  local key = BV.KIND_HEADS[g]
+  if g <= 3 then
+    local K = ns.SendTab and ns.SendTab.Kind
+    local group = K and type(K.GROUPS) == "table" and K.GROUPS[g]
+    if group and type(group.head) == "string" then key = group.head end
+  end
+  return L()[key]
+end
+
+-- kind -> which of By kind's headings it stands under (1 to 5), from its
+-- item's class and subclass (C_Item.GetItemInfoInstant: no server query),
+-- read once a build and kept on it.
+function BV.GroupOf(kind)
+  if kind.gAt == model.build then return kind.g end
+  local g = 5
+  local id = kind.id
+  local K = ns.SendTab and ns.SendTab.Kind
+  if id and K and type(K.Where) == "function" and C_Item and type(C_Item.GetItemInfoInstant) == "function" then
+    local ok, _, _, _, _, _, classID, subID = pcall(C_Item.GetItemInfoInstant, id)
+    if ok and classID ~= nil then g = K.Where(classID, subID) or 5 end
+  end
+  kind.gAt, kind.g = model.build, g
+  return g
+end
+
+-- While a run holds the bag in place, By mail's tiles are read again where
+-- they stand: each finds the stack it was laid out as -- the same slot, the
+-- same count, in the same mail (BV.Claim) -- among its kind's stacks as they
+-- now are, wherever the list now has that mail, and stands as an emptied
+-- place where the stack is gone, until the run's end lays the bag out
+-- again. Each stack is found for one tile only.
+function BV.RefillMail(m)
+  local stamp = (BV.claim or 0) + 1
+  BV.claim = stamp
+  local view = m.view
+  for vi = 1, m.vn do
+    local e = view[vi]
+    if e.mail then
+      local tiles = e.tiles
+      for i = 1, e.tn do
+        local cell = tiles[i]
+        local kind = cell.parent
+        local j = kind and BV.Claim(kind, cell, e, stamp)
+        if j then
+          BV.FillCell(cell, kind, j)
+          if kind.gold then cell.gold = true end
+          cell.ow = kind.sw[j]
+        else
+          cell.n, cell.free, cell.freeN, cell.fre[1], cell.why = 0, 0, 0, false, nil
+        end
+      end
+    end
+  end
+end
+
+-- kind, cell, e, stamp -> which of the kind's stacks now is the one the
+-- tile was laid out as, not yet found for another tile; nil where none is.
+-- An inbox mail is known by its sender and subject (its index moves as the
+-- mail before it goes); a record by itself.
+function BV.Claim(kind, cell, e, stamp)
+  local cl, ss, sc, sw = kind.cl, kind.ss, kind.sc, kind.sw
+  local slot, count, was = cell.os, cell.oc, cell.ow
+  for j = 1, kind.stacks do
+    if cl[j] ~= stamp and ss[j] == slot and sc[j] == count then
+      local where = sw[j]
+      local same
+      if type(where) == "number" then
+        local _, _, sender, subject = GetInboxHeaderInfo(where)
+        same = sender == e.ws and subject == e.wsub
+      else
+        same = where == was
+      end
+      if same then
+        cl[j] = stamp
+        return j
+      end
+    end
+  end
+  return nil
 end
 
 -- The bag held in place and counted again: the chosen view's tiles read
@@ -1082,6 +1361,69 @@ function BV.HeadLook(head, text, plain, lead)
   return false
 end
 
+-- e -> a mail's line's words (By mail), and the same words in one ink for
+-- a look that lays the line on a ground of its own (BV.HeadLook): who sent
+-- it -- an auction's outcome in its own tone, as the mail's row says it; a
+-- player whole, but for the realm, in the class colour where Postbox knows
+-- it; on History's Sent, "To" and whom, as its row says it -- then " · "
+-- and its subject as the row shows it (an auction's item alone), in the
+-- secondary gray. Where the line is too short the words are cut at its end
+-- (Theme.FitText), so a long subject gives way first. Asked at each bind
+-- of the line, made again only when what it says changed: the sender, the
+-- subject, the outcome, the class known, Sent; read once a build, and once
+-- more each time the bag comes up (BV.wordsGen), so a host's new inks are
+-- taken then. Nothing is made while they stand.
+BV.wordsGen = 0
+
+function BV.MailWords(e)
+  local gen = BV.wordsGen
+  if e.kAt == model.build and e.kWhere == e.where and e.kGen == gen then return e.words, e.wplain end
+  local CS = ns.ContactService
+  local ws, wsub, wk, sent = e.ws, e.wsub, e.wk, e.sent
+  local token = false
+  if not sent and CS and type(CS.ClassOf) == "function" then
+    token = CS.ClassOf(ws, e.sect and e.sect.realm) or false
+  end
+  e.kAt, e.kWhere = model.build, e.where
+  if e.words and e.kGen == gen and e.kS == ws and e.kSub == wsub and e.kK == wk and e.kTok == token
+      and e.kSent == sent then
+    return e.words, e.wplain
+  end
+  e.kGen, e.kS, e.kSub, e.kK, e.kTok, e.kSent = gen, ws, wsub, wk, token, sent
+  local P, T = Parts(), Th()
+  local RV = P.RV
+  local RR = ns.CollectTab and ns.CollectTab.RowRules
+  local who = nil
+  if sent and type(P.HV.SentWho) == "function" then
+    who = P.HV.SentWho(e.where)
+  elseif wk and RR and type(RR.OutcomeSender) == "function" then
+    who = RR.OutcomeSender(wk)
+  end
+  if not who then
+    local name = ws
+    if RR and type(RR.DisplaySender) == "function" then name = RR.DisplaySender(ws) end
+    if type(name) ~= "string" or name == "" then
+      who = L()["SENDER_UNKNOWN"]
+    elseif token and type(CS.WrapClass) == "function" then
+      who = CS.WrapClass(token, name)
+    else
+      who = name
+    end
+  end
+  local subject = nil
+  if wk == "auction" and type(e.where) == "number" and type(RV.PendingShown) == "function" then
+    subject = RV.PendingShown(e.where)
+  end
+  if subject == nil and type(wsub) == "string" and wsub ~= "" then subject = RV.ShownSubject(wsub, 0, false) end
+  local words = who
+  if type(subject) == "string" and subject ~= "" then
+    words = who .. T.Colorize("textSecondary", RV.SLOT_DOT .. subject)
+  end
+  e.words = words
+  e.wplain = (words:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
+  return words, e.wplain
+end
+
 -- head, s, every -> whether the line hears a click, and what it does: the
 -- letters' line opens its one letter or shows the list (BV.LettersClick);
 -- a character's heading among every box's matches (`every`, BV.EveryBox) shows that box, as the
@@ -1210,6 +1552,8 @@ function BV.Bind()
       head:SetPoint("TOPRIGHT", child, "TOPRIGHT", 0, -s.y)
       if s.letters then
         BV.LettersLook(head, s.head)
+      elseif s.mail then
+        BV.HeadLook(head, BV.MailWords(s))
       else
         BV.HeadLook(head, s.head, s.plain)
       end
@@ -1396,6 +1740,8 @@ function BV.Refresh(panel)
     -- during a run: the mail may have changed while it was away, so it is
     -- tallied anew from the list (BV.Build holds only a bag left up).
     model.sn = 0
+    -- By mail's lines say their words in the inks of now (BV.MailWords).
+    BV.wordsGen = BV.wordsGen + 1
     local RV = Parts().RV
     RV.FanClose(true)
     -- Alt's marks go on in the bag on this character's own Inbox at a
@@ -1466,6 +1812,9 @@ function BV.PaintSwitch(panel)
   if not cell then return end
   local gray = BV.Gray(panel)
   local on = BV.On() and not gray and not BV.Peek(panel)
+  -- The views' menu belongs to the lit button: it goes as the light does.
+  local menu = BV.menu
+  if not on and menu and menu:IsShown() then menu:Close() end
   if cell.isSelected ~= on or cell._gray ~= gray then
     cell._gray = gray
     if cell.isSelected ~= on then Th().SetPlateSelected(cell, on) end
@@ -1489,8 +1838,9 @@ function BV.Set(panel, on)
 end
 
 -- The switch's tooltip: what it is, the view the bag shows in (or would
--- come back in), then its gestures: lit, the click's next view and the
--- right-click's way back to the list; otherwise the click that shows it.
+-- come back in), then its gestures: lit, the click's menu of the views and
+-- the right-click's way back to the list; otherwise the click that shows
+-- it.
 function BV.SwitchTip(cell)
   local T, L0 = Th(), L()
   T.TipBegin(cell)
@@ -1503,7 +1853,7 @@ function BV.SwitchTip(cell)
     local look = BV.GetLook()
     T.TipFact(L0["BAG_VIEW_LABEL"], L0[look.name])
     if cell.isSelected then
-      T.TipHint(L0[BV.NextLook(look).to])
+      T.TipHint(L0["BAG_TIP_MENU"])
       T.TipHint(L0["BAG_TIP_BACK"])
     else
       T.TipHint(L0["BAG_TIP_SHOW"])
@@ -1522,12 +1872,13 @@ function BV.SwitchLeave(cell)
   GameTooltip:Hide()
 end
 
--- A right-click is the way back to the list: while the bag is lit it goes
--- there from any view; while the list is up it does nothing. A click shows
--- the bag in the view last used, and while the bag is lit, the next view
--- (BV.StepLook). While a tile's mails are up (BV.Peek) a click is the way
--- back to the bag, the search the right-click set cleared; the saved
--- choice never changed.
+-- His f101 B02 pick, "menu". A right-click is the way back to the list:
+-- while the bag is lit it goes there from any view (and its menu shuts);
+-- while the list is up it does nothing. A click shows the bag in the view
+-- last used, and while the bag is lit, opens the views' menu, or shuts it
+-- (BV.ToggleMenu), as the sort's click does its own. While a tile's mails
+-- are up (BV.Peek) a click is the way back to the bag, the search the
+-- right-click set cleared; the saved choice never changed. Gray: nothing.
 function BV.SwitchClick(cell, button)
   if cell._gray then return end
   if button == "RightButton" and not cell.isSelected then return end
@@ -1535,18 +1886,66 @@ function BV.SwitchClick(cell, button)
   if BV.Peek(panel) then
     BV.Back(panel)
   elseif button == "RightButton" or not BV.On() then
+    if BV.menu then BV.menu:Close() end
     BV.Set(panel, not BV.On())
   else
-    BV.StepLook(panel)
+    return BV.ToggleMenu(cell)
   end
   if GameTooltip:IsOwned(cell) then BV.SwitchTip(cell) end
 end
 
--- The next view saved, and the bag laid out in it where it shows: one
+-- The views' menu: the house's small menu (Lib/UI/Dropdown.lua,
+-- Dropdown.Menu), as the sort's is, under the button: every view by its
+-- name, in BV.LOOKS's order, the one shown checked; under a hairline, the
+-- way back to the list. A pick shuts it: a view is laid out (BV.PickLook;
+-- the one shown already, nothing), "Show the list" is the right-click's.
+-- Made on its first open, with its two answers, and kept.
+function BV.ViewMenu(cell)
+  if BV.menu then return BV.menu end
+  local D = ns.Core and ns.Core.UI and ns.Core.UI.Dropdown
+  if not (D and type(D.Menu) == "function") then return nil end
+  local L0, items = L(), {}
+  for i = 1, #BV.LOOKS do
+    local look = BV.LOOKS[i]
+    items[i] = { id = look.id, name = L0[look.name] }
+  end
+  items[#items + 1] = { id = "list", name = L0["BAG_MENU_LIST"], rule = true }
+  BV.menuCell = cell
+  BV.menu = D.Menu(cell, items, { checked = BV.MenuChecked, onPick = BV.MenuPick })
+  return BV.menu
+end
+
+function BV.MenuChecked(id)
+  return id == BV.GetLook().id
+end
+
+function BV.MenuPick(id)
+  local cell = BV.menuCell
+  local panel = cell and cell._panel
+  if not panel or cell._gray or not BV.On() then return end
+  if id == "list" then
+    BV.Set(panel, false)
+  else
+    BV.PickLook(panel, id)
+  end
+  if GameTooltip:IsOwned(cell) then BV.SwitchTip(cell) end
+end
+
+-- The menu open, or shut where it is open; the button's tooltip makes way.
+function BV.ToggleMenu(cell)
+  local menu = BV.ViewMenu(cell)
+  if not menu then return end
+  if GameTooltip:IsOwned(cell) then GameTooltip:Hide() end
+  menu:Toggle()
+end
+
+-- A view picked: saved, and the bag laid out in it where it shows: one
 -- layout and one bind from the bag as built, from its top. Hidden (the
--- reading view up), it is laid out as it next comes back.
-function BV.StepLook(panel)
-  BV.SetLook(BV.NextLook(BV.GetLook()).id)
+-- reading view up), it is laid out as it next comes back. The view shown
+-- already: nothing.
+function BV.PickLook(panel, id)
+  if not BV.LOOK_BY[id] or id == BV.GetLook().id then return end
+  BV.SetLook(id)
   if BV.Many.open then BV.Many.Close() end
   local area = BV.area
   if not (area and area:IsShown() and BV.panel == panel) then return end
@@ -1630,6 +2029,7 @@ function BV.PlaceSwitch(panel)
     -- What belonged to the bag ends with it.
     panel._bagPeek, panel._bagPeekAlt, panel._bagPeekAll = nil, nil, nil
     if BV.Many.open then BV.Many.Close() end
+    if BV.menu then BV.menu:Close() end
   end
   sort:ClearAllPoints()
   sort:SetPoint("TOPRIGHT", wrap, "TOPRIGHT", inset, 0)
@@ -2322,6 +2722,8 @@ function BV.Closed()
   local panel = BV.panel
   if panel then panel._bagPeek, panel._bagPeekAlt, panel._bagPeekAll = nil, nil, nil end
   BV.want = nil
+  -- The views' menu, so it is not up again at the next visit.
+  if BV.menu then BV.menu:Close() end
   -- A question to return a tile's mails goes with the visit (CollectTab's
   -- RV.HideQuestions takes the box down); an answer after it sends nothing.
   BV.Alt.Hide()
@@ -2599,7 +3001,9 @@ function BV.TileClick(tile, button)
   if CT.IsRunning() or M.IsBusy() then return end
   if not BV.Current(kind) then return CT.RequestRefresh(panel) end
   if kind.cod then return BV.TakeCOD(panel, kind) end
-  if kind.one then return BV.TakeStack(panel, kind) end
+  -- One stack (Every stack, By mail): that stack. One mail's gold (By
+  -- mail) is the gold tile's run, for its one mail.
+  if kind.one and not kind.gold then return BV.TakeStack(panel, kind) end
   if not (kind.gold or kind.id) then return end
   local queue = BV.queue
   for i = #queue, 1, -1 do queue[i] = nil end

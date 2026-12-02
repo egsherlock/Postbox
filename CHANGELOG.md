@@ -165,10 +165,14 @@
   With both loaded the list reads EllesmereUI, ElvUI, Blizzard, Postbox,
   so an ElvUI player running a piece of EllesmereUI can dress Postbox in
   ElvUI's look. Nothing changes until you pick it.
-- **Mail tab, one bag: Every stack.** Click the lit one-bag button to
-  switch between Stacked (a tile for each item) and Every stack (a tile
-  for each stack, and a click takes that one stack). Right-click still
-  shows the list, and the view you used last comes back.
+- **Mail tab, one bag: four views.** Click the lit one-bag button for a
+  small menu of them, the one showing ticked: Stacked (a tile for each
+  item), Every stack (a tile for each stack, and a click takes that one
+  stack), By mail (a line for each mail, who sent it and its subject,
+  with its gold and its stacks under it; a click takes that one stack)
+  and By kind (the tiles under Materials, Consumables, Gems and recipes,
+  Gear and Other). Show the list at its foot, or a right-click on the
+  button, goes back to the list, and the view you used last comes back.
 - **Turn off the gold line in chat** (Options > Mail tab > Collecting >
   Gold summary in chat). Unticked, a run that moved gold prints no
   "Earned" line; the title bar still says what was collected.
