@@ -53,6 +53,13 @@ local _, ns = ...
 -- off when everything has landed; the window hidden mid-move lands it all
 -- at once. At rest nothing
 -- runs, and a pass compares a few numbers and makes nothing.
+--
+-- Moves are for what happens while the list is in view: the player's
+-- scrolling, a click, a fold, mail leaving in a run. The list hidden
+-- forgets the state (DN.Forget), and so does each pass of a visit until its
+-- inbox has come and the first pass once it has (`_barOpening`), so the
+-- bar is first drawn as it then stands, never sprung from the last visit's
+-- shape.
 -------------------------------------------------------------
 
 ns.DividerNotch = ns.DividerNotch or {}
@@ -1057,8 +1064,10 @@ function DN.Hidden(driver)
     panel._glideTo, panel._glideV, panel._glideSet = nil, 0, glide
     panel.MailListScroll:SetVerticalScroll(glide)
   end
-  if panel._barTo ~= nil then panel._barE, panel._barEV = panel._barTo, 0 end
-  panel._barYO, panel._barYV = 0, 0
+  if panel._barTo ~= nil then
+    panel._barE, panel._barEV = panel._barTo, 0
+    panel._barYO, panel._barYV = 0, 0
+  end
   local f = panel.Notch
   if f then DN.Land(f) end
   DN.Stop(panel)
@@ -1136,6 +1145,17 @@ local function Shown(f, on)
   f:SetShown(on)
 end
 
+-- The bar's state forgotten, so its next pass draws it as it then stands,
+-- with no move: DN.Off, the list hidden (CollectTab, the panel's OnHide:
+-- the window closing, another tab, Test mail ending) and a visit's opening
+-- passes (DN.Update).
+function DN.Forget(panel)
+  if panel._barE ~= nil or panel._barTo ~= nil then
+    panel._barE, panel._barEV, panel._barTo = nil, nil, nil
+    panel._barYO, panel._barYV, panel._barYT, panel._barFoot, panel._barK = nil, nil, nil, nil, nil
+  end
+end
+
 -- No bar in the list (no read mail, read mail in the Done tab or deleted,
 -- History, another character's box, another look): the copy put away and
 -- the bar's state forgotten, so the bar's next coming is drawn as it then
@@ -1146,11 +1166,17 @@ function DN.Off(panel)
     Shown(N, false)
     DN.Land(N)
   end
-  if panel._barE ~= nil or panel._barTo ~= nil then
-    panel._barE, panel._barEV, panel._barTo = nil, nil, nil
-    panel._barYO, panel._barYV, panel._barYT, panel._barFoot, panel._barK = nil, nil, nil, nil, nil
-  end
+  DN.Forget(panel)
   if not panel._ticking and not panel._glideTo then DN.Stop(panel) end
+end
+
+-- A visit's first look at its inbox: from the mailbox's open until its
+-- first MAIL_INBOX_UPDATE (MailboxUI, inboxSeen), the client's inbox is not
+-- yet this visit's.
+local function Unseen()
+  local UI = ns.MailboxUI
+  local st = UI and UI._state
+  return st ~= nil and st.mailboxOpen == true and not st.inboxSeen
 end
 
 -- One pass of the list. `at`: the bar's place in the list (nil for none);
@@ -1174,6 +1200,16 @@ function DN.Update(panel, at, offset, viewport, stride, band, compact)
   local k = place - y
   local foot = k > 0
   local to = (place < viewport) and 1 or 0
+  -- Until a visit's inbox has come, and on the first pass once it has, the
+  -- bar stands as it then stands: whatever the list showed before was not
+  -- this visit's.
+  if Unseen() then
+    panel._barOpening = true
+    DN.Forget(panel)
+  elseif panel._barOpening then
+    panel._barOpening = nil
+    DN.Forget(panel)
+  end
   local e = panel._barE
   if e == nil then
     -- First seen: as it stands, with no move.

@@ -21597,6 +21597,9 @@ function CT.Build(parent)
     -- Alt's marks end with the list: the Send tab, the window closing, the
     -- mailbox going away (RV.Marks).
     RV.Marks.Sync(self)
+    -- The bar's next drawing, the list shown again, stands as the list
+    -- then is (Core/DividerNotch.lua, DN.Forget).
+    if ns.DividerNotch then ns.DividerNotch.Forget(self) end
   end)
 
   return panel

@@ -423,6 +423,10 @@
 - Options > General, The last 7 days: when History is full (History
   holds) and its first days fall inside the week, Earned's and Spent's
   tooltips say the first days of the week are not counted.
+- Mail tab, Island look: the bar over Done mail is drawn as it stands
+  when the mailbox opens, an island or open, instead of springing there
+  from how it stood last time. The same when you come back from the Send
+  tab and in Test mail.
 
 ## 2.0.0
 
