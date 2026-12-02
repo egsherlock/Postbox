@@ -1763,7 +1763,7 @@ end
 -- must not become megabytes of saved variables. A record may run a twentieth
 -- over its cap and is then cut back to the cap in one pass,
 -- so a mail recorded at the cap moves no list; History's view lists at most
--- the cap's newest (CollectTab, HV.BuildHistoryList).
+-- the cap's newest (HistoryView, HV.BuildHistoryList).
 local function HistoryCap()
   local UI = ns.MailboxUI
   return tonumber(UI and type(UI.GetHistoryCap) == "function" and UI.GetHistoryCap()) or 1000
@@ -1944,7 +1944,7 @@ function MM.HistoryFind(realm, name, sender, subject, after)
 end
 
 -- Every character's History, for the Mail tab's search of all of them
--- (CollectTab's HV.BuildHistoryList): this character first, then the others
+-- (HistoryView's HV.BuildHistoryList): this character first, then the others
 -- by name, a hidden character left out as the search of every box leaves it
 -- out. Each item is also the heading its matches list under -- `header`,
 -- `realm`, `name` and `label` are what MM.FillRow draws for one -- so a
@@ -2030,7 +2030,7 @@ do
     return RecordOf("mailSent", item)
   end
 
-  -- The Sent half as History lists it (CollectTab, HV.Record and the search
+  -- The Sent half as History lists it (HistoryView, HV.Record and the search
   -- of every character): a character's Sent record with the mail it
   -- returned to another of the player's characters among it, in time order
   -- (MM.ReturnRecord; each such entry carries r = true, set again here for

@@ -81,9 +81,11 @@ easiest to forget, because both are player-facing and neither is in the code:
   changing anything near `MailFrame`, the UI-panel layout, or the open/close
   path. It records what was tried and why it was reverted.
 - **Lua 5.1 allows 200 locals per chunk.** `Core/SendTab.lua` has already failed
-  to load once by passing it, and `Core/CollectTab.lua` is close too. New
-  sections go on a table or in a `do` block; `.dev/tools/luacheck.js` reports
-  the peak.
+  to load once by passing it, and `Core/CollectTab.lua`, `Core/MailService.lua`
+  and `Core/Arrange.lua` are close too (177, 174 and 171). None of the four
+  takes a new chunk-level local: new sections go on a table, in a `do` block
+  or in a file of their own (History's view is `Core/HistoryView.lua`);
+  `.dev/tools/luacheck.js` reports the peak.
 
 ## How we build it: light, measured, hard to break
 
