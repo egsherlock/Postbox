@@ -690,8 +690,9 @@ function Mail.BuildQueue(category, order, takes)
   end
 
   -- GetInboxNumItems returns 0 between MAIL_SHOW and the first
-  -- MAIL_INBOX_UPDATE, so an empty result here means "nothing to do OR nothing
-  -- known yet" and the caller is told which by info.totalItems.
+  -- MAIL_INBOX_UPDATE while a request for the inbox is out (with none out,
+  -- the game's last list), so an empty result here means "nothing to do OR
+  -- nothing known yet" and the caller is told which by info.totalItems.
   -- The mails in the order given, then any it does not name -- a list folded
   -- under its divider, or drawn before the last inbox update -- in the box's
   -- own order, so the whole inbox is still considered.
@@ -2702,8 +2703,9 @@ end
 --     is what stops ghosts of collected, deleted and returned mail inflating the
 --     count, and it also covers a mail emptied from outside Postbox, where no
 --     clear path of ours ever ran. Filtered rather than deleted, because the
---     inbox is truncated above ~50 mails and reads empty between MAIL_SHOW and
---     the first MAIL_INBOX_UPDATE: an entry that matches nothing right now may
+--     inbox is truncated above ~50 mails and, between MAIL_SHOW and the first
+--     MAIL_INBOX_UPDATE, reads empty while a request for it is out (or holds
+--     the game's last list): an entry that matches nothing right now may
 --     match again a moment later, and deleting it there would lose a live fact;
 --   * NOT wiped at mailbox close. The filter above already silences any entry
 --     the next visit cannot re-match, the marker is phrased as history in the
@@ -6002,31 +6004,52 @@ end
 -- inside the cooldown is ignored rather than queued. C_Mail.CanCheckInbox
 -- reports both facts, so a refused refresh is rescheduled for when it will
 -- actually be honoured instead of being dropped.
+--
+-- `visit`: the open's number (MailboxUI's _state.visit) when the request is
+-- for an open whose list has not come (MailboxUI, InboxAsk); nil when the
+-- refresh is wanted whatever has happened since (after a run). A retry made
+-- for a visit is let go when that visit has had its MAIL_INBOX_UPDATE in the
+-- meantime or is over, so a slow but healthy answer draws no second request.
+-- Returns "now" when CheckInbox went out, "later" when it waits for the
+-- throttle, nil when this client has no CheckInbox.
 -------------------------------------------------------------
 
-local refreshScheduled = false
+-- scheduled: one retry is waiting. visit: whom it is for (nil: anyone, as
+-- a run's is; a run's request makes a waiting retry anyone's).
+local refresh = { scheduled = false, visit = nil }
 
-function Mail.RequestInboxRefresh()
-  if type(CheckInbox) ~= "function" then return end
+function Mail.RequestInboxRefresh(visit)
+  if type(CheckInbox) ~= "function" then return nil end
 
   if type(C_Mail) ~= "table" or type(C_Mail.CanCheckInbox) ~= "function" then
     CheckInbox()
-    return
+    return "now"
   end
 
   local canCheck, secondsUntilNext = C_Mail.CanCheckInbox()
   if canCheck then
     CheckInbox()
-    return
+    return "now"
   end
 
   -- One pending retry at a time; a run that finishes inside the cooldown would
   -- otherwise stack a timer per attempt.
-  if refreshScheduled then return end
-  refreshScheduled = true
+  if refresh.scheduled then
+    if refresh.visit ~= nil then refresh.visit = visit end
+    return "later"
+  end
+  refresh.scheduled, refresh.visit = true, visit
   local delay = (tonumber(secondsUntilNext) or 30) + 0.5
   C_Timer.After(delay, function()
-    refreshScheduled = false
-    if type(CheckInbox) == "function" and MailboxOpen() then CheckInbox() end
+    local forVisit = refresh.visit
+    refresh.scheduled, refresh.visit = false, nil
+    if type(CheckInbox) ~= "function" or not MailboxOpen() then return end
+    if forVisit ~= nil then
+      local UI = ns.MailboxUI
+      local state = UI and UI._state
+      if not state or state.visit ~= forVisit or state.inboxSeen then return end
+    end
+    CheckInbox()
   end)
+  return "later"
 end

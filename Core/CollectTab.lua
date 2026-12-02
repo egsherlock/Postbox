@@ -16391,9 +16391,10 @@ local function StartCategoryRun(panel, category, only, indices)
   if not order and only == nil then RV.SortAsListed(queue) end
 
   -- The inbox is still arriving: GetInboxNumItems reports 0 between MAIL_SHOW
-  -- and the first MAIL_INBOX_UPDATE, and an index whose header has not landed
-  -- is left out of the queue. Running now would sweep a truncated list and then
-  -- report a clean finish over the mails it never saw.
+  -- and the first MAIL_INBOX_UPDATE while a request for it is out (with none
+  -- out it holds the game's last list), and an index whose header has not
+  -- landed is left out of the queue. Running now would sweep a truncated list
+  -- and then report a clean finish over the mails it never saw.
   if info.unloaded > 0 or (info.numItems == 0 and info.totalItems > 0) then
     StatusOutcome(L()["STATUS_READY"])
     Mail().RequestInboxRefresh()

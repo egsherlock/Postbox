@@ -1475,7 +1475,8 @@ do
     local span = rec.ended and rec.span or (Now() - rec.openedAt)
     put(format("#%d %s %s %ds", rec.no, rec.at, rec.ended or "still open", floor(span + 0.5)))
     -- The first update's reading and the last one's: the box as it arrived
-    -- and as it settled. (At the open itself it always reads empty.)
+    -- and as it settled. (At the open itself it reads empty while a request
+    -- for it is out, or the game's last list when none went out.)
     if rec.firstShown then
       put(format("inbox %d/%d->%d/%d", rec.firstShown, rec.firstTotal, rec.lastShown, rec.lastTotal))
     else

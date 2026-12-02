@@ -169,9 +169,10 @@ local function CaptureNow()
 
   local state = MailboxState()
   if not (state and state.mailboxOpen) then return end
-  -- The inbox always reads empty between MAIL_SHOW and the first real
-  -- update; a capture there would overwrite a genuine snapshot with a
-  -- phantom "the box was empty". inboxSeen is MailboxUI's own record of
+  -- Between MAIL_SHOW and the first real update the inbox reads empty while
+  -- a request for it is out, or the game's last list when none went out; a
+  -- capture there would overwrite a genuine snapshot with a phantom "the box
+  -- was empty", or an old list. inboxSeen is MailboxUI's own record of
   -- that boundary -- the same one its status line trusts.
   if not state.inboxSeen then return end
 

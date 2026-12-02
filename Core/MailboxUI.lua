@@ -37,6 +37,11 @@ UI._state = UI._state or {
   preview        = false,     -- the window is up as the preview (section 5c), no mailbox
   previewPlaced  = false,     -- since the preview, until a mailbox shows it: no place of its saved (5c)
   inboxSeen      = false,     -- a real MAIL_INBOX_UPDATE has landed this visit
+  visit          = 0,         -- counts real opens; tells one visit from the next (InboxAsk)
+  inboxUpdates   = 0,         -- MAIL_INBOX_UPDATEs this visit (/postbox debug)
+  -- inboxFirst: seconds from the open to its first update, nil until one
+  -- came; openedAt: GetTime() at the open; asked: what InboxAsk did this
+  -- visit ("now", "later"), nil when it did not ask. All /postbox debug's.
   activeTab      = "collect",
   freeMoved      = false,     -- the user dragged the window this session (grid mode)
   attachRows     = 1,         -- rows of attachment slots the compose screen shows
@@ -3331,9 +3336,10 @@ function UI.UpdateStatusSummary()
     if record then
       local numItems = (type(GetInboxNumItems) == "function" and GetInboxNumItems()) or 0
       -- "Empty" is only believable after a real MAIL_INBOX_UPDATE this
-      -- visit: the client's inbox cache reads 0 between MAIL_SHOW and the
-      -- first update (documented at MailService's registry and CollectTab's
-      -- run start), and erasing on that cold read would delete the record
+      -- visit: before the first update the client's inbox cache reads 0
+      -- while a request for it is out (and the game's last list when none
+      -- went out; documented at MailService's registry and CollectTab's run
+      -- start), and erasing on that cold read would delete the record
       -- before its fingerprints had a chance to revive anything.
       if numItems == 0 and UI._state.inboxSeen
         and type(collect.ClearLastRunRecord) == "function" then
@@ -6088,6 +6094,38 @@ local function ResetDraft(reason)
   end
 end
 
+-- An open whose list never comes. The game's mail frame asks the server for
+-- the inbox as it shows, and on a later open it asks again only once the
+-- answer to its last request has landed: an answer that never lands leaves
+-- every later open serving the game's last list, unasked, until a /reload.
+-- So each open checks once, AFTER seconds on: when no MAIL_INBOX_UPDATE has
+-- come by then and the visit is still open, Postbox asks once itself, with
+-- the CheckInbox it already sends after a run (MailService.
+-- RequestInboxRefresh, which keeps to the server's throttle). The answer is a
+-- MAIL_INBOX_UPDATE that every listener receives, the game's own frame
+-- included. Nothing of the game's mail code is written or hooked.
+--   AFTER: 5 s, comfortably longer than a healthy first answer (a fraction of
+--   a second), so a healthy open never asks; short enough that a list that
+--   is not coming is asked for before the player reaches for /reload.
+--   pending: checks started and not yet run. One function serves every open,
+--   so no closure is made per open: a check that finds a later open's check
+--   still to come belongs to a visit that has ended, and does nothing. Equal
+--   waits run in the order they began, so the last to run is the current
+--   open's, which then checks for itself.
+local InboxAsk = { AFTER = 5, pending = 0 }
+
+function InboxAsk.Check()
+  local pending = InboxAsk.pending - 1
+  InboxAsk.pending = pending
+  if pending > 0 then return end
+  local state = UI._state
+  if not state.mailboxOpen or state.inboxSeen then return end
+  local service = ns.MailService
+  if service and type(service.RequestInboxRefresh) == "function" then
+    state.asked = service.RequestInboxRefresh(state.visit)
+  end
+end
+
 -- A mailbox opened. Three different triggers report it -- MAIL_SHOW, the
 -- interaction manager's show event for the mail interaction, and the native
 -- frame being shown -- and they fire in different orders, and more than one of
@@ -6119,10 +6157,21 @@ local function OnMailShow()
   UI._state.mailboxOpen = true
   -- From here on MailFrame's width may be Postbox's to keep (section 4).
   UI._state.mailSeen = true
-  -- The inbox always reads empty between MAIL_SHOW and the first
-  -- MAIL_INBOX_UPDATE; anything that would treat "empty" as a fact about the
-  -- mailbox must wait until this flips (see UpdateStatusSummary's erasure).
-  UI._state.inboxSeen = false
+  -- Until this visit's first MAIL_INBOX_UPDATE the client's inbox is not yet
+  -- this visit's: it reads empty while a request for it is out, and when no
+  -- request went out it is the game's last list, however old. Anything that
+  -- would treat what it reads as a fact about the mailbox must wait until
+  -- this flips (see UpdateStatusSummary's erasure).
+  local state = UI._state
+  state.inboxSeen = false
+  state.visit = (state.visit or 0) + 1
+  state.inboxUpdates, state.inboxFirst, state.asked = 0, nil, nil
+  state.openedAt = GetTime()
+  -- One check of this open's list, later (InboxAsk, above).
+  if C_Timer and type(C_Timer.After) == "function" then
+    InboxAsk.pending = InboxAsk.pending + 1
+    C_Timer.After(InboxAsk.AFTER, InboxAsk.Check)
+  end
   SyncQuickAttachBaseline()
   BuildFrame()
   if mark then mark = perf.Stage("build", mark) end
@@ -6584,12 +6633,48 @@ function UI.Diagnose()
       state.alphaFights, tostring(state.alphaCulprit))
   end
 
+  -- Whether the list on screen is this visit's: the visit's (or the last
+  -- one's) MAIL_INBOX_UPDATEs and when the first came after the open, whether
+  -- Postbox asked again (InboxAsk), the two flags the game's mail frame keeps
+  -- about its own request, and whether the server would take a request now.
+  -- The frame's fields are only read, each in a pcall and checked for a
+  -- secret value before use: a read does not taint the frame
+  -- (COMBAT_TAINT.md 3.1). "-" where a value is absent (the flags are the
+  -- Forever frame's), unreadable or secret.
+  local answers
+  do
+    local secret = type(issecretvalue) == "function" and issecretvalue or nil
+    local function Shown(ok, value)
+      -- The secret test first: nothing else may touch a secret value.
+      if not ok or (secret and secret(value)) or value == nil then return "-" end
+      return tostring(value)
+    end
+    local function Field(key) return MailFrame[key] end
+    local checking, queued = "-", "-"
+    if MailFrame ~= nil then
+      checking = Shown(pcall(Field, "inboxBeingChecked"))
+      queued = Shown(pcall(Field, "refreshQueued"))
+    end
+    local canCheck = "-"
+    if type(C_Mail) == "table" and type(C_Mail.CanCheckInbox) == "function" then
+      local ok, can, wait = pcall(C_Mail.CanCheckInbox)
+      canCheck = Shown(ok, can)
+      if canCheck == "false" and type(wait) == "number" and not (secret and secret(wait)) then
+        canCheck = string.format("false %ds", ceil(wait))
+      end
+    end
+    answers = string.format("updates %d, first %s, asked %s, blizz checking %s/%s, canCheck %s",
+      state.inboxUpdates or 0,
+      state.inboxFirst and string.format("%.1fs", state.inboxFirst) or "-",
+      state.asked or "no", checking, queued, canCheck)
+  end
+
   return string.format(
-    "mailbox %s | window %s | tab %s | inbox %s | free-moved %s | %s | %s",
+    "mailbox %s | window %s | tab %s | inbox %s | %s | free-moved %s | %s | %s",
     state.mailboxOpen and "open" or "closed",
     state.visible and (state.preview and "preview" or "shown") or "hidden",
     tostring(state.activeTab),
-    inbox,
+    inbox, answers,
     tostring(state.freeMoved),
     geometry, native)
 end
@@ -6669,8 +6754,14 @@ function UI.Initialize()
 
     -- Only a live visit's updates count as having seen the inbox: a stray
     -- MAIL_INBOX_UPDATE away from the mailbox reads a cleared cache and must
-    -- not license the last-run record's erasure.
-    if UI._state.mailboxOpen then UI._state.inboxSeen = true end
+    -- not license the last-run record's erasure. Counted for /postbox debug
+    -- (the Window line): how many came this visit, and when the first did.
+    local state = UI._state
+    if state.mailboxOpen then
+      if not state.inboxSeen then state.inboxFirst = GetTime() - (state.openedAt or 0) end
+      state.inboxSeen = true
+      state.inboxUpdates = (state.inboxUpdates or 0) + 1
+    end
 
     -- A run refreshes the list itself as it goes; refreshing again from here
     -- would be a second pass per mail over the same data. Anything else --

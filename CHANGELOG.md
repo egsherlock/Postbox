@@ -376,6 +376,10 @@
   arrives, your message and whatever is still queued are kept, and chat
   says which mail of the run did not go, with the game's own reason. On
   Forever the Send tab could wait until the mailbox was closed.
+- **Mail tab: when the game has not sent a mailbox's list a few seconds
+  after it opens, Postbox asks for it again,** so the mail that has
+  arrived since shows, rather than the list from your last visit. Until
+  now that could take a /reload.
 - Send tab: the question before a run of mails, and the queue's tooltip,
   count stacks, where they said items.
 - Options > Window: Window position sits right under Window scale in
