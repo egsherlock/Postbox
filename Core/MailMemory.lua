@@ -5220,10 +5220,11 @@ function MM.FanSource.Totals(row)
   return tonumber(mail.money) or 0, tonumber(mail.cod) or 0, row.iconItems
 end
 
--- row, k -> the k-th item's icon, count and crafting mark.
+-- row, k -> the k-th item's icon, count, crafting mark and quality (the
+-- tile's border; nil while the item is not known yet).
 function MM.FanSource.Item(row, k)
-  local icon, _, _, mark = MM.ItemFacts(row, k)
-  return icon, row.itemList[2 * k], mark
+  local icon, _, quality, mark = MM.ItemFacts(row, k)
+  return icon, row.itemList[2 * k], mark, quality
 end
 
 -- row, k -> a link for the k-th item, for a modified click.

@@ -4956,6 +4956,133 @@ function Theme.ApplySlot(slot)
   end
 end
 
+-- An item's quality on its slot, as a bag shows it (his f111 picks): green
+-- (Uncommon) and up only; white and gray items, and a quality not known
+-- yet, keep ApplySlot's edge. The Blizzard look wears the game's own item
+-- frame (Interface\Common\WhiteIconFrame, what the game's bags and its
+-- mailbox frame an item with) tinted in the bag colors; the Postbox look and
+-- the host UIs' looks color the slot's own one-unit edge in the item-name
+-- colors, as EllesmereUI's and ElvUI's bags do. Never the game's item-button
+-- code (SetItemButtonQuality reaches into overlays meant for its buttons).
+-- `NAME` and `BAG` hold each quality's r, g, b and the gray a grayed slot
+-- wears (its luminance); they are the fallbacks until Theme.SlotQualityRead
+-- fills them in place from the game once, at the first slot painted.
+-- Nothing here is a chunk local: Theme.lua sits near Lua's 200.
+Theme.SlotQ = {
+  MIN = 2, MAX = 8,
+  -- A held-back slot's color dims as its icon does; a grayed one at the
+  -- one bag's gray (BagView's GRAY_A).
+  DIM_A = 0.6, GRAY_A = 0.55,
+  FRAME = "Interface\\Common\\WhiteIconFrame",
+  NAME = {
+    [2] = { 0.118, 1.000, 0.000 }, [3] = { 0.000, 0.439, 0.867 }, [4] = { 0.639, 0.208, 0.933 },
+    [5] = { 1.000, 0.502, 0.000 }, [6] = { 0.902, 0.800, 0.502 }, [7] = { 0.000, 0.800, 1.000 },
+    [8] = { 0.000, 0.800, 1.000 },
+  },
+  BAG = {
+    [2] = { 0.082, 0.702, 0.000 }, [3] = { 0.000, 0.569, 0.949 }, [4] = { 0.784, 0.271, 0.980 },
+    [5] = { 1.000, 0.502, 0.000 }, [6] = { 0.902, 0.800, 0.502 }, [7] = { 0.000, 0.800, 1.000 },
+    [8] = { 0.000, 0.800, 1.000 },
+  },
+  read = false,
+}
+
+-- One color into its entry, where all three are plain numbers; then the
+-- entry's gray.
+function Theme.SlotQualitySet(entry, r, g, b)
+  if type(r) == "number" and type(g) == "number" and type(b) == "number"
+    and not (type(issecretvalue) == "function" and (issecretvalue(r) or issecretvalue(g) or issecretvalue(b))) then
+    entry[1], entry[2], entry[3] = r, g, b
+  end
+  entry[4] = 0.299 * entry[1] + 0.587 * entry[2] + 0.114 * entry[3]
+end
+
+-- The game's colors, read once a session into the tables above: the item-
+-- name colors (C_Item.GetItemQualityColor), and the bag colors with the
+-- player's color overrides where the client has them
+-- (ColorManager.GetColorDataForBagItemQuality), else BAG_ITEM_QUALITY_COLORS.
+-- Whatever a client lacks keeps the constant.
+function Theme.SlotQualityRead()
+  local Q = Theme.SlotQ
+  Q.read = true
+  local nameOf = C_Item and C_Item.GetItemQualityColor
+  local manager = _G.ColorManager
+  local bagOf = type(manager) == "table" and manager.GetColorDataForBagItemQuality or nil
+  local bagTable = _G.BAG_ITEM_QUALITY_COLORS
+  for q = Q.MIN, Q.MAX do
+    local r, g, b
+    if type(nameOf) == "function" then
+      local ok, r0, g0, b0 = pcall(nameOf, q)
+      if ok then r, g, b = r0, g0, b0 end
+    end
+    Theme.SlotQualitySet(Q.NAME[q], r, g, b)
+    r, g, b = nil, nil, nil
+    local data
+    if type(bagOf) == "function" then
+      local ok, d = pcall(bagOf, q)
+      if ok and type(d) == "table" then data = (type(d.color) == "table" and d.color) or d end
+    end
+    if not (data and type(data.r) == "number") and type(bagTable) == "table" then data = bagTable[q] end
+    if type(data) == "table" then r, g, b = data.r, data.g, data.b end
+    Theme.SlotQualitySet(Q.BAG[q], r, g, b)
+  end
+end
+
+-- slot, quality, state -> the slot's quality border as it should read.
+-- `state` is the slot's own: 0 as it is, 1 held back (dimmed), 2 grayed
+-- (taken from elsewhere), 3 an emptied place (none). Only a change is
+-- painted (pbQ, pbQState, pbQNative), and a slot never colored is never
+-- touched: a white item's slot is exactly ApplySlot's. The Blizzard look's
+-- frame is made once a slot, at its first colored paint, over the slot's
+-- icon and under the crafting mark and the count (they stand on a frame a
+-- level above, or on OVERLAY).
+function Theme.SlotQuality(slot, quality, state)
+  local Q = Theme.SlotQ
+  local q = quality
+  if type(q) ~= "number" or (type(issecretvalue) == "function" and issecretvalue(q)) or state == 3
+    or not Q.NAME[q] then
+    q = false
+  end
+  local old = slot.pbQ
+  if not q and not old then return end
+  local native = Theme.NativeLook()
+  if q == old and slot.pbQState == state and slot.pbQNative == native then return end
+  slot.pbQ, slot.pbQState, slot.pbQNative = q, state, native
+  if not Q.read then Theme.SlotQualityRead() end
+  local frame = slot.pbQFrame
+  local hasEdge = type(slot.SetBackdropBorderColor) == "function"
+  if q and native then
+    if not frame then
+      frame = slot:CreateTexture(nil, "ARTWORK", nil, 1)
+      frame:SetAllPoints(slot.Icon or slot)
+      frame:SetTexture(Q.FRAME)
+      slot.pbQFrame = frame
+    end
+  end
+  -- The edge: the slot's own color unless the item's colors it.
+  local c = q and (native and Q.BAG[q] or Q.NAME[q])
+  local a = (state == 1 and Q.DIM_A) or (state == 2 and Q.GRAY_A) or 1
+  local r, g, b
+  if c then
+    if state == 2 then r, g, b = c[4], c[4], c[4] else r, g, b = c[1], c[2], c[3] end
+  end
+  if q and not native then
+    if hasEdge then slot:SetBackdropBorderColor(r, g, b, a) end
+  elseif hasEdge then
+    local edge = C.slotBorder
+    slot:SetBackdropBorderColor(edge[1], edge[2], edge[3], edge[4])
+  end
+  if frame then
+    if q and native then
+      frame:SetVertexColor(r, g, b)
+      frame:SetAlpha(a)
+      frame:Show()
+    else
+      frame:Hide()
+    end
+  end
+end
+
 -- Kept because it is the name the previous build used, but routed through the
 -- tagging entry points so it can no longer produce an untagged themed surface.
 -- New code calls ApplyList / ApplyCard / ApplyBand directly. This overrides the

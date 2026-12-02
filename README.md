@@ -147,7 +147,9 @@ instead, or be deleted the moment Postbox empties it (**Done mail**,
   keeps free goes on taking what fits one of those. When not everything
   fits, the run takes every mail that does, skipping one that does not.
 - **One bag:** the pouch button after Sort shows the list on screen as
-  a bag: one tile for each kind of item with its total, gold first. A
+  a bag: one tile for each kind of item with its total, gold first,
+  green items and better framed in their quality color as in your bags
+  (so are a mail's attachments and the Send tab's slots). A
   click takes every stack of that item as one collect run and leaves the
   rest of each mail; Shift-click or Shift-right-click asks how many (with
   a chat box open Shift-click links the item), right-click lists its mails and the bag is back when

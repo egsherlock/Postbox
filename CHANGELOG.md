@@ -199,6 +199,13 @@
   and EllesmereUI's Blizz UI Enhanced module is off; with that module on,
   EllesmereUI already fades it. A third of a second, to exactly the
   opacity you set; closing stays instant.
+- **Mail tab and Send tab: items wear their quality color, as in your
+  bags.** In the one bag, on a mail's attachments (the fan and the
+  reading view) and in the Send tab's attachment slots, green items and
+  better are framed in their color: the game's own item frame in the
+  Blizzard look, a thin colored edge in the Postbox, EllesmereUI and
+  ElvUI looks. White and gray items keep the plain edge. A tile that is
+  held back or grayed dims its color with it.
 
 ### Improved
 

@@ -272,6 +272,9 @@ local function Kind(s, key)
   kind.n, kind.stacks, kind.mails, kind.free, kind.freeN, kind.why = 0, 0, 0, 0, 0, nil
   kind.gold, kind.cod, kind.live, kind.index, kind.slot = false, false, false, nil, nil
   kind.markAt, kind.mark, kind.look = nil, nil, 0
+  -- Its item's quality, for the tile's border (Theme.SlotQuality); false
+  -- where not known. Kept as a value so the field never comes and goes.
+  kind.q = false
   s.by[key] = kind
   s.n = s.n + 1
   s.list[s.n] = kind
@@ -339,6 +342,11 @@ local function Item(s, id, alt, tex, count, where, link)
     kind.id = id
     if not tex and id and C_Item and type(C_Item.GetItemIconByID) == "function" then tex = C_Item.GetItemIconByID(id) end
     kind.tex = tex or BV.UNKNOWN
+    -- By its id, once a build: nil while the item is not known yet, so no
+    -- border until a later build finds it.
+    if id and C_Item and type(C_Item.GetItemQualityByID) == "function" then
+      kind.q = C_Item.GetItemQualityByID(id) or false
+    end
     if type(alt) == "string" and alt ~= link then kind.name = alt end
   end
   if link and not kind.link then kind.link = link end
@@ -367,7 +375,7 @@ local function TallyCOD(P, index, sender, cod, itemCount, slots, held)
   s.head = s.codText
   local found = 0
   for slot = 1, slots do
-    local name, id, tex, count = GetInboxItem(index, slot)
+    local name, id, tex, count, quality = GetInboxItem(index, slot)
     if tex then
       found = found + 1
       local kind = Kind(s, id or name or tex)
@@ -375,6 +383,7 @@ local function TallyCOD(P, index, sender, cod, itemCount, slots, held)
         if kind.stacks == 0 then
           kind.id, kind.name, kind.tex, kind.index, kind.slot = id, name, tex, index, slot
           kind.cod, kind.live = true, true
+          kind.q = quality or false
         end
         Put(kind, tonumber(count) or 1, index, held == nil, held, slot)
       end
@@ -421,7 +430,7 @@ function BV.TallyInbox(panel, frozen)
         if itemCount > 0 then
           local found = 0
           for slot = 1, slots do
-            local name, id, tex, count = GetInboxItem(index, slot)
+            local name, id, tex, count, quality = GetInboxItem(index, slot)
             if tex then
               found = found + 1
               local kind = Kind(main, id or name or tex)
@@ -429,6 +438,7 @@ function BV.TallyInbox(panel, frozen)
                 if kind.stacks == 0 then
                   kind.id, kind.name, kind.tex, kind.index, kind.slot = id, name, tex, index, slot
                   kind.live = true
+                  kind.q = quality or false
                 end
                 Put(kind, tonumber(count) or 1, index, held == nil and id ~= nil, held, slot)
               end
@@ -762,6 +772,7 @@ function BV.FillCell(cell, kind, j)
   cell.parent, cell.j = kind, j
   cell.key, cell.sect = kind.key, kind.sect
   cell.id, cell.name, cell.tex, cell.link = kind.id, kind.name, kind.tex, kind.link
+  cell.q = kind.q
   cell.gold, cell.cod = false, false
   local live = kind.live and type(where) == "number" and slot ~= nil
   cell.live, cell.index, cell.slot = live and true or false, live and where or nil, live and slot or nil
@@ -932,6 +943,9 @@ function BV.Paint(tile, kind)
     -- Nothing lights under the pointer where a click does nothing.
     tile.Hi:SetAlpha((gray or look == 3) and 0 or 1)
   end
+  -- The item's quality on the tile's edge, dimmed or grayed with it; none
+  -- on the gold or an emptied place. Painted only when it changed.
+  Th().SlotQuality(tile, (not kind.gold) and kind.q or false, look)
 end
 
 -- The i-th section line, made on first use: a hairline and its words

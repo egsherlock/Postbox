@@ -745,14 +745,18 @@ local function SyncAttachmentSlot(slot, slotIndex)
     return false
   end
 
-  local name, _, texture, count = GetSendMailItem(slotIndex)
+  local name, _, texture, count, quality = GetSendMailItem(slotIndex)
   if not (name and texture) then
     slot.Icon:Hide()
     slot.Count:Hide()
     slot.itemLink = nil
+    -- An empty slot wears its plain edge again.
+    Theme.SlotQuality(slot, nil, 0)
     return false
   end
 
+  -- The item's quality on the slot, as the game's Send Mail frames it.
+  Theme.SlotQuality(slot, quality, 0)
   slot.Icon:SetTexture(texture)
   slot.Icon:SetDesaturated(false)
   slot.Icon:Show()

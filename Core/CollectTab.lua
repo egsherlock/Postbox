@@ -16887,8 +16887,9 @@ local function TakeOneAttachment(detail, slot)
       -- assume the slot is now empty: re-read it, where the mail is now.
       local link = live and GetInboxItemLink(live, slotIndex)
       if link then
-        local _, _, texture, count = GetInboxItem(live, slotIndex)
+        local _, _, texture, count, quality = GetInboxItem(live, slotIndex)
         if texture then slot.Icon:SetTexture(texture) end
+        Th().SlotQuality(slot, quality, 0)
         slot.Count:SetText((tonumber(count) or 0) > 1 and tostring(count) or "")
         RV.ShowMark(slot.Mark, slot.MarkShadow, RV.MarkOnIcon() and RV.AtlasOf(RV.MarkOf(link)) or nil)
         slot.itemLink = link
@@ -17579,11 +17580,13 @@ function PaintDetailContent(detail, index)
   local marks = RV.MarkOnIcon()
   for i = 1, Mail().MAX_ATTACHMENTS do
     local slot = detail.Slots[i]
-    local _, _, texture, count = GetInboxItem(index, i)
+    local _, _, texture, count, quality = GetInboxItem(index, i)
     if texture then
       shownSlots = i
       slot.Icon:SetTexture(texture)
       slot.Icon:Show()
+      -- The item's quality on the slot's edge, as the bag's tile has it.
+      Th().SlotQuality(slot, quality, 0)
       RV.IconRule.EnsureCount(slot.Count, slot.Icon, Th().Metrics.slotSize)
       slot.Count:SetText((tonumber(count) or 0) > 1 and tostring(count) or "")
       RV.ShowMark(slot.Mark, slot.MarkShadow, marks and RV.AtlasOf(RV.QualityMark(index, i)) or nil)
@@ -20634,11 +20637,14 @@ do
     return tile
   end
 
-  -- tile, texture, count text, mark, why -> the tile as it should read;
-  -- whether anything about it changed. Only what changed is set.
-  function Fan.Paint(tile, texture, text, mark, why)
+  -- tile, texture, count text, mark, why[, quality] -> the tile as it
+  -- should read; whether anything about it changed. Only what changed is
+  -- set. The item's quality border (Theme.SlotQuality, dimmed with the
+  -- tile) keeps its own record of what it painted and moves nothing.
+  function Fan.Paint(tile, texture, text, mark, why, quality)
     local atlas = RV.AtlasOf(mark)
     local dim = why ~= nil
+    Th().SlotQuality(tile, quality, dim and 1 or 0)
     if tile.pbTex == texture and tile.pbText == text and tile.pbAtlas == atlas and tile.pbDim == dim then
       return false
     end
@@ -20680,19 +20686,19 @@ do
     local marks = RV.MarkOnIcon()
     if src then
       for k = 1, items do
-        local texture, count, mark = src.Item(row, k)
+        local texture, count, mark, quality = src.Item(row, k)
         if texture then
           n = n + 1
           local tile = Fan.Tile(n)
           if tile.gold or tile.slot ~= k then changed = true end
           tile.gold, tile.slot, tile.why = false, k, nil
-          if Fan.Paint(tile, texture, RV.CountText(count) or "", marks and mark or nil, nil) then changed = true end
+          if Fan.Paint(tile, texture, RV.CountText(count) or "", marks and mark or nil, nil, quality) then changed = true end
         end
       end
     else
       local bags = Mail().BagsFull()
       for slot = 1, Mail().MAX_ATTACHMENTS do
-        local _, _, texture, count = GetInboxItem(index, slot)
+        local _, _, texture, count, quality = GetInboxItem(index, slot)
         if texture then
           n = n + 1
           local tile = Fan.Tile(n)
@@ -20702,7 +20708,7 @@ do
           local refused = link and Fan.refused[link] or nil
           tile.why = refused or (bags and "bags") or nil
           local mark = marks and RV.QualityMark(index, slot) or nil
-          if Fan.Paint(tile, texture, RV.CountText(count) or "", mark, tile.why) then changed = true end
+          if Fan.Paint(tile, texture, RV.CountText(count) or "", mark, tile.why, quality) then changed = true end
         end
       end
     end
@@ -21312,7 +21318,9 @@ do
 
   function SampleFan.Item(row, k)
     local it = row.mail.items[k]
-    return it.icon, it.count, RV.MarkOf(it.link)
+    local quality = it.id and C_Item and type(C_Item.GetItemQualityByID) == "function"
+      and C_Item.GetItemQualityByID(it.id) or nil
+    return it.icon, it.count, RV.MarkOf(it.link), quality
   end
 
   function SampleFan.Link(row, k)
