@@ -66,6 +66,25 @@ queue, and how many were skipped), or `false, reason`:
 For every reason but `"nothing"`, nothing in Postbox changed. The words the
 player sees are yours: Postbox prints nothing for these calls.
 
+Good to know:
+
+- `"other"` compares names as the game does: case does not matter, a name
+  without a realm is on the player's own realm (`"Brannoc"` and
+  `"brannoc-YourRealm"` are one character, `"Brannoc-Draenor"` another). On
+  WoW Forever pass the full name, `"Abla Stone"`.
+- A second call for the same character adds to the mail: what is already
+  attached stays, and a stack already attached or queued is skipped, not
+  added twice.
+- The attachment slots are the game's own send mail, so `GetSendMailItem(i)`
+  reads them as usual. `queued` counts the stacks taken into the slots and
+  the queue together; the slots filled before and after the call tell you
+  how many went into this mail.
+- Each mail the queue sends costs its own postage, and the game fires
+  `MAIL_SEND_SUCCESS` for each.
+- If your addon loads before Postbox, its `MAIL_SHOW` handler can run before
+  Postbox's window is up, and `GetMailWindow()` is then `nil`. Ask again a
+  frame later (`C_Timer.After(0, ...)`) before you place a panel.
+
 Example:
 
 ```lua
