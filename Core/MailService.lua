@@ -6011,12 +6011,15 @@ end
 -- for a visit is let go when that visit has had its MAIL_INBOX_UPDATE in the
 -- meantime or is over, so a slow but healthy answer draws no second request.
 -- Returns "now" when CheckInbox went out, "later" when it waits for the
--- throttle, nil when this client has no CheckInbox.
+-- throttle, nil when this client has no CheckInbox; with "later", second,
+-- the seconds until the waiting retry sends it (MailboxUI's InboxAsk times
+-- its own look at the answer from then).
 -------------------------------------------------------------
 
 -- scheduled: one retry is waiting. visit: whom it is for (nil: anyone, as
--- a run's is; a run's request makes a waiting retry anyone's).
-local refresh = { scheduled = false, visit = nil }
+-- a run's is; a run's request makes a waiting retry anyone's). due: the
+-- GetTime() it runs at, read only while scheduled.
+local refresh = { scheduled = false, visit = nil, due = 0 }
 
 function Mail.RequestInboxRefresh(visit)
   if type(CheckInbox) ~= "function" then return nil end
@@ -6036,10 +6039,11 @@ function Mail.RequestInboxRefresh(visit)
   -- otherwise stack a timer per attempt.
   if refresh.scheduled then
     if refresh.visit ~= nil then refresh.visit = visit end
-    return "later"
+    return "later", math.max(0, refresh.due - GetTime())
   end
   refresh.scheduled, refresh.visit = true, visit
   local delay = (tonumber(secondsUntilNext) or 30) + 0.5
+  refresh.due = GetTime() + delay
   C_Timer.After(delay, function()
     local forVisit = refresh.visit
     refresh.scheduled, refresh.visit = false, nil
@@ -6051,5 +6055,5 @@ function Mail.RequestInboxRefresh(visit)
     end
     CheckInbox()
   end)
-  return "later"
+  return "later", delay
 end
