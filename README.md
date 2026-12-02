@@ -603,3 +603,5 @@ in WoW Forever is under [World of Warcraft: Forever](#world-of-warcraft-forever)
 | `/postbox debug` | Report a bug: a copyable report (no character names, no full addon list) |
 
 Licensed under [GPL v3](LICENSE). The fonts in `Media/Fonts/` and the Phosphor and Octicons icons in `Media/` carry their own licenses, in the files beside them. The Glyphs class icons in `Media/ClassIcons/` are by Lorc and Delapouite ([game-icons.net](https://game-icons.net), CC BY 3.0), recolored. The sale sounds Ker-ching, Quick ker-ching and Cash register in `Media/Sounds/` are recordings from [Freesound](https://freesound.org), edited: "Cha Ching.wav" by deleted_user_96253 (351304), "Purchase Ka-Ching" by Qvantor (878619) and "Cash Register Purchase" by Zott820 (209578), all CC0.
+
+**Forking Postbox.** Forks are welcome under the GPL v3. A fork keeps the GPL v3 wherever it is listed (CurseForge's License field included), says it is based on Postbox with a link to this page, and goes by a name and icon of its own. `Media/forever-mark-16.tga` is the game's own art.
