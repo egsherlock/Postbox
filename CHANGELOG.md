@@ -218,9 +218,27 @@
   Blizzard look, a thin colored edge in the Postbox, EllesmereUI and
   ElvUI looks. White and gray items keep the plain edge. A tile that is
   held back or grayed dims its color with it.
+- **Mail window, title bar: says when the game has not sent the
+  mailbox's list.** About 5 seconds after a mailbox opens without one,
+  Postbox asks the game again and the title bar reads "No list yet" with
+  how many more mails Mail Memory expects; it goes by itself when the
+  list comes. If asking again brings nothing either, it reads "Old list:
+  /reload asks again" in orange; point at it for what the list is. A
+  normal visit never shows it.
+- **Mail tab: a mail's tooltip says when it expires**, the day and the
+  time ("Expires: Oct 21 03:13"), orange when it is short. Mail Memory's
+  rows say it too.
+- **Minimap icon tooltip: "In the mailbox" comes first**, the number
+  your mailbox will show, with Waiting and Done (read) under it and On
+  its way after them.
 
 ### Improved
 
+- **Resize grips: the hint is smaller**, the same three lines in the
+  tooltips' footnote size.
+- **Options > Mail tab > Keep bag slots free: clearer words** on which
+  one-bag tiles keep the slots free, and that a C.O.D. mail is never
+  paid without asking you first.
 - **Mail tab: collecting many mails is lighter.** The list no longer
   redraws its rows twice when a new item lands, and reads a mail's
   attachments only as far as it holds them: a third less work per mail
