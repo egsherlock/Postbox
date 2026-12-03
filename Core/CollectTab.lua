@@ -11055,6 +11055,9 @@ end
 local HV = {}
 
 -- What Core/HistoryView.lua reads of this file, once, as it loads.
+-- SetViewMode is declared above and only given its function further down,
+-- so it is handed over as a forwarder (made once, here): the plain name
+-- would be copied while still nil.
 CT.History = {
   HV = HV, RV = RV, AV = AV,
   Helpers = Helpers, L = L, Th = Th,
@@ -11063,7 +11066,8 @@ CT.History = {
   FALLBACK_PANEL_WIDTH = FALLBACK_PANEL_WIDTH, SEARCH_W = SEARCH_W, SENDER_MIN = SENDER_MIN, SENDER_MAX = SENDER_MAX,
   AcquireRow = AcquireRow, Clear = Clear, DisplaySender = DisplaySender, MeasureWith = MeasureWith,
   MoneyShown = MoneyShown, MoneyText = MoneyText, PaintViewToggle = PaintViewToggle, RequestRefresh = RequestRefresh,
-  SenderColumnWidth = SenderColumnWidth, SetViewMode = SetViewMode, UsableWidth = UsableWidth,
+  SenderColumnWidth = SenderColumnWidth, UsableWidth = UsableWidth,
+  SetViewMode = function(panel, id) return SetViewMode(panel, id) end,
 }
 
 -- Another character's box and the matches of a search of every box: the
