@@ -78,6 +78,14 @@ local function Releases()
   return {
     -- Each release's Forever news is a group like the others (1.60's says
     -- Postbox runs there from that release on).
+    { version = "2.1.0", groups = {
+      { "WHATSNEW_210_MAIL", "WHATSNEW_210_MAIL_LINES" },
+      { "WHATSNEW_210_MINIMAP", "WHATSNEW_210_MINIMAP_LINES" },
+      { "WHATSNEW_210_AUCTIONS", "WHATSNEW_210_AUCTIONS_LINES" },
+      { "WHATSNEW_210_SENDING", "WHATSNEW_210_SENDING_LINES" },
+      { "WHATSNEW_FIXED", "WHATSNEW_210_FIXED_LINES" },
+      { game = "forever", lines = "WHATSNEW_210_FOREVER_LINES" },
+    } },
     { version = "2.0.0", groups = {
       { "WHATSNEW_200_NEW", "WHATSNEW_200_NEW_LINES" },
       { "WHATSNEW_200_LOOKS", "WHATSNEW_200_LOOKS_LINES" },
@@ -89,18 +97,6 @@ local function Releases()
       { "WHATSNEW_160_MAIL", "WHATSNEW_160_MAIL_LINES" },
       { "WHATSNEW_160_OPTIONS", "WHATSNEW_160_OPTIONS_LINES" },
       { game = "forever", lines = "WHATSNEW_160_FOREVER_LINES" },
-    } },
-    { version = "1.50.0", groups = {
-      { "WHATSNEW_150_ARRANGE", "WHATSNEW_150_ARRANGE_LINES" },
-      { "WHATSNEW_150_LOOKS", "WHATSNEW_150_LOOKS_LINES" },
-      { "WHATSNEW_150_MAILBOX", "WHATSNEW_150_MAILBOX_LINES" },
-      { "WHATSNEW_150_MINIMAP", "WHATSNEW_150_MINIMAP_LINES" },
-      { "WHATSNEW_150_HISTORY", "WHATSNEW_150_HISTORY_LINES" },
-      { "WHATSNEW_150_SENDING", "WHATSNEW_150_SENDING_LINES" },
-      { "WHATSNEW_150_OPTIONS", "WHATSNEW_150_OPTIONS_LINES" },
-      { "WHATSNEW_150_UI", "WHATSNEW_150_UI_LINES" },
-      { "WHATSNEW_150_LIGHTER", "WHATSNEW_150_LIGHTER_LINES" },
-      { "WHATSNEW_FIXED", "WHATSNEW_150_FIXED_LINES" },
     } },
   }
 end
@@ -1211,17 +1207,18 @@ end
 -- tooltip naming the release (MailboxUI's BuildOptionsButton), and the
 -- same dot at the top right of the options' footer's What's new?
 -- (OptionsPanel's Panel.PaintNews). Nothing opens by itself, anywhere. 1.60's news was WoW
--- Forever; 2.0's is Sent mail, the sort and filter menu, Find a setting
--- and the looks. A release without such news sets NEWS to nil, and
--- nothing here runs at all.
+-- Forever; 2.0's was Sent mail, the sort and filter menu, Find a setting
+-- and the looks; 2.1's is the one-bag view, the minimap icon's looks for
+-- each kind of mail and the auctions in Mail Memory. A release without
+-- such news sets NEWS to nil, and nothing here runs at all.
 --
 -- PostboxDB.newsShown holds the NEWS of the last release whose news was
 -- read, and the news is unread while it differs: a key per release, so a
--- player who read 1.60's has "1.60" and has 2.0's marked once. 2.0 was
+-- player who read 2.0's has "2.0" and has 2.1's marked once. 2.0 was
 -- built as 1.70 (its dev builds were v1.70.0-devN, and the later ones
 -- carried "1.70" here), so only a dev install can hold "1.70", and it has
--- 2.0's marked once more. Comments elsewhere that say 1.70 mean this
--- release.
+-- 2.1's marked once, as any older key does. Comments elsewhere that say
+-- 1.70 mean 2.0.
 --
 -- Postbox.lua reads it at load (WN.ArmOnce), after the one-time steps: one
 -- read of PostboxDB.newsShown, and never unread on a fresh install. Once
@@ -1240,7 +1237,7 @@ end
 -- A fresh install has both written. Reset everything keeps both marks
 -- (Core/MailboxUI.lua, CENSUS_KEEP).
 -------------------------------------------------------------
-local NEWS = "2.0"
+local NEWS = "2.1"
 
 -- The one saved read: read already, or no news to read.
 local function NewsShown()
@@ -1272,7 +1269,7 @@ function WN.OptionsOpened()
   if T and T.RepaintCog then T.RepaintCog() end
 end
 
--- The release the news is for ("2.0"): the cog's tooltip names it.
+-- The release the news is for ("2.1"): the cog's tooltip names it.
 function WN.NewsKey()
   return NEWS
 end
