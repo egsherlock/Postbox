@@ -62,7 +62,7 @@
 <h2 style="text-align:center">And more</h2>
 <ul>
 <li><strong><span style="color:#e5e5e5">The last 7 days:</span></strong> gold earned and spent by mail, for all your characters or the one you're on (Options &gt; General).</li>
-<li><strong><span style="color:#e5e5e5">One bag:</span></strong> the button after Sort shows the mail on screen as one bag: a tile for each item or for each stack, a line for each mail, or the items under headings by kind; a click takes it. Green items and better wear their quality color, as in your bags (Mail tab).</li>
+<li><strong><span style="color:#e5e5e5">One bag:</span></strong> the button after Sort shows the mail on screen as one bag: a tile for each item or for each stack, a line for each mail, or the items under headings by kind; a click takes it. Green items and better wear their quality color, as in your bags, on the tiles and on each row's icon (Mail tab, History and Mail Memory).</li>
 <li><strong><span style="color:#e5e5e5">Return and Delete with Alt:</span></strong> hold Alt and click a mail to send it back, or Done mail to delete it, right from the list (Mail tab).</li>
 <li><strong><span style="color:#e5e5e5">Past the game's 100:</span></strong> the game lists 100 mails at a time; the list says how many more wait and shows the ones Postbox already knows of (Mail tab).</li>
 <li><strong><span style="color:#e5e5e5">A search in the options</span></strong> that finds any setting and takes you to it.</li>

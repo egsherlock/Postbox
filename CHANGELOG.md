@@ -40,6 +40,10 @@ and auctions counted the moment they happen.**
   (Mail window): "No list yet", gone by itself when the list comes.
 - **When not everything fits, a run takes every mail that does** (Mail
   tab, All mail), where it used to stop at the first without room.
+- **Keep bag slots free fills the bags down to the slots you keep** (Mail
+  tab, All mail and the sweeps): a run takes stack by stack, a mail's
+  stacks included, and a mail with more stacks than the room gives as many
+  as fit. Gold still comes out after that.
 - Also: special bags count only for what fits them; "Kept free: 6 slots"
   in the title bar; a slot count on All mail (Options > Mail tab); Gold
   summary in chat can be unticked; Bar says can say Letters; Delete is
@@ -107,8 +111,9 @@ and auctions counted the moment they happen.**
   leave it, which keeps the window wherever you drag it.
 - **Keep a window size of your own** (resize grip): Shift-right-click it,
   on the mailbox window, Mail Memory and Manage Recipients.
-- **Items wear their quality color, as in your bags** (Mail tab and Send
-  tab).
+- **Items wear their quality color, as in your bags**: the one bag's
+  tiles, a row's icon (Mail tab, History and Mail Memory), a mail's
+  attachments and the Send tab's slots.
 - **Dropdown lists and menus unroll as they open** (Postbox style, and
   EllesmereUI with its Menus & Popups animation).
 - Also: under EllesmereUI the Mail window fades in; Window style offers
