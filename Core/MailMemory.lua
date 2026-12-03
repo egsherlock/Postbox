@@ -4886,6 +4886,37 @@ function MM.MailIcon(mail)
   return mail.icon
 end
 
+-- row, mail, icon -> the quality of the item the row's icon (`icon`,
+-- MM.MailIcon's choice) shows, for the icon's edge: by the item's link
+-- where the icon is the link's, else the first of the snapshot's list, else
+-- the mail's one item (or an auction's, whose icon is the item's); nil for
+-- an icon that is not an item's (a sale's coin, the letter or coin a note
+-- falls back to, the unknown item's question mark: Theme.SlotQ.NOT_ITEM;
+-- the crate a mail of several items kept), and nil while the client does
+-- not know the item yet (the next bind asks again, never a loop of its
+-- own). A number: nothing made.
+function MM.IconQuality(row, mail, icon)
+  local items = tonumber(mail.items) or 0
+  local ask = C_Item and C_Item.GetItemQualityByID
+  local T = ns.Theme
+  if items <= 0 or not icon or not (T and T.SlotQ) or T.SlotQ.NOT_ITEM[icon] or type(ask) ~= "function" then
+    return nil
+  end
+  local list = row.itemList
+  local id
+  if mail.it == nil and mail.link then
+    -- A caged pet's link is not an item's: no border.
+    if MM.PetLink(mail.link) then return nil end
+    id = mail.link
+  elseif list then
+    id = list[1]
+  elseif mail.id and (items == 1 or mail.pending) then
+    id = mail.id
+  end
+  if not id then return nil end
+  return ask(id)
+end
+
 -- The crafting quality mark for a remembered mail's item: its own link where
 -- the snapshot kept one, the item's generic link by id otherwise.
 local function MailMark(mail)
@@ -5975,7 +6006,8 @@ function MM.FillRow(row, mail, now, cols, position, onHeader, realm, name)
   -- keeps its place, empty, so the names still start on one line.
   MM.Icons.Release(row.Icon)
   row.Icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-  row.Icon:SetTexture(MM.MailIcon(mail))
+  local iconArt = MM.MailIcon(mail)
+  row.Icon:SetTexture(iconArt)
 
   -- The read mark, as the Mail tab has it: mail known to have arrived and
   -- not yet opened is unread by definition. On a mail remembered as stuck,
@@ -6040,8 +6072,8 @@ function MM.FillRow(row, mail, now, cols, position, onHeader, realm, name)
   if R and R.PaintQuality then R.PaintQuality(row, mark) end
   if R and R.PaintNameMark then R.PaintNameMark(row, mark) end
   -- A number for every mail, so its icon wears the rows' edge whatever it
-  -- holds (a heading passes none).
-  if R and R.PaintCount then R.PaintCount(row, mail.count, mail.items or 0) end
+  -- holds (a heading passes none); and the item's quality on that edge.
+  if R and R.PaintCount then R.PaintCount(row, mail.count, mail.items or 0, nil, MM.IconQuality(row, mail, iconArt), 0) end
 
   local spec = R and R.Place and MM.PlaceSpec(list)
   if spec then

@@ -790,11 +790,16 @@ end
 -- And the icon's own edge (RV.IconRule.PaintEdge) on a mail's icon with
 -- art, whatever it holds: `items` is a number for every mail, nil for a
 -- row that is not one (Mail Memory's character headings).
--- `layout` is the row's arrangement (nil: the mail rows').
-function RV.PaintCount(row, count, items, layout)
+-- `layout` is the row's arrangement (nil: the mail rows'). `quality`,
+-- `state`: the quality of the item the icon shows, and the row's state
+-- for it (Theme.IconQuality: 0 as it is, 2 grayed); nil for an icon that
+-- is not an item's. Its border stands where the icon's edge does.
+function RV.PaintCount(row, count, items, layout, quality, state)
   local icon = row.Icon
   local iconShown = icon ~= nil and (layout or RV.Layout()).shown.icon and true or false
-  RV.IconRule.PaintEdge(row, iconShown and items ~= nil and icon:GetTexture() and true or false)
+  local edged = iconShown and items ~= nil and icon:GetTexture() and true or false
+  RV.IconRule.PaintEdge(row, edged)
+  if icon then Th().IconQuality(row, icon, edged and quality or nil, state or 0) end
   local shown = iconShown and RV.CountOnIcon()
   local text = shown and RV.CountText(count) or nil
   local fs = row.IconCount
@@ -8214,21 +8219,23 @@ RV.LIVE.Invoice = AppendInvoiceFigures
 -- partial take that is not necessarily slot 1), that item's count and how
 -- many items the mail holds (RV.PaintCount). Then, where every stack is
 -- one item, that item's name (nil while the client has none) and ID, from
--- the same reads (RV.HeldSubject); nil, nil for two kinds or none.
+-- the same reads (RV.HeldSubject); nil, nil for two kinds or none. Last,
+-- the quality of the item the icon shows (its border, RV.PaintCount).
 function RV.LIVE.Attachments(index, itemCount)
   local remaining, quantity = 0, 0
-  local iconSlot = nil
+  local iconSlot, iconQuality = nil, nil
   local iconCount, stacks = 0, 0
   local heldName, heldID, oneKind = nil, nil, true
   local attached = tonumber(itemCount) or 0
   if attached > 0 then
     for slot = 1, Mail().MAX_ATTACHMENTS do
       if GetInboxItemLink(index, slot) then remaining = remaining + 1 end
-      local name, itemID, texture, count = GetInboxItem(index, slot)
+      local name, itemID, texture, count, quality = GetInboxItem(index, slot)
       if texture then
         stacks = stacks + 1
         if not iconSlot then
           iconSlot, iconCount, heldName, heldID = slot, tonumber(count) or 0, name, itemID
+          iconQuality = quality
         elseif itemID ~= heldID then
           oneKind = false
         end
@@ -8243,7 +8250,7 @@ function RV.LIVE.Attachments(index, itemCount)
     end
   end
   if not (oneKind and heldID) then heldName, heldID = nil, nil end
-  return remaining, quantity, iconSlot, iconCount, stacks, heldName, heldID
+  return remaining, quantity, iconSlot, iconCount, stacks, heldName, heldID, iconQuality
 end
 
 -------------------------------------------------------------
@@ -8633,7 +8640,11 @@ do
   function RV.SAMPLE.Attachments(index)
     local m = At(index)
     if not (m and #m.items > 0) then return 0, 0, nil, 0, 0 end
-    return #m.items, m.quantity, 1, m.items[1].count or 0, #m.items
+    -- The first item's quality, where the icon is its own (RV.PaintCount).
+    local first = m.items[1]
+    local ask = C_Item and C_Item.GetItemQualityByID
+    local quality = (first.id and m.icon == first.icon and type(ask) == "function") and ask(first.id) or nil
+    return #m.items, m.quantity, 1, first.count or 0, #m.items, nil, nil, quality
   end
   function RV.SAMPLE.Mark(index)
     local m = At(index)
@@ -8848,7 +8859,33 @@ do
   function RV.REM.Attachments(index)
     local m = At(index)
     if not (m and m.items > 0) then return 0, 0, nil, 0, 0 end
-    return m.items, m.quantity, 1, m.iconCount, m.stacks
+    return m.items, m.quantity, 1, m.iconCount, m.stacks, nil, nil, RV.REM.Quality(m)
+  end
+  -- m -> the quality of the item its icon shows, by its id: an auction's
+  -- note's or tally's, or the visit's record's first item (its list's, or
+  -- the one item of a mail of one); nil for a crate standing for several,
+  -- for the letter or coin a note falls back to and the unknown item's
+  -- question mark (Theme.SlotQ.NOT_ITEM), and nil while the client does
+  -- not know the item yet (asked again at the next bind, which comes with
+  -- the next refresh, never in a loop).
+  function RV.REM.Quality(m)
+    local icon = m.icon
+    if (tonumber(m.stacks) or 0) <= 0 or not icon or Th().SlotQ.NOT_ITEM[icon] then return nil end
+    local id
+    local note, seen = m.note, m.seen
+    if type(note) == "table" then
+      id = tonumber(note.i)
+    elseif type(seen) == "table" then
+      local list = seen.it
+      if type(list) == "table" then
+        id = tonumber(list[1])
+      elseif m.stacks == 1 then
+        id = tonumber(seen.id)
+      end
+    end
+    local ask = C_Item and C_Item.GetItemQualityByID
+    if not id or type(ask) ~= "function" then return nil end
+    return ask(id)
   end
   function RV.REM.Mark() return nil end
   function RV.REM.Fate(index)
@@ -10840,7 +10877,7 @@ local function BindRow(panel, row, index, position, compact, done)
   -- The attachments left, their total count, the slot the row's icon came
   -- from, that item's count and how many items the mail holds, for the
   -- icon's corner (RV.PaintCount) and its tooltip (RV.LIVE.Attachments).
-  local remaining, quantity, iconSlot, iconCount, stacks, heldName, heldID = S.Attachments(index, itemCount)
+  local remaining, quantity, iconSlot, iconCount, stacks, heldName, heldID, iconQuality = S.Attachments(index, itemCount)
   iconCount, stacks = iconCount or 0, stacks or 0
   row.iconSlot = iconSlot
   row.iconItems = stacks
@@ -10894,7 +10931,9 @@ local function BindRow(panel, row, index, position, compact, done)
   if mark and RV.MarkOnName() then displaySubject = RV.WithMark(displaySubject, mark) end
   RV.PaintQuality(row, mark, layout)
   RV.PaintNameMark(row, mark)
-  RV.PaintCount(row, iconCount, stacks, layout)
+  -- The item's quality on its icon's edge: grayed on a remembered row,
+  -- whose icon is (RV.Quiet); a Done row's dims with the row.
+  RV.PaintCount(row, iconCount, stacks, layout, icon == nil and iconQuality or nil, (S == RV.REM) and 2 or 0)
 
   -- The meta line. `parts` is what the standard row draws under the name; the
   -- compact row draws the same figures in its columns and leaves the rest --

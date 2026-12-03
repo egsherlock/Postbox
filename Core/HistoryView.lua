@@ -399,11 +399,17 @@ function HV.BindHistoryRow(panel, row, entry, position, now, style, realm)
   T.StyleMailRow(row, position, false)
   if T.RowGround then T.RowGround(row, position, ROW_GAP) end
 
-  local icon
+  local icon, quality
   local first = entry.it and entry.it[1]
   if first and first.l then
     if C_Item and type(C_Item.GetItemIconByID) == "function" then
       icon = C_Item.GetItemIconByID(first.l)
+    end
+    -- The item's quality, for its icon's edge; nil while the client does
+    -- not know it (the next bind asks again, never a loop of its own).
+    -- None on the unknown item's question mark (Theme.SlotQ.NOT_ITEM).
+    if icon and not Th().SlotQ.NOT_ITEM[icon] and type(C_Item.GetItemQualityByID) == "function" then
+      quality = C_Item.GetItemQualityByID(first.l)
     end
   end
   -- A sold auction's gold: the item that sold, kept with the entry when it
@@ -419,9 +425,10 @@ function HV.BindHistoryRow(panel, row, entry, position, now, style, realm)
   local mark = first and RV.MarkOf(first.l) or nil
   RV.PaintQuality(row, mark, layout)
   RV.PaintNameMark(row, mark)
-  -- Its count on the icon, and the stack edge for more than one item.
+  -- Its count on the icon, the stack edge for more than one item, and the
+  -- item's quality on the icon's edge.
   local firstCount = first and first.n or 0
-  RV.PaintCount(row, firstCount, entry.it and #entry.it or 0, layout)
+  RV.PaintCount(row, firstCount, entry.it and #entry.it or 0, layout, quality, 0)
 
   -- History's arrangement (HV.Layout), with the columns History has: the
   -- age, the icon, the sender, what came out, and the money. Lined up, the
