@@ -1,4 +1,4 @@
-## Interface: 120105, 120100, 120007, 16001
+## Interface: 120107, 120105, 120100, 120007, 16001
 # 16001 is World of Warcraft: Forever. One zip serves both games: each client
 # loads Postbox when it finds its own number above, and the packager tags the
 # upload for every game the line names.
