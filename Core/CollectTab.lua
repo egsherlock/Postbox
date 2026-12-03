@@ -14902,13 +14902,35 @@ local function StartCategoryRun(panel, category, only, indices)
     local keep = RV.KeepFreeSlots()
     local usable = math.max(0, free - keep)
     local fits, needed, general = Mail().QueueRoom(queue, usable, only)
-    if general > usable then
+    -- Keeping slots free, with free slots: the run fills the general slots
+    -- down to the kept ones in the order the list shows, stack by stack, a
+    -- mail's stacks included, and goes on past them for the gold and for
+    -- what fits a special bag or the reagent bag (RunStep, Run.OnCollected;
+    -- MailService, RunPlan). No question: it takes every mail of the queue
+    -- as far as the bags allow and says where it stopped. It does not begin
+    -- only where nothing at all could come out (below).
+    local filling = general > usable and usable < free
+    if filling and (fits > 0 or usable > 0 or needed > general) then
+      filling = "run"
+    elseif filling and only == nil then
+      -- No slot above the kept ones, no mail that fits whole and nothing for
+      -- a special bag: only a mail's gold could still come out.
+      for i = 1, #queue do
+        local _, _, _, _, money = GetInboxHeaderInfo(queue[i])
+        if (tonumber(money) or 0) > 0 then
+          filling = "run"
+          break
+        end
+      end
+    end
+    if general > usable and filling ~= "run" then
       local need, have = ns.Plural("COUNT_SLOTS", needed), ns.Plural("COUNT_SLOTS", usable)
       local extra = RV.KeptExtra(free, keep) .. RV.ReagentExtra(reagent) .. RV.SpecialExtra()
       if fits <= 0 and usable < free then
-        -- Nothing fits above the slots kept free, and there are free slots:
-        -- no dialog about bag space the player can see is there, just the
-        -- run's own stop, before anything is marked read. Said as a run
+        -- Nothing could come out above the slots kept free (`filling`), and
+        -- there are free slots: no dialog about bag space the player can see
+        -- is there, just the run's own stop, before anything is marked
+        -- read. Said as a run
         -- stopped by it says it ("Kept free: 6 slots", in the line's own
         -- colour), with nothing collected before it and no run's line.
         StatusOutcome(ns.Plural("STATUS_KEPT_FREE", keep))
