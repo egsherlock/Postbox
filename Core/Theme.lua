@@ -4961,9 +4961,14 @@ end
 -- yet, keep ApplySlot's edge. The Blizzard look wears the game's own item
 -- frame (Interface\Common\WhiteIconFrame, what the game's bags and its
 -- mailbox frame an item with) tinted in the bag colors; the Postbox look and
--- the host UIs' looks color the slot's own one-unit edge in the item-name
--- colors, as EllesmereUI's and ElvUI's bags do. Never the game's item-button
--- code (SetItemButtonQuality reaches into overlays meant for its buttons).
+-- the host UIs' looks draw a thin edge in the item-name colors, as
+-- EllesmereUI's and ElvUI's bags do: four strips of the slot's own, OVER
+-- the icon's outermost unit (an icon that fills its slot covers the slot's
+-- backdrop edge, which stays ApplySlot's), under the crafting mark and the
+-- count (on a frame a level above) and the warning triangle (OVERLAY 2).
+-- A row's item icon wears the same, on the icon's own rect
+-- (Theme.IconQuality). Never the game's item-button code
+-- (SetItemButtonQuality reaches into overlays meant for its buttons).
 -- `NAME` and `BAG` hold each quality's r, g, b and the gray a grayed slot
 -- wears (its luminance); they are the fallbacks until Theme.SlotQualityRead
 -- fills them in place from the game once, at the first slot painted.
@@ -4974,6 +4979,18 @@ Theme.SlotQ = {
   -- one bag's gray (BagView's GRAY_A).
   DIM_A = 0.6, GRAY_A = 0.55,
   FRAME = "Interface\\Common\\WhiteIconFrame",
+  -- The edge's strips: over ARTWORK (the icon, a row's own dark edge at
+  -- ARTWORK 7), under a tile's warning triangle. The game's frame on a row
+  -- stands just under them, over the row's dark edge; on a slot, at
+  -- ARTWORK 1 over the icon.
+  EDGE_LAYER = "OVERLAY", EDGE_SUB = -1, ROW_FRAME_SUB = -2,
+  -- Art a row's icon wears that is not an item's, whatever item a record
+  -- names: the unknown item's question mark, and the letter and coin the
+  -- rows fall back to. Such an icon wears no border.
+  NOT_ITEM = {
+    [134400] = true, ["Interface\\Icons\\INV_Misc_QuestionMark"] = true,
+    ["Interface\\Icons\\INV_Letter_02"] = true, ["Interface\\Icons\\INV_Misc_Coin_01"] = true,
+  },
   NAME = {
     [2] = { 0.118, 1.000, 0.000 }, [3] = { 0.000, 0.439, 0.867 }, [4] = { 0.639, 0.208, 0.933 },
     [5] = { 1.000, 0.502, 0.000 }, [6] = { 0.902, 0.800, 0.502 }, [7] = { 0.000, 0.800, 1.000 },
@@ -5028,49 +5045,87 @@ function Theme.SlotQualityRead()
   end
 end
 
--- slot, quality, state -> the slot's quality border as it should read.
--- `state` is the slot's own: 0 as it is, 1 held back (dimmed), 2 grayed
--- (taken from elsewhere), 3 an emptied place (none). Only a change is
--- painted (pbQ, pbQState, pbQNative), and a slot never colored is never
--- touched: a white item's slot is exactly ApplySlot's. The Blizzard look's
--- frame is made once a slot, at its first colored paint, over the slot's
--- icon and under the crafting mark and the count (they stand on a frame a
--- level above, or on OVERLAY).
-function Theme.SlotQuality(slot, quality, state)
+-- owner, edge, scale -> the edge's strips as thick as one unit at that
+-- scale, in whole screen pixels and never less than one (Theme.OnePixel):
+-- sharp at any UI scale. Asked again only when the owner's scale moved.
+function Theme.QualityEdgeSize(owner, edge, scale)
+  edge.scale = scale
+  local px = Theme.OnePixel(owner)
+  local n = floor(1 / px + 0.5)
+  if n < 1 then n = 1 end
+  local t = n * px
+  edge[1]:SetHeight(t)
+  edge[2]:SetHeight(t)
+  edge[3]:SetWidth(t)
+  edge[4]:SetWidth(t)
+end
+
+-- owner, rect -> the edge's four strips, the owner's own textures, along
+-- the inside of `rect`'s sides (top, bottom, left, right), so they follow
+-- its size and place with no work per paint. Made once an owner, at its
+-- first colored paint in a look that draws the edge.
+function Theme.QualityEdgeMake(owner, rect)
+  local Q = Theme.SlotQ
+  local edge = { scale = false }
+  for i = 1, 4 do
+    edge[i] = owner:CreateTexture(nil, Q.EDGE_LAYER, nil, Q.EDGE_SUB)
+  end
+  edge[1]:SetPoint("TOPLEFT", rect, "TOPLEFT", 0, 0)
+  edge[1]:SetPoint("TOPRIGHT", rect, "TOPRIGHT", 0, 0)
+  edge[2]:SetPoint("BOTTOMLEFT", rect, "BOTTOMLEFT", 0, 0)
+  edge[2]:SetPoint("BOTTOMRIGHT", rect, "BOTTOMRIGHT", 0, 0)
+  edge[3]:SetPoint("TOPLEFT", rect, "TOPLEFT", 0, 0)
+  edge[3]:SetPoint("BOTTOMLEFT", rect, "BOTTOMLEFT", 0, 0)
+  edge[4]:SetPoint("TOPRIGHT", rect, "TOPRIGHT", 0, 0)
+  edge[4]:SetPoint("BOTTOMRIGHT", rect, "BOTTOMRIGHT", 0, 0)
+  owner.pbQEdge = edge
+  Theme.QualityEdgeSize(owner, edge, owner:GetEffectiveScale())
+  return edge
+end
+
+-- owner, rect, frameAt, onRow, quality, state -> the quality border as it
+-- should read, on `owner`'s own textures: the edge along `rect`'s inside,
+-- or in the Blizzard look the game's frame over `frameAt`. `state`: 0 as
+-- it is, 1 held back (dimmed with its icon), 2 grayed (the color's
+-- luminance), 3 an emptied place (none). Only a change is painted (pbQ,
+-- pbQState, pbQNative; and the edge's thickness when the owner's scale
+-- moved), and an owner never colored is never touched: with every item
+-- white nothing is made or set. No table, closure or string per paint.
+function Theme.QualityPaint(owner, rect, frameAt, onRow, quality, state)
   local Q = Theme.SlotQ
   local q = quality
   if type(q) ~= "number" or (type(issecretvalue) == "function" and issecretvalue(q)) or state == 3
     or not Q.NAME[q] then
     q = false
   end
-  local old = slot.pbQ
+  local old = owner.pbQ
   if not q and not old then return end
   local native = Theme.NativeLook()
-  if q == old and slot.pbQState == state and slot.pbQNative == native then return end
-  slot.pbQ, slot.pbQState, slot.pbQNative = q, state, native
-  if not Q.read then Theme.SlotQualityRead() end
-  local frame = slot.pbQFrame
-  local hasEdge = type(slot.SetBackdropBorderColor) == "function"
-  if q and native then
-    if not frame then
-      frame = slot:CreateTexture(nil, "ARTWORK", nil, 1)
-      frame:SetAllPoints(slot.Icon or slot)
-      frame:SetTexture(Q.FRAME)
-      slot.pbQFrame = frame
-    end
+  local edge = owner.pbQEdge
+  if q and edge and not native then
+    local scale = owner:GetEffectiveScale()
+    if scale ~= edge.scale then Theme.QualityEdgeSize(owner, edge, scale) end
   end
-  -- The edge: the slot's own color unless the item's colors it.
+  if q == old and owner.pbQState == state and owner.pbQNative == native then return end
+  owner.pbQ, owner.pbQState, owner.pbQNative = q, state, native
+  if not Q.read then Theme.SlotQualityRead() end
+  local frame = owner.pbQFrame
+  if q and native and not frame then
+    if onRow then
+      frame = owner:CreateTexture(nil, Q.EDGE_LAYER, nil, Q.ROW_FRAME_SUB)
+    else
+      frame = owner:CreateTexture(nil, "ARTWORK", nil, 1)
+    end
+    frame:SetAllPoints(frameAt)
+    frame:SetTexture(Q.FRAME)
+    owner.pbQFrame = frame
+  end
+  if q and not native and not edge then edge = Theme.QualityEdgeMake(owner, rect) end
   local c = q and (native and Q.BAG[q] or Q.NAME[q])
   local a = (state == 1 and Q.DIM_A) or (state == 2 and Q.GRAY_A) or 1
   local r, g, b
   if c then
     if state == 2 then r, g, b = c[4], c[4], c[4] else r, g, b = c[1], c[2], c[3] end
-  end
-  if q and not native then
-    if hasEdge then slot:SetBackdropBorderColor(r, g, b, a) end
-  elseif hasEdge then
-    local edge = C.slotBorder
-    slot:SetBackdropBorderColor(edge[1], edge[2], edge[3], edge[4])
   end
   if frame then
     if q and native then
@@ -5081,6 +5136,34 @@ function Theme.SlotQuality(slot, quality, state)
       frame:Hide()
     end
   end
+  if edge then
+    local on = q and not native
+    for i = 1, 4 do
+      if on then
+        edge[i]:SetColorTexture(r, g, b, a)
+        edge[i]:Show()
+      else
+        edge[i]:Hide()
+      end
+    end
+  end
+end
+
+-- slot, quality, state -> an item slot's quality border (QualityPaint):
+-- the edge round the slot's own rect, over the icon that fills it (a Send
+-- slot's icon is inset; its edge is then the slot's outer one, as before),
+-- the game's frame over the icon. The slot's backdrop edge stays
+-- ApplySlot's: the strips cover it.
+function Theme.SlotQuality(slot, quality, state)
+  return Theme.QualityPaint(slot, slot, slot.Icon or slot, false, quality, state)
+end
+
+-- owner, icon, quality, state -> the same border on an icon texture of a
+-- row (the Mail tab's, History's and Mail Memory's): the edge round the
+-- inside of the icon, over the row's own dark edge, the game's frame over
+-- the icon. `owner` keeps the record; nil quality clears it.
+function Theme.IconQuality(owner, icon, quality, state)
+  return Theme.QualityPaint(owner, icon, icon, true, quality, state)
 end
 
 -- Kept because it is the name the previous build used, but routed through the
