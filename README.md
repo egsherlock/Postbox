@@ -20,11 +20,11 @@
 
 | | |
 |---|---|
-| **Mail tab** | One-click collection in the order your list shows, search, sort and filter, row selection, buttons by kind (three on by default) and for your own character groups, Done mail under one quiet bar, and a History of what you collected and sent. |
+| **Mail tab** | One-click collection in the order your list shows, search, sort and filter, row selection, buttons by kind (three on by default) and for your own character groups, Done mail under one quiet bar, a one-bag view of every item, Return and Delete with Alt, and a History of what you collected and sent. |
 | **Arrange** | Drag, hide and set up every column and button right in the window; each list keeps its own layout. |
 | **Mail Memory** | Every character's last-seen mailbox, from anywhere, searchable across characters, with warnings before mail is lost. |
 | **Send tab** | Names complete as you type, a line says what a send will do, gold always asks first, every stack of an item, a kind of material or your unbound gear attaches at once, and more than twelve items go out in one press. |
-| **Minimap icon** | Optional: two dozen hand-painted styles, a count of what's waiting, and a marker for mail about to expire. |
+| **Minimap icon** | Optional: two dozen hand-painted styles, a look and a color for each kind of mail, a count of what's waiting, and a marker for mail about to expire. |
 | **Looks** | Follows EllesmereUI or ElvUI; on the game's own UI, wears the Blizzard look (the default: the game's frames, buttons and letter paper) or the Postbox style in Dark or Light. |
 | **Options** | Five tabs, General first with every character's mail and your last 7 days at a glance, a search that finds any setting, and a panel that explains and previews whatever you point at. |
 | **WoW Forever** | The same download: full names, Forever's mail rules, slow sends waited for, and Blizzard's mailbox for controller players. |
@@ -173,6 +173,9 @@ instead, or be deleted the moment Postbox empties it (**Done mail**,
   line such as `45 more mails · the game lists 100 at a time`, and under it
   the mail Postbox already knows of, as gray rows you can read and search
   but not click. They come out as the game lists them.
+- **If the game has not sent the mailbox's list** a few seconds after it
+  opens, Postbox asks again and the title bar says "No list yet" until it
+  comes.
 - **An opened mail's Delete is grayed** where the game will not delete the
   mail for what it still holds, with the reason in its tooltip; a delete
   the game turns down leaves the mail open and says so.
@@ -206,7 +209,9 @@ instead, or be deleted the moment Postbox empties it (**Done mail**,
 - **One tooltip format everywhere:** the subject and who sent it, then
   only what the row doesn't already show, and last what you can click,
   one gesture per line in smaller type. A letter you collected from also
-  says what it held, when, and the first two lines of what it said.
+  says what it held, when, and the first two lines of what it said. A
+  mail's tooltip says when it expires, the day and the time, in the
+  warning color when it is short.
 
 <br clear="all" />
 
@@ -462,11 +467,12 @@ icon steps aside.
   and the marker's look also while Warn about expiring mail is Off.
 - Two dozen hand-painted styles from 16 to 40 px, on the minimap's rim or
   anywhere on screen (Shift-drag; Alt-click locks it).
-- **Its tooltip** shows your own mailbox first: **Waiting** with its
-  senders, **Not listed by the game yet** for the part of it past the 100
-  mails the game lists at a time, **Done (read)** for read mail you keep
-  with nothing left in it, and **Last seen**. Then
-  each of your other
+- **Its tooltip** shows your own mailbox first: **In the mailbox**, the
+  number your mailbox will show, then **Waiting** with its senders, **Not
+  listed by the game yet** for the part of it past the 100 mails the game
+  lists at a time, **Done (read)** for read mail you keep with nothing
+  left in it, **On its way** for sales whose gold has not landed, and
+  **Last seen**. Then each of your other
   characters with mail waiting, and how much. Click for Mail Memory,
   right-click for the options.
 - Under EllesmereUI's minimap it restyles *their* mail button in place, and
@@ -511,7 +517,9 @@ itself opens beside the game's other windows while **Window position**
 (Options > Window) is **Beside game windows**, and goes back there at the
 next mailbox if you drag it away; choose **Where I leave it** and it
 remembers its position, stays wherever you leave it, and the game's
-windows no longer make room for it. **Reset to defaults** opens a menu below it: **Reset this tab**, **Reset
+windows no longer make room for it. Shift-right-click a resize grip to
+save the window's size as your own (the mail window, Mail Memory and
+Manage Recipients); a right-click on the grip goes back to it. **Reset to defaults** opens a menu below it: **Reset this tab**, **Reset
 settings** (your recipients, groups, Mail Memory and History are kept) or
 **Reset everything**, each saying what it clears before it asks. **What's
 new?** in the footer shows the last three releases. It never opens by
@@ -529,14 +537,17 @@ you open the options, and one on What's new? stays until you read it.
   its window fades in (Blizzard Windows), as EllesmereUI's own do. Under EllesmereUI's
   Blizzard Style or Classic WoW UI, or with EllesmereUI's skinning off for
   Postbox, Postbox wears its Blizzard look to match.
-- **ElvUI:** its accent (value color) and class colors, live.
+- **ElvUI:** its accent (value color) and class colors; a change you make
+  there shows here at once. With both loaded, Window style offers ElvUI
+  beside EllesmereUI.
 - **The Postbox style:** **Dark** or
   **Light** mode, accent (Gold by default, White and other presets, your
   class color or any color), background color, opacity, border (None, Edge,
   Thin or Thick) and its color, corners, row stripes, sheen, font (the
   game's, Barlow Semi Condensed, Expressway, Fira Sans Condensed, Noto Sans,
   Overpass or Roboto Condensed), text weight (Regular or Bold) and text size. In Light mode text is crisp dark ink and your accent stays in the
-  marks; each mode keeps its own background.
+  marks; each mode keeps its own background. Dropdown lists and menus
+  unroll as they open.
 - **Blizzard** (the default on the game's own UI), rebuilt from the game's
   own art: its window frame, red and dark buttons, tabs, boxes, dropdowns,
   checkboxes and scroll bars (bronze on WoW Forever), with your mail on the

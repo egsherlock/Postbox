@@ -20,7 +20,7 @@
 <p>&nbsp;</p>
 <h2 style="text-align:center">A look for every UI</h2>
 <p style="text-align:center">On the game's own UI, Postbox wears the game's own look by default, letter paper and all, on retail and WoW Forever, or the Postbox style in Dark or Light.</p>
-<p style="text-align:center">Under EllesmereUI or ElvUI it matches them: your font, your accent, live.</p>
+<p style="text-align:center">Under EllesmereUI or ElvUI it matches them: your font and your accent. A change you make there shows here at once.</p>
 <p style="text-align:center"><img src="https://raw.githubusercontent.com/egsherlock/Postbox/main/docs/screenshots/looks.gif" width="836" alt="Postbox in its own style, then EllesmereUI's and ElvUI's, beside the game's own look on retail and WoW Forever"></p>
 <p>&nbsp;</p>
 <h2 style="text-align:center">Take only what you want</h2>
@@ -37,13 +37,13 @@
 <p style="text-align:center"><img src="https://raw.githubusercontent.com/egsherlock/Postbox/main/docs/screenshots/finished.gif" width="672" alt="Scrolling down to the island at the list's foot: it opens into the bar over the read mail, and Delete all turns red under the pointer"></p>
 <p>&nbsp;</p>
 <h2 style="text-align:center">Sending made easy</h2>
-<p style="text-align:center">Names complete as you type, favorites first. Right-click attaches; Alt-right-click attaches every stack, and the + after Attachments every stack of one kind, your unbound gear by quality, or everything under a heading.</p>
+<p style="text-align:center">Names complete as you type, favorites first. Right-click attaches; Alt-right-click attaches every stack, and the + after Attachments every stack of one kind, your unbound gear by quality, or everything under a heading. Pin a recipient or a subject and the Send tab opens with it.</p>
 <p style="text-align:center">Manage Recipients lists every name in one table: favorite, hide or add a note to any of them.</p>
 <p style="text-align:center"><img src="https://raw.githubusercontent.com/egsherlock/Postbox/main/docs/screenshots/send.gif" width="770" alt="A name completing as it is typed, then one click attaching every stack"></p>
 <p>&nbsp;</p>
 <h2 style="text-align:center">Every alt's mail, at a glance</h2>
 <p style="text-align:center">The minimap icon's tooltip lists every character with mail waiting. Mail Memory remembers each character's box at your last visit, to search from anywhere.</p>
-<p style="text-align:center">Mail you send your other characters shows in their box before they log in, and auctions you win, sell or cancel are counted as they happen.</p>
+<p style="text-align:center">Mail you send your other characters shows in their box before they log in, and auctions you win, sell or cancel are counted as they happen. A sale on its way shows the time its gold arrives.</p>
 <p style="text-align:center"><img src="https://raw.githubusercontent.com/egsherlock/Postbox/main/docs/screenshots/minimap.gif" width="708" alt="The minimap icon's tooltip, then Mail Memory"></p>
 <p>&nbsp;</p>
 <h2 style="text-align:center">Arrange it your way</h2>
@@ -56,13 +56,15 @@
 <p style="text-align:center"><img src="https://raw.githubusercontent.com/egsherlock/Postbox/main/docs/screenshots/icons.gif" width="730" alt="Pointing at minimap icon options while the panel beside them previews each one"></p>
 <p>&nbsp;</p>
 <h2 style="text-align:center">Know where expiring mail goes</h2>
-<p style="text-align:center">An arrow or a bin before the time left says whether a mail goes back to its sender or is deleted, while there's still time.</p>
+<p style="text-align:center">An arrow or a bin before the time left says whether a mail goes back to its sender or is deleted, while there's still time. Point at a mail and its tooltip says the day and time it expires.</p>
 <p style="text-align:center"><img src="https://raw.githubusercontent.com/egsherlock/Postbox/main/docs/screenshots/expiry.gif" width="672" alt="Pointing at a short mail's bin: its tooltip says On expiry: deleted. Then at a player's mail's arrow: On expiry: returns to Kaelyth"></p>
 <p>&nbsp;</p>
 <h2 style="text-align:center">And more</h2>
 <ul>
 <li><strong><span style="color:#e5e5e5">The last 7 days:</span></strong> gold earned and spent by mail, for all your characters or the one you're on (Options &gt; General).</li>
-<li><strong><span style="color:#e5e5e5">One bag:</span></strong> the button after Sort shows the mail on screen as one bag: a tile for each item or for each stack, a line for each mail, or the items under headings by kind; a click takes it (Mail tab).</li>
+<li><strong><span style="color:#e5e5e5">One bag:</span></strong> the button after Sort shows the mail on screen as one bag: a tile for each item or for each stack, a line for each mail, or the items under headings by kind; a click takes it. Green items and better wear their quality color, as in your bags (Mail tab).</li>
+<li><strong><span style="color:#e5e5e5">Return and Delete with Alt:</span></strong> hold Alt and click a mail to send it back, or Done mail to delete it, right from the list (Mail tab).</li>
+<li><strong><span style="color:#e5e5e5">Past the game's 100:</span></strong> the game lists 100 mails at a time; the list says how many more wait and shows the ones Postbox already knows of (Mail tab).</li>
 <li><strong><span style="color:#e5e5e5">A search in the options</span></strong> that finds any setting and takes you to it.</li>
 <li><strong><span style="color:#e5e5e5">A sold auction</span></strong> wears the icon of the item that sold.</li>
 <li><strong><span style="color:#e5e5e5">The window's place:</span></strong> it opens beside the game's other windows and goes back there at each mailbox. To keep it wherever you drag it, even after a reload, set Window position to Where I leave it (Options &gt; Window).</li>
@@ -81,7 +83,7 @@
 <ul style="display:flex;flex-wrap:wrap;gap:20px 24px;padding-left:0">
 <li style="display:block;flex:1;min-width:230px"><strong><span style="color:#ffd100">Safe by design</span></strong><span style="display:none">: </span><span style="display:block">C.O.D. mail is never paid without asking, and one confirmation pays once, for the mail you chose. Deleting in bulk only ever removes Done mail you chose.</span></li>
 <li style="display:block;flex:1;min-width:230px"><strong><span style="color:#ffd100">Light on your game</span></strong><span style="display:none">: </span><span style="display:block">No libraries, and no repeating timers away from a mailbox. A full refresh of 50 mails leaves under 2 KB of garbage. Blizzard's mail code is never replaced.</span></li>
-<li style="display:block;flex:1;min-width:230px"><strong><span style="color:#ffd100">Works with</span></strong><span style="display:none">: </span><span style="display:block">EllesmereUI, ElvUI, Baganator, EllesmereUI bags and the default bags (unmailable items grayed while you send), and the default UI.</span></li>
+<li style="display:block;flex:1;min-width:230px"><strong><span style="color:#ffd100">Works with</span></strong><span style="display:none">: </span><span style="display:block">EllesmereUI, ElvUI, Baganator, EllesmereUI bags, ElvUI bags and the default bags (unmailable items grayed while you send), and the default UI.</span></li>
 </ul>
 <p>&nbsp;</p>
 <p style="text-align:center"><strong><span style="color:#e5e5e5">Found a bug?</span></strong> Please report it, on <a href="https://github.com/egsherlock/Postbox/issues">GitHub</a> or in the comments here. Report a bug, at the foot of the options (or <code>/postbox debug</code>), gives you a report to paste in. Thank you!</p>

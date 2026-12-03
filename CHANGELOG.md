@@ -2,522 +2,155 @@
 
 ## 2.1.0
 
-### New
+**Your mail as one bag, a minimap icon you set up for each kind of mail,
+and auctions counted the moment they happen.**
 
-- **All mail can leave the kinds of mail you untick** (Options > Mail tab >
-  Collecting > All mail takes): its list ticks Auction house, The game, My
-  alts and Other players, all four by default (Every mail). What you
-  untick stays in your mailbox, unread, for you to take yourself, and the
-  title bar says "Not taken: 3", with the reason and where the setting is
-  in its tooltip. Only All mail follows the choice:
-  Collect shown, the other buttons and a click on a mail take what they
-  always did.
-- **Mail tab and Send tab: a progress line while a run works.** An All
-  mail run with more than one thing to take, or one press of Send that
-  sends two mails or more, draws a thin line in your accent under the
-  title bar (a gold thread in the Blizzard look), filling as each item
-  comes out or each mail goes. If
-  the run stops early, the line fades where it stopped; when the words
-  beside it say why, it holds a moment in their color first. When a run
-  has taken everything the line glows softly and trails away. The words
-  stay. Rather not have it? Untick Progress line (Options > General >
-  Alerts).
-- **Send tab: attach every stack of one kind.** The small + after
-  Attachments lists what is in your bags in the game's own words, under
-  four headings: Materials (Cloth, Herb, Metal & Stone and the rest),
-  Consumables (potions, elixirs, flasks, food and drink, item
-  enhancements), Gems and recipes (on WoW Forever, which has no gem
-  kind, one entry: Recipes), and Unbound gear: weapons and armor that
-  bind when equipped and are not bound yet, a line for each quality, for
-  the banker or the auction alt. Each line wears the game's icon for its
-  kind and says how many stacks or items it would add. Pick a line and they are all attached; click
-  a heading for everything under it. What is past twelve waits in the
-  queue and goes as the next mail. A line's or a heading's tooltip lists
-  the items first, and bound and quest items are left out.
-- **Mail tab: one bag.** The pouch button after Sort shows the list on
-  screen as a bag instead: one tile for each kind of item with its total
-  across the mail shown, gold first, C.O.D. mail and mail the game has
-  not listed yet under their own lines. A click on a tile takes every
-  stack of that item as one collect run, with every rule of a run (your
-  bags are checked first, Keep bag slots free is kept, C.O.D. asks
-  first), and only that item leaves a mail that holds other things.
-  Shift-click asks how many when the item is in several mails (with a
-  chat box open it links the item, as ever), and Shift-right-click asks
-  how many too, chat box or not, as splitting a stack in your bags does;
-  right-click shows the mails
-  that hold it, and the bag is back when you clear the search; Ctrl-click
-  tries it on. A C.O.D. mail has one tile for each item it holds, and a
-  click asks once, with the mail's price, before anything is paid.
-  Unread letters with nothing attached have a line under the tiles (an
-  envelope and "2 unread letters"); click it for the list,
-  or, when it is one letter, to read it (Back brings the bag). It follows a
-  search, the sort and the filters, and it works on another character's
-  box and in History, where it shows what is there and takes nothing.
-  While you search every character, a click on a tile or on a
-  character's name goes to that character's box. Right-click the button
-  for the list again. Rather
-  not have it? Options > Mail tab > One-bag button takes the button away
-  and gives Search its room back.
-- **Send tab: pin a subject, as you pin a recipient.** The Subject box
-  has the same small pin. A pinned box keeps its words on that character
-  after every send and at every mailbox, until you unpin it, and its
-  tooltip says it is for this character only. With a pin on each box,
-  After sending, keep (Options > Send tab) is gone: after a send the
-  form clears and each pinned box takes its words back.
-- **Mail tab: the list says how much mail the game has not listed yet.**
-  Past the 100 mails the game lists at a time, the list ends with a line
-  such as "45 more mails · the game lists 100 at a time", under the
-  Done mail, and under it the mail Postbox already knows of, as gray
-  rows: auctions noted at the auction house, and mail your last visit
-  listed. Past the hundred auctions Postbox notes one by one it keeps a
-  count for each item, so the rest still shows: one gray row, or one gray
-  tile in the one-bag view, with the item's total. They are there to
-  read, not to click; they come out as the game lists them. A search
-  finds them too. "90 of 135 shown" beside Search is gone.
-- **Mail Memory: auctions are counted as they happen.** Each auction you
-  win, sell, cancel or let run out is a row at once, with its item and,
-  where the game gives it, its price. A purchase, a win, an expiry or a
-  cancel adds one to that character's mail count at once; a sale adds one
-  when its gold lands, an hour after "A buyer has been found". Until
-  then its row wears an hourglass, and the minimap icon's tooltip counts
-  it under On its way, so the icon's number is what the mailbox will hold.
-- **Mail tab: send back or delete a mail from its row.** Hold Alt and a
-  return arrow shows in place of the read dot on every mail that can go
-  back, and Done mail keeps its x: the Return and Delete marks.
-  While they show, a click anywhere on a row does what its mark shows:
-  the arrow sends that mail back, the x deletes Done mail. A
-  right-click opens the mail as usual and puts the marks away. The row
-  under the pointer says which: mail that can go back is washed evenly in your accent, end to
-  end, and Done mail lights as any row does with only its x in red.
-  A row that can do neither says why. Alt does nothing while you are
-  typing, and a click acts only once the marks are fully showing, only on
-  the mail you pressed, and only if Alt was the same when you pressed and
-  when you let go. Auction mail that still holds
-  something shows a faded x: it can only be taken. Double-tap Alt to keep
-  the marks on: a small chip in the title bar and a thin line along the
-  top of the list say so, and a tap of Alt or a click on the chip ends it.
-  A Done mail's tooltip says "Hold Alt: delete". Rather not have it?
-  Options > Mail tab > Return and Delete with Alt turns it off, and an
-  Alt+click collects as it used to.
-- **Mail tab, one bag: Return with Alt.** On your own Inbox, hold Alt (or
-  double-tap to keep it on) and each item whose mail can go back wears
-  the return arrow; its tooltip says who gets mail back and what else
-  those mails hold, the sum first ("Returns 100 of 140"). One mail that
-  holds only that item goes back at the click, as a row's click does;
-  anything more asks first: the question names every sender, how many
-  mails each, anything else in them and any C.O.D. (nothing is paid).
-  Return sends back exactly those mails, one at a time, checking each
-  again, and stops at the first that has changed. The title bar says how
-  many went back, or where it stopped and why.
-- **Mail Memory: mail that came since you last looked glows softly** in
-  your accent as the window opens, then fades.
-- **Options > General > Alerts: Sound on a sale.** When the auction house
-  says one of your auctions has sold, this plays instead of your Sound on
-  new mail: the game's loot coins until you choose, or nothing while Sound
-  on new mail is Off. It offers every sound Sound on new mail does, and
-  Off. With Mail Memory on, the sale's gold coming by mail an hour later
-  makes no sound.
-- **Four cash-register sounds:** Options > General > Alerts, Sound on a
-  sale and Sound on new mail offer Ker-ching, Quick ker-ching, Cash
-  register and Register bell, after Postbox's own sounds. Sound on a sale
-  still plays the game's loot coins until you choose.
-- **Options > Minimap: Count size** (Small, Normal, Large) for the count
-  on the icon.
-- **Minimap icon: a look and a color for each kind of mail** (Options >
-  Minimap > For each kind of mail): New mail, Mail waiting here, Mail on
-  other characters and Nothing waiting. Each has a Look (Glowing, Lit,
-  Dimmed, Small or Hidden; Glowing and Lit are for this character's mail)
-  and a Color (Own colors, Gray, Blue, Green, Purple, Gold, Class color
-  or Custom). When several are true, the first in the list decides, and
-  one set to Hidden passes to the next. New setups start on Glowing, Lit,
-  Dimmed in blue and Small in gray. It replaces When to show and Glow.
-- **Minimap icon: Ctrl-click quiets New mail until more mail comes.** The
-  icon takes the next kind's look; nothing is marked read and nothing is
-  sent to the server. It lasts through a reload or a logout, and ends
-  when more mail comes or you open the mailbox. Ctrl-click again shows it
-  as new, and the tooltip says when you quieted it.
-- **Minimap icon: Pulse has levels** (Options > Minimap > Icon): Off,
-  Gentle, Steady (as before) or Strong, for the glow of the Glowing look.
-- **Minimap icon: your settings carry over from 2.0.** Where 2.0 kept the
-  icon off the map, it stays off, and it keeps the colors 2.0 drew. Two
-  things differ: read mail still holding gold, items or a C.O.D. now
-  counts as waiting, and mail you have already seen is Lit, not Glowing:
-  the glow is for new mail.
-- **Minimap icon: with nothing waiting it can stay on the map, small**
-  (Nothing waiting: Small, the default for new setups). It is one click
-  from Mail Memory and one right-click from the options, lifts a little
-  when you point at it, and grows softly to full size when mail comes,
-  its color warming in just after.
-- **Options > Minimap reads in three groups:** For each kind of mail
-  (each kind's Look, with its Color under it), then Icon (style, Glow
-  color, Pulse, shadow, the count, size and place), then Expiring mail.
-- **Minimap icon: the expiring-mail marker never moves.** Marker on the
-  icon (Options > Minimap > Expiring mail) is a checkbox; while the
-  marker shows, the icon is at least Dimmed and full size, so the marker
-  sits exactly where you put it. It no longer stands on the map without
-  the icon, and Larger when alone is gone.
-- **With TradeSkillMaster:** at your first mailbox with TSM loaded, a
-  small notice says once that TSM has a mail window of its own and how to
-  keep just one (click "WOW UI" on TSM's window, once), that Postbox has
-  not been tested with TSM, and where to report a problem. Never shown
-  again, and nothing at all without TSM.
-- **Options > Window > Window style offers ElvUI beside EllesmereUI.**
-  With both loaded the list reads EllesmereUI, ElvUI, Blizzard, Postbox,
-  so an ElvUI player running a piece of EllesmereUI can dress Postbox in
-  ElvUI's look. Nothing changes until you pick it.
-- **Mail tab, one bag: four views.** Click the lit one-bag button for a
-  small menu of them, the one showing ticked: Stacked (a tile for each
-  item), Every stack (a tile for each stack, and a click takes that one
-  stack), By mail (a line for each mail, who sent it and its subject,
-  with its gold and its stacks under it; a click takes that one stack)
-  and By kind (the tiles under Materials, Consumables, Gems and recipes,
-  Gear and Other). Show the list at its foot, or a right-click on the
-  button, goes back to the list, and the view you used last comes back.
-- **Turn off the gold line in chat** (Options > Mail tab > Collecting >
-  Gold summary in chat). Unticked, a run that moved gold prints no
-  "Earned" line; the title bar still says what was collected.
-- **Only the names you know** (Options > Send tab > Offer names the game
-  knows). Untick it and the Recipient box offers only your alts, guild,
-  friends and the people you have mailed or grouped with, never a name
-  the game alone suggests.
-- **Mail Memory: a sale says when its gold comes.** A sale whose gold is
-  still on its way shows an hourglass and the time of day it arrives,
-  about an hour after the buyer was found. Its tooltip says when it sold,
-  about when the gold arrives, and the price each where Postbox knows it.
-  Two sales or more gather into one line, "12 sales on the way".
-- **Send tab, Attach by kind: Unbound gear lists warbound gear for your
-  own characters.** With one of your own characters in the To box,
-  weapons and armor that are warbound until equipped join their quality
-  lines; for anyone else they stay out.
-- **The bar over Done mail can say Letters** (Options > Mail tab > Bar
-  says), beside Done, Nothing left, Collected and Custom.
-- **Send tab: other addons can fill it for you.** An addon that sends
-  materials to your alts can now ask Postbox to put them in the Send tab,
-  addressed and attached; you still check the mail and press Send. For
-  addon authors: docs/PostboxAPI.md on GitHub.
-- **Send tab: ElvUI's bags mark what cannot be mailed too.** While you
-  compose, an item you cannot mail is grayed under a padlock and a queued
-  item is grayed, as on the game's bags, EllesmereUI's and Baganator's;
-  the marks go when you leave the Send tab.
-- **Dropdown lists and menus unroll as they open, in the Postbox style
-  and under EllesmereUI.** The list's edge glides out from its button in
-  a fifth of a second while its rows stand still; closing stays instant.
-  Under EllesmereUI it follows your Menus & Popups animation
-  (EllesmereUI 10, Relaxed Animations): off there, or on an older
-  EllesmereUI, lists open at once as before. The Blizzard and ElvUI
-  looks open them at once.
-- **EllesmereUI: the Mail window fades in as it opens** when your
-  Blizzard Windows animation is on (EllesmereUI 10, Relaxed Animations)
-  and EllesmereUI's Blizz UI Enhanced module is off; with that module on,
-  EllesmereUI already fades it. A third of a second, to exactly the
-  opacity you set; closing stays instant.
-- **Mail tab and Send tab: items wear their quality color, as in your
-  bags.** In the one bag, on a mail's attachments (the fan and the
-  reading view) and in the Send tab's attachment slots, green items and
-  better are framed in their color: the game's own item frame in the
-  Blizzard look, a thin colored edge in the Postbox, EllesmereUI and
-  ElvUI looks. White and gray items keep the plain edge. A tile that is
-  held back or grayed dims its color with it.
-- **Mail window, title bar: says when the game has not sent the
-  mailbox's list.** About 5 seconds after a mailbox opens without one,
-  Postbox asks the game again and the title bar reads "No list yet" with
-  how many more mails Mail Memory expects; it goes by itself when the
-  list comes. If asking again brings nothing either, it reads "Old list:
-  /reload asks again" in orange; point at it for what the list is. A
-  normal visit never shows it.
-- **Mail tab: a mail's tooltip says when it expires**, the day and the
-  time ("Expires: Oct 21 03:13"), orange when it is short. Mail Memory's
-  rows say it too.
-- **Minimap icon tooltip: "In the mailbox" comes first**, the number
-  your mailbox will show, with Waiting and Done (read) under it and On
-  its way after them.
+*Restart the game once after updating (a /reload is not enough).*
 
-### Improved
+### The one bag
 
-- **Resize grips: the hint is smaller**, the same three lines in the
-  tooltips' footnote size.
-- **Options > Mail tab > Keep bag slots free: clearer words** on which
-  one-bag tiles keep the slots free, and that a C.O.D. mail is never
-  paid without asking you first.
-- **Mail tab: collecting many mails is lighter.** The list no longer
-  redraws its rows twice when a new item lands, and reads a mail's
-  attachments only as far as it holds them: a third less work per mail
-  taken, and the busiest frames about half (measured outside the game on
-  a run of 60 mails).
-- **Send tab: sending several mails makes less garbage.** The gray on a
-  queued item in your bags no longer builds a new item location for
-  every bag slot.
-- **Options > Window: Dock beside game windows is now Window position**, a
-  list: Beside game windows (as before, the default) or Where I leave it,
-  which keeps the window wherever you drag it, also after a reload. A
-  search for "position" finds it. Your choice is kept.
-- **Send tab: the window holds still while a press sends several mails.**
-  The slots empty and refill in place, and after the last mail the window
-  settles once you move the pointer off Send.
-- **Send tab: no longer asks before mailing items to your own
-  characters.** A press of several mails to one of your characters goes
-  when you press Send; gold, and any other name, still ask first.
-- **Report a bug lists only Postbox's own errors.** Postbox no longer
-  watches every addon's errors: it notes the ones it catches itself, now
-  including any in its main clicks (collect, return, delete, Send), so a
-  report has them even with the game's error display off and no BugSack.
-  With BugSack installed, it also picks its own out of BugSack's list.
-  Other addons' errors reach BugSack or the game exactly as before.
-- **The mailbox window, Mail Memory and Manage Recipients can each keep a
-  size of your own.** Shift-right-click a window's resize grip (bottom
-  right) to keep the size it is now; a right-click then goes back to your
-  size, and from there to the default. Reset settings clears them. The
-  grip's tooltip says which a right-click will do, with the size, and
-  "Saved" with the size just after you keep one.
-- **The mailbox window is a little wider:** 520 at its narrowest and by
-  default, where it was 480, so auction labels and sums have room. A
-  window you had narrower opens at 520, growing to the right.
-- **Mail tab and Mail Memory: a sender's name that was cut gets room as
-  you drag the window wider.** The Subject still takes most of the added
-  width; rows whose names already fit do not move.
-- **Arrange > Gold column > Down to** (Gold, Silver, Copper): how far
-  down a one-line row writes a sum under a thousand gold, as "8g",
-  "8g 73s" or "8g 73s 12c". Silver by default on WoW Forever, Gold on
-  Retail, as before.
-- **Mail tab: a click where nothing can be taken says so.** In another
-  character's box, in History and while searching every character, the
-  mail or tile you click wears a small lock for a moment and the line at
-  the foot of the list answers in your accent, in the list and in the
-  one-bag view. In another character's box its words light and the
-  character's name is underlined; in History and a search of every
-  character it reads "Nothing to take here" for a moment, then its own
-  words come back. Nothing is added under the line and nothing moves.
-- **Mail tab, another character's box: the line under it says when its
-  sales' gold comes.** A box holding nothing to collect but sales on
-  their way reads "Seen 2h ago. Gold on its way from 16:03.", the time
-  the first sale's gold arrives, where it said "Nothing waiting." Once
-  that gold has arrived, it asks you to log in on that character as
-  before.
-- **Mail tab, Island look: a mailbox with nothing to collect opens calm.**
-  When only Done mail is there, the list says "Nothing to collect." and
-  the island waits at its foot; click it or scroll down and it flies up,
-  open, over your letters, and stays open for that visit. Hairline and
-  Full row are unchanged.
-- **Options > Window: the words under EllesmereUI's or ElvUI's look say
-  when your changes there reach Postbox.** A change you make there shows
-  here at once; under ElvUI, a font change shows when the window next
-  opens. They no longer say "live".
-- **Mail tab, History: a mail's tooltip reads as the whole record.** It
-  always says who sent it and the gold it held in full, and lists every
-  stack that came out, one line each.
-- **Mail tab, History: a sold auction's tooltip has the sale's
-  breakdown:** what it sold for, the deposit back and the auction
-  house's fee, under the gold you received. Sales collected before 2.0
-  read as before.
-- **Mail tab, History > Sent: a sent mail's tooltip reads like a received
-  one's.** Its title is the subject you wrote, then who it went to, each
-  stack, the gold, and the day and time you sent it.
-- **Mail tab: a mail of yours that came back says Returned in its
-  tooltip.**
-- **Mail tab: a sold auction's tooltip leads with the price it sold
-  for,** above the deposit and the fee.
-- **Mail tab: a mail shown gray below the game's list says its gold, its
-  price or its C.O.D. in full in its tooltip,** where the row shortens
-  it.
-- **Mail tab, one bag: the gold tile's tooltip gives each mail's gold in
-  full** and names each sender in their class color.
-- **Mail tab and Mail Memory: a letter you collected from says what it
-  held.** Its tooltip gives the gold and the items Postbox took from it
-  and when, as History does, and the first two lines of what it said.
-  It needs History to still have the mail; an unread letter is never
-  opened to show it.
-- **Mail tab and Mail Memory: every mail's tooltip names its sender in
-  full,** except auction house mail, whose row already says what
-  happened.
-- **Mail tab: a finished mail's tooltip says "Click: open".**
-- **Mail tab, History and Mail Memory: a mail's tooltip opens to the
-  left** when the screen has no room for it on the right, so it stays
-  clear of the window.
-- **Mail tab: the Inbox name plate's tooltip sits beside the window,**
-  as Mail Memory's does.
-- **Mail tab and one bag: a mail the game has not listed yet says so in
-  one line,** with where Postbox knows it from and why it is not listed
-  as small notes under it, and still says when it expires.
-- **Mail tab: the line at the foot of the list is a little brighter** in
-  History and in another character's box, so it reads at a glance.
-- **Mail tab: right-click the History button to leave History**, or
-  right-click Received or Sent. You stay on the character you were
-  looking at.
-- **Mail tab: the All mail button can say how many items it would
-  take**, as "94 slots" at its right end, following a search and a
-  selection. Off unless you turn it on: Show slot count on All mail
-  button (Options > Mail tab), or Show slot count on the All mail card
-  while arranging.
-- **Mail tab: "Kept free: 6 slots" in the title bar when Keep bag slots
-  free stops a run**, in the title bar's own gray after what was
-  collected. Point at the words for how many mails wait and where the
-  setting is.
-- **Mail tab, title bar: the words keep their numbers in a narrow
-  window.** Where a line does not fit beside the title it lets its units
-  go first, then its earlier parts, so the last number is the last thing
-  to go: "Collected: 11 — Kept free: 6", "Stuck: 2 — Bags full: 4 left".
-  A line that fits is unchanged, and the tooltip still has all of it.
-- **Bag room counts special bags for what they can take** (All mail's
-  tooltip, the check before a run, Keep bag slots free). An herb bag, a
-  quiver or a profession bag is room only for the items that fit it:
-  All mail's tooltip names the bag, "8 of these items fit in Herb Pouch",
-  and warns only when the rest will not fit your ordinary bags. A bag
-  nothing in the mail can go in, such as a soul bag on WoW Forever, is
-  never counted or named. A run that reaches the slots it keeps free
-  goes on taking what fits a special bag or the reagent bag.
-- **Mail tab: when not everything fits, a run takes every mail that
-  does.** The question before a run counts every mail that fits ("Only 12
-  of 13 fit") and the run takes exactly those, skipping one without room,
-  where it used to stop at the first.
-- **Mail tab, an opened mail: Delete is grayed where the game will not
-  delete the mail** for what it still holds, and pointing at it says why,
-  as the faded x on its row does. If the game turns a delete down
-  anyway, the mail stays open and says so.
-- **Mail Memory: a sold auction's row says the gold its mail will hold**
-  before the mail comes: the price less the auction house's cut, plus
-  your deposit back. Its tooltip has the price you asked, the deposit
-  and the fee. On WoW Forever the cut is the faction house's or the
-  goblin house's, by where it was posted; a sale Postbox cannot place
-  keeps the price asked.
-- **One mail count everywhere:** Mail Memory and the character list (Mail
-  tab > Inbox) give the same number for a mailbox. It includes the mail the game has not listed yet and read
-  mail you keep in the box, which only Mail Memory used to count.
-- **Minimap icon: the count is the mail waiting, as a plain number**
-  (Count on icon): unread mail, or mail still holding gold, items or a
-  C.O.D., never Done mail. A long one gets smaller to fit, where it could
-  read 99+, every number with as many digits at the same size, and at a
-  mailbox it follows as you collect.
-- **Minimap icon's tooltip:** Waiting is counted as everywhere else, and
-  a new line under its senders, Not listed by the game yet, counts the
-  mail past the 100 the game lists at a time. Done mail, read with
-  nothing left in it, has a line of its own, Done (read), with a gray
-  number apart from the count. Last seen stands a little apart under
-  them. Each of your other characters counts its mail waiting, as the
-  icon's count does; one holding only Done mail is listed only when it
-  has a warning.
-- **Minimap icon under EllesmereUI's minimap: Count on icon shows on
-  Small** where EllesmereUI keeps the icon full size (Icon style Blizzard,
-  its Classic ring, its WoW Forever look), as on any full-size icon.
-- **One word for each kind of mail:** Waiting is mail that is unread or
-  still holds gold, items or a C.O.D.; Done is mail you have read with
-  nothing left in it (the minimap icon's tooltip, Options > Mail tab >
-  Done mail, the Done tab's Delete all Done).
-- **Mail tab, All mail: the progress line moves with every item and gold
-  taken**, so a mail of many stacks no longer leaves it standing still.
-  It shows whenever a run has more than one thing to take, one mail of
-  many stacks included, and glides more smoothly.
-- **Mail Memory and other characters' boxes: expired mail looks gone.**
-  Mail whose time ran out gathers at the foot of the list under its own
-  line, says Expired with what became of it, and no longer asks you to
-  log in for it. Earned and Spent count only what is still there, and the
-  line under them asks you to log in only while mail waits.
-- **History: a mail that came back says Returned** in its tooltip, for
-  mail taken from this version on.
-- Send tab: the Attachments tooltip says "Right-click: clear the slots
-  and the queue".
-- Mail Memory: the character switcher's tooltip sits beside the window,
-  not over the name you are pointing at.
-- Mail Memory: a mail with nothing left in it no longer says to log in
-  and collect it.
-- Mail Memory: the notes under a sale on its way are in the small type
-  of a note.
-- Mail tab, in French, Spanish and Russian: a mail the game has not
-  listed yet is named in the singular in its tooltip.
-- Send tab, with the game's own bags open: sending checks each bag slot
-  once a mail, where it checked twice.
-- Title bar: when All mail finds nothing to take it says "Nothing to
-  collect". Options: Delete when Done; General's link to the expiring
-  marker is named Marker on the icon, as the row it opens.
+- **See the mail on screen as one bag** (Mail tab > the pouch button after
+  Sort): a tile for each item with its total, gold first. A click takes
+  every stack of that item, with every rule of a collect run.
+- **Four views** (Mail tab > click the lit one-bag button): Stacked, Every
+  stack, By mail and By kind. The one you used last comes back.
+- **Return with Alt** (Mail tab > one bag): an item whose mail can go back
+  wears the return arrow. Whatever sends back more than the tile shows
+  asks first, naming every sender.
+- Also: Shift-click asks how many; right-click shows the mails that hold
+  an item; a C.O.D. mail asks once, with its price; it shows another
+  character's box and History too, taking nothing. Options > Mail tab >
+  One-bag button takes the button away.
+
+### At the mailbox
+
+- **Send back or delete a mail from its row** (Mail tab, hold Alt): a click
+  sends the mail back, or deletes Done mail. Options > Mail tab > Return
+  and Delete with Alt turns it off.
+- **Choose what All mail takes** (Options > Mail tab > Collecting > All
+  mail takes): Auction house, The game, My alts, Other players. What you
+  untick stays in your mailbox.
+- **A progress line under the title bar** (Mail tab and Send tab) fills as
+  a run takes each item or sends each mail. Progress line (Options >
+  General > Alerts) turns it off.
+- **See the mail past the game's 100** (Mail tab, foot of the list): "45
+  more mails · the game lists 100 at a time", then the mail Postbox
+  already knows of, as gray rows.
+- **The title bar says when the game has not sent the mailbox's list**
+  (Mail window): "No list yet", gone by itself when the list comes.
+- **When not everything fits, a run takes every mail that does** (Mail
+  tab, All mail), where it used to stop at the first without room.
+- Also: special bags count only for what fits them; "Kept free: 6 slots"
+  in the title bar; a slot count on All mail (Options > Mail tab); Gold
+  summary in chat can be unticked; Bar says can say Letters; Delete is
+  grayed where the game will not delete; collecting takes a third less
+  work per mail.
+
+### Sending
+
+- **Attach every stack of one kind** (Send tab > the + after Attachments):
+  Materials, Consumables, Gems and recipes, and Unbound gear by quality.
+- **Pin a subject, as you pin a recipient** (Send tab > Subject box). After
+  a send the form clears and each pinned box takes its words back.
+- **Several mails to your own character go without a question** (Send
+  tab). Gold, and any other name, still ask first.
+- **Other addons can fill the Send tab for you** (Send tab): addressed and
+  attached, and you still press Send. For addon authors: PostboxAPI, on
+  GitHub.
+- Also: Offer names the game knows (Options > Send tab) can be unticked;
+  the window holds still while a press sends several mails.
+
+### Minimap icon
+
+- **A look and a color for each kind of mail** (Options > Minimap > For
+  each kind of mail): New mail, Mail waiting here, Mail on other
+  characters and Nothing waiting. Your 2.0 settings carry over.
+- **With nothing waiting it can stay on the map, small** (Nothing waiting:
+  Small), and grows when mail comes.
+- **Ctrl-click quiets New mail until more mail comes** (Minimap icon).
+  Nothing is marked read.
+- **The tooltip leads with In the mailbox** (Minimap icon), the number your
+  mailbox will show, and On its way counts sales not in it yet.
+- Also: the count is the mail waiting as a plain number, in a Count size
+  of your choice; Pulse has levels; the expiring-mail marker never moves;
+  the Minimap tab reads in three groups.
+
+### Auctions and Mail Memory
+
+- **Auctions are counted as they happen** (Mail Memory): each one you win,
+  sell, cancel or let run out is a row at once. A sale counts once its
+  gold lands.
+- **A sale on its way says when its gold comes** (Mail Memory): an
+  hourglass and the time of day.
+- **Sound on a sale** (Options > General > Alerts) plays when an auction
+  sells; four cash-register sounds join the list.
+- **Expired mail looks gone** (Mail Memory and other characters' boxes),
+  under its own line, and no longer asks you to log in for it.
+- Also: one mail count everywhere (Mail Memory and Mail tab > Inbox); a
+  sold auction's row says the gold its mail will hold; new mail glows
+  softly as the window opens.
+
+### Tooltips
+
+- **A mail's tooltip says when it expires** (Mail tab and Mail Memory):
+  "Expires: Oct 21 03:13", orange when it is short.
+- **History's tooltip reads as the whole record** (Mail tab > History):
+  sender, gold in full, every stack, and a sale's price, deposit and fee.
+- **A letter you collected from says what it held** (Mail tab and Mail
+  Memory), and the first two lines of what it said.
+- Also: every mail names its sender in full; a mail that came back says
+  Returned; tooltips open to the left when there is no room on the right.
+
+### Window and looks
+
+- **Window position** (Options > Window): Beside game windows, or Where I
+  leave it, which keeps the window wherever you drag it.
+- **Keep a window size of your own** (resize grip): Shift-right-click it,
+  on the mailbox window, Mail Memory and Manage Recipients.
+- **Items wear their quality color, as in your bags** (Mail tab and Send
+  tab).
+- **Dropdown lists and menus unroll as they open** (Postbox style, and
+  EllesmereUI with its Menus & Popups animation).
+- Also: under EllesmereUI the Mail window fades in; Window style offers
+  ElvUI beside EllesmereUI; ElvUI's bags gray what cannot be mailed; the
+  mailbox window is a little wider; Down to (Arrange > Gold column); a
+  one-time notice with TradeSkillMaster; Report a bug lists only Postbox's
+  own errors.
 
 ### WoW Forever
 
 - **Mail rows can show senders by last name** (Arrange > Sender column >
-  Show > Last name): characters that share a first name read apart, as
-  "Ironfoot" and "Stormwind". Two senders who share a last name keep
-  their full names, and the row's tooltip names the sender whole.
-- **First name and Last name write the whole name where it fits**
-  (Arrange > Sender column > Show). In a narrow column a name steps down
-  only as far as it must: "Wegnerd Ironfoot", then "Wegnerd I." or
-  "W. Ironfoot", then the half. Drag the window wider and the whole name
-  is back.
+  Show), and both halves write the whole name where it fits.
 
 ### Fixed
 
-- **Options > Window > Window position, Where I leave it: the game's
-  windows no longer open beside an empty space.** The character sheet and
-  the other windows open at the left of the screen, a small step from
-  where they stand with no mailbox, instead of past the room the game's
-  own mailbox would take. On Beside game windows, nothing changes.
-- **Minimap icon: it stays put when the game's new-mail flag drops and
-  comes straight back** away from a mailbox, where the icon and its glow
-  could blink out for an instant. When mail is really gone the icon
-  leaves half a second later; at a mailbox it follows at once.
-- **Minimap icon: it is drawn above other addons' map pins** (Questie's
-  among them), which could cover it where a pin stood beside it, on
-  Postbox's own icon and on EllesmereUI's minimap.
-- **Send tab: through a press of several mails the Send button stays
-  busy until the last mail has gone** ("Sending 2 of 3..."). It could be
-  pressed again for a moment between two mails.
-- **Send tab: a mail the server refuses no longer leaves Send on
-  "Sending..."** The button comes back as soon as the game's refusal
-  arrives, your message and whatever is still queued are kept, and chat
-  says which mail of the run did not go, with the game's own reason. On
-  Forever the Send tab could wait until the mailbox was closed.
-- **Mail tab: when the game has not sent a mailbox's list a few seconds
-  after it opens, Postbox asks for it again,** so the mail that has
-  arrived since shows, rather than the list from your last visit. Until
-  now that could take a /reload.
-- Send tab: the question before a run of mails, and the queue's tooltip,
-  count stacks, where they said items.
-- Options > Window: Window position sits right under Window scale in
-  every window style. Under the Blizzard style it stood further down.
-- Options > Window under ElvUI: the window's drawing follows ElvUI's
-  colors after you change them or switch its profile, as the window
-  itself does.
-- Send tab, Forever: while Blizzard has C.O.D. switched off, the C.O.D.
-  box shows a lock and a gray label, and its tooltip says Blizzard has
-  turned it off, with the game's own words, instead of letting a C.O.D.
-  mail go and fail.
-- Mail tab: an auction mail the game sent without a title says so in its
-  tooltip, in the game's own words for the missing title.
-- Send tab: a C.O.D. above the game's limit of 10,000 gold now stops at
-  Send with that reason, as the game's own Send button does.
-- Mail tab: Delete on an opened mail that still holds something asks with
-  the mail's contents named, in the game's own words: its items and how
-  many of each, then its gold. The name was missing from the question.
-- Send tab: on a character with a pinned name, the next mailbox visit
-  after a send opens with the pinned name. A mail you were still writing
-  comes back as you left it.
-- Send tab: your own character's name can no longer be pinned (the game
-  refuses mail to yourself); the pin stays dim and says why.
+- Options > Window, Where I leave it: the game's windows open at the left
+  of the screen, not beside an empty space.
+- Minimap icon: it no longer blinks out for an instant, and other addons'
+  map pins (Questie's among them) no longer cover it.
+- Send tab: Send stays busy until the last mail of a press has gone, and
+  no longer sticks on "Sending..." when the server refuses one.
+- Mail tab: when the game has not sent a mailbox's list, Postbox asks
+  again, so new mail shows without a /reload.
+- The game's own bags: Postbox no longer runs the game's bag code, which
+  could leave a later bag click blocked.
+- Mail tab and Mail Memory: a canceled or expired auction of an item with
+  a suffix no longer leaves an "AH Canceled" or "AH Expired" row behind.
+- Send tab: a C.O.D. the game would refuse stops at Send with the reason:
+  over 10,000 gold, or on WoW Forever while Blizzard has C.O.D. off.
+- Mail tab: Delete on an opened mail that still holds something names its
+  items and gold in the question.
+- Send tab: a pinned name opens the next visit after a send, and your own
+  name can no longer be pinned.
 - Send tab: a stack the game will not attach no longer holds up the
-  stacks queued behind it after an Alt-right-click on a bag item. It is
-  named in chat and stays in your bags.
-- Mail Memory: Last seen at the window's foot and in the minimap icon's
-  tooltip give the same age.
-- Mail Memory and History: a caged battle pet's row and tile name the
-  pet in their tooltip.
-- Send tab, the game's own bags: Postbox marks unmailable items itself,
-  without asking the game to redraw its bags.
-- Mail Memory and the minimap icon: a /reload or a logout with the
-  mailbox open keeps that visit, as closing the mailbox does, so the mail
-  you took there is no longer counted again until your next visit.
-- Mail Memory and the minimap icon: auctions you post after a mailbox
-  visit, while auctions from before it are still running, now give that
-  character's count its "+" once they have surely ended (48 hours on),
-  as auctions do on a character with none running at the visit.
-- Mail Memory and the minimap icon: mail you send your other characters
-  from the Send tab stops counting on theirs after 30 days, when the game
-  sends it back, however long you keep History.
-- Mail Memory: the foot's "+N more were in the box but not shown" goes
-  once that visit is 30 days old, as the counts beside it already do.
-- Options > General, The last 7 days: when History is full (History
-  holds) and its first days fall inside the week, Earned's and Spent's
-  tooltips say the first days of the week are not counted.
-- Mail tab, Island look: the bar over Done mail is drawn as it stands
-  when the mailbox opens, an island or open, instead of springing there
-  from how it stood last time. The same when you come back from the Send
-  tab and in Test mail.
+  stacks queued behind it.
+- Mail Memory and the minimap icon: mail taken before a /reload or logout
+  at an open mailbox is no longer counted again.
+- Mail tab, Island look: the bar over Done mail opens as it stands,
+  instead of springing there.
+- Also fixed: a caged battle pet is named in its tooltip; Last seen gives
+  one age everywhere; Options > Window under ElvUI follows ElvUI's colors
+  after you change them.
 
 ## 2.0.0
 
