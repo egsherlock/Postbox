@@ -13888,9 +13888,9 @@ local Run = {
   -- Handed to every CollectMail of the run: { keepFree = N, moves = true }
   -- (BeginRun).
   opts = {},
-  -- Mails a run keeping bag slots free left as they were once it reached
-  -- them, while it went on for what fits a special bag or the reagent bag
-  -- (Run.OnCollected).
+  -- Mails a run keeping bag slots free left items in once it reached them,
+  -- while it went on for the gold and for what fits a special bag or the
+  -- reagent bag (RunStep, Run.OnCollected).
   kept = 0,
   -- The line under the title bar counts what there is to take: each
   -- place's share (its stacks, and one for its gold; at least one), the
@@ -14491,6 +14491,17 @@ local function RunStep()
       Run.collected = Run.collected + 1
       Run.Tally(Run.cursor)
     end
+    -- Past the bag slots the run keeps free, a mail holding only items, none
+    -- of which fits a special bag or the reagent bag with room, is passed
+    -- over here, as its take would answer it (MailService, Mail.KeptBack):
+    -- no command, not marked read, left as it is and counted as kept. Here
+    -- in the loop, so a box of such mails is walked in one pass, not by a
+    -- take answered and the next step called from inside it, mail by mail.
+    if index and Mail().KeptBack(index, Run.opts) then
+      if Run.took[Run.cursor] then Run.Tally(Run.cursor) end
+      Run.kept = Run.kept + 1
+      index = nil
+    end
   until index
 
   Run.current = index
@@ -14559,21 +14570,17 @@ function Run.OnCollected(status, refused, reason, refusal, _, took, record)
   end
 
   -- The run keeps bag slots free and has reached them (Run.opts.keepFree):
-  -- it ends here, as a bags stop does, with this mail and the rest still
-  -- in the mailbox. Only the gold of a mail that had some came out -- a
-  -- mail holding only items was not touched -- so only then is it tallied.
-  -- While a special bag or the reagent bag still has room and the general
-  -- slots are not below those kept, the run goes on past this mail: a later
-  -- one may hold what fits there (MailService, Mail.KeepFreeGoesOn).
+  -- what of this mail fitted above them came out, and the rest stays in it.
+  -- Only the gold of a mail that had some came out of it past that point,
+  -- so only then is it tallied. The run goes on past this mail, counted as
+  -- kept: a later one's gold needs no room, and what fits a special bag or
+  -- the reagent bag with room still goes (MailService, Mail.KeepFreeGoesOn).
+  -- A mail holding nothing more it may take is passed over before its take
+  -- (RunStep, Mail.KeptBack), and the end of the queue says the stop.
   if status == "refused" and refusal == "keep" then
     if Run.took[i] then Run.Tally(i) end
-    local M = Mail()
-    if M.KeepFreeGoesOn and M.KeepFreeGoesOn(Run.opts.keepFree) then
-      Run.kept = Run.kept + 1
-      return Run.Next()
-    end
-    FinishRun(Remaining() + 1 + Run.dropped + Run.kept, "keep")
-    return
+    Run.kept = Run.kept + 1
+    return Run.Next()
   end
 
   -- The player answered Blizzard's question about this mail's gold from a

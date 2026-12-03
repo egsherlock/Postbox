@@ -1320,6 +1320,33 @@ function Mail.KeepFreeFitsMail(keepFree, index)
   return false
 end
 
+-- index, opts -> true where a collect run keeping bag slots free
+-- (opts.keepFree) has reached them and this mail holds nothing it may still
+-- take: only items, none of which fits a special bag or the reagent bag with
+-- room. Such a mail is left as it is -- not even fetched, so it stays unread
+-- -- and Mail.CollectMail answers it "refused", kind "keep". One with gold
+-- goes on: the gold needs no room, and the plan stops at its first item.
+-- A take of one item alone (opts.only) leaves the gold, so the gold does not
+-- carry it on, and only that item is asked of those bags; the gold alone
+-- needs no room. Read from the header and the inbox's item ids, with no
+-- command and nothing built: a run asks it of each mail before taking it
+-- (CollectTab, RunStep), and passes over the ones it is true of.
+function Mail.KeptBack(index, opts)
+  local keepFree = opts and opts.keepFree
+  if type(keepFree) ~= "number" or keepFree <= 0 then return false end
+  local _, _, _, _, money, cod, _, itemCount = GetInboxHeaderInfo(index)
+  money, itemCount = tonumber(money) or 0, tonumber(itemCount) or 0
+  -- What Mail.CollectMail answers otherwise before it asks this: a C.O.D. it
+  -- may not pay, or one thing alone of which the mail holds none.
+  if (tonumber(cod) or 0) > 0 and not opts.allowCOD then return false end
+  local only = opts.only
+  if only ~= nil and not Mail.OnlyLeft(index, only) then return false end
+  if not (itemCount > 0 and (money <= 0 or type(only) == "number") and only ~= "money") then return false end
+  if not Mail.KeepFreeReached(keepFree) then return false end
+  if type(only) == "number" then return not select(2, Mail.KeepFreeGoesOn(keepFree, only)) end
+  return not Mail.KeepFreeFitsMail(keepFree, index)
+end
+
 -- Total attachment slots a queue needs.
 function Mail.QueueAttachmentSlots(queue)
   local needed = 0
@@ -5026,23 +5053,8 @@ function Mail.CollectMail(index, onDone, opts)
 
   -- The run keeps bag slots free and has reached them: a mail that holds
   -- only items has nothing this run may take, and fetching it would only
-  -- mark it read. (One with gold goes on: the gold needs no room, and the
-  -- plan stops at its first item.)
-  -- Unless an item of it fits a special bag or the reagent bag that still
-  -- has room (Mail.KeepFreeFitsMail).
-  -- A take of one item alone leaves the gold, so the gold does not carry it
-  -- on, and only that item is asked of those bags; the gold alone needs no
-  -- room.
-  if itemCount > 0 and (money <= 0 or type(only) == "number") and only ~= "money"
-    and Mail.KeepFreeReached(opts and opts.keepFree) then
-    local fits
-    if type(only) == "number" then
-      fits = select(2, Mail.KeepFreeGoesOn(opts.keepFree, only))
-    else
-      fits = Mail.KeepFreeFitsMail(opts.keepFree, index)
-    end
-    if not fits then return JobFinish("refused", 0, nil, "keep") end
-  end
+  -- mark it read (Mail.KeptBack).
+  if Mail.KeptBack(index, opts) then return JobFinish("refused", 0, nil, "keep") end
 
   -- The body fetch does two jobs: it loads the attachment links (which are nil
   -- until it lands -- enumerating before that finds nothing, which is what makes
