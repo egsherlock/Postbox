@@ -3702,9 +3702,12 @@ function Alt.Facts(kind, F, want)
     end
   end
   -- One mail holding nothing but this item, no gold, no letter, no
-  -- C.O.D.: the one case the tile shows everything that would leave.
+  -- C.O.D.: the one case the tile shows everything that would leave. One
+  -- stack's tile (Every stack, By mail) shows less than leaves where its
+  -- mail holds more of the item, so that one is asked.
   local g1 = list[1]
   F.only = F.qn == 1 and g1 ~= nil and g1.on == 0 and g1.unread == 0 and g1.gold == 0 and not g1.letter and F.cod == 0
+    and not (kind.one and kind.whole ~= kind.n)
     and M.OnlyItem(g1.idx[1], kind.id, kind.name)
   -- The sums the tooltip and the question say: how much of the item goes
   -- (the named senders'), of how much the tile holds; what stays, in how
