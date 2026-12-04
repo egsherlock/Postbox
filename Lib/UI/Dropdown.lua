@@ -273,6 +273,28 @@ function MOTION.Land(list)
   if list:GetAlpha() ~= list._moA then list:SetAlpha(list._moA) end
 end
 
+-- A select's caret (the Postbox skin's, `toggle.__pbCaret`; no other look
+-- draws one) turns half round while its list or menu is open and back as
+-- it closes, by Theme.TurnGlyph: 0.15 s, nothing running between turns.
+-- Called once each way: from the select's own open and close (Tell) and
+-- from the onOpen/onClose of a row that opens a Dropdown.Menu from a
+-- select's toggle (the options' Hidden characters and All mail takes).
+-- CARET_REST_TURNED is which way it rests: false, as its art is drawn
+-- (glyph-caret.tga points up), turned down while open; true would rest it
+-- turned down (made so by the skin, Skin_Postbox's FlatButton) and turn it
+-- up while open. A turn only ever sets the art's way up, never its colour,
+-- so the skin's repaint (PaintCaret) neither undoes nor doubles it.
+Dropdown.CARET_REST_TURNED = false
+
+function Dropdown.TurnCaret(toggle, open)
+  local caret = toggle and toggle.__pbCaret
+  local themed = ns.Theme
+  if not caret or not (themed and type(themed.TurnGlyph) == "function") then return end
+  local turned = open and true or false
+  if Dropdown.CARET_REST_TURNED then turned = not turned end
+  themed.TurnGlyph(caret, turned)
+end
+
 -- One mark for a chosen row, in every list and menu here as on the mail
 -- rows and the character picker: a wash of the accent over the whole row,
 -- an accent bar at its left edge, and its words in the accent's bright tone.
@@ -1156,6 +1178,7 @@ function Dropdown.Create(parent, opts)
   local function Tell(open)
     if told == open then return end
     told = open
+    Dropdown.TurnCaret(toggle, open)
     if onList then onList(container, open) end
   end
 

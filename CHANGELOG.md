@@ -137,6 +137,8 @@ and auctions counted the moment they happen.**
   attachments and the Send tab's slots.
 - **Dropdown lists and menus unroll as they open** (Postbox style, and
   EllesmereUI with its Menus & Popups animation).
+- **A dropdown's arrow turns while its list is open** (Options, Postbox
+  style), and turns back as it closes.
 - **With ElvUI and EllesmereUI both on, the window wears ElvUI's look**
   (Options > Window > Window style), unless EllesmereUI's Blizz UI
   Enhanced is on. A style you picked is kept.

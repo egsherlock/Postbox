@@ -8458,11 +8458,16 @@ function State.HiddenToggle(cell)
       end,
       onLeave = function() GameTooltip:Hide() end,
       -- The row holds the panel while it is open, as a select's list does.
-      onOpen = function() Rows.Hold(cell) end,
+      -- Its caret turns while it is open, as a select's (Dropdown.TurnCaret).
+      onOpen = function()
+        Rows.Hold(cell)
+        Drop.TurnCaret(cell.control, true)
+      end,
       onClose = function()
         -- Shut for good: a list hidden with the panel would come back
         -- shown when it opens again.
         if hid.menu then hid.menu:Close() end
+        Drop.TurnCaret(cell.control, false)
         Rows.Release(cell)
         if hid.changed then
           hid.changed = false
@@ -8621,9 +8626,14 @@ function State.TakesToggle(cell)
       disabled = function(id) return State.TakesHas(id) and State.TakesCount() <= 1 end,
       onPick = State.TakesFlip,
       -- The row holds the panel while it is open, as a select's list does.
-      onOpen = function() Rows.Hold(cell) end,
+      -- Its caret turns while it is open, as a select's (Dropdown.TurnCaret).
+      onOpen = function()
+        Rows.Hold(cell)
+        Drop.TurnCaret(cell.control, true)
+      end,
       onClose = function()
         if tk.menu then tk.menu:Close() end
+        Drop.TurnCaret(cell.control, false)
         Rows.Release(cell)
       end,
     }
