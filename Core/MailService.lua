@@ -1918,6 +1918,9 @@ local track = {
   stay = nil,
   -- The log: `seq` entries so far, the last TRACK_LOG of them kept.
   seq = 0, kind = {}, a = {}, b = {},
+  -- Readings made (TrackSync), and the last lining up weighed of one
+  -- (TrackFits: its reading, its ways and its answer).
+  sync = 0, fitSync = -1, fitA = 0, fitF = 0, fitU = 0, fitR = false, fitD = nil, fitW = nil, fitUU = nil,
 }
 
 local function TrackLog(kind, a, b)
@@ -1933,14 +1936,13 @@ local function TrackRead(x, S, J, M, C, I)
   M[x], C[x], I[x] = tonumber(money) or 0, tonumber(cod) or 0, tonumber(items) or 0
 end
 
--- The mail last read at `x` against the one read now at `y`: sender and
--- subject, and its contents unless it is the command's target.
-local function TrackSame(x, y)
-  local t = track
-  if t.s[x] ~= t.cs[y] or t.j[x] ~= t.cj[y] then return false end
-  if x == t.target then return true end
-  return t.m[x] == t.cm[y] and t.c[x] == t.cc[y] and t.i[x] == t.ci[y]
-end
+-- TrackSame, the rule every lining up weighs a mail by: the mail last read
+-- at `x` against the one read now at `y`, the same by sender and subject,
+-- and by its contents unless it is the command's target. Written out where
+-- it is weighed (TrackFits, TrackWalk, TrackInPlace, TrackShifted), with the
+-- tables read once a pass rather than once a mail:
+--   S[x] == CS[y] and J[x] == CJ[y]
+--     and (x == target or (M[x] == CM[y] and C[x] == CC[y] and I[x] == CI[y]))
 
 -- Whether the mail last read at `x` may go unexplained: Postbox emptied it,
 -- or the command under way may.
@@ -1955,16 +1957,42 @@ end
 -- most `u` others. Fills `ok` from the end (whether the rest can be lined
 -- up from mail x with the band at d, u others still allowed) and answers
 -- whether all of it can.
+--
+-- The same reading is often weighed the same way twice in one sync (the
+-- same count tries the ways, then the one that fitted is walked): the last
+-- answer is kept with the reading it was made of (t.sync, moved as each
+-- sync reads the inbox) and its ways, and asked again it is given again,
+-- `ok` still holding what it filled. TrackSame is written out in the loop,
+-- the same comparisons in the same order, once for each mail and place
+-- rather than once for each count of others allowed.
 local function TrackFits(a, f, u)
   local t = track
+  if t.fitSync == t.sync and t.fitA == a and t.fitF == f and t.fitU == u then
+    return t.fitR, t.fitD, t.fitW, t.fitUU
+  end
   local n, m = t.n, Listed() - a - f
   local D = n - m
-  if m < 0 or D < 0 or D > TRACK_BAND then return false end
+  t.fitSync, t.fitA, t.fitF, t.fitU = t.sync, a, f, u
+  if m < 0 or D < 0 or D > TRACK_BAND then
+    t.fitR, t.fitD, t.fitW, t.fitUU = false, nil, nil, nil
+    return false
+  end
   local ok, U = t.ok, u + 1
   local W = (D + 1) * U
+  local S, J, M, C, I = t.s, t.j, t.m, t.c, t.i
+  local CS, CJ, CM, CC, CI = t.cs, t.cj, t.cm, t.cc, t.ci
+  local target, left, leaves = t.target, t.left, t.leaves
   for x = n + 1, 1, -1 do
+    local mayGo = x <= n and (left[x] or (x == target and leaves))
     for d = 0, D do
       local y = x - d
+      -- TrackSame(x, a + y), where y may be matched at all.
+      local same = false
+      if x <= n and y >= 1 and y <= m then
+        local z = a + y
+        same = S[x] == CS[z] and J[x] == CJ[z]
+          and (x == target or (M[x] == CM[z] and C[x] == CC[z] and I[x] == CI[z]))
+      end
       for v = 0, u do
         local yes
         if x > n then
@@ -1972,30 +2000,42 @@ local function TrackFits(a, f, u)
         elseif y < 1 then
           yes = false
         else
-          yes = (y <= m and TrackSame(x, a + y) and ok[x * W + d * U + v + 1 + W])
-            or (d < D and TrackMayGo(x) and ok[x * W + (d + 1) * U + v + 1 + W])
+          yes = (same and ok[x * W + d * U + v + 1 + W])
+            or (d < D and mayGo and ok[x * W + (d + 1) * U + v + 1 + W])
             or (v > 0 and d < D and ok[x * W + (d + 1) * U + v + W])
         end
         ok[(x - 1) * W + d * U + v + 1 + W] = yes and true or false
       end
     end
   end
-  return ok[0 * W + 0 * U + u + 1 + W] == true, D, W, U
+  local fits = ok[0 * W + 0 * U + u + 1 + W] == true
+  t.fitR, t.fitD, t.fitW, t.fitUU = fits, D, W, U
+  return fits, D, W, U
 end
 
 -- One walk over a lining up that fits: `late` lines each mail up as late as
 -- it can (each that may go, goes first), else as early. Writes where each
 -- mail last read is now into `into` (0: gone) and, for each mail read now,
--- which mail it is into `at`.
+-- which mail it is into `at`. (TrackSame and TrackMayGo written out, as in
+-- TrackFits.)
 local function TrackWalk(a, u, D, W, U, late, into, at)
   local t = track
   local ok, n = t.ok, t.n
   local m = n - D
   local d, v = 0, u
+  local S, J, M, C, I = t.s, t.j, t.m, t.c, t.i
+  local CS, CJ, CM, CC, CI = t.cs, t.cj, t.cm, t.cc, t.ci
+  local target, left, leaves = t.target, t.left, t.leaves
   for x = 1, n do
     local y = x - d
-    local match = y >= 1 and y <= m and TrackSame(x, a + y) and ok[x * W + d * U + v + 1 + W]
-    local free = d < D and TrackMayGo(x) and ok[x * W + (d + 1) * U + v + 1 + W]
+    local match = false
+    if y >= 1 and y <= m then
+      local z = a + y
+      match = S[x] == CS[z] and J[x] == CJ[z]
+        and (x == target or (M[x] == CM[z] and C[x] == CC[z] and I[x] == CI[z]))
+        and ok[x * W + d * U + v + 1 + W]
+    end
+    local free = d < D and (left[x] or (x == target and leaves)) and ok[x * W + (d + 1) * U + v + 1 + W]
     local other = v > 0 and d < D and ok[x * W + (d + 1) * U + v + W]
     if match and not (late and (free or other)) then
       into[x], at[y] = a + y, x
@@ -2109,19 +2149,34 @@ end
 
 -- Same count ("Same count", above): every mail read now where it was last
 -- read, as TrackSame weighs it (the target by sender and subject).
+-- (TrackSame written out, as in TrackFits.)
 local function TrackInPlace()
   local t = track
+  local S, J, M, C, I = t.s, t.j, t.m, t.c, t.i
+  local CS, CJ, CM, CC, CI = t.cs, t.cj, t.cm, t.cc, t.ci
+  local target = t.target
   for x = 1, t.n do
-    if not TrackSame(x, x) then return false end
+    if not (S[x] == CS[x] and J[x] == CJ[x]
+        and (x == target or (M[x] == CM[x] and C[x] == CC[x] and I[x] == CI[x]))) then
+      return false
+    end
   end
   return true
 end
 
 -- `k` new at the top and the last `k` dropped off the foot: every mail read
--- now below the new ones is the one `k` above it.
+-- now below the new ones is the one `k` above it. (TrackSame written out.)
 local function TrackShifted(k)
-  for y = k + 1, track.n do
-    if not TrackSame(y - k, y) then return false end
+  local t = track
+  local S, J, M, C, I = t.s, t.j, t.m, t.c, t.i
+  local CS, CJ, CM, CC, CI = t.cs, t.cj, t.cm, t.cc, t.ci
+  local target = t.target
+  for y = k + 1, t.n do
+    local x = y - k
+    if not (S[x] == CS[y] and J[x] == CJ[y]
+        and (x == target or (M[x] == CM[y] and C[x] == CC[y] and I[x] == CI[y]))) then
+      return false
+    end
   end
   return true
 end
@@ -2254,6 +2309,8 @@ local function TrackSync()
   t.dirty, t.stay = false, nil
   TrackLapse()
   for y = 1, now do TrackRead(y, t.cs, t.cj, t.cm, t.cc, t.ci) end
+  -- A new reading: no lining up made of the last one stands (TrackFits).
+  t.sync = t.sync + 1
   local a, f, u = 0, 0, 0
   local fits, D, W, U
   if now == t.n then
