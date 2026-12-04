@@ -6493,6 +6493,12 @@ function MM.FillRow(row, mail, now, cols, position, onHeader, realm, name)
     text.time, text.money, text.slots = timeText, moneyText, slotsText
     spec.size.icon = ROW_ICON
     spec.width, spec.left, spec.trail, spec.gap = width, 6, trail, 6
+    -- This window's rows start right at the list's edge (the card's ring;
+    -- the Mail tab's stand a step in from theirs): a read mark leading the
+    -- row stands as far from that edge as from the icon after it. The
+    -- Mail tab's view of a box keeps its own list's place.
+    local mine = MM._frame
+    spec.evenDot = (mine ~= nil and list == mine.ListChild) or nil
     spec.cols = cols
     -- The column as the window stands now (the rules' SenderCol): this
     -- window's width read again here, so a drag moves it with no measuring.

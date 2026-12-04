@@ -3984,6 +3984,11 @@ end
 --                             text for the quality mark (RV.NameMarkRoom;
 --                             nil: none); inside the subject's own room, so
 --                             its lane and every other column stay put
+--   evenDot                   a one-line row's read mark, leading it,
+--                             stands as far from the row's left edge as
+--                             from the column after it (nil: RV.DotX's
+--                             place); for a list whose rows start at its
+--                             edge (Mail Memory's window)
 --   size.icon                 the icon's width
 --   cols[id], senderCol       the figures' list-wide widths; the sender's
 --   text[id]                  what each text column says (a figure nil: this
@@ -4144,6 +4149,9 @@ function RV.Place(row, s)
   -- What this row's own figures take, lined up (below).
   local drawn = 0
   local x = s.left
+  -- s.evenDot: how much further in a leading read mark and what follows it
+  -- stand (below), out of the subject's room.
+  local lead = 0
   for i = 1, at - 1 do
     local id = layout[i].id
     local region = el[id]
@@ -4153,8 +4161,17 @@ function RV.Place(row, s)
       if layout[i].shown or force == id then
         if id == "read" then
           lx, lw = RV.DotX(x, s.left, gap), ROW_INDICATOR - 1
+          -- A list whose rows start right at its edge (s.evenDot, Mail
+          -- Memory's window): a mark leading the row stands as far from
+          -- that edge as from the column after it, which keeps its gap from
+          -- the mark; the columns before the subject move in with it, and
+          -- the subject gives up the room.
+          if s.evenDot and x == s.left and not two then
+            lead = max(x + ROW_INDICATOR + 2 - lw - 2 * lx, 0)
+            lx = lx + lead
+          end
           RV.Anchor(row, region, 1, lx, 0)
-          x = x + ROW_INDICATOR + 2
+          x = x + ROW_INDICATOR + 2 + lead
           placed = true
         elseif id == "icon" then
           RV.Anchor(row, region, 1, x, 0)
@@ -4194,6 +4211,7 @@ function RV.Place(row, s)
       end
     end
   end
+  if lead > 0 then subjectW = max(subjectW - lead, 20) end
 
   local edge = s.trail
   for i = n, at + 1, -1 do
@@ -9152,6 +9170,9 @@ do
     local iconX = icon:IsShown() and icon.__pbAt == 1 and icon.__pbAtX
     if not (iconX and iconX > dotX) then return RV.REM_SHIFT end
     local dx = iconX / 2 - mid
+    -- A dot already centred there (RV.Place's s.evenDot, Mail Memory's
+    -- window): the mark centred on it is too.
+    if dx > -0.5 and dx < 0.5 then return 0 end
     if dx < RV.REM_MIN or dx > RV.REM_MAX then dx = RV.REM_SHIFT end
     local most = iconX - 1 - RV.REM_MARK / 2 - mid
     if dx > most then dx = most end
