@@ -21,7 +21,7 @@
 ## AddonCompartmentFuncOnLeave: Postbox_OnAddonCompartmentLeave
 ## Author: egsherlock
 ## Version: @project-version@
-## X-License: GPL v3
+## X-License: PolyForm Noncommercial 1.0.0
 ## X-Website: https://github.com/egsherlock/Postbox
 ## X-Category: Mail
 # Read by the release workflow's packager, which uploads the built zip to

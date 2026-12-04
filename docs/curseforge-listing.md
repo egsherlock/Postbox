@@ -88,4 +88,4 @@
 <p>&nbsp;</p>
 <p style="text-align:center"><strong><span style="color:#e5e5e5">Found a bug?</span></strong> Please report it, on <a href="https://github.com/egsherlock/Postbox/issues">GitHub</a> or in the comments here. Report a bug, at the foot of the options (or <code>/postbox debug</code>), gives you a report to paste in. Thank you!</p>
 <p style="text-align:center">Retail and WoW Forever, one download · settings are account-wide · type <code>/pb</code> for the options<br>English, Français, Deutsch, Español, Русский, 简体中文, 繁體中文</p>
-<p style="text-align:center">Free and open source, and ideas are welcome: <a href="https://github.com/egsherlock/Postbox">github.com/egsherlock/Postbox</a><br>Glyphs class icons by Lorc and Delapouite, <a href="https://game-icons.net">game-icons.net</a>, CC BY 3.0.</p>
+<p style="text-align:center">Free, with open code you can fork and improve, and ideas are welcome: <a href="https://github.com/egsherlock/Postbox">github.com/egsherlock/Postbox</a><br>Glyphs class icons by Lorc and Delapouite, <a href="https://game-icons.net">game-icons.net</a>, CC BY 3.0.</p>
