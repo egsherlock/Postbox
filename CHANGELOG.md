@@ -161,8 +161,8 @@ and auctions counted the moment they happen.**
   no longer sticks on "Sending..." when the server refuses one.
 - Mail tab: when the game has not sent a mailbox's list, Postbox asks
   again, so new mail shows without a /reload.
-- The game's own bags: Postbox no longer runs the game's bag code, which
-  could leave a later bag click blocked.
+- The game's own bags: using an item from your bags should no longer be
+  blocked after a mailbox visit.
 - Mail tab and Mail Memory: a canceled or expired auction of an item with
   a suffix no longer leaves an "AH Canceled" or "AH Expired" row behind.
 - Send tab: a C.O.D. the game would refuse stops at Send with the reason:
