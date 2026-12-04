@@ -66,6 +66,7 @@ Core\MailMemory.lua
 Core\MinimapButton.lua
 Core\CharacterGroups.lua
 Core\OptionsPanel.lua
+Core\OptionsMinimap.lua
 Core\RecipientManager.lua
 Core\WhatsNew.lua
 # A notice, once, for players who also run TradeSkillMaster; inert without it.

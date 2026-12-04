@@ -1147,6 +1147,9 @@ do
   function Insp.Least(key)
     if key == "mail" and (S.mailText or 0) > SAY_MIN then return S.mailText end
     if key == "general" then return math.max(SAY_MIN, Insp.Room()) end
+    -- On Minimap, all the room under its drawing, so the text stands right
+    -- under the four kinds (Core/OptionsMinimap.lua), as M14 draws it.
+    if key == "minimap" then return math.max(SAY_MIN, Insp.Under() - 2) end
     return SAY_MIN
   end
 
@@ -3649,16 +3652,19 @@ do
   -- the icon as set with that one setting changed, at G.CHOICE, side by side
   -- under their names, the current one marked as the arrange inspector marks
   -- a chosen segment, its words bright and the accent under them: Shape (its
-  -- six shapes, two rows of three), Color (its six colours on the shape
-  -- chosen, two rows of three) and Glow color (its five colours, three over
-  -- two; Custom's, in either, the colour picked, or, with none yet, the
-  -- colour the picker opens on). Anchor answers with the icon at G.ANCHOR
-  -- in a three by three grid, the marker at each of its nine spots, the
-  -- centre in the middle, each row's names under it. The rows of Show the
-  -- icon for and Marker on the icon answer with the situations, one under
-  -- another: New mail, Mail waiting here, Mail on other characters, Nothing
-  -- waiting and Mail about to expire, each its name and, on a patch of
-  -- ground, the icon as the map shows it then with the settings as they
+  -- six shapes, two rows of three) and Color (its six colours on the shape
+  -- chosen, two rows of three; Custom's the colour picked, or, with none
+  -- yet, the colour the picker opens on). Anchor answers with the icon at
+  -- G.ANCHOR in a three by three grid, the marker at each of its nine
+  -- spots, the centre in the middle, each row's names under it. (Each is
+  -- a control in the marker's card now, Core/OptionsMinimap.lua, and
+  -- answers while pointed at: S.mmModeOver.) The four kinds of mail, at
+  -- rest and on their rows and cards, are drawn two by two by that file
+  -- (Pages.MinimapFour). Marker on the icon answers with the situations,
+  -- one under another: New mail, Mail waiting here, Mail on other
+  -- characters, Nothing waiting and Mail about to expire, each its name
+  -- and, on a patch of ground, the icon as the map shows it then with the
+  -- settings as they
   -- stand (MinimapButton's own looks: Glowing, Lit, Dimmed, Small, or
   -- nothing for Hidden); the pointed-at row's situation is marked as a
   -- chosen caption is, and a situation that cannot be known (Mail Memory
@@ -3681,10 +3687,8 @@ do
     -- The ground to the captions; the chosen caption's underline, and its
     -- gap.
     CAP_GAP = 5, MARK_GAP = 2, MARK_H = 2,
-    -- The situations: each one's patch of ground, its width and height, the
-    -- gap between its name and its patch, and between two situations; and
-    -- the gap between two rows of choices.
-    SIT_W = 52, SIT_H = 32, SIT_NAME_GAP = 8, SIT_GAP = 6, ROW_GAP = 6 }
+    -- The gap between two rows of choices.
+    ROW_GAP = 6 }
   -- The number the icon wears here while Count on icon is on.
   local MM = { COUNT = { me = 3, all = 12 } }
   -- Each answer's choices, in MinimapButton's order, and their names.
@@ -3693,7 +3697,6 @@ do
     marker = { "dot", "ring", "square", "bar", "exclamation", "triangle" },
     corner = { "TOPLEFT", "TOP", "TOPRIGHT", "LEFT", "CENTER", "RIGHT", "BOTTOMLEFT", "BOTTOM", "BOTTOMRIGHT" },
     color = { "red", "gold", "accent", "class", "white", "custom" },
-    glow = { "gold", "accent", "class", "white", "custom" },
   }
   MM.CAPS = {
     marker = { "OPT_MINIMAP_MARKER_DOT", "OPT_MINIMAP_MARKER_RING", "OPT_MINIMAP_MARKER_SQUARE",
@@ -3703,34 +3706,15 @@ do
       "OPT_MINIMAP_ANCHOR_BR" },
     color = { "OPT_MINIMAP_MARKERCOLOR_RED", "OPT_MINIMAP_GLOWCOLOR_GOLD", "OPT_MINIMAP_GLOWCOLOR_ACCENT",
       "OPT_COLOR_CLASS", "OPT_MINIMAP_GLOWCOLOR_WHITE", "OPT_MINIMAP_GLOWCOLOR_CUSTOM" },
-    glow = { "OPT_MINIMAP_GLOWCOLOR_GOLD", "OPT_MINIMAP_GLOWCOLOR_ACCENT", "OPT_COLOR_CLASS",
-      "OPT_MINIMAP_GLOWCOLOR_WHITE", "OPT_MINIMAP_GLOWCOLOR_CUSTOM" },
     set = { "OPT_MINIMAP_PREVIEW_ACTUAL" },
   }
-  -- The situations, top down: each one's mode (the rows of Show the icon
-  -- for are MinimapButton's ids; "expire", Marker on the icon's) and name.
-  MM.SITS = { "new", "here", "alts", "none", "expire" }
-  MM.SIT_NAMES = { new = "OPT_MINIMAP_LOOK_NEW_TITLE", here = "OPT_MINIMAP_LOOK_HERE_TITLE",
-    alts = "OPT_MINIMAP_LOOK_ALTS_TITLE", none = "OPT_MINIMAP_LOOK_NONE_TITLE", expire = "OPT_MINIMAP_SIT_EXPIRE" }
-  MM.SIT = { new = true, here = true, alts = true, none = true, expire = true }
-  -- Each look's strength (MinimapButton's), and the figure that draws it.
-  MM.LEVEL = { glow = 4, lit = 3, dim = 2, small = 1, hide = 0 }
-  MM.FIGURE = { glow = "lit", lit = "lit", dim = "rest", small = "small" }
   -- Each answer's current choice.
-  MM.GET = { marker = "GetMarker", corner = "GetMarkerCorner", color = "GetMarkerColor", glow = "GetGlowColor" }
+  MM.GET = { marker = "GetMarker", corner = "GetMarkerCorner", color = "GetMarkerColor" }
   -- The answers drawn in two rows (three, or as many as are offered, over
   -- the rest), and Custom's: offered only where the client has the colour
   -- picker (S.mmGlowCustom), and drawn only where it is offered.
-  MM.ROWS2 = { marker = true, color = true, glow = true }
-  MM.PICKED = { color = true, glow = true }
-  -- A kind's Color, pointed at (Pages.MinimapKindColor): its eight colors
-  -- on that kind's icon, three rows of three as Anchor's grid stands (the
-  -- last row two, or one where the client has no picker for Custom).
-  MM.CMODE = { cnew = "new", chere = "here", calts = "alts", cnone = "none" }
-  MM.IDS.tint = { "own", "gray", "blue", "green", "purple", "gold", "class", "custom" }
-  MM.CAPS.tint = { "OPT_MINIMAP_COLOR_OWN", "OPT_MINIMAP_COLOR_GRAY", "OPT_MINIMAP_COLOR_BLUE",
-    "OPT_MINIMAP_COLOR_GREEN", "OPT_MINIMAP_COLOR_PURPLE", "OPT_MINIMAP_GLOWCOLOR_GOLD", "OPT_COLOR_CLASS",
-    "OPT_MINIMAP_GLOWCOLOR_CUSTOM" }
+  MM.ROWS2 = { marker = true, color = true }
+  MM.PICKED = { color = true }
   -- Anchor's grid: each row's choices, by their place in MM.IDS.corner,
   -- and the column each stands in.
   MM.GRID = { { 1, 2, 3 }, { 4, 5, 6 }, { 7, 8, 9 } }
@@ -3756,22 +3740,6 @@ do
     return G.CAP_GAP + (S.mmCapH or 12) + G.MARK_GAP + G.MARK_H
   end
 
-  -- A situation's name's width: the ground's, less its patch and the gap.
-  local function SitNameW()
-    return CTX_W - G.SIT_W - G.SIT_NAME_GAP
-  end
-
-  -- A situation's height: its patch, or its name (two lines where a
-  -- translation needs them) and the mark under it, if that needs more.
-  local function SitRowH()
-    return math.max(G.SIT_H, (S.mmLabelH or 12) + G.MARK_GAP + G.MARK_H)
-  end
-
-  -- The situations' height: five, one under another.
-  local function SitHeight()
-    return #MM.SITS * SitRowH() + (#MM.SITS - 1) * G.SIT_GAP
-  end
-
   -- The ground's height at its least: what the large icon needs.
   function Ctx.MinimapStage()
     return STAGE
@@ -3783,9 +3751,10 @@ do
   end
 
   -- The drawing's height under its top gap: the ground and its captions,
-  -- Anchor's grid or the situations, whichever needs most.
+  -- Anchor's grid or the four kinds, whichever needs most.
   function Ctx.MinimapHeight()
-    return math.max(Ctx.MinimapStage() + Ctx.MinimapCaptionRoom(), Ctx.MinimapAnchorHeight(), SitHeight())
+    return math.max(Ctx.MinimapStage() + Ctx.MinimapCaptionRoom(), Ctx.MinimapAnchorHeight(),
+      Pages.MinimapFourHeight and Pages.MinimapFourHeight() or 0)
   end
 
   -- The captions' height, the tallest any of them takes at its width, and
@@ -3805,20 +3774,18 @@ do
       end
     end
     S.mmCapH = h
-    h = 0
-    cap:SetWidth(SitNameW())
-    for i = 1, #MM.SITS do
-      cap:SetText(L[MM.SIT_NAMES[MM.SITS[i]]])
-      local th = math.ceil(cap:GetStringHeight() or 0)
-      if th > h then h = th end
-    end
-    S.mmLabelH = h
+    -- The four kinds' names, under their tiles (Pages.MinimapFour).
+    if Pages.MinimapFourMeasure then Pages.MinimapFourMeasure(cap) end
   end
 
-  -- What the stage draws: the answers of the setting pointed at, where it
-  -- has them (S.mmModes, Pages.minimap), else the icon as set.
+  -- What the stage draws: the answers of the control in a card pointed at
+  -- (S.mmModeOver, Core/OptionsMinimap.lua), else of the setting shown,
+  -- where it has them (S.mmModes, Pages.minimap), else the icon as set.
   function Ctx.MinimapMode()
-    local shown = S.shown
+    local over = S.mmModeOver
+    if over then return over end
+    -- At rest, the tab's own entry's (Options > Minimap: the four kinds).
+    local shown = S.shown or S.idle.minimap
     return shown and S.mmModes and S.mmModes[shown] or "set"
   end
 
@@ -3997,44 +3964,15 @@ do
   -- row of two between them.
   MM.THIRDS, MM.HALVES = { 1 / 6, 1 / 2, 5 / 6 }, { 1 / 3, 2 / 3 }
 
-  -- The look situation `id` gives the icon with the settings as they
-  -- stand, as MinimapButton.Evaluate decides it ("hide" for none); whether
-  -- the marker is on it; and the kind that decides it. Evaluate's rule:
-  -- the first kind in the list that is true and not Hidden decides, one
-  -- on Hidden passing to the next, Nothing waiting where none is left. New
-  -- mail is mail waiting here too, but comes first and is never Hidden, so
-  -- its own look always shows (with Mail Memory off as well, where Mail
-  -- waiting here cannot be told). Mail waiting here and Mail on other
-  -- characters stand alone here, so one on Hidden passes to Nothing
-  -- waiting; mail about to expire is mail waiting on another character,
-  -- with the marker while Marker on the icon is on, which keeps it at
-  -- least Dimmed.
-  function MM.SitLook(Icon, id)
-    local kind = (id == "expire") and "alts" or id
-    local look = Icon.GetLook(kind)
-    if look == "hide" then
-      kind = "none"
-      look = Icon.GetLook("none")
-    end
-    if id == "expire" then
-      local marked = Icon.GetMarkerOn and Icon.GetMarkerOn() and true or false
-      if marked and MM.LEVEL[look] < MM.LEVEL.dim then look = "dim" end
-      return look, marked, kind
-    end
-    return look, false, kind
-  end
-
   function Ctx.minimap(card)
-    local T = ns.Theme
     local f = CreateFrame("Frame", nil, card)
     f:SetPoint("TOPLEFT", card, "TOPLEFT", CTX_X, -CTX_TOP)
     f:SetSize(CTX_W, 4 + STAGE)
     local strips = {}
-    for i = 1, #MM.SITS do strips[i] = Strip(f) end
-    -- The captions under the ground (Anchor's nine at the most) and the
-    -- situations' names, each with its mark, on the inspector's own ground
-    -- and in its inks.
-    local caps, labels = {}, {}
+    for i = 1, 3 do strips[i] = Strip(f) end
+    -- The captions under the ground (Anchor's nine at the most), each with
+    -- its mark, on the inspector's own ground and in its inks.
+    local caps = {}
     for i = 1, 9 do
       local cap = Ctx.Caption(f)
       cap.Mark = f:CreateTexture(nil, "ARTWORK")
@@ -4044,35 +3982,27 @@ do
       cap:Hide()
       caps[i] = cap
     end
-    for i = 1, #MM.SITS do
-      local label = T.CreateText(f, "secondary")
-      label:SetJustifyH("LEFT")
-      label:SetWordWrap(true)
-      if label.SetMaxLines then label:SetMaxLines(2) end
-      label.Mark = f:CreateTexture(nil, "ARTWORK")
-      label.Mark:SetHeight(G.MARK_H)
-      label.Mark:SetPoint("TOPLEFT", label, "BOTTOMLEFT", 0, -G.MARK_GAP)
-      label.Mark:Hide()
-      label:Hide()
-      labels[i] = label
-    end
-
     f.Stop = function()
       for s = 1, #strips do
         local figs = strips[s].figs
         for i = 1, #figs do figs[i].Pulse:Stop() end
       end
+      if Pages.MinimapFourStop then Pages.MinimapFourStop(f) end
     end
     f.Paint = function()
       local Icon = ns.MinimapButton
       local on = Icon and Icon.GetEnabled and Icon.GetEnabled() and true or false
       local mode = Ctx.MinimapMode()
       f.mode = mode
-      -- The tab's kind lines draw the icon too (Pages.MinimapCells).
-      Pages.MinimapCells()
+      -- The four kinds, two by two (Pages.MinimapFour), or these strips.
+      local four = Pages.MinimapFourMode and Pages.MinimapFourMode(mode)
       local stageH, capRoom = Ctx.MinimapStage(), Ctx.MinimapCaptionRoom()
       local h = stageH + capRoom
-      if mode == "corner" or MM.CMODE[mode] then h = Ctx.MinimapAnchorHeight() elseif MM.SIT[mode] then h = SitHeight() end
+      if four then
+        h = Pages.MinimapFourHeight()
+      elseif mode == "corner" then
+        h = Ctx.MinimapAnchorHeight()
+      end
       f:SetHeight(4 + h)
       local spec = Icon and Icon.GetIconSpec and Icon.GetIconSpec()
       for s = 1, #strips do strips[s]:SetAlpha(on and 1 or 0.4) end
@@ -4080,11 +4010,8 @@ do
       -- it leaves out goes after, so a pulse that goes on is not started
       -- again.
       for i = 1, #caps do HideCaption(caps[i]) end
-      for i = 1, #labels do
-        labels[i]:Hide()
-        labels[i].Mark:Hide()
-      end
-      if spec then f.PaintFigures(Icon, spec, on, mode, stageH, capRoom) end
+      if Pages.MinimapFourPaint then Pages.MinimapFourPaint(f, Icon, on, four and mode or nil) end
+      if spec and not four then f.PaintFigures(Icon, spec, on, mode, stageH, capRoom) end
       for s = 1, #strips do
         local strip = strips[s]
         local figs = strip.figs
@@ -4094,58 +4021,16 @@ do
         if strip.used then strip.used = false else strip:Hide() end
       end
     end
-    -- The situations, one under another (MM.SITS): each its name, marked
-    -- where it is the pointed-at row's, and its patch of ground with the
-    -- icon as the map shows it then, or bare where it is Hidden. Plain
-    -- icons, the count left to the drawings that are about it. Faint where
-    -- it cannot be known: Mail Memory off, or, for mail about to expire,
-    -- no warnings (Warn about expiring mail Off).
-    f.PaintSits = function(Icon, on, mode)
-      local P = FIG
-      local UI = ns.MailboxUI
-      local memory = UI and UI.GetOption and UI.GetOption("mailMemory") and true or false
-      local warning = (UI and UI.GetMemoryWarn and UI.GetMemoryWarn() or "any") ~= "off"
-      local glowAll = P.glowOn
-      local rowH, nameW = SitRowH(), SitNameW()
-      P.count = 0
-      for i = 1, #MM.SITS do
-        local id = MM.SITS[i]
-        local known = on and (id == "new" or id == "none" or (memory and (id ~= "expire" or warning)))
-        local top = -4 - (i - 1) * (rowH + G.SIT_GAP)
-        local label = labels[i]
-        label:ClearAllPoints()
-        label:SetPoint("LEFT", f, "TOPLEFT", 0, top - rowH / 2)
-        label:SetWidth(nameW)
-        label:SetText(L[MM.SIT_NAMES[id]])
-        local chosen = id == mode
-        T.SetColor(label, (not known and "textDisabled") or (chosen and "textPrimary") or "textSecondary")
-        if chosen then
-          label.Mark:SetWidth(math.min(TextW(label), nameW))
-          T.FillColor(label.Mark, known and "accent" or "textDisabled")
-        end
-        label.Mark:SetShown(chosen)
-        label:Show()
-        local strip = strips[i]
-        PlaceStrip(f, strip, top - math.floor((rowH - G.SIT_H) / 2), G.SIT_H, CTX_W - G.SIT_W, G.SIT_W)
-        strip:SetAlpha(known and 1 or 0.4)
-        local look, marked, kind = MM.SitLook(Icon, id)
-        if MM.FIGURE[look] then
-          P.glowOn = glowAll and look == "glow"
-          P.mark = marked
-          MM.Tint(Icon, kind)
-          PaintFigure(strip.figs[1], Icon, MM.FIGURE[look], G.CELL, math.floor(G.SIT_W / 2 + 0.5))
-        end
-      end
-    end
     -- What `mode` draws, from the icon as set.
     f.PaintFigures = function(Icon, spec, on, mode, stageH, capRoom)
       local P = FIG
       P.spec, P.on = spec, on
-      -- The glow as Glowing wears it; the icon as set is New mail's look.
-      P.pulse = Icon.GetPulse() or "steady"
-      P.glowOn, P.pulseOn, P.shadowOn = true, P.pulse ~= "off", Icon.GetShadow() and true or false
-      local glowId = Icon.GetGlowColor and Icon.GetGlowColor() or "gold"
-      if Icon.GlowRGB then P.gr, P.gg, P.gb = Icon.GlowRGB(glowId) end
+      -- The glow as Glowing wears it; the icon as set is New mail's look,
+      -- in New mail's glow, pulse and shadow (its own, or the ones every
+      -- kind falls back to: MinimapButton section 8b).
+      P.pulse = Icon.GetKindPulse("new") or "steady"
+      P.glowOn, P.pulseOn, P.shadowOn = true, P.pulse ~= "off", Icon.GetKindShadow("new") and true or false
+      P.gr, P.gg, P.gb = Icon.KindGlowRGB("new")
       P.mark = Icon.GetMarkerOn and Icon.GetMarkerOn() and true or false
       P.shape = Icon.GetMarker and Icon.GetMarker() or "dot"
       P.corner = Icon.GetMarkerCorner and Icon.GetMarkerCorner() or "TOPRIGHT"
@@ -4155,11 +4040,7 @@ do
       P.count = MM.COUNT[Icon.GetCount and Icon.GetCount() or "off"] or 0
       -- The icon as set is New mail's look, in New mail's Color.
       MM.Tint(Icon, "new")
-      if MM.SIT[mode] then
-        f.PaintSits(Icon, on, mode)
-        return
-      end
-      if mode ~= "glow" then P.glowOn = (Icon.GetLook and Icon.GetLook("new")) == "glow" end
+      P.glowOn = (Icon.GetLook and Icon.GetLook("new")) == "glow"
       local getter = MM.GET[mode]
       local current = getter and Icon[getter] and Icon[getter]()
       local ids, keys = MM.IDS[mode], MM.CAPS[mode]
@@ -4192,42 +4073,14 @@ do
           end
           top = top - G.ANCHOR_STRIP - capRoom - G.ROW_GAP
         end
-      elseif MM.CMODE[mode] then
-        -- A kind's Color: the kind's own look (Dimmed where it is Hidden,
-        -- whose Color is set aside) in each of the colors, three to a row.
-        local kind = MM.CMODE[mode]
-        local look = Icon.GetLook and Icon.GetLook(kind) or "lit"
-        local figure = MM.FIGURE[look] or "rest"
-        P.glowOn = P.glowOn and look == "glow"
-        P.mark, P.count = false, 0
-        ids, keys = MM.IDS.tint, MM.CAPS.tint
-        current = Icon.GetColor and Icon.GetColor(kind)
-        local n = #ids
-        if not S.mmGlowCustom then n = n - 1 end
-        local top = -4
-        for r = 1, 3 do
-          local strip = strips[r]
-          PlaceStrip(f, strip, top, G.ANCHOR_STRIP)
-          for c = 1, 3 do
-            local i = (r - 1) * 3 + c
-            if i <= n then
-              local x = math.floor(MM.THIRDS[c] * CTX_W + 0.5)
-              MM.Tint(Icon, kind, ids[i])
-              PaintFigure(strip.figs[c], Icon, figure, G.ANCHOR, x)
-              PaintCaption(f, caps[i], x, top - G.ANCHOR_STRIP - G.CAP_GAP, keys[i], ids[i] == current, on)
-            end
-          end
-          top = top - G.ANCHOR_STRIP - capRoom - G.ROW_GAP
-        end
       elseif MM.ROWS2[mode] then
-        -- Two rows: three over three (Shape, Color), three over two (Glow
-        -- color), or as many as there are with no picker to offer Custom
-        -- (two over two, three over two). Colours whether or not Glow or
-        -- the marker is on: what each would be.
+        -- Two rows: three over three (Shape, Color), or as many as there
+        -- are with no picker to offer Custom (three over two). Colours
+        -- whether or not the marker is on: what each would be.
         local n = #ids
         if MM.PICKED[mode] and not S.mmGlowCustom then n = n - 1 end
         local split = (n == 4) and 2 or 3
-        if mode == "marker" or mode == "color" then P.mark = true else P.glowOn = true end
+        P.mark = true
         local rowH = math.floor((stageH + capRoom - G.ROW_GAP) / 2) - capRoom
         for r = 1, 2 do
           local strip = strips[r]
@@ -4241,10 +4094,8 @@ do
             local x = math.floor(at[c] * CTX_W + 0.5)
             if mode == "marker" then
               P.shape = ids[i]
-            elseif mode == "color" then
+            else
               P.color = ids[i]
-            elseif Icon.GlowRGB then
-              P.gr, P.gg, P.gb = Icon.GlowRGB(ids[i])
             end
             PaintFigure(strip.figs[c], Icon, "lit", G.CHOICE, x)
             PaintCaption(f, caps[i], x, top - rowH - G.CAP_GAP, keys[i], ids[i] == current, on,
@@ -4254,34 +4105,6 @@ do
       end
     end
     return f
-  end
-
-  -- The kind lines' cells (Pages.MinimapKind): the icon as that kind shows
-  -- it, by the drawing's own figure. `fig`: the cell's figure (Ctx.KindFigure).
-  function Ctx.KindFigure(parent) return Figure(parent) end
-
-  -- Paints `fig`, centred in its cell `w` wide, as kind `id` shows the
-  -- icon: its look and its Color, still (no pulse: the Preview moves), no
-  -- count and no marker (the Preview's are about them). `on`: live, else
-  -- gray, as a switched-off icon. Hidden draws no figure (false).
-  function Ctx.PaintKind(fig, Icon, id, size, w, on)
-    local look = Icon.GetLook and Icon.GetLook(id)
-    local figure = look and MM.FIGURE[look]
-    if not figure then
-      HideFigure(fig)
-      return false
-    end
-    local P = FIG
-    P.spec = Icon.GetIconSpec and Icon.GetIconSpec()
-    if not P.spec then return false end
-    P.on = on
-    P.glowOn, P.pulseOn, P.pulse = look == "glow", false, Icon.GetPulse and Icon.GetPulse() or "steady"
-    P.shadowOn = Icon.GetShadow and Icon.GetShadow() and true or false
-    if Icon.GlowRGB then P.gr, P.gg, P.gb = Icon.GlowRGB(Icon.GetGlowColor and Icon.GetGlowColor() or "gold") end
-    P.mark, P.count = false, 0
-    MM.Tint(Icon, id)
-    PaintFigure(fig, Icon, figure, size, math.floor(w / 2 + 0.5))
-    return true
   end
 
   ---------------------------------------------------------
@@ -4976,6 +4799,12 @@ do
       artLeft      = spec.artLeft,
       onList       = ListShown,
       maxListHeight = spec.maxListHeight,
+      -- Options > Minimap's kinds: pictures of their own, choices set aside
+      -- for now with a tooltip saying why (Core/OptionsMinimap.lua).
+      paintArt     = spec.paintArt,
+      beforeOpen   = spec.beforeOpen,
+      onEnter      = spec.onItemEnter,
+      onLeave      = spec.onItemLeave,
     })
     dd.__pbCell = row
     dd:SetPoint("RIGHT", row, "RIGHT", -CONTROL_R, 0)
@@ -6384,9 +6213,11 @@ do
       else
         local controlW = cell.controlW or 0
         if kind == "dropdown" then
-          local want = DD_W
+          -- A row's own column where it asks for one (Options > Minimap's
+          -- kinds of mail, the box and its adjust button).
+          local want = cell.wantW or DD_W
           local nameW = TextW(cell.Name)
-          if nameW + NAME_GAP + DD_W > inner then
+          if nameW + NAME_GAP + want > inner then
             want = math.max(DD_MIN_W, inner - nameW - NAME_GAP)
           end
           if cell.controlW ~= want then
@@ -8011,57 +7842,36 @@ function State.Minimap()
 end
 
 -- The rows that need something else grey while it is not there, each
--- saying what turns it on (Rows.Why). The marker's look -- Shape, Color,
--- Anchor, Offset X and Offset Y -- while there is no marker to wear it:
--- Mail Memory off, Warn about Off, Marker on the icon off, or the minimap
--- icon it is drawn on off (its block has them grey already). On the
--- Minimap tab, with the icon on: Mail waiting here and Mail on other
--- characters while Mail Memory is off, which alone can tell them, their
--- choices kept and one reason said for both (until it is on, the icon
--- shows New mail's look while the game's own icon would, else Nothing
--- waiting's); Count on icon while Mail Memory is off, which it is made
--- from; Count size while there is no count; Pulse while no kind of mail
--- is Glowing, the one look whose glow it moves. New mail and Nothing
--- waiting never grey, nor does Glow color: the flash on new mail wears it
--- too. With the icon off the Minimap tab's block
--- has its rows grey already, saying to turn the icon on.
+-- saying what turns it on (Rows.Why). On the Minimap tab, with the icon
+-- on: Mail waiting here and Mail on other characters while Mail Memory is
+-- off, which alone can tell them, their choices kept and one reason said
+-- for both (until it is on, the icon shows New mail's look while the
+-- game's own icon would, else Nothing waiting's); Count on icon while Mail
+-- Memory is off, which it is made from; Count size while there is no
+-- count. New mail and Nothing waiting never grey. Marker on the icon greys
+-- with Warn about and Mail Memory (State.Warnings); what its card holds
+-- greys there, saying why, while there is no marker to wear it
+-- (Core/OptionsMinimap.lua, Pages.MinimapState, which also paints the
+-- kinds' faces and closes a card whose row went grey). With the icon off
+-- the Minimap tab's block has its rows grey already, saying to turn the
+-- icon on.
 function State.MinimapRows()
   local Icon, rows = ns.MinimapButton, S.mmRows
   if not (Icon and rows and Icon.GetEnabled) then return end
   local UI = ns.MailboxUI
   local icon = Icon.GetEnabled() and true or false
   local memory = UI.GetOption("mailMemory") and true or false
-  local warning = (UI.GetMemoryWarn and UI.GetMemoryWarn() or "any") ~= "off"
-  local marked = Icon.GetMarkerOn and Icon.GetMarkerOn() and true or false
-  local marking = icon and memory and warning and marked
-  local why = (not memory and "OPT_MINIMAP_WHY_MEMORY") or (not warning and "OPT_MINIMAP_WHY_WARN")
-    or (not marked and "OPT_MINIMAP_WHY_MARKER") or "OPT_MINIMAP_WHY_SWITCH"
-  if rows.marker then Rows.SetEnabled(rows.marker, marking, why) end
-  if rows.color then Rows.SetEnabled(rows.color, marking, why) end
-  if rows.corner then Rows.SetEnabled(rows.corner, marking, why) end
-  if rows.offx then Rows.SetEnabled(rows.offx, marking, why) end
-  if rows.offy then Rows.SetEnabled(rows.offy, marking, why) end
-  if not icon then return end
-  if rows.here then Rows.SetEnabled(rows.here, memory, "OPT_MINIMAP_WHY_MEMORY_SHOW") end
-  if rows.alts then Rows.SetEnabled(rows.alts, memory, "OPT_MINIMAP_WHY_MEMORY_SHOW") end
-  -- Each kind's Color: grey with its line, and while its kind is Hidden,
-  -- which wears no color; Mail Memory's reason first.
-  for _, id in ipairs({ "new", "here", "alts", "none" }) do
-    local color = rows["c" .. id]
-    if color then
-      local told = memory or id == "new" or id == "none"
-      local hidden = Icon.GetLook and Icon.GetLook(id) == "hide"
-      Rows.SetEnabled(color, told and not hidden, told and "OPT_MINIMAP_WHY_HIDDEN_COLOR" or "OPT_MINIMAP_WHY_MEMORY_SHOW")
+  if icon then
+    if rows.here then Rows.SetEnabled(rows.here, memory, "OPT_MINIMAP_WHY_MEMORY_SHOW") end
+    if rows.alts then Rows.SetEnabled(rows.alts, memory, "OPT_MINIMAP_WHY_MEMORY_SHOW") end
+    if rows.count then Rows.SetEnabled(rows.count, memory, "OPT_MINIMAP_WHY_MEMORY") end
+    if rows.countSize then
+      local counting = Icon.GetCount and Icon.GetCount() ~= "off"
+      Rows.SetEnabled(rows.countSize, memory and counting and true or false,
+        memory and "OPT_MINIMAP_WHY_COUNT" or "OPT_MINIMAP_WHY_MEMORY")
     end
   end
-  Pages.MinimapCells()
-  if rows.count then Rows.SetEnabled(rows.count, memory, "OPT_MINIMAP_WHY_MEMORY") end
-  if rows.pulse then Rows.SetEnabled(rows.pulse, Icon.GetGlow and Icon.GetGlow() and true or false, "OPT_MINIMAP_WHY_PULSE") end
-  if rows.countSize then
-    local counting = Icon.GetCount and Icon.GetCount() ~= "off"
-    Rows.SetEnabled(rows.countSize, memory and counting and true or false,
-      memory and "OPT_MINIMAP_WHY_COUNT" or "OPT_MINIMAP_WHY_MEMORY")
-  end
+  if Pages.MinimapState then Pages.MinimapState() end
 end
 
 -- The two warnings that follow Warn about, grey while it is Off or Mail
@@ -10057,574 +9867,19 @@ function Pages.windowCreative(col, Skin)
   end
 end
 
--- The Minimap tab (Core/MinimapButton.lua): the switch, then three groups
--- -- what the icon is shown for (four kinds of mail, a look each), the
--- icon itself (its look and where it sits) and the marker it wears for
--- expiring mail. Resolved at click time like every other binding, so the
--- page stays honest if the module is absent. A row grey because another
--- setting is off says what turns it on (Rows.Why); with the switch off,
--- every row says to turn the icon on.
-function Pages.minimap(col)
-  local Icon = ns.MinimapButton
-  -- With EllesmereUI's minimap module running, Postbox restyles its own
-  -- mail icon in place rather than drawing a second one; position and size
-  -- are then EllesmereUI's to control, so those rows would be dead weight
-  -- and are left out (see Core/MinimapButton.lua section 3).
-  local hostStyled = Icon and Icon.IsHostStyled and Icon.IsHostStyled()
-  local desc = hostStyled and L["OPT_MINIMAP_DESC_EUI"] or L["OPT_MINIMAP_DESC"]
-  S.idle.minimap.text = desc
-
-  Rows.Check(col, {
-    master = true, title = L["OPT_MINIMAP_TITLE"], text = desc,
-    get = function() return ns.MinimapButton and ns.MinimapButton.GetEnabled() end,
-    set = function(on) if ns.MinimapButton then ns.MinimapButton.SetEnabled(on) end end,
-    after = State.Minimap,
-  })
-
-  local block = Rows.Block(col, "OPT_MINIMAP_WHY_SWITCH")
-  S.minimapBlock = block
-  -- The settings with choices the drawing answers while pointed at
-  -- (Ctx.MinimapMode), their text standing under it (Layout); and the rows
-  -- that grey with another setting (State.MinimapRows).
-  local modes, rows = Pages.MinimapTables()
-
-  local function Effect(titleKey, descKey, get, set, after)
-    return {
-      title = L[titleKey], text = L[descKey],
-      get = function() return ns.MinimapButton and ns.MinimapButton[get]() end,
-      set = function(on) if ns.MinimapButton then ns.MinimapButton[set](on) end end,
-      after = after or Ctx.Repaint,
-    }
-  end
-
-  -- Show the icon for: a row for each kind of mail (Pages.MinimapLooks).
-  Pages.MinimapLooks(block, modes, rows)
-
-  -- Icon: its art, the glow the Glowing look wears and its pulse, its
-  -- shadow, its count, then its size, where it sits on the map and the lock
-  -- on moving it. EllesmereUI's button wears all of it but the size; under
-  -- their minimap that, the place and the lock are EllesmereUI's, and one
-  -- quiet line says so in their place.
-  Rows.Group(block, L["OPT_MINIMAP_GROUP_ICON"])
-  -- Where the icon was moved to, besides the choice: the spot on the rim a
-  -- shift-drag left (Custom) and the one on screen (Anywhere on
-  -- screen). Read only by Reset this tab (TabReset.Units).
-  local function MovedTo()
-    local store = ns.Store
-    local prefs = store and store.Get and store.Get("profile.minimap")
-    if type(prefs) ~= "table" then return nil end
-    return tostring(prefs.angle) .. "|" .. tostring(prefs.offsetX) .. "|" .. tostring(prefs.offsetY)
-  end
-
-  -- Each "clean" restyle sits directly beneath its original, named as the
-  -- original plus the localized clean suffix.
-  local function CleanName(baseKey)
-    return string.format(L["OPT_MINIMAP_ICON_CLEAN_SUFFIX"], L[baseKey])
-  end
-  local iconItems = {
-    { id = "letter",       name = L["OPT_MINIMAP_ICON_LETTER"] },
-    { id = "letterclean",  name = CleanName("OPT_MINIMAP_ICON_LETTER") },
-    -- The sealed family is ONE name numbered 1-4: four takes on the same
-    -- object, and the art-derived names read as four different objects.
-    -- stampedclean gets its own key rather than the clean suffix, which
-    -- would have printed "Sealed letter 2 2".
-    { id = "sealed",       name = L["OPT_MINIMAP_ICON_SEALED"] },
-    { id = "stamped",      name = L["OPT_MINIMAP_ICON_STAMPED"] },
-    { id = "stampedclean", name = L["OPT_MINIMAP_ICON_STAMPED_B"] },
-    { id = "weathered",    name = L["OPT_MINIMAP_ICON_WEATHERED"] },
-    -- The bundles ride directly behind the letters they are made of.
-    { id = "bundle",       name = L["OPT_MINIMAP_ICON_BUNDLE"] },
-    { id = "bundleclean",  name = CleanName("OPT_MINIMAP_ICON_BUNDLE") },
-    { id = "open",         name = L["OPT_MINIMAP_ICON_OPEN"] },
-    { id = "scroll",       name = L["OPT_MINIMAP_ICON_SCROLL"] },
-    { id = "seal",         name = L["OPT_MINIMAP_ICON_SEAL"] },
-    { id = "parcel",       name = L["OPT_MINIMAP_ICON_PARCEL"] },
-    { id = "parcelclean",  name = CleanName("OPT_MINIMAP_ICON_PARCEL") },
-    { id = "mailbag",      name = L["OPT_MINIMAP_ICON_MAILBAG"] },
-    { id = "satchel",      name = L["OPT_MINIMAP_ICON_SATCHEL"] },
-    { id = "quill",        name = L["OPT_MINIMAP_ICON_QUILL"] },
-    { id = "pillar",       name = L["OPT_MINIMAP_ICON_PILLAR"] },
-    { id = "pillarclean",  name = CleanName("OPT_MINIMAP_ICON_PILLAR") },
-    { id = "stone",        name = L["OPT_MINIMAP_ICON_STONE"] },
-    { id = "stoneclean",   name = CleanName("OPT_MINIMAP_ICON_STONE") },
-    { id = "wood",         name = L["OPT_MINIMAP_ICON_WOOD"] },
-    { id = "woodclean",    name = CleanName("OPT_MINIMAP_ICON_WOOD") },
-    { id = "gold",         name = L["OPT_MINIMAP_ICON_GOLD"] },
-    { id = "goldclean",    name = CleanName("OPT_MINIMAP_ICON_GOLD") },
-    { id = "blizzard",     name = L["OPT_MINIMAP_ICON_BLIZZARD"] },
-    { id = "postbox",      name = L["OPT_MINIMAP_ICON_POSTBOX"] },
-  }
-  -- Every item carries its art, so the open list shows the icons themselves
-  -- -- the only way to browse them without pending mail.
-  if Icon and Icon.GetIconSpec then
-    for _, item in ipairs(iconItems) do item.icon = Icon.GetIconSpec(item.id) end
-  end
-  local iconRow = Rows.Dropdown(block, {
-    title = L["OPT_MINIMAP_ICON_TITLE"], text = L["OPT_MINIMAP_ICON_DESC"], items = iconItems,
-    get = function() return ns.MinimapButton and ns.MinimapButton.GetIcon() end,
-    set = function(id)
-      if ns.MinimapButton then ns.MinimapButton.SetIcon(id) end
-      Ctx.Repaint()
-    end,
-  })
-  if hostStyled then
-    -- The size, the place and the lock have no rows here, but they are
-    -- still this tab's settings, saved for the icon Postbox draws when
-    -- EllesmereUI's minimap is gone: Reset this tab puts them back too
-    -- (TabReset.Units), as Reset settings does.
-    iconRow.moreGets = {
-      function() return ns.MinimapButton and ns.MinimapButton.GetIconSize() end,
-      function() return ns.MinimapButton and ns.MinimapButton.GetPosition() end,
-      function() return ns.MinimapButton and ns.MinimapButton.GetLocked() end,
-      MovedTo,
-    }
-  end
-
-
-  -- The glow the Glowing look wears: its colour -- which the flash when
-  -- mail arrives (on General, under Alerts) wears too -- and its pulse.
-  -- Live always: they describe a look, whichever row of Show the icon for
-  -- wears it.
-  local glowRow = Pages.MinimapColor(block, {
-    title = L["OPT_MINIMAP_GLOWCOLOR_TITLE"], text = L["OPT_MINIMAP_GLOWCOLOR_DESC"],
-    ids = (Icon and Icon.GLOW_COLORS) or { "gold" },
-    get = "GetGlowColor", set = "SetGlowColor", pick = "PickGlowColor", custom = "GetGlowCustom", rgb = "GlowRGB",
-  })
-  modes[glowRow.entry] = "glow"
-  glowRow.entry.stage = "minimap"
-  -- Pulse: how the glow breathes, one list (Off, Gentle, Steady, Strong).
-  -- Grey while no kind of mail is Glowing, the one look with a glow
-  -- (State.MinimapRows).
-  do
-    local pulseNames = {
-      off = L["OPT_MINIMAP_PULSE_OFF"], gentle = L["OPT_MINIMAP_PULSE_GENTLE"],
-      steady = L["OPT_MINIMAP_PULSE_STEADY"], strong = L["OPT_MINIMAP_PULSE_STRONG"],
-    }
-    local pulseItems = {}
-    for _, level in ipairs((Icon and Icon.PULSES) or { "steady" }) do
-      pulseItems[#pulseItems + 1] = { id = level, name = pulseNames[level] }
-    end
-    rows.pulse = Rows.Dropdown(block, {
-      title = L["OPT_MINIMAP_PULSE_TITLE"], text = L["OPT_MINIMAP_PULSE_DESC"], items = pulseItems,
-      get = function() return ns.MinimapButton and ns.MinimapButton.GetPulse() end,
-      set = function(id)
-        if ns.MinimapButton then ns.MinimapButton.SetPulse(id) end
-        Ctx.Repaint()
-      end,
-    })
-    Rows.Why(rows.pulse, "OPT_MINIMAP_WHY_PULSE")
-  end
-  Rows.Check(block, Effect("OPT_MINIMAP_SHADOW_TITLE", "OPT_MINIMAP_SHADOW_DESC", "GetShadow", "SetShadow"))
-
-  -- The number on it. EllesmereUI's button carries it too.
-  local countNames = {
-    off = L["OPT_MINIMAP_COUNT_OFF"], me = L["OPT_MINIMAP_COUNT_ME"], all = L["OPT_MINIMAP_COUNT_ALL"],
-  }
-  local countItems = {}
-  for _, mode in ipairs((Icon and Icon.COUNT_MODES) or { "off" }) do
-    countItems[#countItems + 1] = { id = mode, name = countNames[mode] }
-  end
-  rows.count = Rows.Dropdown(block, {
-    title = L["OPT_MINIMAP_COUNT_TITLE"], text = L["OPT_MINIMAP_COUNT_DESC"], items = countItems,
-    get = function() return ns.MinimapButton and ns.MinimapButton.GetCount() end,
-    set = function(id)
-      if ns.MinimapButton then ns.MinimapButton.SetCount(id) end
-      -- Count size greys while the count is Off (State.MinimapRows).
-      State.MinimapRows()
-      Ctx.Repaint()
-    end,
-  })
-  Rows.Why(rows.count, "OPT_MINIMAP_WHY_MEMORY")
-  -- How big that number is drawn: a size less, as the icon gives it, or two
-  -- more (Core/MinimapButton.lua, CountFontSize). Grey while there is no
-  -- count to size.
-  do
-    local sizeNames = {
-      small = L["OPT_MINIMAP_COUNTSIZE_SMALL"], normal = L["OPT_MINIMAP_COUNTSIZE_NORMAL"],
-      large = L["OPT_MINIMAP_COUNTSIZE_LARGE"],
-    }
-    local sizeItems = {}
-    for _, mode in ipairs((Icon and Icon.COUNT_SIZES) or { "normal" }) do
-      sizeItems[#sizeItems + 1] = { id = mode, name = sizeNames[mode] }
-    end
-    rows.countSize = Rows.Dropdown(block, {
-      title = L["OPT_MINIMAP_COUNTSIZE_TITLE"], text = L["OPT_MINIMAP_COUNTSIZE_DESC"], items = sizeItems,
-      get = function() return ns.MinimapButton and ns.MinimapButton.GetCountSize() end,
-      set = function(id)
-        if ns.MinimapButton then ns.MinimapButton.SetCountSize(id) end
-        Ctx.Repaint()
-      end,
-    })
-    Rows.Why(rows.countSize, "OPT_MINIMAP_WHY_MEMORY")
-    Rows.Why(rows.countSize, "OPT_MINIMAP_WHY_COUNT")
-  end
-
-  if hostStyled then
-    -- One quiet line, not a paragraph: the whole of it is in the inspector.
-    Rows.Note(block, L["OPT_MINIMAP_EUI_SHORT"], L["OPT_MINIMAP_EUI_SHORT"], L["OPT_MINIMAP_EUI_STYLED"])
-  else
-    -- 16 to 40 in steps of four, from the module, which also refuses any other.
-    local sizeItems = {}
-    for _, px in ipairs((Icon and Icon.ICON_SIZES) or { 16, 20, 24, 28 }) do
-      sizeItems[#sizeItems + 1] = { id = px, name = string.format(L["OPT_MINIMAP_SIZE_STEP"], px) }
-    end
-    Rows.Dropdown(block, {
-      title = L["OPT_MINIMAP_SIZE_TITLE"], text = L["OPT_MINIMAP_SIZE_DESC"], items = sizeItems,
-      get = function() return ns.MinimapButton and ns.MinimapButton.GetIconSize() end,
-      set = function(id)
-        if ns.MinimapButton then ns.MinimapButton.SetIconSize(id) end
-        Ctx.Repaint()
-      end,
-    })
-    -- Every placement in ONE list -- a mode checkbox beside a position list
-    -- gave two controls authority over one fact, and they contradicted
-    -- each other the moment shift-drag moved the icon. Blizzard default
-    -- leads: it is where the stock indicator lives. A fresh install starts
-    -- in the top-right corner (MinimapButton's DEFAULTS.position), and
-    -- picking that corner again is the way back to it after a shift-drag.
-    local placeRow = Rows.Dropdown(block, {
-      title = L["OPT_MINIMAP_POS_TITLE"], text = L["OPT_MINIMAP_POS_DESC"],
-      items = {
-        { id = "BLIZZARD",    name = L["OPT_MINIMAP_POS_BLIZZARD"] },
-        { id = "TOPRIGHT",    name = L["OPT_MINIMAP_POS_TR"] },
-        { id = "TOPLEFT",     name = L["OPT_MINIMAP_POS_TL"] },
-        { id = "BOTTOMRIGHT", name = L["OPT_MINIMAP_POS_BR"] },
-        { id = "BOTTOMLEFT",  name = L["OPT_MINIMAP_POS_BL"] },
-        { id = "CUSTOM",      name = L["OPT_MINIMAP_POS_CUSTOM"] },
-        { id = "FREE",        name = L["OPT_MINIMAP_POS_FREE"] },
-      },
-      get = function() return ns.MinimapButton and ns.MinimapButton.GetPosition() end,
-      set = function(id) if ns.MinimapButton then ns.MinimapButton.SetPosition(id) end end,
-    })
-    -- Where it was moved to (MovedTo) is the tab's too, so the tab's reset
-    -- puts it back with Position, as Reset settings does, and a later pick
-    -- of either choice starts from the default spot.
-    placeRow.moreGet = MovedTo
-    Rows.Check(block, {
-      title = L["OPT_MINIMAP_LOCK_TITLE"], text = L["OPT_MINIMAP_LOCK_DESC"],
-      get = function() return ns.MinimapButton and ns.MinimapButton.GetLocked() end,
-      set = function(on) if ns.MinimapButton then ns.MinimapButton.SetLocked(on) end end,
-    })
-  end
-
-  -- Expiring mail: Marker on the icon and the marker's look.
-  Pages.MinimapMarker(block, modes, rows)
-  Rows.EndBlock(block)
-end
-
--- The Minimap tab's For each kind of mail (Pages.minimap): a line for each
--- kind -- New mail, Mail waiting here, Mail on other characters, Nothing
--- waiting -- in the order the rule reads them (MinimapButton's Evaluate:
--- the first that is true and not Hidden decides, one on Hidden passing to
--- the next), each with the icon as that kind shows it, in a small cell
--- before its Look (Pages.MinimapKind), and its Color on an indented row
--- right under it (Pages.MinimapKindColor). Nothing to open or select:
--- every setting is its own row. Under EllesmereUI's minimap too: Postbox
--- keeps their button shown for as long as the icon is on the map
--- (Core/MinimapButton.lua, SyncEuiButtonShown). Mail waiting here and Mail
--- on other characters, and their Colors, grey while Mail Memory is off,
--- each saying why; a Color greys while its kind is Hidden, saying why
--- (State.MinimapRows). Each line's drawing is the situations, its own
--- marked; a Color's is its eight colors on its kind's icon. Reset this tab
--- finds the settings they read before 2.1 by their getters (TabReset),
--- and clears those too.
-function Pages.MinimapLooks(block, modes, rows)
-  Rows.Group(block, L["OPT_MINIMAP_GROUP_SHOW"])
-  local names = {
-    glow = L["OPT_MINIMAP_LOOK_GLOW"], lit = L["OPT_MINIMAP_LOOK_LIT"], dim = L["OPT_MINIMAP_LOOK_DIM"],
-    small = L["OPT_MINIMAP_LOOK_SMALL"], hide = L["OPT_MINIMAP_LOOK_HIDE"],
-  }
-  -- Each line's name and text.
-  local words = {
-    new = { "OPT_MINIMAP_LOOK_NEW_TITLE", "OPT_MINIMAP_LOOK_NEW_DESC" },
-    here = { "OPT_MINIMAP_LOOK_HERE_TITLE", "OPT_MINIMAP_LOOK_HERE_DESC" },
-    alts = { "OPT_MINIMAP_LOOK_ALTS_TITLE", "OPT_MINIMAP_LOOK_ALTS_DESC" },
-    none = { "OPT_MINIMAP_LOOK_NONE_TITLE", "OPT_MINIMAP_LOOK_NONE_DESC" },
-  }
-  S.mmCells = S.mmCells or {}
-  for _, id in ipairs({ "new", "here", "alts", "none" }) do
-    local Icon = ns.MinimapButton
-    local items = {}
-    local choices = Icon and Icon.LookChoices and Icon.LookChoices(id) or { "dim" }
-    for i = 1, #choices do items[#items + 1] = { id = choices[i], name = names[choices[i]] } end
-    local row = Pages.MinimapKind(block, id, {
-      title = L[words[id][1]], text = L[words[id][2]], items = items,
-      get = function() return ns.MinimapButton and ns.MinimapButton.GetLook and ns.MinimapButton.GetLook(id) end,
-      set = function(look)
-        if ns.MinimapButton and ns.MinimapButton.SetLook then ns.MinimapButton.SetLook(id, look) end
-        -- Pulse greys while no kind is Glowing, a Color while its kind is
-        -- Hidden (State.MinimapRows); the cells follow.
-        State.MinimapRows()
-        Ctx.Repaint()
-      end,
-    })
-    modes[row.entry] = id
-    row.entry.stage = "minimap"
-    rows[id] = row
-    if id == "here" or id == "alts" then Rows.Why(row, "OPT_MINIMAP_WHY_MEMORY_SHOW") end
-    local color = Pages.MinimapKindColor(block, id, L[words[id][1]])
-    modes[color.entry] = "c" .. id
-    color.entry.stage = "minimap"
-    rows["c" .. id] = color
-  end
-end
-
--- The cell before a kind's Look: its width and gap, and the icon's size in
--- it, on a ground near black so the icon reads at any window opacity.
-Pages.KIND_CELL_W, Pages.KIND_CELL_H, Pages.KIND_CELL_GAP, Pages.KIND_ICON = 26, 22, 4, 18
-
--- A kind's line: its name, a small cell with the icon as that kind shows
--- it, and its Look -- the dropdown's column, the cell taking its room from
--- the box as a play key does (Rows.Fit, `playKeyW`), so the names have the
--- room every dropdown row's has. A dropdown row to Find a setting and
--- Reset this tab. -> the row.
-function Pages.MinimapKind(block, id, spec)
-  local row = Rows.New(block, ROW_H)
-  Rows.Cell(block, row, ROW_W, spec.title, spec.text)
-  Rows.AddDropdown(row, spec, DD_W)
-  local keyW = Pages.KIND_CELL_W + Pages.KIND_CELL_GAP
-  row.playKeyW = keyW
-  row.dd:SetWidth(DD_W - keyW)
-  row.control:SetWidth(DD_W - keyW)
-  local cell = CreateFrame("Frame", nil, row)
-  cell:SetSize(Pages.KIND_CELL_W, Pages.KIND_CELL_H)
-  cell:SetPoint("RIGHT", row.dd, "LEFT", -Pages.KIND_CELL_GAP, 0)
-  -- The glow reaches past the cell: clipped, its art on a holder inside.
-  if cell.SetClipsChildren then cell:SetClipsChildren(true) end
-  local art = ArtHolder(cell)
-  local ground = art:CreateTexture(nil, "BACKGROUND", nil, -7)
-  ground:SetAllPoints()
-  ground:SetColorTexture(0.02, 0.02, 0.02, 1)
-  -- Hidden: an empty frame, a unit wide, in the quiet chrome.
-  local edge = {}
-  for i = 1, 4 do
-    local t = art:CreateTexture(nil, "BORDER")
-    ns.Theme.FillChrome(t, 0.28)
-    edge[i] = t
-  end
-  local b = 7
-  edge[1]:SetPoint("TOPLEFT", art, "TOPLEFT", b, -b + 3)
-  edge[1]:SetPoint("TOPRIGHT", art, "TOPRIGHT", -b, -b + 3)
-  edge[1]:SetHeight(1)
-  edge[2]:SetPoint("BOTTOMLEFT", art, "BOTTOMLEFT", b, b - 3)
-  edge[2]:SetPoint("BOTTOMRIGHT", art, "BOTTOMRIGHT", -b, b - 3)
-  edge[2]:SetHeight(1)
-  edge[3]:SetPoint("TOPLEFT", edge[1], "TOPLEFT", 0, 0)
-  edge[3]:SetPoint("BOTTOMLEFT", edge[2], "BOTTOMLEFT", 0, 0)
-  edge[3]:SetWidth(1)
-  edge[4]:SetPoint("TOPRIGHT", edge[1], "TOPRIGHT", 0, 0)
-  edge[4]:SetPoint("BOTTOMRIGHT", edge[2], "BOTTOMRIGHT", 0, 0)
-  edge[4]:SetWidth(1)
-  cell.Fig, cell.Edge = Ctx.KindFigure(art), edge
-  row.kindCell, row.kindId = cell, id
-  S.mmCells[id] = row
-  return row
-end
-
--- A kind's Color, on a row indented under its line: a guide in the quiet
--- chrome (a corner, from the line above to the name), the name further in,
--- and the colors in the dropdown's column, each with its swatch (Own
--- colors none, the art's own). Custom, where the client has the color
--- picker, opens it (MinimapButton.PickColor): each color picked is worn at
--- once, Cancel puts back what was there. -> the row.
-Pages.KIND_INDENT = 18
-function Pages.MinimapKindColor(block, id, kindName)
-  local T = ns.Theme
-  if S.mmGlowCustom == nil then S.mmGlowCustom = T.CanPickColor and T.CanPickColor() and true or false end
-  local names = {
-    own = L["OPT_MINIMAP_COLOR_OWN"], gray = L["OPT_MINIMAP_COLOR_GRAY"], blue = L["OPT_MINIMAP_COLOR_BLUE"],
-    green = L["OPT_MINIMAP_COLOR_GREEN"], purple = L["OPT_MINIMAP_COLOR_PURPLE"],
-    gold = L["OPT_MINIMAP_GLOWCOLOR_GOLD"], class = L["OPT_COLOR_CLASS"], custom = L["OPT_MINIMAP_GLOWCOLOR_CUSTOM"],
-  }
-  local Icon = ns.MinimapButton
-  local items = {}
-  for _, mode in ipairs((Icon and Icon.COLORS) or { "own" }) do
-    if mode ~= "custom" or S.mmGlowCustom then items[#items + 1] = { id = mode, name = names[mode] } end
-  end
-  local row
-  local function Picked()
-    if row then Rows.PaintDropdown(row) end
-    Pages.MinimapCells()
-    Ctx.Repaint()
-  end
-  local spec = {
-    title = L["OPT_MINIMAP_COLOR_TITLE"], text = L("OPT_MINIMAP_COLOR_DESC", kindName), items = items,
-    swatchFor = function(mode)
-      local I = ns.MinimapButton
-      if not I then return nil end
-      -- Each returns red, green and blue: called as the whole return, never
-      -- behind an `and`, which keeps the first value alone.
-      if mode == "custom" then
-        if I.GetColorCustom then return I.GetColorCustom(id) end
-        return nil
-      end
-      if I.ColorRGB then return I.ColorRGB(id, mode) end
-      return nil
-    end,
-    get = function() return ns.MinimapButton and ns.MinimapButton.GetColor and ns.MinimapButton.GetColor(id) end,
-    set = function(mode)
-      local I = ns.MinimapButton
-      if not I then return end
-      if mode == "custom" then
-        if not (I.PickColor and I.PickColor(id, Picked)) then Rows.PaintDropdown(row) end
-      elseif I.SetColor then
-        I.SetColor(id, mode)
-      end
-      Pages.MinimapCells()
-      Ctx.Repaint()
-    end,
-  }
-  row = Rows.New(block, ROW_H)
-  Rows.Cell(block, row, ROW_W - Pages.KIND_INDENT, spec.title, spec.text)
-  local x = NAME_X + 5
-  row.Name:ClearAllPoints()
-  row.Name:SetPoint("LEFT", row, "LEFT", NAME_X + Pages.KIND_INDENT, 0)
-  local down = row:CreateTexture(nil, "BORDER")
-  down:SetWidth(1)
-  down:SetPoint("TOPLEFT", row, "TOPLEFT", x, 0)
-  down:SetPoint("BOTTOMLEFT", row, "LEFT", x, 0)
-  local across = row:CreateTexture(nil, "BORDER")
-  across:SetHeight(1)
-  across:SetPoint("LEFT", row, "LEFT", x, 0)
-  across:SetWidth(Pages.KIND_INDENT - 9)
-  T.FillChrome(down, 0.28)
-  T.FillChrome(across, 0.28)
-  Rows.AddDropdown(row, spec, DD_W)
-  Rows.Why(row, "OPT_MINIMAP_WHY_HIDDEN_COLOR")
-  if id == "here" or id == "alts" then Rows.Why(row, "OPT_MINIMAP_WHY_MEMORY_SHOW") end
-  return row
-end
-
--- Each kind line's cell painted as that kind shows the icon now: live
--- while its line is, faint (gray) while it is grey. Run where the drawing
--- paints (Ctx.minimap) and where rows grey (State.MinimapRows); four
--- figures, built once.
-function Pages.MinimapCells()
-  local cells, Icon = S.mmCells, ns.MinimapButton
-  if not (cells and Icon) then return end
-  local UI = ns.MailboxUI
-  local on = Icon.GetEnabled and Icon.GetEnabled() and true or false
-  local memory = UI and UI.GetOption and UI.GetOption("mailMemory") and true or false
-  for id, row in pairs(cells) do
-    local cell = row.kindCell
-    local live = on and (memory or id == "new" or id == "none")
-    local drawn = Ctx.PaintKind(cell.Fig, Icon, id, Pages.KIND_ICON, Pages.KIND_CELL_W, live)
-    for i = 1, 4 do cell.Edge[i]:SetShown(not drawn) end
-    cell:SetAlpha(live and 1 or 0.4)
-  end
-end
-
--- The Minimap tab's Expiring mail (Pages.minimap), inside its switch's
--- block, so with the icon off every row of it says to turn the icon on.
--- Marker on the icon first -- a checkbox (its saved setting is the old
--- Minimap marker's) -- which follows Warn about on General and greys while
--- Warn about is Off or Mail Memory, which the warnings are made from, is
--- off (State.Warnings). Then the marker's look, a row each: its shape, its
--- colour, the spot on the icon it is anchored to and how far it is moved
--- from there. Each grey, saying why, while there is no marker to wear it
--- (State.MinimapRows). Marker on the icon's drawing is the situations, Mail
--- about to expire marked; Shape, Color and Anchor answer with their choices
--- while pointed at; Offset X and Offset Y have none, and the drawing shows
--- the marker moving with the slider.
-function Pages.MinimapMarker(block, modes, rows)
-  local Icon = ns.MinimapButton
-  -- The group's heading and last row, for the lines that lead here
-  -- (Pages.OpenMarker).
-  S.markerHead = Rows.Group(block, L["OPT_MINIMAP_GROUP_MARKER"])
-  local marker = Rows.Check(block, {
-    title = L["OPT_MINIMAP_EXPIRY_TITLE"], text = L["OPT_WARN_MARKER_DESC"],
-    get = function() return ns.MinimapButton and ns.MinimapButton.GetMarkerOn and ns.MinimapButton.GetMarkerOn() end,
-    set = function(on) if ns.MinimapButton and ns.MinimapButton.SetMarkerOn then ns.MinimapButton.SetMarkerOn(on) end end,
-    after = function()
-      State.MinimapRows()
-      Ctx.Repaint()
-    end,
-  })
-  Rows.Why(marker, "OPT_MINIMAP_WHY_WARN")
-  Rows.Why(marker, "OPT_MINIMAP_WHY_MEMORY")
-  Rows.Why(marker, "OPT_MINIMAP_WHY_SWITCH")
-  modes[marker.entry] = "expire"
-  marker.entry.stage = "minimap"
-  S.markerCell = marker
-
-  local shapeNames = {
-    dot = L["OPT_MINIMAP_MARKER_DOT"], ring = L["OPT_MINIMAP_MARKER_RING"], square = L["OPT_MINIMAP_MARKER_SQUARE"],
-    bar = L["OPT_MINIMAP_MARKER_BAR"], exclamation = L["OPT_MINIMAP_MARKER_EXCLAMATION"],
-    triangle = L["OPT_MINIMAP_MARKER_TRIANGLE"],
-  }
-  local shapeItems = {}
-  for _, id in ipairs((Icon and Icon.MARKER_SHAPES) or { "dot" }) do
-    shapeItems[#shapeItems + 1] = { id = id, name = shapeNames[id] }
-  end
-  rows.marker = Rows.Dropdown(block, {
-    title = L["OPT_MINIMAP_MARKER_TITLE"], text = L["OPT_MINIMAP_MARKER_DESC"], items = shapeItems,
-    get = function() return ns.MinimapButton and ns.MinimapButton.GetMarker() end,
-    set = function(id)
-      if ns.MinimapButton then ns.MinimapButton.SetMarker(id) end
-      Ctx.Repaint()
-    end,
-  })
-  rows.color = Pages.MinimapColor(block, {
-    title = L["OPT_MINIMAP_MARKERCOLOR_TITLE"], text = L["OPT_MINIMAP_MARKERCOLOR_DESC"],
-    ids = (Icon and Icon.MARKER_COLORS) or { "red" },
-    get = "GetMarkerColor", set = "SetMarkerColor", pick = "PickMarkerColor", custom = "GetMarkerCustom", rgb = "MarkerRGB",
-  })
-  -- Anchor: the nine spots, in reading order; its drawing is the grid of
-  -- them.
-  local anchorNames = {
-    TOPLEFT = L["OPT_MINIMAP_ANCHOR_TL"], TOP = L["OPT_MINIMAP_ANCHOR_T"], TOPRIGHT = L["OPT_MINIMAP_ANCHOR_TR"],
-    LEFT = L["OPT_MINIMAP_ANCHOR_L"], CENTER = L["OPT_MINIMAP_ANCHOR_C"], RIGHT = L["OPT_MINIMAP_ANCHOR_R"],
-    BOTTOMLEFT = L["OPT_MINIMAP_ANCHOR_BL"], BOTTOM = L["OPT_MINIMAP_ANCHOR_B"], BOTTOMRIGHT = L["OPT_MINIMAP_ANCHOR_BR"],
-  }
-  local cornerItems = {}
-  for _, id in ipairs((Icon and Icon.MARKER_CORNERS) or { "TOPRIGHT" }) do
-    cornerItems[#cornerItems + 1] = { id = id, name = anchorNames[id] }
-  end
-  rows.corner = Rows.Dropdown(block, {
-    title = L["OPT_MINIMAP_ANCHOR_TITLE"], text = L["OPT_MINIMAP_ANCHOR_DESC"], items = cornerItems,
-    get = function() return ns.MinimapButton and ns.MinimapButton.GetMarkerCorner() end,
-    set = function(id)
-      if ns.MinimapButton then ns.MinimapButton.SetMarkerCorner(id) end
-      Ctx.Repaint()
-    end,
-  })
-  -- Offset X and Offset Y: whole screen pixels from the anchor.
-  local lo = (Icon and Icon.MARKER_OFFSET_MIN) or -20
-  local hi = (Icon and Icon.MARKER_OFFSET_MAX) or 20
-  rows.offx = Rows.Slider(block, {
-    title = L["OPT_MINIMAP_OFFSETX_TITLE"], text = L["OPT_MINIMAP_OFFSETX_DESC"], min = lo, max = hi,
-    get = function() return ns.MinimapButton and ns.MinimapButton.GetMarkerX() end,
-    set = function(v) if ns.MinimapButton then ns.MinimapButton.SetMarkerX(v) end end,
-    after = Ctx.Repaint,
-  })
-  rows.offy = Rows.Slider(block, {
-    title = L["OPT_MINIMAP_OFFSETY_TITLE"], text = L["OPT_MINIMAP_OFFSETY_DESC"], min = lo, max = hi,
-    get = function() return ns.MinimapButton and ns.MinimapButton.GetMarkerY() end,
-    set = function(v) if ns.MinimapButton then ns.MinimapButton.SetMarkerY(v) end end,
-    after = Ctx.Repaint,
-  })
-  S.markerLast = rows.offy
-  modes[rows.marker.entry], modes[rows.color.entry], modes[rows.corner.entry] = "marker", "color", "corner"
-  for _, key in ipairs({ "marker", "color", "corner", "offx", "offy" }) do
-    local cell = rows[key]
-    Rows.Why(cell, "OPT_MINIMAP_WHY_MARKER")
-    Rows.Why(cell, "OPT_MINIMAP_WHY_WARN")
-    Rows.Why(cell, "OPT_MINIMAP_WHY_MEMORY")
-    Rows.Why(cell, "OPT_MINIMAP_WHY_SWITCH")
-    cell.entry.stage = "minimap"
-  end
-end
+-- The Minimap tab (Pages.minimap) is built by Core/OptionsMinimap.lua,
+-- loaded after this file, through Panel.Inner (the end of this file).
 
 -- The way to the marker (General's Minimap marker row, its button,
--- Pages.Alerts): the Minimap tab, and the group marked from its heading to
--- its last row as the options search marks what it found (Find.Mark), on
--- grey rows too.
+-- Pages.Alerts): the Minimap tab, and the marker's row (Marker on the icon,
+-- under Icon) marked as the options search marks what it found
+-- (Find.Mark), on a grey row too.
 function Pages.OpenMarker()
   -- Not a search pick: the last pick's debug record is not this mark's.
   S.findRec = nil
   Panel.SelectTab("minimap")
-  local head = S.markerHead
-  if head then Find.Mark(head, S.markerLast) end
+  local row = S.markerCell
+  if row then Find.Mark(row) end
 end
 
 -- The minimap drawing's two tables, shared by the tabs that draw it: the
@@ -10635,61 +9890,6 @@ function Pages.MinimapTables()
   S.mmModes = S.mmModes or {}
   S.mmRows = S.mmRows or {}
   return S.mmModes, S.mmRows
-end
-
--- A colour's row for the minimap icon, Glow color's and the marker's
--- Color alike: each choice carries its colour in the
--- list; Custom, offered where the client has its colour picker, carries
--- the colour picked, and choosing it opens the picker
--- (MinimapButton.PickGlowColor, PickMarkerColor): each colour picked is
--- worn at once, and Cancel puts back the choice before. `c`: title, text,
--- ids (MinimapButton's list), get, set, pick, custom (the colour saved, or
--- nil), rgb (a choice's colour) -- each naming MinimapButton's function,
--- resolved at call time. -> the row.
-function Pages.MinimapColor(col, c)
-  local T = ns.Theme
-  if S.mmGlowCustom == nil then S.mmGlowCustom = T.CanPickColor and T.CanPickColor() and true or false end
-  local names = {
-    red = L["OPT_MINIMAP_MARKERCOLOR_RED"], gold = L["OPT_MINIMAP_GLOWCOLOR_GOLD"],
-    accent = L["OPT_MINIMAP_GLOWCOLOR_ACCENT"], class = L["OPT_COLOR_CLASS"], white = L["OPT_MINIMAP_GLOWCOLOR_WHITE"],
-    custom = L["OPT_MINIMAP_GLOWCOLOR_CUSTOM"],
-  }
-  local items = {}
-  for _, id in ipairs(c.ids) do
-    if id ~= "custom" or S.mmGlowCustom then items[#items + 1] = { id = id, name = names[id] } end
-  end
-  local row
-  -- What the picker changed, in the list and the drawing.
-  local function Picked()
-    if row then Rows.PaintDropdown(row) end
-    Ctx.Repaint()
-  end
-  row = Rows.Dropdown(col, {
-    title = c.title, text = c.text, items = items,
-    swatchFor = function(id)
-      local I = ns.MinimapButton
-      if not I then return nil end
-      if id == "custom" then
-        if I[c.custom] then return I[c.custom]() end
-        return nil
-      end
-      if I[c.rgb] then return I[c.rgb](id) end
-      return nil
-    end,
-    get = function() return ns.MinimapButton and ns.MinimapButton[c.get]() end,
-    set = function(id)
-      local I = ns.MinimapButton
-      if not I then return end
-      if id == "custom" then
-        -- No picker: the list shows the choice that stands.
-        if not (I[c.pick] and I[c.pick](Picked)) then Rows.PaintDropdown(row) end
-      else
-        I[c.set](id)
-      end
-      Ctx.Repaint()
-    end,
-  })
-  return row
 end
 
 -- General: the overview. Over it, on a card of its own across the panel,
@@ -10852,12 +10052,12 @@ function Pages.Alerts(col)
 
   -- Where the marker that follows Warn about is set: a row named as the
   -- marker's own row is on the Minimap tab, its button where a dropdown
-  -- stands and as wide as one, which opens that tab at the marker's group
+  -- stands and as wide as one, which opens that tab at the marker's row
   -- (Pages.OpenMarker); its mark a return arrow after the words (the
   -- expiry marks' arrow, mirrored). Outside Warn about's block, so it stays live
   -- whatever greys here; in the options search as every row is.
   local tab = L["OPT_MINIMAP_HEADING"]
-  local group = L["OPT_MINIMAP_GROUP_MARKER"]
+  local group = L["OPT_MINIMAP_GROUP_ICON"]
   Rows.Button(col, {
     title = L["OPT_MINIMAP_EXPIRY_TITLE"], text = string.format(L["OPT_MARKER_OPEN_DESC"], tab, group),
     caption = L["OPT_MARKER_OPEN"], glyph = "expiry-back", glyphAfter = true, mirror = true, minWidth = DD_W,
@@ -11801,12 +11001,38 @@ do
     local hay = Fold(name) .. "\001" .. Fold(group)
     if title and title ~= name then hay = hay .. "\001" .. Fold(title) end
     local row = Add(lines, name, where, hay, { cell = cell, tab = key })
-    local items = (kind == "dropdown") and cell.items or nil
+    -- A row whose box opens a card rather than a list (the marker's) is
+    -- found by the card's controls, below, not by the box's values.
+    local items = (kind == "dropdown" and not cell.cardOnly) and cell.items or nil
     for k = 1, items and #items or 0 do
       local item = items[k]
       if not item.heading and item.name and item.name ~= "" then
         local hayC = Fold(item.name)
         Add(lines, Choice(name, item.name), where, hayC, { cell = cell, tab = key, row = row }, hayC)
+      end
+    end
+    -- What the row's card holds (Options > Minimap's kinds and marker,
+    -- Core/OptionsMinimap.lua): each control a line under the row's name,
+    -- and each of its choices a line under it. `card`: what a pick opens
+    -- and marks (Find.Pick). Made once, with the row's other lines.
+    local card = cell.findCard
+    if card then
+      local inner = where .. DOT .. name
+      for k = 1, #card do
+        local c = card[k]
+        -- `choicesOnly`: choices that read as the row's own (a kind's
+        -- looks: "New mail: Glowing"), under the row's line.
+        local line, label, at = row, name, where
+        if not c.choicesOnly then
+          line = Add(lines, c.name, inner, Fold(c.name), { cell = cell, tab = key, card = c })
+          label, at = c.name, inner
+        end
+        local choices = c.choices
+        for m = 1, choices and #choices or 0 do
+          local ch = choices[m]
+          local hayC = Fold(ch.name)
+          Add(lines, Choice(label, ch.name), at, hayC, { cell = cell, tab = key, row = line, card = ch }, hayC)
+        end
       end
     end
     local side = cell.side
@@ -12459,6 +11685,20 @@ do
     Panel.SelectTab(e.tab)
     rec.to = S.tab
     local target, entry, kind = e.cell, nil, "row"
+    if e.card then
+      -- A control in a row's card: the card opened on it (its row holds
+      -- the panel while it is open, Rows.Hold) and the control marked.
+      local frame = e.cell.openCard and e.cell.openCard(e.card)
+      rec.target = frame and "card" or "none"
+      if not frame then
+        rec.why = rec.why or "card did not open"
+        return
+      end
+      rec.shown, rec.w, rec.h = frame:IsVisible() and true or false, frame:GetWidth(), frame:GetHeight()
+      rec.mark = Find.Mark(frame)
+      rec.playing = S.findMark and S.findMark.Fade:IsPlaying() or false
+      return
+    end
     if e.head then
       target, kind = TestHead(), "head"
       entry = target and target.lead and target.lead.control.__pbEntry
@@ -13400,7 +12640,7 @@ function Panel.Reveal(tab, rowKey)
   for i = 1, list and #list or 0 do
     local e = list[i]
     -- A row's own line, or a card's: never a choice, a switch or a group.
-    if e.row == nil and e.toggle == nil and e.span == nil and e.pick == nil then
+    if e.row == nil and e.toggle == nil and e.span == nil and e.pick == nil and e.card == nil then
       local hit
       if arrange then
         hit = e.arrange == "column" and e.id == want
@@ -13616,3 +12856,14 @@ function Panel.StandBeside(window, side)
     Place.Hear(window)
   end
 end
+
+-- What Core/OptionsMinimap.lua, loaded after this file, builds the Minimap
+-- tab with: the panel's sections and its numbers, by reference (no copy,
+-- no new local here: this file stays clear of the 200 a chunk may hold).
+Panel.Inner = {
+  S = S, Rows = Rows, Ctx = Ctx, Insp = Insp, Pages = Pages, State = State, Find = Find, Tip = Tip,
+  Entry = Entry, TextW = TextW, ArtHolder = ArtHolder,
+  ROW_H = ROW_H, ROW_W = ROW_W, DD_W = DD_W, DD_H = DD_H, NAME_X = NAME_X, CONTROL_R = CONTROL_R,
+  NAME_GAP = NAME_GAP, CHECK_H = CHECK_H, BUTTON_H = BUTTON_H, CTX_W = CTX_W, WHITE = WHITE, GLOW_TGA = GLOW_TGA,
+  ROUND_MASK = ROUND_MASK, HAIR_A = HAIR_A, WASH_A = WASH_A,
+}
