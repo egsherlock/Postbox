@@ -141,8 +141,8 @@ and auctions counted the moment they happen.**
   attachments and the Send tab's slots.
 - **Dropdown lists and menus unroll as they open** (Postbox style, and
   EllesmereUI with its Menus & Popups animation).
-- **A dropdown's arrow turns while its list is open** (Options, Postbox
-  style), and turns back as it closes.
+- **A dropdown's arrow points down when closed** (Options, Postbox style),
+  turns up while its list is open, and turns back down as it closes.
 - **The character list unrolls like the other menus** (Mail tab and Mail
   Memory, the character button).
 - **With ElvUI and EllesmereUI both on, the window wears ElvUI's look**

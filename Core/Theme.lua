@@ -6493,18 +6493,24 @@ do
   -- glyph as it shows -- its art drawn the way up it was left (the
   -- texture's coordinates, top and bottom swapped for down) -- and its end
   -- draws the art the new way up as the rotation lets go, so it rests with
-  -- no transform held. A glyph out of sight turns at once.
+  -- no transform held. A glyph out of sight turns at once, and so does one
+  -- given `now` (a glyph set the way it rests as it is made: drawn so, no
+  -- turn seen).
   local TURN = { TIME = 0.15 }
 
-  -- The turn ended: the art drawn the way it now points.
-  function TURN.Landed(group)
-    local tex = group.__pbTex
+  -- The art drawn the way the glyph now points.
+  function TURN.Draw(tex)
     local g = tex.__pbSpec
     if tex.__pbDown then
       tex:SetTexCoord(g.l, g.r, g.b, g.t)
     else
       tex:SetTexCoord(g.l, g.r, g.t, g.b)
     end
+  end
+
+  -- The turn ended.
+  function TURN.Landed(group)
+    TURN.Draw(group.__pbTex)
   end
 
   function TURN.Group(tex, degrees)
@@ -6520,30 +6526,35 @@ do
   end
 
   -- tex (from Theme.Glyph), down -> the glyph turned to point down (true)
-  -- or back the way its art is drawn.
-  function Theme.TurnGlyph(tex, down)
+  -- or back the way its art is drawn; `now`, landed at once, unseen.
+  function Theme.TurnGlyph(tex, down, now)
     local g = tex and tex.__pbSpec
     if not g or type(tex.CreateAnimationGroup) ~= "function" then return end
     down = down and true or false
     if (tex.__pbDown or false) == down then return end
+    -- A turn under way is cut short at its end, and the new one starts
+    -- from there.
     local turn = tex.__pbTurn
+    if turn then
+      turn.down:Stop()
+      turn.up:Stop()
+    end
+    if now or not tex:IsVisible() then
+      -- Landed at once; the turn's animations are made only for a turn
+      -- that is seen.
+      tex.__pbDown = down
+      TURN.Draw(tex)
+      return
+    end
     if not turn then
       -- Clockwise to point down (SetDegrees turns counter-clockwise).
       turn = { down = TURN.Group(tex, -180), up = TURN.Group(tex, 180) }
       tex.__pbTurn = turn
     end
-    -- The way it points now, as drawn art: a turn under way is cut short
-    -- at its end, and the new one starts from there.
-    turn.down:Stop()
-    turn.up:Stop()
-    TURN.Landed(turn.down)
+    -- The way it points now, as drawn art.
+    TURN.Draw(tex)
     tex.__pbDown = down
-    local group = down and turn.down or turn.up
-    if tex:IsVisible() then
-      group:Play()
-    else
-      TURN.Landed(group)
-    end
+    if down then turn.down:Play() else turn.up:Play() end
   end
 end
 

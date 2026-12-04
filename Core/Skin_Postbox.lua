@@ -2199,10 +2199,10 @@ local function FlatButton(button)
       PaintCaret(caret)
       button.__pbCaret = caret
       carets[caret] = true
-      -- Its way up at rest (Dropdown.CARET_REST_TURNED; as drawn today, so
-      -- this turns nothing).
+      -- Its way up at rest (Dropdown.CARET_REST_TURNED: pointing down),
+      -- drawn so at once, with no turn played.
       local D = ns.Core and ns.Core.UI and ns.Core.UI.Dropdown
-      if D and type(D.TurnCaret) == "function" then D.TurnCaret(button, false) end
+      if D and type(D.TurnCaret) == "function" then D.TurnCaret(button, false, true) end
     end
   end
   -- The button's own state fonts in the chosen face (Theme.HostFontButton).
