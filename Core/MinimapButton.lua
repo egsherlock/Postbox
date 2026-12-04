@@ -255,6 +255,50 @@ do
   end
 end
 
+-- An icon for each kind of mail (section 1d). New mail's icon is the style
+-- (`icon`, above); each of the other kinds wears it too ("Same as New
+-- mail") until it is given one of its own: another style, the style with a
+-- layer of art (OVERLAYS: "With your icon"), or an art that stands in the
+-- style's place while that kind shows (ARTS: "Its own icon"). Both
+-- registries are data: an art is one entry, and with both empty a player
+-- sees the styles alone.
+--
+--   OVERLAYS  file    the layer, drawn at the icon's full size and centre
+--             front   in front of the style's art (else behind it)
+--             scale   the style's art drawn at this share of its size ...
+--             dx, dy  ... its centre moved this share of the side (+x
+--                     right, +y up), so the two read as one picture
+--             kinds   the kinds that may wear it
+--             name    its name's locale key
+--             box     the layer's own visible box (insets, as ART_BOX)
+--   ARTS      texture, aspect (as ICONS), kinds, name, box
+--
+-- Each box is measured as ART_BOX is (texels at alpha 64 of 255 or more,
+-- over 64), from the files in Media. The art is by the artist of round 4
+-- (.dev/design/minimap-icons-s41/ship), in the shipped set's format.
+local Kinds = {
+  OVERLAYS = {
+    group  = { file = MEDIA .. "minimap-over-group.tga", front = false, scale = 0.72, dx = 0, dy = -0.12,
+               kinds = { alts = true }, name = "OPT_MINIMAP_OVER_GROUP",
+               box = { l = 7 / 64, r = 7 / 64, t = 2 / 64, b = 24 / 64 } },
+    snooze = { file = MEDIA .. "minimap-over-snooze.tga", front = true, scale = 0.82, dx = 0.08, dy = -0.08,
+               kinds = { none = true }, name = "OPT_MINIMAP_OVER_SNOOZE",
+               box = { l = 2 / 64, r = 26 / 64, t = 2 / 64, b = 24 / 64 } },
+  },
+  OVERLAY_ORDER = { "group", "snooze" },
+  ARTS = {
+    group       = { texture = MEDIA .. "minimap-group.tga", kinds = { alts = true }, name = "OPT_MINIMAP_ART_GROUP",
+                    box = { l = 2 / 64, r = 2 / 64, t = 9 / 64, b = 9 / 64 } },
+    groupletter = { texture = MEDIA .. "minimap-groupletter.tga", kinds = { alts = true },
+                    name = "OPT_MINIMAP_ART_GROUPLETTER", box = { l = 2 / 64, r = 2 / 64, t = 8 / 64, b = 8 / 64 } },
+    flagdown    = { texture = MEDIA .. "minimap-flagdown.tga", kinds = { none = true },
+                    name = "OPT_MINIMAP_ART_FLAGDOWN", box = { l = 6 / 64, r = 6 / 64, t = 2 / 64, b = 2 / 64 } },
+    flatletter  = { texture = MEDIA .. "minimap-flatletter.tga", kinds = { none = true },
+                    name = "OPT_MINIMAP_ART_FLATLETTER", box = { l = 2 / 64, r = 2 / 64, t = 10 / 64, b = 10 / 64 } },
+  },
+  ART_ORDER = { "group", "groupletter", "flagdown", "flatletter" },
+}
+
 -- A stored id as the style it is drawn in. One retired style has a nearest
 -- one still offered: Minimal badge (`badge`), an envelope with a dot of its
 -- own that the expiring-mail marker would sit beside, reads as Minimal
@@ -611,7 +655,8 @@ MB.MARKER_COLORS = { "red", "gold", "accent", "class", "white", "custom" }
 -- builds no string. `hex` false until the first read.
 local CUSTOM = { glowHex = { hex = false, r = 1, g = 1, b = 1 }, markerHex = { hex = false, r = 1, g = 1, b = 1 },
   colorNewHex = { hex = false, r = 1, g = 1, b = 1 }, colorHereHex = { hex = false, r = 1, g = 1, b = 1 },
-  colorAltsHex = { hex = false, r = 1, g = 1, b = 1 }, colorNoneHex = { hex = false, r = 1, g = 1, b = 1 } }
+  colorAltsHex = { hex = false, r = 1, g = 1, b = 1 }, colorNoneHex = { hex = false, r = 1, g = 1, b = 1 },
+  glowHexNew = { hex = false, r = 1, g = 1, b = 1 }, glowHexHere = { hex = false, r = 1, g = 1, b = 1 } }
 
 -- r, g, b of the colour saved under `key`, or nil where none is.
 local function CustomRGB(key, prefs)
@@ -776,6 +821,243 @@ function Looks.Tint(prefs, id, mode)
   end
   if r then return true, r, g, b end
   return true, 1, 1, 1
+end
+
+-------------------------------------------------------------
+-- 1d. Each kind's icon, nudge, glow color, pulse and shadow
+--
+-- Saved beside the rest in profile.minimap, each only once the player sets
+-- it; unset, a kind reads what every kind read before, so nobody's icon
+-- changes and a version that knows none of these keys reads the profile
+-- as it always did.
+--
+--   iconHere, iconAlts, iconNone   the kind's icon: unset "Same as New
+--       mail" (the style, `icon`, which is New mail's); a style's id; "over:"
+--       and an OVERLAYS id (the style with that layer); "art:" and an ARTS
+--       id (that art in the style's place). One a kind may not wear, or
+--       that is no longer registered, reads as the style.
+--   nudgeHereX/Y, nudgeAltsX/Y, nudgeNoneX/Y   whole units, NUDGE_MIN..MAX:
+--       the art moved inside the button (its marker and count with it),
+--       only while the kind has an icon of its own.
+--   glowColorNew/Here (+ glowHexNew/Here for Custom), pulseNew/Here   the
+--       glow of a kind that can be Glowing; unset, Glow color's and Pulse's.
+--   shadowNew/Here/Alts/None   true or false; unset, Shadow's.
+--
+-- Where an art cannot be drawn (a layer on the game's own envelope, or
+-- inside EllesmereUI's ring or header art, which crop and size the icon)
+-- the kind wears the style's own art, and keeps its setting for the next
+-- time it can. A nudge cannot move EllesmereUI's icon (they place it), so
+-- there it is kept and not drawn.
+-------------------------------------------------------------
+Kinds.NUDGE_MIN, Kinds.NUDGE_MAX = -4, 4
+Kinds.KEY = {
+  new  = { glow = "glowColorNew", hex = "glowHexNew", pulse = "pulseNew", shadow = "shadowNew" },
+  here = { icon = "iconHere", nx = "nudgeHereX", ny = "nudgeHereY", glow = "glowColorHere", hex = "glowHexHere",
+           pulse = "pulseHere", shadow = "shadowHere" },
+  alts = { icon = "iconAlts", nx = "nudgeAltsX", ny = "nudgeAltsY", shadow = "shadowAlts" },
+  none = { icon = "iconNone", nx = "nudgeNoneX", ny = "nudgeNoneY", shadow = "shadowNone" },
+}
+-- Every value a kind's icon can be saved as, read by a lookup: a paint
+-- parses no string.
+Kinds.VALUE = {}
+for id, spec in pairs(ICONS) do Kinds.VALUE[id] = { form = "style", id = id, spec = spec } end
+for id, ov in pairs(Kinds.OVERLAYS) do
+  ov.id = id
+  ov.boxes = {}
+  Kinds.VALUE["over:" .. id] = { form = "over", id = id, ov = ov }
+end
+for id, art in pairs(Kinds.ARTS) do
+  art.id = id
+  Kinds.VALUE["art:" .. id] = { form = "art", id = id, spec = art }
+end
+
+-- A nudge as saved: whole, held to the range; no number reads 0.
+function Kinds.Whole(v)
+  v = tonumber(v)
+  if not v or v ~= v then return 0 end
+  v = math.floor(v + 0.5)
+  return math.max(Kinds.NUDGE_MIN, math.min(Kinds.NUDGE_MAX, v))
+end
+
+-- prefs, kind -> the saved value read (Kinds.VALUE's entry), or nil for
+-- "Same as New mail".
+function Kinds.Value(prefs, kind)
+  local key = Kinds.KEY[kind]
+  local v = key and key.icon and Kinds.VALUE[prefs[key.icon]]
+  if not v then return nil end
+  local entry = v.ov or (v.form == "art" and v.spec)
+  if entry and not entry.kinds[kind] then return nil end
+  return v
+end
+
+-- Where the icon is drawn: "own" (Postbox's button), "eui" (EllesmereUI's,
+-- in their own look), "frame" (theirs inside their Classic WoW UI ring, or
+-- stretched over their WoW Forever header art: the icon is cropped or
+-- sized by them). Set by the painters as they paint; the options read it.
+Kinds.host = "own"
+
+-- style spec, host -> nil where a layer can be drawn, else the reason's
+-- locale key.
+function Kinds.NoLayer(style, host)
+  if style.atlas then return "OPT_MINIMAP_WHY_ENVELOPE" end
+  if host == "frame" then return "OPT_MINIMAP_WHY_RING" end
+  return nil
+end
+
+-- prefs, kind, host -> spec (the art drawn as the main texture), ov (the
+-- layer, or nil), nx, ny (the nudge drawn), own (the kind has an icon of
+-- its own).
+function Kinds.Resolve(prefs, kind, host)
+  local style = ICONS[IconId(prefs.icon)]
+  local v = Kinds.Value(prefs, kind)
+  if not v then return style, nil, 0, 0, false end
+  local key = Kinds.KEY[kind]
+  local nx, ny = 0, 0
+  if host == "own" then nx, ny = Kinds.Whole(prefs[key.nx]), Kinds.Whole(prefs[key.ny]) end
+  if v.ov then
+    if Kinds.NoLayer(style, host) then return style, nil, nx, ny, true end
+    return style, v.ov, nx, ny, true
+  end
+  return v.spec, nil, nx, ny, true
+end
+
+-- The visible box of `spec` drawn with the layer `ov` (the two as one, by
+-- the registry's fractions; never read back from the game): the nearer
+-- edge of either, each side. Worked out once per pair and kept, so a paint
+-- compares the same table (PaintMark).
+function Kinds.Box(spec, ov)
+  if not ov then return spec.box end
+  local box = ov.boxes[spec]
+  if box then return box end
+  local s, b, o = ov.scale, spec.box, ov.box
+  local cx, cy = 0.5 + ov.dx, 0.5 - ov.dy
+  box = {
+    l = math.min(o.l, cx - s / 2 + s * b.l), r = math.min(o.r, 1 - (cx + s / 2) + s * b.r),
+    t = math.min(o.t, cy - s / 2 + s * b.t), b = math.min(o.b, 1 - (cy + s / 2) + s * b.b),
+  }
+  ov.boxes[spec] = box
+  return box
+end
+
+-- The glow of `kind`: its own Glow color where it has one, else Glow
+-- color's (GlowColorMode). Custom reads its own saved color.
+function Kinds.GlowMode(prefs, kind)
+  local key = Kinds.KEY[kind]
+  local mode = key and key.glow and prefs[key.glow]
+  if mode == "custom" then
+    if CustomRGB(key.hex, prefs) then return mode, true end
+  elseif GLOW_COLORS[mode] then
+    return mode, true
+  end
+  return GlowColorMode(prefs), false
+end
+
+function Kinds.GlowRGB(prefs, kind, mode)
+  local own
+  if mode == nil then mode, own = Kinds.GlowMode(prefs, kind) end
+  if mode == "custom" then
+    local key = Kinds.KEY[kind]
+    local r, g, b
+    if own or (key and key.hex and prefs[key.glow] == "custom") then r, g, b = CustomRGB(key.hex, prefs) end
+    if not r then r, g, b = CustomRGB("glowHex", prefs) end
+    if r then return r, g, b end
+    mode = GlowColorMode(prefs)
+  end
+  return ListRGB(mode, DEFAULTS.glowColor)
+end
+
+-- Pulse of `kind`: its own where it has one (read as Pulse is), else
+-- Pulse's.
+function Kinds.Pulse(prefs, kind)
+  local key = Kinds.KEY[kind]
+  local level = key and key.pulse and prefs[key.pulse]
+  if level == nil then return Looks.Pulse(prefs) end
+  if level == false or level == "off" then return "off" end
+  if MB.PULSE_SPEC[level] then return level end
+  return Looks.Pulse(prefs)
+end
+
+-- Shadow of `kind`: its own where it has one, else Shadow's.
+function Kinds.Shadow(prefs, kind)
+  local key = Kinds.KEY[kind]
+  local on = key and prefs[key.shadow]
+  if on == nil then return prefs.shadow == true end
+  return on == true
+end
+
+-- A set of textures one look is drawn on: `main` (the style or the art),
+-- `under` and `over` (a layer behind or in front, made on `holder` the
+-- first time one is worn), at `sub` (main's sublevel; the layers one
+-- below and two above). Painted by Kinds.Paint.
+function Kinds.Set(holder, main, sub)
+  return { holder = holder, main = main, sub = sub or 0, under = false, over = false }
+end
+
+-- The layer texture `front` of `set`, made once.
+function Kinds.Layer(set, front)
+  local field = front and "over" or "under"
+  local tex = set[field]
+  if not tex then
+    tex = set.holder:CreateTexture(nil, "ARTWORK", nil, set.sub + (front and 2 or -1))
+    tex:Hide()
+    set[field] = tex
+  end
+  return tex
+end
+
+-- One look on `set`: `spec`'s art (and `ov`'s layer) in a rect `w` x `h`
+-- (the icon's whole rect: the style is drawn at the layer's share of it),
+-- moved `ox`, `oy` as a whole, gray and tinted, the layers at `alpha` (the
+-- main texture's alpha is the caller's: EllesmereUI's icon waits at 0 under
+-- a motion). `fixed`: the main texture is not ours to move (EllesmereUI's
+-- icon, or the copy that stands for it), so the layer is placed round it
+-- instead. Points are set only when they move: the art with no layer and
+-- no nudge keeps the one point it was made with.
+function Kinds.Paint(set, spec, ov, w, h, ox, oy, gray, r, g, b, alpha, fixed)
+  local main = set.main
+  if spec.atlas then main:SetAtlas(spec.atlas) else main:SetTexture(spec.texture) end
+  local s = ov and ov.scale or 1
+  main:SetSize(w * s, h * s)
+  main:SetDesaturated(gray)
+  main:SetVertexColor(r, g, b)
+  local mx, my = ox, oy
+  if ov and not fixed then mx, my = ox + ov.dx * w, oy + ov.dy * w end
+  if not fixed and ((main.__pbOx or 0) ~= mx or (main.__pbOy or 0) ~= my) then
+    main.__pbOx, main.__pbOy = mx, my
+    main:ClearAllPoints()
+    main:SetPoint("CENTER", set.holder, "CENTER", mx, my)
+  end
+  local want = ov and Kinds.Layer(set, ov.front)
+  if set.under and set.under ~= want then set.under:Hide() end
+  if set.over and set.over ~= want then set.over:Hide() end
+  if not want then return end
+  want:SetTexture(ov.file)
+  want:SetSize(w, h)
+  want:SetDesaturated(gray)
+  want:SetVertexColor(r, g, b)
+  want:SetAlpha(alpha)
+  local lx, ly, rel = ox, oy, set.holder
+  if fixed then lx, ly, rel = -ov.dx * w, -ov.dy * w, main end
+  if want.__pbRel ~= rel or want.__pbOx ~= lx or want.__pbOy ~= ly then
+    want.__pbRel, want.__pbOx, want.__pbOy = rel, lx, ly
+    want:ClearAllPoints()
+    want:SetPoint("CENTER", rel, "CENTER", lx, ly)
+  end
+  want:Show()
+end
+
+-- The main texture of `set` and its layers at one alpha.
+function Kinds.Alpha(set, alpha)
+  set.main:SetAlpha(alpha)
+  if set.under then set.under:SetAlpha(alpha) end
+  if set.over then set.over:SetAlpha(alpha) end
+end
+
+-- Every texture of `set` hidden (a twin at rest).
+function Kinds.Hide(set)
+  set.main:Hide()
+  if set.under then set.under:Hide() end
+  if set.over then set.over:Hide() end
 end
 
 -- Mail Memory's own switch: off, nothing it recorded is offered anywhere.
@@ -1132,9 +1414,16 @@ do
   -- An ordered hold of no length.
   local NO_HOLD = 0.01
 
+  -- The crossfade between two looks of one size (a kind of mail taking
+  -- over from another, section 1d): the old look over the new, fading out
+  -- as the new fades in, with no hold. One constant.
+  local CROSS = 0.2
+  Motion.CROSS = CROSS
+
   -- A group of two alphas in order on `region`: a hold, then the fade.
   local function Fade(region, mv)
     local g = region:CreateAnimationGroup()
+    g.region = region
     local hold = g:CreateAnimation("Alpha")
     hold:SetOrder(1)
     local fade = g:CreateAnimation("Alpha")
@@ -1157,9 +1446,12 @@ do
     g.fade:SetDuration(dur)
   end
 
-  function Motion.Build(frame, icon, twin, glow, pulse, done)
+  -- `set`, `twins`: the texture sets the new look and the old one are drawn
+  -- on (Kinds.Set): the main texture and any layer.
+  function Motion.Build(frame, set, twins, glow, pulse, done)
+    local icon, twin = set.main, twins.main
     local mv = { frame = frame, icon = icon, twin = twin, glow = glow, pulse = pulse, done = done,
-      live = 0, wantPulse = false, glowOut = false }
+      set = set, twins = twins, layerFades = {}, live = 0, wantPulse = false, glowOut = false }
     local grow = frame:CreateAnimationGroup()
     local scale = grow:CreateAnimation("Scale")
     if scale.SetOrigin then scale:SetOrigin("CENTER", 0, 0) end
@@ -1169,6 +1461,7 @@ do
     grow:SetScript("OnStop", Over)
     mv.grow = grow
     mv.iconFade, mv.twinFade, mv.glowFade = Fade(icon, mv), Fade(twin, mv), Fade(glow, mv)
+    mv.twinFade.twin = true
     -- The art's own pixel snapping, put back when a motion ends: a hard
     -- edge snapped while it scales steps through whole pixels.
     mv.snap = icon.IsSnappingToPixelGrid and icon:IsSnappingToPixelGrid()
@@ -1185,7 +1478,7 @@ do
   function Motion.Over(mv, g)
     if not g.__pbLive then return end
     g.__pbLive = false
-    if g == mv.twinFade then mv.twin:Hide() end
+    if g.twin then g.region:Hide() end
     if g == mv.glowFade then
       if mv.glowOut then
         mv.glow:Hide()
@@ -1196,11 +1489,31 @@ do
     mv.live = mv.live - 1
     if mv.live > 0 then return end
     mv.live = 0
-    if mv.snap ~= nil and mv.icon.SetSnapToPixelGrid then
-      mv.icon:SetSnapToPixelGrid(mv.snap)
-      mv.twin:SetSnapToPixelGrid(mv.snap)
-    end
+    if mv.snap ~= nil and mv.icon.SetSnapToPixelGrid then Motion.Snap(mv, mv.snap) end
     if mv.done then mv.done() end
+  end
+
+  -- Pixel snapping on every texture of both sets.
+  function Motion.Snap(mv, on)
+    local a, b = mv.set, mv.twins
+    a.main:SetSnapToPixelGrid(on)
+    b.main:SetSnapToPixelGrid(on)
+    if a.under then a.under:SetSnapToPixelGrid(on) end
+    if a.over then a.over:SetSnapToPixelGrid(on) end
+    if b.under then b.under:SetSnapToPixelGrid(on) end
+    if b.over then b.over:SetSnapToPixelGrid(on) end
+  end
+
+  -- A layer's fade, made the first time the layer moves; `twin`: it hides
+  -- the layer when it is over.
+  local function LayerFade(mv, region, twin)
+    local g = mv.layerFades[region]
+    if not g then
+      g = Fade(region, mv)
+      g.twin = twin
+      mv.layerFades[region] = g
+    end
+    return g
   end
 
   local function Start(mv, g)
@@ -1225,19 +1538,28 @@ do
     Halt(mv, mv.iconFade)
     Halt(mv, mv.twinFade)
     Halt(mv, mv.glowFade)
+    for _, g in pairs(mv.layerFades) do Halt(mv, g) end
+  end
+
+  -- A layer of `set` that is worn now, faded from `from` to `to`.
+  local function FadeLayer(mv, region, twin, from, to, hold, dur)
+    if not (region and region:IsShown()) then return end
+    local g = LayerFade(mv, region, twin)
+    if twin then region:SetAlpha(0) end
+    Set(g, from, to, hold, dur)
+    Start(mv, g)
   end
 
   -- From scale `fromK` to `toK` (the frame already at `toK`); `cross`: the
-  -- color changes, the twin wearing the old look (`twinGray`, `twinAlpha`)
-  -- and the icon fading in to `iconAlpha`; `glow`: "in", "out" or nil;
-  -- `pulse`: whether the pulse takes over from a glow that came in.
-  function Motion.Play(mv, fromK, toK, cross, twinGray, twinAlpha, iconAlpha, glow, pulse)
+  -- look changes, the twin set wearing the old one (painted by the caller,
+  -- its main texture shown here, `twinGray` its gray) fading out from
+  -- `twinAlpha`, the new one fading in to `iconAlpha`; `glow`: "in", "out"
+  -- or nil; `pulse`: whether the pulse takes over from a glow that came in;
+  -- `quick`: the crossfade (CROSS, no hold) of a look that keeps its size.
+  function Motion.Play(mv, fromK, toK, cross, twinGray, twinAlpha, iconAlpha, glow, pulse, quick)
     local lift = fromK < 1 and toK < 1
     local growing = toK > fromK
-    if mv.icon.SetSnapToPixelGrid then
-      mv.icon:SetSnapToPixelGrid(false)
-      mv.twin:SetSnapToPixelGrid(false)
-    end
+    if mv.icon.SetSnapToPixelGrid then Motion.Snap(mv, false) end
     if fromK ~= toK and mv.grow.scale.SetScaleFrom then
       local r = fromK / toK
       local scale = mv.grow.scale
@@ -1248,8 +1570,8 @@ do
       Start(mv, mv.grow)
     end
     if cross then
-      local hold = growing and IN_HOLD or NO_HOLD
-      local dur = growing and IN_FADE or OUT_FADE
+      local hold = (growing and not quick) and IN_HOLD or NO_HOLD
+      local dur = quick and CROSS or (growing and IN_FADE or OUT_FADE)
       mv.twin:SetDesaturated(twinGray and true or false)
       mv.twin:SetAlpha(0)
       mv.twin:Show()
@@ -1257,20 +1579,25 @@ do
       Set(mv.iconFade, 0, iconAlpha, hold, dur)
       Start(mv, mv.twinFade)
       Start(mv, mv.iconFade)
+      local a, b = mv.set, mv.twins
+      FadeLayer(mv, b.under, true, twinAlpha, 0, hold, dur)
+      FadeLayer(mv, b.over, true, twinAlpha, 0, hold, dur)
+      FadeLayer(mv, a.under, false, 0, iconAlpha, hold, dur)
+      FadeLayer(mv, a.over, false, 0, iconAlpha, hold, dur)
     end
     if glow == "in" then
       mv.glowOut, mv.wantPulse = false, pulse and true or false
       mv.pulse:Stop()
       mv.glow:SetAlpha(1)
       mv.glow:Show()
-      Set(mv.glowFade, 0, 1, GLOW_HOLD, GLOW_IN)
+      Set(mv.glowFade, 0, 1, quick and NO_HOLD or GLOW_HOLD, quick and CROSS or GLOW_IN)
       Start(mv, mv.glowFade)
     elseif glow == "out" then
       mv.glowOut, mv.wantPulse = true, false
       mv.pulse:Stop()
       mv.glow:SetAlpha(1)
       mv.glow:Show()
-      Set(mv.glowFade, 1, 0, NO_HOLD, GLOW_OUT)
+      Set(mv.glowFade, 1, 0, NO_HOLD, quick and CROSS or GLOW_OUT)
       Start(mv, mv.glowFade)
     end
     -- Nothing to move (a client without the scale's from and to): the look
@@ -2016,8 +2343,8 @@ end
 -- or where it is stretched to the button (two points or more: WoW
 -- Forever's header art, _FvHeaderIndicator). There the icon rests full size
 -- and gray instead, its look on Dimmed, and never fights them.
-local function EuiRestsSmall(btn, icon, prefs)
-  if prefs.icon == "blizzard" or icon._classicMasked then return false end
+local function EuiRestsSmall(btn, icon, stock)
+  if stock or icon._classicMasked then return false end
   local n = MB.Num(icon.GetNumPoints and icon:GetNumPoints(), nil)
   if not n then return false end
   return n <= 1
@@ -2062,16 +2389,19 @@ local function EuiMotion(btn, icon)
   move:Hide()
   local art = move:CreateTexture(nil, "ARTWORK", nil, 0)
   art:SetPoint("CENTER")
-  local twin = move:CreateTexture(nil, "ARTWORK", nil, 1)
+  local twin = move:CreateTexture(nil, "ARTWORK", nil, 4)
   twin:SetPoint("CENTER")
   twin:Hide()
   move.Art, move.Twin = art, twin
+  -- With their layers (section 1d), made the first time one is worn.
+  move.set, move.twins = Kinds.Set(move, art, 0), Kinds.Set(move, twin, 4)
   overlay.__pbMove = move
-  mv = Motion.Build(move, art, twin, btn.__pbMailGlow, btn.__pbMailPulse, function()
+  mv = Motion.Build(move, move.set, move.twins, btn.__pbMailGlow, btn.__pbMailPulse, function()
     move:Hide()
-    -- Their icon in the look the copy ended on, while we still dress it.
+    -- Their icon in the look the copy ended on, while we still dress it,
+    -- and our layers round it.
     local mine = euiSkin.applied and euiSkin.button == btn and btn._icon
-    if mine then mine:SetAlpha(overlay.__pbHand or 1) end
+    if mine then Kinds.Alpha(overlay.__pbSet, overlay.__pbHand or 1) end
     if view.holder == overlay then PaintCount(overlay, view.anchor, view.side, CountShown(), MB._CountMore()) end
   end)
   overlay.__pbMotion = mv
@@ -2103,35 +2433,29 @@ ApplyEuiSkin = function()
   btn.__pbOverlay:SetFrameLevel(MB.Num(btn:GetFrameLevel(), raised) + 2)
 
   local prefs = Settings()
-  local spec = ICONS[IconId(prefs.icon)]
   local side, artW, artH = EuiArtSize(btn, icon)
   local overlay = btn.__pbOverlay
+  -- What the kind that decides the look wears (section 1d). Inside their
+  -- Classic WoW UI ring, or over their WoW Forever header art (their icon
+  -- stretched to the button), they crop or size the icon: no layer there.
+  local npts = MB.Num(icon.GetNumPoints and icon:GetNumPoints(), 1)
+  local host = (icon._classicMasked or npts > 1) and "frame" or "eui"
+  Kinds.host = host
+  local row = view.row
+  local spec, ov = Kinds.Resolve(prefs, row, host)
+  local stock = spec == ICONS.blizzard
+  -- Our layers round their icon, made the first time one is worn.
+  local set = overlay.__pbSet
+  if not set then
+    set = Kinds.Set(btn, icon, 0)
+    overlay.__pbSet = set
+  end
   -- The size it is drawn at: small (lifted while pointed at) where it may
   -- be (EuiRestsSmall), else full.
-  local small = view.small and EuiRestsSmall(btn, icon, prefs)
+  local small = view.small and EuiRestsSmall(btn, icon, stock)
   view.bigSmall = view.small and not small
   local k = small and MB.RestScale(side, overlay.__pbHover and MB.LIFT_SCALE or MB.REST_SCALE) or 1
 
-  if prefs.icon == "blizzard" then
-    -- "Blizzard" here means EllesmereUI's stock look, which is the same art.
-    local saved = euiSkin.saved
-    btn._upAtlas, btn._overAtlas = saved.up, saved.over
-    if saved.up then icon:SetAtlas(saved.up)
-    elseif saved.atlas then icon:SetAtlas(saved.atlas)
-    elseif saved.texture then icon:SetTexture(saved.texture) end
-    icon:SetSize(euiSkin.saved.w, euiSkin.saved.h)
-  else
-    -- Their OnEnter/OnLeave/OnMouseDown swap the icon atlas from these two
-    -- fields; nil means those scripts stand down, which is exactly what a
-    -- replaced texture needs. Restored verbatim on disable.
-    btn._upAtlas, btn._overAtlas = nil, nil
-    if spec.atlas then
-      icon:SetAtlas(spec.atlas)
-    else
-      icon:SetTexture(spec.texture)
-    end
-    icon:SetSize(side * k, side * (spec.aspect or 1) * k)
-  end
   -- At rest (Dimmed or Small), as Postbox's own button rests: small, or
   -- full size, and a step back; in the Color of the kind that decides the
   -- look, as on Postbox's own button (section 1c). Their own chrome around
@@ -2139,9 +2463,7 @@ ApplyEuiSkin = function()
   -- theirs and stays: their layout pass sets it on every pass.
   local resting = Resting()
   local bright = view.bright
-  local gray, tr, tg, tb = Looks.Tint(prefs, view.row)
-  icon:SetDesaturated(gray)
-  icon:SetVertexColor(tr, tg, tb)
+  local gray, tr, tg, tb = Looks.Tint(prefs, row)
   local alpha
   if not resting then
     alpha = euiSkin.saved.alpha or 1
@@ -2151,55 +2473,97 @@ ApplyEuiSkin = function()
     alpha = REST_ALPHA
   end
 
+  if stock then
+    -- "Blizzard" here means EllesmereUI's stock look, which is the same art.
+    local saved = euiSkin.saved
+    btn._upAtlas, btn._overAtlas = saved.up, saved.over
+    if saved.up then icon:SetAtlas(saved.up)
+    elseif saved.atlas then icon:SetAtlas(saved.atlas)
+    elseif saved.texture then icon:SetTexture(saved.texture) end
+    icon:SetSize(euiSkin.saved.w, euiSkin.saved.h)
+    icon:SetDesaturated(gray)
+    icon:SetVertexColor(tr, tg, tb)
+    if set.under then set.under:Hide() end
+    if set.over then set.over:Hide() end
+  else
+    -- Their OnEnter/OnLeave/OnMouseDown swap the icon atlas from these two
+    -- fields; nil means those scripts stand down, which is exactly what a
+    -- replaced texture needs. Restored verbatim on disable. Their icon
+    -- stays where they place it; a layer is drawn round it.
+    btn._upAtlas, btn._overAtlas = nil, nil
+    Kinds.Paint(set, spec, ov, side * k, side * (spec.aspect or 1) * k, 0, 0, gray, tr, tg, tb, alpha, true)
+  end
+  -- The rect the marker and the count stand on: their icon, or with a
+  -- layer the whole picture's rect round it (ours, no art).
+  local anchor = icon
+  if ov then
+    anchor = overlay.__pbRef
+    if not anchor then
+      anchor = overlay:CreateTexture(nil, "ARTWORK")
+      overlay.__pbRef = anchor
+    end
+    local w = side * k
+    anchor:SetSize(w, w * (spec.aspect or 1))
+    if anchor.__pbOx ~= -ov.dx * w or anchor.__pbOy ~= -ov.dy * w then
+      anchor.__pbOx, anchor.__pbOy = -ov.dx * w, -ov.dy * w
+      anchor:ClearAllPoints()
+      anchor:SetPoint("CENTER", icon, "CENTER", anchor.__pbOx, anchor.__pbOy)
+    end
+    anchor:Show()
+  elseif overlay.__pbRef then
+    overlay.__pbRef:Hide()
+  end
+
   -- A change of size moves (Motion): their icon waits under our copy of
   -- the art, which grows or falls from the size painted last and hands
-  -- back. Only where the art was up and is up, on a button on screen.
+  -- back. Only where the art was up and is up, on a button on screen. A
+  -- kind taking over from another at the same size cross-fades on the
+  -- copy the same way (CROSS), where we draw both arts and not inside their
+  -- ring.
   local mv = EuiMotion(btn, icon)
   local glowing = Glowing()
   local wasK, wasBright, wasAlpha = overlay.__pbK, overlay.__pbBright, overlay.__pbAlpha
   local wasGlow, wasUp = overlay.__pbGlow, overlay.__pbUp
   local wasGray, wasR, wasG, wasB = overlay.__pbGray, overlay.__pbR, overlay.__pbG, overlay.__pbB
+  local wasSpec, wasOv = overlay.__pbSpec, overlay.__pbOv
   local tinted = wasGray ~= gray or wasR ~= tr or wasG ~= tg or wasB ~= tb
+  local drawn = wasSpec ~= spec or wasOv ~= ov
   local up = view.shown
-  local changed = wasK ~= k or wasBright ~= bright or wasGlow ~= glowing or tinted
+  local changed = wasK ~= k or wasBright ~= bright or wasGlow ~= glowing or tinted or drawn
   if changed then Motion.Stop(mv) end
-  local animate = changed and wasUp and up and wasK ~= nil and wasK ~= k
-    and btn:IsVisible() and prefs.icon ~= "blizzard" and not icon._classicMasked
+  local ours = not stock and not (wasSpec and wasSpec == ICONS.blizzard) and not icon._classicMasked
+  local visible = btn:IsVisible()
+  local animate = changed and wasUp and up and wasK ~= nil and wasK ~= k and visible and ours
+  local cross = changed and not animate and Kinds.fading and wasUp and up and wasK == k and visible and ours
+    and npts <= 1
   overlay.__pbK, overlay.__pbBright, overlay.__pbAlpha, overlay.__pbGlow, overlay.__pbUp = k, bright, alpha, glowing, up
   overlay.__pbGray, overlay.__pbR, overlay.__pbG, overlay.__pbB = gray, tr, tg, tb
+  overlay.__pbSpec, overlay.__pbOv = spec, ov
   overlay.__pbHand = alpha
-  if animate then
+  if animate or cross then
     local move = overlay.__pbMove
     local w, h = side, side * (spec.aspect or 1)
     move:SetFrameLevel(MB.Num(btn:GetFrameLevel(), raised) + 1)
     move:SetSize(w, h)
     move:SetScale(k)
-    local art, twin = move.Art, move.Twin
-    art:SetSize(w, h)
-    twin:SetSize(w, h)
-    if spec.atlas then
-      art:SetAtlas(spec.atlas)
-      twin:SetAtlas(spec.atlas)
-    else
-      art:SetTexture(spec.texture)
-      twin:SetTexture(spec.texture)
-    end
-    -- The copy in the new color, its twin in the color before.
-    art:SetVertexColor(tr, tg, tb)
-    twin:SetVertexColor(wasR or 1, wasG or 1, wasB or 1)
-    art:SetDesaturated(gray)
-    art:SetAlpha(alpha)
+    -- The copy in the new look, its twin in the look before, both placed
+    -- as their icon is (fixed: the layer round it).
+    Kinds.Paint(move.set, spec, ov, w, h, 0, 0, gray, tr, tg, tb, alpha, true)
+    move.Art:SetAlpha(alpha)
+    local was = wasSpec or spec
+    Kinds.Paint(move.twins, was, wasOv, w, side * (was.aspect or 1), 0, 0, wasGray and true or false,
+      wasR or 1, wasG or 1, wasB or 1, wasAlpha or alpha, true)
     move:Show()
-    icon:SetAlpha(0)
+    Kinds.Alpha(set, 0)
   elseif Motion.Busy(mv) then
     -- A move under way and nothing changed: the copy keeps the stage.
-    icon:SetAlpha(0)
+    Kinds.Alpha(set, 0)
   else
-    icon:SetAlpha(alpha)
+    Kinds.Alpha(set, alpha)
   end
 
   local shadow = btn.__pbMailShadow
-  if prefs.shadow == true or small then
+  if Kinds.Shadow(prefs, row) or small then
     if not shadow then
       shadow = btn:CreateTexture(nil, "BACKGROUND", nil, -1)
       shadow:SetPoint("CENTER", icon, "CENTER", 0, -1)
@@ -2217,13 +2581,13 @@ ApplyEuiSkin = function()
 
   local glow = EuiGlow(btn, icon)
   local pulse = btn.__pbMailPulse
-  local level = Looks.Pulse(prefs)
+  local level = Kinds.Pulse(prefs, row)
   Looks.PulseTo(pulse, level)
   local pulseOn = level ~= "off"
   glow:SetSize(artW * 1.6, artH * 1.6)
-  glow:SetVertexColor(GlowRGB(GlowColorMode(prefs)))
+  glow:SetVertexColor(Kinds.GlowRGB(prefs, row))
   local glowMove = nil
-  if animate and glowing ~= (wasGlow and true or false) then glowMove = glowing and "in" or "out" end
+  if (animate or cross) and glowing ~= (wasGlow and true or false) then glowMove = glowing and "in" or "out" end
   if glowMove then
     -- The motion's (Motion.Play, below).
   elseif Motion.GlowBusy(mv) then
@@ -2255,17 +2619,19 @@ ApplyEuiSkin = function()
   -- icon and any ring they dress it in, and goes with the overlay when their
   -- button is handed back. The marker stands on the art drawn
   -- there, by its box: the style's, and on Blizzard their own stock art,
-  -- which is the same atlas at the same 19.5 : 15 (their indicator's ratio).
+  -- which is the same atlas at the same 19.5 : 15 (their indicator's ratio);
+  -- with a layer, the two as one (Kinds.Box) on the picture's rect.
   -- A count comes in once the icon has grown (the motion's end paints it).
-  PaintCount(overlay, icon, side, (animate and k > wasK) and 0 or CountShown(),
+  PaintCount(overlay, anchor, side, (animate and k > wasK) and 0 or CountShown(),
     not (animate and k > wasK) and MB._CountMore())
-  view.holder, view.anchor, view.side = overlay, icon, side
-  PaintMark(overlay, icon, side, view.alert, MarkerShape(prefs), MarkerCorner(prefs),
-    prefs.markerX, prefs.markerY, MarkerColorMode(prefs), spec.box)
+  view.holder, view.anchor, view.side = overlay, anchor, side
+  PaintMark(overlay, anchor, side, view.alert, MarkerShape(prefs), MarkerCorner(prefs),
+    prefs.markerX, prefs.markerY, MarkerColorMode(prefs), Kinds.Box(spec, ov))
 
   euiSkin.applied = true
-  if animate then
-    Motion.Play(mv, wasK, k, bright ~= wasBright or tinted, wasGray, wasAlpha or alpha, alpha, glowMove, pulseOn)
+  if animate or cross then
+    Motion.Play(mv, wasK, k, cross or bright ~= wasBright or tinted or drawn, wasGray, wasAlpha or alpha, alpha,
+      glowMove, pulseOn, cross)
   end
   return true
 end
@@ -2283,6 +2649,13 @@ RestoreEuiSkin = function(orphaned)
     Motion.Stop(overlay.__pbMotion)
     if overlay.__pbMove then overlay.__pbMove:Hide() end
     overlay.__pbK, overlay.__pbUp, overlay.__pbHover = nil, nil, false
+    overlay.__pbSpec, overlay.__pbOv = nil, nil
+    -- Our layers round their icon go with it.
+    local set = overlay.__pbSet
+    if set then
+      if set.under then set.under:Hide() end
+      if set.over then set.over:Hide() end
+    end
   end
 
   -- Hand their button back its own input. Hidden rather than destroyed:
@@ -2519,26 +2892,23 @@ local function ApplyLook(button)
   art:SetSize(size, size)
   over:SetSize(size, size)
 
-  local spec = ICONS[IconId(prefs.icon)]
+  -- What the kind that decides the look wears (section 1d): the style, or
+  -- the kind's own icon (another style, the style with a layer, an art of
+  -- its own), and its nudge.
+  Kinds.host = "own"
+  local row = view.row
+  local spec, ov, nx, ny = Kinds.Resolve(prefs, row, "own")
   local icon, twin, ref = button.icon, button.twin, button.ref
   local h = size * (spec.aspect or 1)
-  icon:SetSize(size, h)
   twin:SetSize(size, h)
   -- The icon's rect at full size, never scaled: the marker and the count
   -- stand on it exactly where they stood on the icon itself.
   ref:SetSize(size, h)
-  if spec.atlas then
-    icon:SetAtlas(spec.atlas)
-    twin:SetAtlas(spec.atlas)
-  else
-    icon:SetTexture(spec.texture)
-    twin:SetTexture(spec.texture)
-  end
 
   -- The art in the Color of the kind that decides the look (section 1c):
-  -- as painted, or gray and multiplied by the color. The glow wears Glow
-  -- color (below).
-  local gray, tr, tg, tb = Looks.Tint(prefs, view.row)
+  -- as painted, or gray and multiplied by the color. The glow wears that
+  -- kind's Glow color (below).
+  local gray, tr, tg, tb = Looks.Tint(prefs, row)
   -- Its size: small (lifted while pointed at) on Small, else full; the art
   -- holder is scaled, round its centre.
   local resting, small, bright = Resting(), view.small, view.bright
@@ -2547,39 +2917,60 @@ local function ApplyLook(button)
   local k = small and MB.RestScale(size, hover and MB.LIFT_SCALE or MB.REST_SCALE) or 1
   local alpha = (not resting and 1) or (small and (hover and MB.LIFT_ALPHA or MB.REST_SMALL_ALPHA)) or REST_ALPHA
   local glowing = Glowing()
-  local level = Looks.Pulse(prefs)
+  local level = Kinds.Pulse(prefs, row)
   Looks.PulseTo(button.pulse, level)
   local pulseOn = level ~= "off"
 
   -- A change of size moves (Motion): from the size painted last, where the
-  -- art was up and is up, on a button on the map. Anything else is drawn
-  -- at once, as it always was. A change of color cross-fades within it,
-  -- the twin wearing the color before.
+  -- art was up and is up, on a button on the map. A change of color or
+  -- art cross-fades within it, the twin wearing the look before. A kind of
+  -- mail taking over from another at the same size cross-fades (CROSS)
+  -- where Postbox draws both arts and the change came from the mail, not
+  -- from a setting (Kinds.fading); anything else is drawn at once.
   local mv = button.mv
   local wasK, wasBright, wasAlpha, wasGlow, wasUp = button.__pbK, button.__pbBright, button.__pbAlpha,
     button.__pbGlow, button.__pbUp
   local wasGray, wasR, wasG, wasB = button.__pbGray, button.__pbR, button.__pbG, button.__pbB
+  local wasSpec, wasOv, wasNx, wasNy = button.__pbSpec, button.__pbOv, button.__pbNx or 0, button.__pbNy or 0
   local tinted = wasGray ~= gray or wasR ~= tr or wasG ~= tg or wasB ~= tb
+  local drawn = wasSpec ~= spec or wasOv ~= ov or wasNx ~= nx or wasNy ~= ny
   local up = view.shown
-  local changed = wasK ~= k or wasBright ~= bright or wasGlow ~= glowing or tinted
+  local changed = wasK ~= k or wasBright ~= bright or wasGlow ~= glowing or tinted or drawn
   if changed then Motion.Stop(mv) end
-  local animate = changed and wasUp and up and wasK ~= nil and wasK ~= k and button:IsShown()
+  local shown = button:IsShown()
+  local animate = changed and wasUp and up and wasK ~= nil and wasK ~= k and shown
+  local cross = changed and not animate and Kinds.fading and wasUp and up and wasK == k and shown
+    and not spec.atlas and not (wasSpec and wasSpec.atlas)
   button.__pbK, button.__pbBright, button.__pbAlpha, button.__pbGlow, button.__pbUp = k, bright, alpha, glowing, up
   button.__pbGray, button.__pbR, button.__pbG, button.__pbB = gray, tr, tg, tb
+  button.__pbSpec, button.__pbOv, button.__pbNx, button.__pbNy = spec, ov, nx, ny
 
   art:SetScale(k)
-  icon:SetDesaturated(gray)
-  icon:SetVertexColor(tr, tg, tb)
+  -- The nudge moves the art holder (its offset read in its own scale, so
+  -- it is whole units on the map at any size) and the rect the marker and
+  -- the count stand on; never the button.
+  local ax, ay = nx / k, ny / k
+  if (art.__pbNx or 0) ~= ax or (art.__pbNy or 0) ~= ay then
+    art.__pbNx, art.__pbNy = ax, ay
+    art:ClearAllPoints()
+    art:SetPoint("CENTER", button, "CENTER", ax, ay)
+  end
+  if (ref.__pbNx or 0) ~= nx or (ref.__pbNy or 0) ~= ny then
+    ref.__pbNx, ref.__pbNy = nx, ny
+    ref:ClearAllPoints()
+    ref:SetPoint("CENTER", over, "CENTER", nx, ny)
+  end
+  Kinds.Paint(button.set, spec, ov, size, h, 0, 0, gray, tr, tg, tb, alpha, false)
   icon:SetAlpha(alpha)
-  if not Motion.Busy(mv) then twin:Hide() end
+  if not Motion.Busy(mv) then Kinds.Hide(button.twins) end
 
-  -- The glow is the Glowing look's, in Glow color: it rests with the icon,
-  -- and a marker has none.
+  -- The glow is the Glowing look's, in its kind's Glow color: it rests
+  -- with the icon, and a marker has none.
   local glow = button.glow
   glow:SetSize(size * GLOW_SCALE, size * GLOW_SCALE)
-  glow:SetVertexColor(GlowRGB(GlowColorMode(prefs)))
+  glow:SetVertexColor(Kinds.GlowRGB(prefs, row))
   local glowMove = nil
-  if animate and glowing ~= (wasGlow and true or false) then glowMove = glowing and "in" or "out" end
+  if (animate or cross) and glowing ~= (wasGlow and true or false) then glowMove = glowing and "in" or "out" end
   if glowMove then
     -- The motion's (Motion.Play, below).
   elseif Motion.GlowBusy(mv) then
@@ -2603,21 +2994,26 @@ local function ApplyLook(button)
   local shadow = button.shadow
   shadow:SetSize(size * 1.8, size * 1.8)
   shadow:SetAlpha(small and MB.REST_SHADOW_ALPHA or 0.9)
-  shadow:SetShown(prefs.shadow == true or small)
+  shadow:SetShown(Kinds.Shadow(prefs, row) or small)
 
   -- The count at full size only, coming in once a grow is over (the
   -- motion's end paints it); the marker on the full-size rect, over the art
-  -- and never scaled with it.
+  -- and never scaled with it, on the art's box (with a layer, the two as
+  -- one: Kinds.Box).
   PaintCount(over, ref, size, (animate and k > wasK) and 0 or CountShown(),
     not (animate and k > wasK) and MB._CountMore())
   view.holder, view.anchor, view.side = over, ref, size
   PaintMark(over, ref, size, view.alert, MarkerShape(prefs), MarkerCorner(prefs),
-    prefs.markerX, prefs.markerY, MarkerColorMode(prefs), spec.box)
+    prefs.markerX, prefs.markerY, MarkerColorMode(prefs), Kinds.Box(spec, ov))
 
   Reposition(button)
-  if animate then
-    twin:SetVertexColor(wasR or 1, wasG or 1, wasB or 1)
-    Motion.Play(mv, wasK, k, bright ~= wasBright or tinted, wasGray, wasAlpha or alpha, alpha, glowMove, pulseOn)
+  if animate or cross then
+    -- The twin in the look before: its art, layer, color and place.
+    local was = wasSpec or spec
+    Kinds.Paint(button.twins, was, wasOv, size, size * (was.aspect or 1), (wasNx - nx) / k, (wasNy - ny) / k,
+      wasGray and true or false, wasR or 1, wasG or 1, wasB or 1, wasAlpha or alpha, false)
+    Motion.Play(mv, wasK, k, cross or bright ~= wasBright or tinted or drawn, wasGray, wasAlpha or alpha, alpha,
+      glowMove, pulseOn, cross)
   end
 end
 
@@ -2700,7 +3096,8 @@ local function HostRedressed()
   local btn = euiSkin.applied and euiSkin.button
   if not btn then return false end
   local saved = euiSkin.saved
-  local want = (Settings().icon == "blizzard" and saved) and saved.up or nil
+  local overlay = btn.__pbOverlay
+  local want = (overlay and overlay.__pbSpec == ICONS.blizzard and saved) and saved.up or nil
   return btn._upAtlas ~= want
 end
 
@@ -2755,7 +3152,7 @@ end
 MB.HOLD, MB.HOLD_CLOSE = 0.5, 5
 
 local function Reevaluate()
-  local lit, shown, alert, count, look = view.lit, view.shown, view.alert, view.count, view.look
+  local lit, shown, alert, count, look, row = view.lit, view.shown, view.alert, view.count, view.look, view.row
   local more = view.more
   Evaluate()
   local hold = MB._hold
@@ -2772,14 +3169,20 @@ local function Reevaluate()
       end
     end
   end
+  -- The kind that decides moving counts too: it brings its own icon and
+  -- Color, even at the same look (section 1d).
   local moved = view.lit ~= lit or view.shown ~= shown or view.alert ~= alert or view.look ~= look
+    or view.row ~= row
   local redressed = false
   if not moved then
     redressed = HostRedressed()
   end
   if moved or redressed then
     MB.PaintLog.Note("whole", lit, shown, count, redressed)
+    -- A change the mail made: a kind taking over cross-fades (Kinds.fading).
+    Kinds.fading = true
     MB.Refresh()
+    Kinds.fading = false
   elseif view.count ~= count or view.more ~= more then
     -- The number, or its "+" coming or going (view.more).
     MB.PaintLog.Note("count", lit, shown, count, false)
@@ -3253,10 +3656,14 @@ local function Build()
   button.icon = icon
   -- The art in the look it had, over it, fading out while the color
   -- changes in a grow (Motion); hidden otherwise.
-  local twin = art:CreateTexture(nil, "ARTWORK", nil, 1)
+  local twin = art:CreateTexture(nil, "ARTWORK", nil, 4)
   twin:SetPoint("CENTER")
   twin:Hide()
   button.twin = twin
+  -- Each with its layers (a kind's icon with a layer of art, section 1d),
+  -- made the first time one is worn: the icon's under and over it, the
+  -- twin's over the icon's.
+  button.set, button.twins = Kinds.Set(art, icon, 0), Kinds.Set(art, twin, 4)
 
   -- The marker and the count stand here, over the art holder and never
   -- scaled with it, on `ref`: the icon's rect at full size (no art of its
@@ -3299,7 +3706,7 @@ local function Build()
 
   -- The grow (Motion, section 1b), on the art holder; its end puts the
   -- count on.
-  button.mv = Motion.Build(art, icon, twin, glow, pulse, function()
+  button.mv = Motion.Build(art, button.set, button.twins, glow, pulse, function()
     if view.holder == over then PaintCount(over, ref, view.side, CountShown(), MB._CountMore()) end
   end)
 
@@ -3997,8 +4404,8 @@ local function PlayFlash(prefs)
 
   -- An animation on a frame nobody can see is a promise nobody sees.
   if not (halo and flash and sized) then return false end
-  -- In Glow color, as the glow it swells out of.
-  halo:SetVertexColor(GlowRGB(GlowColorMode(prefs)))
+  -- In Glow color, as the glow it swells out of (the kind's that shows).
+  halo:SetVertexColor(Kinds.GlowRGB(prefs or Settings(), view.row))
   -- Restarting mid-swell would jump from wherever it is to the first
   -- phase's start; the stop settles it first.
   if flash:IsPlaying() then flash:Stop() end
