@@ -4332,6 +4332,329 @@ function MB.SetPulse(level)
   Refresh()
 end
 
+-------------------------------------------------------------
+-- 8b. Each kind of mail's icon (section 1d), for the options
+--
+-- `kind` is one of MB.LOOK_ROWS ("new", "here", "alts", "none").
+--
+--   MB.GetKindIcon(kind) -> form, id
+--       form "same" (id nil: New mail's icon), "style" (an ICONS id),
+--       "over" (an OVERLAYS id: New mail's style with that layer) or "art"
+--       (an ARTS id: that art in the style's place). New mail: always
+--       "style", its id the style (MB.GetIcon).
+--   MB.SetKindIcon(kind, form, id)
+--       saves it and repaints at once. New mail takes "style" only (it is
+--       MB.SetIcon). A form or id the kind may not wear is refused. "same"
+--       clears the kind's own icon (and so its nudge stops applying).
+--   MB.HasOwnIcon(kind) -> bool       not "Same as New mail" (Nudge shows).
+--   MB.KindIconChoices(kind) -> list
+--       the pictured list, in groups: "same" (one entry), "over", "art",
+--       then "style" (every ICONS id, MB.ICON_ORDER's order). Each entry:
+--       { group, form, id, texture or atlas, aspect, coords (nil: whole),
+--       layer (an over entry: the layer's file; `texture` is then the
+--       style's), name (a locale key; nil for a style, named by the
+--       options' own list), available, why (a locale key while not
+--       available) }. Made once per kind; `available` and `why`, and the
+--       style an entry shows, filled again on each call.
+--   MB.CanOverlay(kind) -> ok, why    a layer can be drawn now (else the
+--       reason: "OPT_MINIMAP_WHY_ENVELOPE" on the game's own envelope,
+--       "OPT_MINIMAP_WHY_RING" inside EllesmereUI's ring or header art;
+--       false and nil for a kind no layer is offered to). A layer that
+--       cannot be drawn is kept and the style's art drawn instead.
+--   MB.CanSwap(kind) -> ok, why       another style or an art of its own:
+--       drawable on every host (true), New mail excepted (its icon is the
+--       style).
+--   MB.CanNudge(kind) -> ok, why      false on EllesmereUI's button
+--       ("OPT_MINIMAP_EUI_SHORT": they place the icon), and for New mail.
+--   MB.GetNudge(kind) -> x, y         MB.SetNudge(kind, x, y)
+--       whole units, MB.NUDGE_MIN..MB.NUDGE_MAX (-4..4), +x right, +y up;
+--       the art moves inside the button, its marker and count with it,
+--       only while the kind has an icon of its own.
+--   MB.KindCanGlow(kind) -> bool      the kind offers Glowing (new, here).
+--   MB.GetKindGlowColor(kind) -> mode, own   MB.SetKindGlowColor(kind, mode)
+--   MB.PickKindGlowColor(kind, after)        MB.GetKindGlowCustom(kind)
+--   MB.KindGlowRGB(kind[, mode]) -> r, g, b
+--       the glow of a kind that can glow: its own, or Glow color's while
+--       it has none (`own` false). SetKindGlowColor(kind, nil) gives it
+--       back to Glow color; "custom" only through the picker.
+--   MB.GetKindPulse(kind) -> level, own      MB.SetKindPulse(kind, level|nil)
+--   MB.GetKindShadow(kind) -> on, own        MB.SetKindShadow(kind, on|nil)
+--       as Glow color: the kind's own, else Pulse's / Shadow's.
+--   MB.LookChoices(kind), MB.COLORS, MB.GLOW_COLORS, MB.PULSES   as before.
+--   MB.PaintKind(set, kind, size[, look[, color]]) -> shown, box, spec
+--       the kind's icon as the map draws it, onto `set`: { holder (a frame
+--       layers are made on), icon (the main texture), glow, shadow, pulse
+--       (optional), still (true: no pulse played) }; `look` ("glow", "lit",
+--       "dim", "small") and `color` (an MB.COLORS id) show it as it would
+--       be without saving anything. Hidden draws nothing (false). The
+--       icon is drawn centred in `holder` at `size`, nudged; `box` is its
+--       art's box (for MB.PaintMark), `spec` the art drawn.
+--   MB.PaintMarkerFace(holder, anchor, size[, shape[, color]])
+--       the marker's shape in its color, centred on `anchor`, as the map
+--       draws it at an icon of `size`.
+-------------------------------------------------------------
+MB.NUDGE_MIN, MB.NUDGE_MAX = Kinds.NUDGE_MIN, Kinds.NUDGE_MAX
+MB.CROSSFADE = Motion.CROSS
+MB.ICON_ORDER = { "letter", "letterclean", "sealed", "stamped", "stampedclean", "weathered", "bundle", "bundleclean",
+  "open", "scroll", "seal", "parcel", "parcelclean", "mailbag", "satchel", "quill", "pillar", "pillarclean", "stone",
+  "stoneclean", "wood", "woodclean", "gold", "goldclean", "postbox", "blizzard" }
+
+function MB.GetKindIcon(kind)
+  if not Looks.ROWS[kind] then return nil end
+  local prefs = Settings()
+  if kind == "new" then return "style", IconId(prefs.icon) end
+  local v = Kinds.Value(prefs, kind)
+  if not v then return "same", nil end
+  return v.form, v.id
+end
+
+function MB.HasOwnIcon(kind)
+  return Looks.ROWS[kind] ~= nil and kind ~= "new" and Kinds.Value(Settings(), kind) ~= nil
+end
+
+function MB.SetKindIcon(kind, form, id)
+  if kind == "new" then
+    if form == "style" then MB.SetIcon(id) end
+    return
+  end
+  local key = Kinds.KEY[kind]
+  if not (key and key.icon) then return end
+  local value
+  if form == "same" then
+    value = nil
+  elseif form == "style" and ICONS[id] then
+    value = id
+  elseif form == "over" and Kinds.OVERLAYS[id] and Kinds.OVERLAYS[id].kinds[kind] then
+    value = "over:" .. id
+  elseif form == "art" and Kinds.ARTS[id] and Kinds.ARTS[id].kinds[kind] then
+    value = "art:" .. id
+  else
+    return
+  end
+  Settings()[key.icon] = value
+  Refresh()
+end
+
+-- The host the options ask about: where the icon is drawn now, or would be
+-- (EllesmereUI's button while it is dressed, its ring or header art where
+-- that dresses it; Postbox's own otherwise).
+local function HostNow()
+  local btn = euiSkin.applied and euiSkin.button
+  local icon = btn and btn._icon
+  if not icon then return MB.IsHostStyled() and "eui" or "own" end
+  if icon._classicMasked or MB.Num(icon.GetNumPoints and icon:GetNumPoints(), 1) > 1 then return "frame" end
+  return "eui"
+end
+
+function MB.CanOverlay(kind)
+  local offered = false
+  for _, ov in pairs(Kinds.OVERLAYS) do if ov.kinds[kind] then offered = true end end
+  if not offered then return false, nil end
+  local why = Kinds.NoLayer(ICONS[IconId(Settings().icon)], HostNow())
+  if why then return false, why end
+  return true, nil
+end
+
+function MB.CanSwap(kind)
+  return Looks.ROWS[kind] ~= nil and kind ~= "new", nil
+end
+
+function MB.CanNudge(kind)
+  if not Looks.ROWS[kind] or kind == "new" then return false, nil end
+  if HostNow() ~= "own" then return false, "OPT_MINIMAP_EUI_SHORT" end
+  return true, nil
+end
+
+function MB.GetNudge(kind)
+  local key = Kinds.KEY[kind]
+  if not (key and key.nx) then return 0, 0 end
+  local prefs = Settings()
+  return Kinds.Whole(prefs[key.nx]), Kinds.Whole(prefs[key.ny])
+end
+
+-- Nothing is written for 0, 0: a kind never nudged keeps no key.
+function MB.SetNudge(kind, x, y)
+  local key = Kinds.KEY[kind]
+  if not (key and key.nx) or tonumber(x) == nil or tonumber(y) == nil then return end
+  local prefs = Settings()
+  x, y = Kinds.Whole(x), Kinds.Whole(y)
+  if x == 0 and y == 0 then
+    prefs[key.nx], prefs[key.ny] = nil, nil
+  else
+    prefs[key.nx], prefs[key.ny] = x, y
+  end
+  Refresh()
+end
+
+-- The pictured list, one per kind, made once.
+Kinds.choices = {}
+function MB.KindIconChoices(kind)
+  if not Looks.ROWS[kind] then return nil end
+  local list = Kinds.choices[kind]
+  if not list then
+    list = {}
+    if kind ~= "new" then
+      list[#list + 1] = { group = "same", form = "same" }
+      for _, id in ipairs(Kinds.OVERLAY_ORDER) do
+        local ov = Kinds.OVERLAYS[id]
+        if ov and ov.kinds[kind] then
+          list[#list + 1] = { group = "over", form = "over", id = id, layer = ov.file, front = ov.front,
+            scale = ov.scale, dx = ov.dx, dy = ov.dy, name = ov.name }
+        end
+      end
+      for _, id in ipairs(Kinds.ART_ORDER) do
+        local art = Kinds.ARTS[id]
+        if art and art.kinds[kind] then
+          list[#list + 1] = { group = "art", form = "art", id = id, texture = art.texture, aspect = art.aspect,
+            name = art.name }
+        end
+      end
+    end
+    for _, id in ipairs(MB.ICON_ORDER) do
+      local spec = ICONS[id]
+      if spec then
+        list[#list + 1] = { group = "style", form = "style", id = id, texture = spec.texture, atlas = spec.atlas,
+          aspect = spec.aspect }
+      end
+    end
+    Kinds.choices[kind] = list
+  end
+  local style = ICONS[IconId(Settings().icon)]
+  local canOver, overWhy = MB.CanOverlay(kind)
+  for i = 1, #list do
+    local e = list[i]
+    if e.group == "same" or e.group == "over" then
+      -- The style these draw on, as it is now.
+      e.texture, e.atlas, e.aspect = style.texture, style.atlas, style.aspect
+    end
+    if e.group == "over" then
+      e.available, e.why = canOver, overWhy
+    else
+      e.available, e.why = true, nil
+    end
+  end
+  return list
+end
+
+function MB.KindCanGlow(kind)
+  local row = Looks.ROWS[kind]
+  return row ~= nil and row.ok.glow == true
+end
+
+function MB.GetKindGlowColor(kind)
+  if not MB.KindCanGlow(kind) then return nil end
+  return Kinds.GlowMode(Settings(), kind)
+end
+
+function MB.SetKindGlowColor(kind, mode)
+  if not MB.KindCanGlow(kind) then return end
+  if mode ~= nil and (not GLOW_COLORS[mode] or mode == "custom") then return end
+  Settings()[Kinds.KEY[kind].glow] = mode
+  Refresh()
+end
+
+function MB.GetKindGlowCustom(kind)
+  if not MB.KindCanGlow(kind) then return nil end
+  return CustomRGB(Kinds.KEY[kind].hex)
+end
+
+function MB.KindGlowRGB(kind, mode)
+  if not MB.KindCanGlow(kind) then return GlowRGB(mode or GlowColorMode()) end
+  return Kinds.GlowRGB(Settings(), kind, mode)
+end
+
+function MB.PickKindGlowColor(kind, after)
+  if not MB.KindCanGlow(kind) then return false end
+  local key = Kinds.KEY[kind]
+  local r, g, b = Kinds.GlowRGB(Settings(), kind)
+  return PickColorFor(key.glow, key.hex, r, g, b, after)
+end
+
+function MB.GetKindPulse(kind)
+  if not MB.KindCanGlow(kind) then return nil end
+  local prefs = Settings()
+  return Kinds.Pulse(prefs, kind), prefs[Kinds.KEY[kind].pulse] ~= nil
+end
+
+function MB.SetKindPulse(kind, level)
+  if not MB.KindCanGlow(kind) then return end
+  if level ~= nil and level ~= "off" and not MB.PULSE_SPEC[level] then return end
+  Settings()[Kinds.KEY[kind].pulse] = level
+  Refresh()
+end
+
+function MB.GetKindShadow(kind)
+  local key = Kinds.KEY[kind]
+  if not key then return nil end
+  local prefs = Settings()
+  return Kinds.Shadow(prefs, kind), prefs[key.shadow] ~= nil
+end
+
+function MB.SetKindShadow(kind, on)
+  local key = Kinds.KEY[kind]
+  if not key then return end
+  if on ~= nil then on = on == true end
+  Settings()[key.shadow] = on
+  Refresh()
+end
+
+-- The kind's icon drawn as the map draws it on Postbox's own button (the
+-- options draw what a player chooses; EllesmereUI's button sizes its own).
+function MB.PaintKind(set, kind, size, look, color)
+  if not Looks.ROWS[kind] then return false end
+  local prefs = Settings()
+  look = look or Looks.Get(prefs, kind)
+  local glowShown = set.glow
+  if look == "hide" or not Looks.LEVEL[look] then
+    set.icon:Hide()
+    if set.kinds then Kinds.Hide(set.kinds) end
+    if glowShown then set.glow:Hide() end
+    if set.pulse then set.pulse:Stop() end
+    if set.shadow then set.shadow:Hide() end
+    return false
+  end
+  local spec, ov, nx, ny = Kinds.Resolve(prefs, kind, "own")
+  if not set.kinds then set.kinds = Kinds.Set(set.holder, set.icon, 0) end
+  local small = look == "small"
+  local k = small and MB.RestScale(size, MB.REST_SCALE) or 1
+  local alpha = (small and MB.REST_SMALL_ALPHA) or (look == "dim" and REST_ALPHA) or 1
+  local gray, r, g, b = Looks.Tint(prefs, kind, color)
+  local w = size * k
+  Kinds.Paint(set.kinds, spec, ov, w, w * (spec.aspect or 1), nx, ny, gray, r, g, b, alpha, false)
+  set.icon:SetAlpha(alpha)
+  set.icon:Show()
+  if set.glow then
+    if look == "glow" then
+      set.glow:SetSize(size * GLOW_SCALE, size * GLOW_SCALE)
+      set.glow:SetVertexColor(Kinds.GlowRGB(prefs, kind))
+      set.glow:SetAlpha(1)
+      set.glow:Show()
+      if set.pulse then
+        local level = Kinds.Pulse(prefs, kind)
+        Looks.PulseTo(set.pulse, level)
+        if level ~= "off" and not set.still then
+          if not set.pulse:IsPlaying() then set.pulse:Play() end
+        else
+          set.pulse:Stop()
+        end
+      end
+    else
+      if set.pulse then set.pulse:Stop() end
+      set.glow:Hide()
+    end
+  end
+  if set.shadow then
+    set.shadow:SetSize(size * 1.8 * k, size * 1.8 * k)
+    set.shadow:SetAlpha(small and MB.REST_SHADOW_ALPHA or 0.9)
+    set.shadow:SetShown(Kinds.Shadow(prefs, kind) or small)
+  end
+  return true, Kinds.Box(spec, ov), spec
+end
+
+function MB.PaintMarkerFace(holder, anchor, size, shape, color)
+  PaintMark(holder, anchor, size, true, shape or MarkerShape(), "CENTER", 0, 0, color or MarkerColorMode(), nil)
+end
+
 function MB.GetPosition()
   local position = NormalizeSettings(Settings()).position
   if IsKnownPosition(position) then return position end
