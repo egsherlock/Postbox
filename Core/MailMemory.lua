@@ -4041,6 +4041,8 @@ do
   end
 
   local AUCTION_KINDS = { bought = true, sold = true, canceled = true, expired = true, auction = true }
+  -- The last settle's counts (A.Settle), for the visit's record (MM.VisitLog).
+  A.settled = { at = 0, n = 0, matched = 0, kept = 0 }
 
   ---------------------------------------------------------
   -- s33 tiles: the tallies past the cap.
@@ -4381,13 +4383,28 @@ do
     -- s33 relist: what the last visit left listed answers for nothing again.
     A.Unrepeat(watch)
     local kept, cutoff = nil, now - MAIL_LIFE
+    -- s41 f113 P03: what this settle did with the notes, for the visit's
+    -- record (MM.VisitLog): how many it settled, how many a mail the visit
+    -- listed or took answered for, or that a box listed whole holds ("matched"),
+    -- and, below, how many it kept as known unlisted. Counted, never kept.
+    local S = A.settled
+    S.at, S.n, S.matched, S.kept = time(), 0, 0, 0
     if room > 0 and known then
       for i = 1, #known do
         local e = known[i]
-        if (tonumber(e.t) or 0) > cutoff and not Listed(e) then
-          kept = kept or {}
-          kept[#kept + 1] = e
+        if (tonumber(e.t) or 0) > cutoff then
+          S.n = S.n + 1
+          if Listed(e) then
+            S.matched = S.matched + 1
+          else
+            kept = kept or {}
+            kept[#kept + 1] = e
+          end
         end
+      end
+    elseif known then
+      for i = 1, #known do
+        if (tonumber(known[i].t) or 0) > cutoff then S.n, S.matched = S.n + 1, S.matched + 1 end
       end
     end
     if pending then
@@ -4403,13 +4420,25 @@ do
           if not Listed(e) then
             write = write + 1
             pending[write] = e
+          else
+            S.n, S.matched = S.n + 1, S.matched + 1
           end
         elseif onWay and room <= 0 then
           -- In the visit's record; its mail answers for it first.
           Listed(e)
-        elseif room > 0 and t > cutoff and not Listed(e) then
-          kept = kept or {}
-          kept[#kept + 1] = e
+          S.n, S.matched = S.n + 1, S.matched + 1
+        elseif room > 0 and t > cutoff then
+          S.n = S.n + 1
+          if Listed(e) then
+            S.matched = S.matched + 1
+          else
+            kept = kept or {}
+            kept[#kept + 1] = e
+          end
+        else
+          -- Let go: in a box listed whole, or past its date.
+          S.n = S.n + 1
+          if room <= 0 then S.matched = S.matched + 1 end
         end
       end
       for i = n, write + 1, -1 do pending[i] = nil end
@@ -4421,9 +4450,13 @@ do
     -- says which. Where a tally stands, the notes join it (A.Over), so the
     -- Mail tab can hold what it shows to what is certain (MM.Remembered,
     -- R.Rows); else none is kept, as ever.
+    -- (Kept, for the visit's record: in `unlisted`, or joined to a tally.)
+    S.kept = kept and #kept or 0
     if kept and #kept + (over and A.OverMails(over) or 0) > room then
       if over then
         for i = 1, #kept do A.Over(watch, kept[i]) end
+      else
+        S.kept = 0
       end
       kept = nil
     end
@@ -6893,6 +6926,10 @@ do
   function R.Look(mails, count, total)
     if not st.started then
       st.started = true
+      -- The visit's first look, for its record (MM.VisitLog, s41 f113 P03):
+      -- once a visit, never during a run.
+      local log = MM.VisitLog
+      if log then log.FirstLook(mails, count, total) end
       return Begin(mails, count, total)
     end
     local rows = st.rows
@@ -10564,6 +10601,182 @@ do
   end
 end
 
+-- s41 f113 P03. The last ten mailbox visits of each character, numbers only,
+-- for /postbox debug (MM.VisitReportLines): what the count said as the box
+-- opened, what the box held and listed at the visit's first look, what was
+-- taken, what the close's settle did with the auctions noted, and so the gap
+-- a count could not see. Read from what is held already: the tally once as
+-- the box opens, the first look's list once (MM.Remembered's R.Look), and at
+-- the close History's entries since the open and the settle's counts
+-- (A.settled); nothing during a collect run. One string a visit, written
+-- once, at the close (MAIL_CLOSED, or PLAYER_LOGOUT for a /reload or a
+-- logout at an open mailbox), into `mailVisits` [realm][name], a ring of ten
+-- rewritten in place, `n` the visits written. Its fields, in order (VISIT):
+--   1 the record's own version (1)       2 when the box opened
+--   3 shown: the tally's count           4 of it left in the record
+--   5 unlisted                           6 noted since (`pending`)
+--   7-10 of the noted: bought, sold, canceled, expired (the rest "other")
+--   11 sales on their way                12 1 where the count wore a "+"
+--   13 the box: the server's count       14 listed
+--   15-18 of the listed: bought, sold, canceled, expired
+--   19 took (History's mails with gold, items or a C.O.D. taken; -1: History
+--      off)                              20-23 of them by the same kinds
+--   24 notes settled (-1: none was)      25 of them matched   26 kept
+--   27 how it ended: 1 closed, 2 a /reload or a logout
+-- How much there is, never who: no name, sender or subject is kept.
+do
+  local KEEP = 10
+  local KINDS = { bought = 1, sold = 2, canceled = 3, expired = 4 }
+  local log = { open = false, looked = false, at = 0, v = {} }
+  local v = log.v
+  MM.VisitLog = log
+
+  local function Zero(from, to)
+    for i = from, to do v[i] = 0 end
+  end
+
+  -- The box opens: what its count said, before any look of this visit.
+  function log.Open()
+    if not MemoryEnabled() then return end
+    local now = time()
+    -- MAIL_SHOW and the interaction's show both say it, a moment apart.
+    if log.open and now - log.at <= 2 then return end
+    log.open, log.looked, log.at = true, false, now
+    Zero(1, 27)
+    v[1], v[2] = 1, now
+    local t = MM.Tally(nil, nil, now)
+    v[3], v[4], v[5], v[6] = t.count, t.waiting + t.finished, t.unlisted, t.pending
+    v[11], v[12] = t.onWay, t.uncounted and 1 or 0
+    local realm, name = Me()
+    local watch = WatchFor(realm, name, false)
+    local pending = watch and type(watch.pending) == "table" and watch.pending or nil
+    local cutoff = now - MAIL_LIFE
+    for i = 1, pending and #pending or 0 do
+      local e = pending[i]
+      local k = KINDS[e.k]
+      if k and (tonumber(e.t) or 0) > cutoff and not MM.OnItsWay(e, now) then v[6 + k] = v[6 + k] + 1 end
+    end
+  end
+
+  -- The visit's first look (R.Look): the server's count and what it listed.
+  function log.FirstLook(mails, count, total)
+    if not log.open or log.looked then return end
+    log.looked = true
+    v[13], v[14] = math.max(tonumber(total) or 0, count), count
+    for i = 1, count do
+      local k = KINDS[mails[i].kind]
+      if k then v[14 + k] = v[14 + k] + 1 end
+    end
+  end
+
+  -- The visit ends (`how`: 1 closed, 2 a /reload or a logout), after its
+  -- look was saved and settled: its record, once.
+  function log.Close(how)
+    if not log.open then return end
+    log.open = false
+    if not (log.looked and MemoryEnabled()) then return end
+    local realm, name = Me()
+    if not (realm and name) then return end
+    if HistoryKeep() > 0 then
+      local list = HistoryList(false)
+      for i = list and #list or 0, 1, -1 do
+        local e = list[i]
+        if (tonumber(e.t) or 0) < log.at then break end
+        if e.m or e.it or e.c then
+          v[19] = v[19] + 1
+          local k = KINDS[e.k]
+          if k then v[19 + k] = v[19 + k] + 1 end
+        end
+      end
+    else
+      v[19] = -1
+    end
+    local S = MM.Auctions and MM.Auctions.settled
+    if S and S.at >= log.at then
+      v[24], v[25], v[26] = S.n, S.matched, S.kept
+    else
+      v[24], v[25], v[26] = -1, 0, 0
+    end
+    v[27] = how
+    local root = ns.Store.EnsurePath("mailVisits")
+    local byRealm = root[realm]
+    if type(byRealm) ~= "table" then
+      byRealm = {}
+      root[realm] = byRealm
+    end
+    local ring = byRealm[name]
+    if type(ring) ~= "table" then
+      ring = { n = 0 }
+      byRealm[name] = ring
+    end
+    local n = (tonumber(ring.n) or 0) + 1
+    ring.n = n
+    ring[(n - 1) % KEEP + 1] = table.concat(v, " ", 1, 27)
+  end
+
+  -- -> the record's lines for /postbox debug, newest first, two a visit:
+  -- built only when the report is asked for.
+  local function Kinds(f, at, rest)
+    local parts, sum = nil, 0
+    local names = { "bought", "sold", "canceled", "expired" }
+    for k = 1, 4 do
+      local c = f[at + k] or 0
+      if c > 0 then
+        parts = parts or {}
+        parts[#parts + 1] = c .. " " .. names[k]
+        sum = sum + c
+      end
+    end
+    if rest and rest - sum > 0 then
+      parts = parts or {}
+      parts[#parts + 1] = (rest - sum) .. " other"
+    end
+    return parts and (" (" .. table.concat(parts, ", ") .. ")") or ""
+  end
+
+  function MM.VisitReportLines()
+    local out = {}
+    local realm, name = Me()
+    local root = ns.Store and ns.Store.Get and ns.Store.Get("mailVisits")
+    local ring = type(root) == "table" and type(root[realm]) == "table" and root[realm][name] or nil
+    local n = type(ring) == "table" and tonumber(ring.n) or 0
+    if n <= 0 then
+      out[1] = "Mail memory visits on this character: none kept yet."
+      return out
+    end
+    local shown = math.min(n, KEEP)
+    out[1] = string.format("Mail memory, the last %d visit%s on this character, newest first (numbers only):",
+      shown, shown == 1 and "" or "s")
+    for j = 0, shown - 1 do
+      local text = ring[(n - 1 - j) % KEEP + 1]
+      local f = {}
+      for num in tostring(text or ""):gmatch("%-?%d+") do f[#f + 1] = tonumber(num) end
+      if #f >= 27 then
+        local gap = f[13] - f[3]
+        out[#out + 1] = string.format("%2d. %s  shown %d%s = %d left + %d unlisted + %d noted%s%s",
+          j + 1, date("%m-%d %H:%M", f[2]), f[3], f[12] == 1 and "+" or "", f[4], f[5], f[6], Kinds(f, 6, f[6]),
+          f[11] > 0 and (" \194\183 on way " .. f[11]) or "")
+        local took = f[19] < 0 and "took ? (History off)" or ("took " .. f[19] .. Kinds(f, 19, f[19]))
+        local notes = ""
+        if f[24] > 0 then
+          if f[25] == f[24] then
+            notes = " \194\183 notes " .. f[24] .. " matched"
+          else
+            notes = string.format(" \194\183 notes %d: %d matched, %d kept unlisted, %d let go", f[24], f[25], f[26],
+              f[24] - f[25] - f[26])
+          end
+        end
+        out[#out + 1] = string.format("    box %d: %d listed%s \194\183 %s%s%s%s", f[13], f[14], Kinds(f, 14, f[14]),
+          took, notes, gap ~= 0 and string.format(" \194\183 gap %+d", gap) or "",
+          f[27] == 2 and " \194\183 ended by /reload or logout" or "")
+      else
+        out[#out + 1] = string.format("%2d. (unreadable)", j + 1)
+      end
+    end
+    return out
+  end
+end
+
 -- f88 S06: whether a noted sale's gold lands about now, SALE_QUIET either
 -- side of its note's time and SALE_LANDS: the event it raises plays no
 -- sound (its sale's was heard at the notice); the flash and the count are
@@ -10692,6 +10905,8 @@ local function OnMailboxClosed()
   local perfAt = perf and perf.visit and perf.Mark()
   PersistOnClose()
   if perfAt then perf.ClosePart("memory", perfAt) end
+  -- The visit's record, from what the close just saved (MM.VisitLog).
+  pcall(MM.VisitLog.Close, 1)
   -- The visit's remembered rows go with it (3c).
   MM.Remembered.Reset()
 end
@@ -10706,6 +10921,8 @@ local function OnMailboxOpened()
   -- remembered past its list until its first look (3c).
   MM.Auctions.VisitBegan()
   MM.Remembered.Reset()
+  -- What its count says now, for the visit's record (MM.VisitLog).
+  pcall(MM.VisitLog.Open)
 end
 
 -- Registration results surface in Diagnose (`registered`, declared in
@@ -10727,6 +10944,7 @@ if bus then
   -- (MM.NoteLeft, s41 f113 P01), after the visit's save, which clears it.
   registered.logout = bus.Register("PLAYER_LOGOUT", function()
     pcall(PersistOnClose)
+    pcall(MM.VisitLog.Close, 2)
     pcall(MM.NoteLeft)
   end)
   registered.show = bus.Register("MAIL_SHOW", OnMailboxOpened)

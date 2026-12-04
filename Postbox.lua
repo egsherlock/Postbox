@@ -118,6 +118,9 @@ local SCHEMA = {
                               -- (Core/MailMemory.lua, 2c)
   "mailSent",                 -- realm -> name -> what was sent, kept as History
                               -- is (Core/MailMemory.lua, 2d)
+  "mailVisits",               -- realm -> name -> the last ten mailbox visits,
+                              -- numbers only, for /postbox debug
+                              -- (Core/MailMemory.lua, MM.VisitLog)
   "mailReturned",             -- realm -> name -> mail returned to the player's
                               -- own characters, kept as Sent is
                               -- (Core/MailMemory.lua, 2d, MM.ReturnRecord)
@@ -2878,6 +2881,13 @@ local function BuildDiagnosticReport()
     local ok, state = pcall(Memory.Diagnose)
     if ok and type(state) == "string" then
       add("Mail memory: " .. state)
+    end
+    -- Under it, this character's last ten mailbox visits, two lines each.
+    if type(Memory.VisitReportLines) == "function" then
+      local gotVisits, visitLines = pcall(Memory.VisitReportLines)
+      if gotVisits and type(visitLines) == "table" then
+        for i = 1, #visitLines do add(visitLines[i]) end
+      end
     end
     -- The last pending-mail events under it, newest first, and whether each
     -- played the sound.
