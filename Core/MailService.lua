@@ -861,6 +861,9 @@ local special = {
   -- fit); which mails of a queue fit (Mail.QueueRoomFit); and the special
   -- bags by name (Mail.SpecialRoomBags).
   bag = {}, used = {}, save = {}, saveUsed = {}, fit = {}, names = {}, counts = {},
+  -- The slots of a mail Mail.KeepFreePlan has counted, by the mail's mark
+  -- (`gen`), so nothing is cleared between mails.
+  seen = {}, gen = 0,
 }
 
 -- The bag id of the reagent bag's slot, or nil where the client has none.
@@ -1345,6 +1348,64 @@ function Mail.KeptBack(index, opts)
   if not Mail.KeepFreeReached(keepFree) then return false end
   if type(only) == "number" then return not select(2, Mail.KeepFreeGoesOn(keepFree, only)) end
   return not Mail.KeepFreeFitsMail(keepFree, index)
+end
+
+-- queue, usable, only, units -> what a collect run keeping bag slots free
+-- will take of the queue, read before it begins and changing nothing: the
+-- item stacks it takes, all the item stacks of the queue, and whether any
+-- mail's gold comes out; `units[i]` is filled with what the run takes of the
+-- i-th mail, its stacks and one for its gold (0 where it passes over it
+-- whole). The run's own rules, in its own order: each mail's gold first (it
+-- needs no room; never in a take of one item alone), then its stacks the
+-- largest first (MailService, PlanOrder), each taken while a general slot
+-- above the kept ones is left (`usable`, spent one a stack) or while it fits
+-- a special bag or the reagent bag with room (Mail.SpecialRoom, spent
+-- instead: the game fills such a bag first), passed over otherwise
+-- (Mail.KeptBack, Mail.KeepFreeGoesOn). A C.O.D. gives nothing: a run never
+-- pays one. `only` as Mail.QueueRoom's. Read from the headers and the inbox's
+-- item ids, before any mail is opened. An estimate: a stack that joins one
+-- already in the bags takes no slot, so a run can take more, never less for
+-- that reason. Leaves the special bags' count as this plan spent them, for
+-- the words (Mail.SpecialRoomUsed, Mail.SpecialRoomBags).
+function Mail.KeepFreePlan(queue, usable, only, units)
+  local s = special
+  Mail.SpecialRoom()
+  local left, taken, total, gold = math.max(0, tonumber(usable) or 0), 0, 0, false
+  for i = 1, #queue do
+    local index = queue[i]
+    local _, _, _, _, money, cod = GetInboxHeaderInfo(index)
+    local paysCOD = (tonumber(cod) or 0) > 0
+    local u = 0
+    if only == nil and not paysCOD and (tonumber(money) or 0) > 0 then u, gold = 1, true end
+    if only ~= "money" then
+      s.gen = s.gen + 1
+      local mark = s.gen
+      while true do
+        local best, most, bestId = nil, 0, nil
+        for slot = MAX_ATTACHMENTS, 1, -1 do
+          if s.seen[slot] ~= mark then
+            local _, id, _, count = GetInboxItem(index, slot)
+            if id ~= nil and (only == nil or id == only) then
+              count = tonumber(count) or 1
+              if not best or count > most then best, most, bestId = slot, count, id end
+            end
+          end
+        end
+        if not best then break end
+        s.seen[best] = mark
+        total = total + 1
+        if not paysCOD then
+          if Mail.SpecialRoomFits(bestId, true) then
+            u, taken = u + 1, taken + 1
+          elseif left > 0 then
+            left, u, taken = left - 1, u + 1, taken + 1
+          end
+        end
+      end
+    end
+    units[i] = u
+  end
+  return taken, total, gold
 end
 
 -- Total attachment slots a queue needs.

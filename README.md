@@ -147,7 +147,7 @@ instead, or be deleted the moment Postbox empties it (**Done mail**,
   for the items that fit them, and a run that has reached the slots it
   keeps free goes on taking what fits one of those. With slots kept
   free, a run takes stack by stack down to them, a mail's stacks
-  included, and asks nothing. With none kept and not everything fitting,
+  included, after asking first when not everything fits. With none kept and not everything fitting,
   the run takes every mail that does, skipping one that does not.
 - **One bag:** the pouch button after Sort shows the list on screen as
   a bag: one tile for each kind of item with its total, gold first,

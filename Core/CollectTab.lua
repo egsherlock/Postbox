@@ -14466,6 +14466,12 @@ local function FinishRun(left, stopReason)
       UI.RunLineEnd(done, unitTotal, true, "negative", true)
     elseif stuck > 0 or waiting > 0 then
       UI.RunLineEnd(done, unitTotal, true, "warning", stopReason == "keep")
+    elseif stopReason == "keep" and Run.planned and Run.planGot >= unitTotal then
+      -- A run the player was asked about took all its plan said (Run.Shares,
+      -- Run.TookPlanned; kept as they were by ResetRun): it runs out to the
+      -- end as a finished run's line does, its words saying the kept slots.
+      -- Short of its plan, it holds where it stopped, as below.
+      UI.RunLineEnd(unitTotal, unitTotal)
     elseif stopReason == "keep" then
       UI.RunLineEnd(done, unitTotal, true, nil, true)
     else
@@ -14741,11 +14747,17 @@ Run.opts.onTake = Run.Took
 -- leaves); one each where the run takes one thing alone. In place, in the
 -- run's own arrays: `before[i]` the shares ahead of place i, and
 -- `before[#queue + 1]` all of them.
-function Run.Shares(only)
+-- `planned`, for a run the player was asked about first (RV.AskKept): each
+-- place's share is what the plan the question counted takes of it, its
+-- stacks and one for its gold (MailService, Mail.KeepFreePlan), and a mail
+-- it passes over whole has none, so the line's end is where the plan ends.
+function Run.Shares(only, planned)
   local units, before, sum = Run.units, Run.before, 0
   for i = 1, #Run.queue do
     local u = 1
-    if only == nil then
+    if planned then
+      u = planned[i] or 0
+    elseif only == nil then
       local _, _, _, _, money, _, _, items = GetInboxHeaderInfo(Run.at[i] or Run.queue[i])
       u = (tonumber(items) or 0) + (((tonumber(money) or 0) > 0) and 1 or 0)
       if u < 1 then u = 1 end
@@ -14755,6 +14767,17 @@ function Run.Shares(only)
   end
   before[#Run.queue + 1] = sum
   Run.unitTotal = sum
+end
+
+-- A run on a plan (Run.Shares' `planned`) counts every take that lands, the
+-- line's own count aside (which stops at each place's share): `planGot`. A
+-- run whose takes reach its plan's total ran its plan out, the line goes to
+-- its end (FinishRun), and one that took more than planned (a stack joined
+-- one in the bags) does too. Both set by BeginRun for every run.
+Run.planned, Run.planGot = false, 0
+function Run.TookPlanned()
+  if Run.active then Run.planGot = Run.planGot + 1 end
+  return Run.Took()
 end
 
 -- Place `i`'s money into the run's, once.
@@ -14805,12 +14828,56 @@ local function BeginRun(panel, queue, ids, subset, others, only)
   RV.FanClose(true)
   -- The line under the title bar, by the items and gold there are to take,
   -- for a run with more than one (MailboxUI, 3b): one mail of many stacks
-  -- draws it, one stack or one mail's gold alone does not.
-  Run.Shares(only)
+  -- draws it, one stack or one mail's gold alone does not. A run the player
+  -- was asked about counts what the question counted (ids.units).
+  local planned = ids and ids.units or nil
+  Run.planned, Run.planGot = planned ~= nil, 0
+  Run.opts.onTake = planned and Run.TookPlanned or Run.Took
+  Run.Shares(only, planned)
   local UI = ns.MailboxUI
   if UI and UI.RunLineBegin then UI.RunLineBegin(Run.unitTotal, 2) end
   CT.RefreshRunStatus()
   RunStep()
+end
+
+-- Keeping bag slots free, where the run will not take everything its queue
+-- holds: the player is asked first, and nothing is taken or marked read
+-- before the answer. The run's plan (MailService, Mail.KeepFreePlan) says
+-- how many of the queue's stacks it takes -- those above the kept slots and
+-- those that fit a special bag or the reagent bag -- and the same plan is
+-- the line's total once it begins (Run.Shares), so the two never disagree.
+-- -> true where the question went up; false where the plan takes every
+-- stack, and the run begins as it would have.
+--
+-- The dialog is not modal, so the question snapshots the whole queue it
+-- describes and what each mail is, as the bag-space question does: the run
+-- finds each again by what it is (Run.Find). Another run or take started
+-- meanwhile keeps the channel; the answer then starts nothing. Cancel leaves
+-- every mail as it is.
+function RV.AskKept(panel, queue, subset, others, only, free, keep, reagent)
+  local M = Mail()
+  local units = {}
+  local usable = math.max(0, free - keep)
+  local taken, total, gold = M.KeepFreePlan(queue, usable, only, units)
+  if taken >= total then return false end
+  local planned = {}
+  local ids = { sender = {}, subject = {}, cod = {}, stamp = M.Stamp(), units = units }
+  for i = 1, #queue do
+    planned[i] = queue[i]
+    ids.sender[i], ids.subject[i], ids.cod[i] = M.QueuedIdentity(queue[i])
+  end
+  -- "Room for 6 of 13 stacks: you have 6 slots free (+4 kept free)." The
+  -- special bags' part is what the plan put in them. The gold needs no slot
+  -- and all of it comes out: said, so it is not read as left behind.
+  local extra = RV.KeptExtra(free, keep) .. RV.ReagentExtra(reagent) .. RV.SpecialExtra()
+  Confirm(POPUP_BAGSPACE, L()["BAGSPACE_CONFIRM_ACCEPT"], L()["COD_CONFIRM_CANCEL"],
+    ns.Plural("MSG_KEEPFREE_PARTIAL", taken, ns.Plural("COUNT_STACKS", total),
+      ns.Plural("COUNT_SLOTS", usable), extra, gold and L()["MSG_KEEPFREE_GOLD"] or ""),
+    function()
+      if Run.active or Mail().IsBusy() then return end
+      BeginRun(panel, planned, ids, subset, others, only)
+    end)
+  return true
 end
 
 -- Bag space is checked before a single mail is marked read. Collecting marks
@@ -14945,9 +15012,10 @@ local function StartCategoryRun(panel, category, only, indices)
     -- down to the kept ones in the order the list shows, stack by stack, a
     -- mail's stacks included, and goes on past them for the gold and for
     -- what fits a special bag or the reagent bag (RunStep, Run.OnCollected;
-    -- MailService, RunPlan). No question: it takes every mail of the queue
-    -- as far as the bags allow and says where it stopped. It does not begin
-    -- only where nothing at all could come out (below).
+    -- MailService, RunPlan): it takes every mail of the queue as far as the
+    -- bags allow and says where it stopped. It asks first, in stacks
+    -- (RV.AskKept, below), and does not begin at all where nothing could
+    -- come out (below).
     local filling = general > usable and usable < free
     if filling and (fits > 0 or usable > 0 or needed > general) then
       filling = "run"
@@ -15016,6 +15084,9 @@ local function StartCategoryRun(panel, category, only, indices)
         end)
       return
     end
+    -- The run fills down to the kept slots and will not take all of its
+    -- queue: asked first (RV.AskKept), unless its plan takes every stack.
+    if filling == "run" and RV.AskKept(panel, queue, subset, info.left, only, free, keep, reagent) then return end
   end
 
   BeginRun(panel, queue, nil, subset, info.left, only)

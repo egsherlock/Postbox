@@ -1404,6 +1404,9 @@ L["BAGS_SPECIAL_BAG_EXTRA"]    = " (+%d in %s)"
 L["MSG_BAGSPACE_PARTIAL_ONE"]  = "Not enough bag space.\nOnly %d of %s fits: they need %s and you have %s free%s.\nCollect the one that fits?"
 L["MSG_BAGSPACE_PARTIAL_OTHER"] = "Not enough bag space.\nOnly %d of %s fit: they need %s and you have %s free%s.\nCollect the ones that fit?"
 L["BAGSPACE_CONFIRM_ACCEPT"]   = "Collect what fits"
+L["MSG_KEEPFREE_PARTIAL_ONE"]  = "Room for %d of %s: you have %s free%s.%s\nCollect what fits?"
+L["MSG_KEEPFREE_PARTIAL_OTHER"] = "Room for %d of %s: you have %s free%s.%s\nCollect what fits?"
+L["MSG_KEEPFREE_GOLD"]         = " All the gold comes out."
 
 -- The dialog that asks before any money leaves the player's purse. Its two
 -- buttons say what each one does, because "Yes" and "No" over a payment
@@ -2073,6 +2076,9 @@ if GetLocale() == "frFR" then
   L["MSG_BAGSPACE_PARTIAL_ONE"]  = "Espace insuffisant dans les sacs.\nSeul %d sur %s tient : il faut %s et tu as %s de libre%s.\nRécupérer celui qui tient ?"
   L["MSG_BAGSPACE_PARTIAL_OTHER"] = "Espace insuffisant dans les sacs.\nSeuls %d sur %s tiennent : il faut %s et tu as %s de libre%s.\nRécupérer ceux qui tiennent ?"
   L["BAGSPACE_CONFIRM_ACCEPT"]   = "Récupérer ce qui tient"
+  L["MSG_KEEPFREE_PARTIAL_ONE"]  = "Place pour %d sur %s : tu as %s de libre%s.%s\nRécupérer ce qui tient ?"
+  L["MSG_KEEPFREE_PARTIAL_OTHER"] = "Place pour %d sur %s : tu as %s de libre%s.%s\nRécupérer ce qui tient ?"
+  L["MSG_KEEPFREE_GOLD"]         = " Tout l'or est récupéré."
 
   -- Dialogue du contre-remboursement
   L["COD_CONFIRM_ACCEPT"]        = "Payer et récupérer"
@@ -3575,6 +3581,9 @@ if GetLocale() == "deDE" then
   L["MSG_BAGSPACE_PARTIAL_ONE"]  = "Nicht genug Taschenplatz.\nNur %d von %s passt: Es werden %s benötigt, du hast %s frei%s.\nDen abholen, der passt?"
   L["MSG_BAGSPACE_PARTIAL_OTHER"] = "Nicht genug Taschenplatz.\nNur %d von %s passen: Es werden %s benötigt, du hast %s frei%s.\nDie abholen, die passen?"
   L["BAGSPACE_CONFIRM_ACCEPT"]   = "Abholen, was passt"
+  L["MSG_KEEPFREE_PARTIAL_ONE"]  = "Platz für %d von %s: Du hast %s frei%s.%s\nAbholen, was passt?"
+  L["MSG_KEEPFREE_PARTIAL_OTHER"] = "Platz für %d von %s: Du hast %s frei%s.%s\nAbholen, was passt?"
+  L["MSG_KEEPFREE_GOLD"]         = " Das ganze Gold wird abgeholt."
 
   L["COD_CONFIRM_ACCEPT"]        = "Bezahlen und abholen"
   L["COD_CONFIRM_CANCEL"]        = "Abbrechen"
@@ -5075,6 +5084,9 @@ if esLocale == "esES" or esLocale == "esMX" then
   L["MSG_BAGSPACE_PARTIAL_ONE"]  = "No hay espacio suficiente en las bolsas.\nSolo cabe %d de %s: hacen falta %s y tienes %s sin ocupar%s.\n¿Recoger el que cabe?"
   L["MSG_BAGSPACE_PARTIAL_OTHER"] = "No hay espacio suficiente en las bolsas.\nSolo caben %d de %s: hacen falta %s y tienes %s sin ocupar%s.\n¿Recoger los que caben?"
   L["BAGSPACE_CONFIRM_ACCEPT"]   = "Recoger lo que quepa"
+  L["MSG_KEEPFREE_PARTIAL_ONE"]  = "Hay sitio para %d de %s: tienes %s sin ocupar%s.%s\n¿Recoger lo que quepa?"
+  L["MSG_KEEPFREE_PARTIAL_OTHER"] = "Hay sitio para %d de %s: tienes %s sin ocupar%s.%s\n¿Recoger lo que quepa?"
+  L["MSG_KEEPFREE_GOLD"]         = " Todo el oro se recoge."
 
   L["COD_CONFIRM_ACCEPT"]        = "Pagar y recoger"
   L["COD_CONFIRM_CANCEL"]        = "Cancelar"
@@ -6614,6 +6626,10 @@ L["MSG_BAGSPACE_PARTIAL_ONE"]  = "Недостаточно места в сум�
 L["MSG_BAGSPACE_PARTIAL_FEW"]  = "Недостаточно места в сумках.\nПомещаются только %d из %s: нужно %s, а свободно %s%s.\nЗабрать то, что помещается?"
 L["MSG_BAGSPACE_PARTIAL_MANY"] = "Недостаточно места в сумках.\nПомещаются только %d из %s: нужно %s, а свободно %s%s.\nЗабрать то, что помещается?"
 L["BAGSPACE_CONFIRM_ACCEPT"]   = "Забрать что поместится"
+L["MSG_KEEPFREE_PARTIAL_ONE"]  = "Поместится %d из %s: свободно %s%s.%s\nЗабрать то, что помещается?"
+L["MSG_KEEPFREE_PARTIAL_FEW"]  = "Поместятся %d из %s: свободно %s%s.%s\nЗабрать то, что помещается?"
+L["MSG_KEEPFREE_PARTIAL_MANY"] = "Поместятся %d из %s: свободно %s%s.%s\nЗабрать то, что помещается?"
+L["MSG_KEEPFREE_GOLD"]         = " Всё золото будет забрано."
 
 -- Диалог наложенного платежа
 L["COD_CONFIRM_ACCEPT"]        = "Оплатить и забрать"
@@ -9051,6 +9067,9 @@ if GetLocale() == "zhCN" then
   L["MSG_BAGSPACE_PARTIAL_ONE"] = "背包空间不足。\n%d 封（共 %s）装得下：需要 %s，你只有 %s 空闲%s。\n收取装得下的邮件？"
   L["MSG_BAGSPACE_PARTIAL_OTHER"] = "背包空间不足。\n%d 封（共 %s）装得下：需要 %s，你只有 %s 空闲%s。\n收取装得下的邮件？"
   L["BAGSPACE_CONFIRM_ACCEPT"] = "收取装得下的"
+  L["MSG_KEEPFREE_PARTIAL_ONE"] = "装得下 %d（共 %s）：你有 %s 空闲%s。%s\n收取装得下的物品？"
+  L["MSG_KEEPFREE_PARTIAL_OTHER"] = "装得下 %d（共 %s）：你有 %s 空闲%s。%s\n收取装得下的物品？"
+  L["MSG_KEEPFREE_GOLD"]       = "所有金币都会收取。"
   L["COD_CONFIRM_ACCEPT"]      = "付款并收取"
   L["COD_CONFIRM_CANCEL"]      = "取消"
   L["COD_CONFIRM_MSG"]         = "货到付款。\n支付 %s 以取走附件？"
@@ -10528,6 +10547,9 @@ if GetLocale() == "zhTW" then
   L["MSG_BAGSPACE_PARTIAL_ONE"] = "背包空間不足。\n%d 封（共 %s）裝得下：需要 %s，你只有 %s 空閒%s。\n領取裝得下的郵件？"
   L["MSG_BAGSPACE_PARTIAL_OTHER"] = "背包空間不足。\n%d 封（共 %s）裝得下：需要 %s，你只有 %s 空閒%s。\n領取裝得下的郵件？"
   L["BAGSPACE_CONFIRM_ACCEPT"] = "領取裝得下的"
+  L["MSG_KEEPFREE_PARTIAL_ONE"] = "裝得下 %d（共 %s）：你有 %s 空閒%s。%s\n領取裝得下的物品？"
+  L["MSG_KEEPFREE_PARTIAL_OTHER"] = "裝得下 %d（共 %s）：你有 %s 空閒%s。%s\n領取裝得下的物品？"
+  L["MSG_KEEPFREE_GOLD"]       = "所有金幣都會領取。"
   L["COD_CONFIRM_ACCEPT"]      = "付款並領取"
   L["COD_CONFIRM_CANCEL"]      = "取消"
   L["COD_CONFIRM_MSG"]         = "貨到付款。\n支付 %s 以取走附件？"

@@ -41,9 +41,10 @@ and auctions counted the moment they happen.**
 - **When not everything fits, a run takes every mail that does** (Mail
   tab, All mail), where it used to stop at the first without room.
 - **Keep bag slots free fills the bags down to the slots you keep** (Mail
-  tab, All mail and the sweeps): a run takes stack by stack, a mail's
-  stacks included, and a mail with more stacks than the room gives as many
-  as fit. Gold still comes out after that.
+  tab, All mail and the sweeps): when not everything fits it asks first,
+  counting stacks, then takes stack by stack, a mail's stacks included, and
+  a mail with more stacks than the room gives as many as fit. Gold still
+  comes out after that.
 - Also: special bags count only for what fits them; "Kept free: 6 slots"
   in the title bar; a slot count on All mail (Options > Mail tab); Gold
   summary in chat can be unticked; Bar says can say Letters; Delete is
