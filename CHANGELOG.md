@@ -128,6 +128,9 @@ and auctions counted the moment they happen.**
   attachments and the Send tab's slots.
 - **Dropdown lists and menus unroll as they open** (Postbox style, and
   EllesmereUI with its Menus & Popups animation).
+- **With ElvUI and EllesmereUI both on, the window wears ElvUI's look**
+  (Options > Window > Window style), unless EllesmereUI's Blizz UI
+  Enhanced is on. A style you picked is kept.
 - Also: under EllesmereUI the Mail window fades in; Window style offers
   ElvUI beside EllesmereUI; ElvUI's bags gray what cannot be mailed; the
   mailbox window is a little wider; Down to (Arrange > Gold column); a

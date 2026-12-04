@@ -546,7 +546,8 @@ you open the options, and one on What's new? stays until you read it.
   Postbox, Postbox wears its Blizzard look to match.
 - **ElvUI:** its accent (value color) and class colors; a change you make
   there shows here at once. With both loaded, Window style offers ElvUI
-  beside EllesmereUI.
+  beside EllesmereUI, and ElvUI's look is the default unless EllesmereUI's
+  Blizz UI Enhanced is on.
 - **The Postbox style:** **Dark** or
   **Light** mode, accent (Gold by default, White and other presets, your
   class color or any color), background color, opacity, border (None, Edge,

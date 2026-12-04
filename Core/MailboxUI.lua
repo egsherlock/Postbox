@@ -765,7 +765,11 @@ end
 --
 -- "elvui" is ElvUI's look where EllesmereUI is loaded beside it: the one
 -- host entry then names EllesmereUI, and this is the second (UI.GetStyleChoice
--- reads it as "host" where ElvUI is the only host).
+-- reads it as "host" where ElvUI is the only host). It is also the default
+-- there while EllesmereUI's Blizz UI Enhanced is not loaded (UI.ElvUIDefault);
+-- "host" saved from the list keeps meaning EllesmereUI. A profile that has
+-- not chosen has no `styleHostAware` (SetStyleChoice sets it with every
+-- choice, and a reset clears it with `style`), so the two never mix.
 local STYLE_CHOICES = { host = true, elvui = true, blizzard = true, postbox = true }
 
 -- The creative window styles (Core/Skin_Creative.lua) register their own keys.
@@ -783,10 +787,27 @@ local function HostInstalled()
 end
 UI.HostInstalled = HostInstalled
 
+-- ElvUI and EllesmereUI both loaded: the default is the look the game's own
+-- windows wear. EllesmereUI dresses them only through its Blizz UI Enhanced
+-- module (EllesmereUIBlizzardSkin, an optional dependency, so settled before
+-- this file loads); without it ElvUI does, and ElvUI's look is the default.
+-- Its skin must have loaded to be worn; where it has not, EllesmereUI's is
+-- the default, as before. Not a choice: a saved "host" keeps meaning
+-- EllesmereUI (UI.GetStyleChoice).
+function UI.ElvUIDefault()
+  if not (_G.ElvUI and _G.EllesmereUI and ns.ElvUISkin) then return false end
+  local probe = (C_AddOns and C_AddOns.IsAddOnLoaded) or _G.IsAddOnLoaded
+  if type(probe) ~= "function" then return false end
+  local ok, loaded = pcall(probe, "EllesmereUIBlizzardSkin")
+  return ok and not loaded
+end
+
 -- The look of a profile that has not chosen one: the host's where a host UI
--- is installed, the Blizzard style on the game's own UI.
+-- is installed (ElvUI's beside EllesmereUI without Blizz UI Enhanced, above),
+-- the Blizzard style on the game's own UI.
 function UI.DefaultStyle()
-  return HostInstalled() and "host" or "blizzard"
+  if not HostInstalled() then return "blizzard" end
+  return UI.ElvUIDefault() and "elvui" or "host"
 end
 
 function UI.GetStyleChoice()
@@ -801,10 +822,12 @@ function UI.GetStyleChoice()
   -- while running EllesmereUI -- it is whatever they last picked on a plain UI,
   -- or the old default. Honouring it now would silently strip the host skin
   -- from someone who never asked. Until they choose from the host-aware
-  -- control, a detected host wins, which is exactly what they see today.
+  -- control, a detected host wins, which is exactly what they see today:
+  -- the host's default look (ElvUI's, beside EllesmereUI without Blizz UI
+  -- Enhanced: UI.DefaultStyle).
   local host = HostInstalled()
   if host and not (profile and profile.styleHostAware) then
-    return "host"
+    return UI.DefaultStyle()
   end
 
   -- ElvUI's look, saved beside EllesmereUI: with ElvUI the only host it is
