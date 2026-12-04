@@ -4389,6 +4389,9 @@ end
 --       be without saving anything. Hidden draws nothing (false). The
 --       icon is drawn centred in `holder` at `size`, nudged; `box` is its
 --       art's box (for MB.PaintMark), `spec` the art drawn.
+--   MB.PaintChoice(set, entry, size)
+--       an entry of KindIconChoices as its own picture (the style, the
+--       art, or the style with its layer), in the art's own colors.
 --   MB.PaintMarkerFace(holder, anchor, size[, shape[, color]])
 --       the marker's shape in its color, centred on `anchor`, as the map
 --       draws it at an icon of `size`.
@@ -4397,7 +4400,7 @@ MB.NUDGE_MIN, MB.NUDGE_MAX = Kinds.NUDGE_MIN, Kinds.NUDGE_MAX
 MB.CROSSFADE = Motion.CROSS
 MB.ICON_ORDER = { "letter", "letterclean", "sealed", "stamped", "stampedclean", "weathered", "bundle", "bundleclean",
   "open", "scroll", "seal", "parcel", "parcelclean", "mailbag", "satchel", "quill", "pillar", "pillarclean", "stone",
-  "stoneclean", "wood", "woodclean", "gold", "goldclean", "postbox", "blizzard" }
+  "stoneclean", "wood", "woodclean", "gold", "goldclean", "blizzard", "postbox" }
 
 function MB.GetKindIcon(kind)
   if not Looks.ROWS[kind] then return nil end
@@ -4649,6 +4652,33 @@ function MB.PaintKind(set, kind, size, look, color)
     set.shadow:SetShown(Kinds.Shadow(prefs, kind) or small)
   end
   return true, Kinds.Box(spec, ov), spec
+end
+
+-- One entry of MB.KindIconChoices drawn as its picture, in the art's own
+-- colors, onto `set` ({ holder, icon }), centred in `holder` at `size`: the
+-- style, the art, or New mail's style with the layer, as Postbox's own
+-- button would draw it (Kinds.Paint). For the options' list, whose entries
+-- are choices not yet made: nothing saved is read but New mail's style.
+function MB.PaintChoice(set, entry, size)
+  local style = ICONS[IconId(Settings().icon)]
+  local spec, ov = style, nil
+  if entry.form == "art" then
+    spec = Kinds.ARTS[entry.id]
+  elseif entry.form == "over" then
+    ov = Kinds.OVERLAYS[entry.id]
+  elseif entry.form == "style" then
+    spec = ICONS[entry.id]
+  end
+  if not spec then
+    set.icon:Hide()
+    if set.kinds then Kinds.Hide(set.kinds) end
+    return false
+  end
+  if not set.kinds then set.kinds = Kinds.Set(set.holder, set.icon, 0) end
+  Kinds.Paint(set.kinds, spec, ov, size, size * (spec.aspect or 1), 0, 0, false, 1, 1, 1, 1, false)
+  set.icon:SetAlpha(1)
+  set.icon:Show()
+  return true
 end
 
 function MB.PaintMarkerFace(holder, anchor, size, shape, color)
