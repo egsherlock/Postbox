@@ -19,7 +19,8 @@
 --       sweep puts them there. The player still presses Send: this never
 --       sends, never writes gold or C.O.D., never touches the game's own
 --       mail frame or bag code.
---       Returns true, queued, skipped -- or false and a reason (below).
+--       Returns true, taken, skipped, attached -- or false and a reason
+--       (below), and for "other" whom the mail is for.
 --
 -- Written down for other addons' authors in docs/PostboxAPI.md.
 --
@@ -47,7 +48,8 @@ API.MAX_STACKS = 120
 --   "name"       the name is not a plain character name
 --   "subject"    the subject is not a short plain string
 --   "stacks"     the stacks are not a list of 1 to MAX_STACKS bag stacks
---   "other"      the draft already holds items for someone else
+--   "other"      the draft already holds items for someone else; a third
+--                return is that someone, as the To box spells it
 --   "money"      the draft has gold or a C.O.D. price written in
 --   "nothing"    no stack was still in the bags as described, or none can
 --                be mailed (the To box is filled all the same)
@@ -129,7 +131,7 @@ function API.PrepareMail(name, subject, stacks)
   -- a price on it.
   local to, held, money = ST.HandOffDraft(panel)
   if money then return false, "money" end
-  if held > 0 and to ~= "" and Key(to) ~= Key(name) then return false, "other" end
+  if held > 0 and to ~= "" and Key(to) ~= Key(name) then return false, "other", to end
 
   if type(UI.SelectTab) == "function" then UI.SelectTab("send") end
   ST.SetRecipient(panel, name)
@@ -138,9 +140,11 @@ function API.PrepareMail(name, subject, stacks)
     box:SetText(subject)
     box:SetCursorPosition(0)
   end
-  local queued, skipped = ST.HandOffStacks(panel, stacks)
-  if queued == 0 then return false, "nothing" end
-  return true, queued, skipped
+  -- taken: into the slots or the queue; attached: of those, in the slots
+  -- as this returns (the rest wait in the queue for the same Send).
+  local taken, skipped, attached = ST.HandOffStacks(panel, stacks)
+  if taken == 0 then return false, "nothing" end
+  return true, taken, skipped, attached or 0
 end
 
 -- The one global: the hand-off's name in other addons' code. Set once, here;

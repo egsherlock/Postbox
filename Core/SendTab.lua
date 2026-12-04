@@ -7018,9 +7018,13 @@ end
 -- rule a right-click meets holds (nothing unmailable, locked or queued
 -- twice, the client's own question for a refundable item on its turn), and
 -- into the free slots as Alt+right-click's do (TopUpFromQueue); the rest
--- waits in the queue. -> how many were queued, how many skipped.
+-- waits in the queue. -> how many were queued, how many skipped, and how
+-- many of the queued are in the slots as this returns (s41 K08: the slots
+-- this call filled, never more than it queued; a stack the game asks about
+-- is not among them until the player answers).
 function ST.HandOffStacks(panel, stacks)
   local added, skipped = 0, 0
+  local before = AttachmentCount()
   local slotsOf = C_Container and C_Container.GetContainerNumSlots
   for i = 1, #stacks do
     local s = stacks[i]
@@ -7040,8 +7044,9 @@ function ST.HandOffStacks(panel, stacks)
       skipped = skipped + 1
     end
   end
-  if added > 0 then TopUpFromQueue(panel) end
-  return added, skipped
+  if added == 0 then return 0, skipped, 0 end
+  TopUpFromQueue(panel)
+  return added, skipped, math.max(0, math.min(added, AttachmentCount() - before))
 end
 
 -- What PostboxAPI.PrepareMail reads of the draft before it writes to it:
