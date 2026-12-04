@@ -826,7 +826,10 @@ local function Evaluate(v)
   -- all the same, though no number can say it.
   local mine, all, warn, alts, unnamed = 0, 0, false, false, false
   -- `altMore`: another character not hidden had mail come uncounted, which
-  -- the tooltip's Characters list says as "N+" or "new" (st.uncounted).
+  -- the tooltip's Characters list says as "N+" or "new" (st.uncounted):
+  -- since s41 also one left with auctions running on (MailMemory's
+  -- EndedAway), so the icon's All characters number never reads exact
+  -- beside a list that says "28+".
   local altMore, here = false, nil
   if memory and Memory and type(Memory.Characters) == "function" then
     local list = Memory.Characters()
@@ -2852,6 +2855,7 @@ local TIP = {
   SEEN_ROOM = 8,
   seen = {},           -- the one-field snapshot MailMemory.AgeText reads
   quietSeen = {},      -- the same, for how long ago New mail was quieted
+  altSeen = {},        -- the same, for another character's line (TIP.AltSeen)
   mode = "any",        -- Warn about, read as each showing begins (TIP.WarningText)
 }
 
@@ -2913,8 +2917,28 @@ function TIP.CharacterName(Memory, st)
   -- paper's, and the tooltip stays dark.
   local name = Memory.ClassName(st.realm, st.name, nil, "tooltip")
   local warning = TIP.WarningText(Memory, st)
+  -- s41 f113 P01: how old its count is, "Last seen 3h ago", muted after the
+  -- name, in the words the own box's Last seen says it (the label joined to
+  -- the age).
+  local seen = TIP.AltSeen(Memory, st, warning)
+  if seen then name = name .. "  " .. seen end
   if not warning then return name end
   return name .. "  " .. ns.Theme.Colorize("warning", warning, "tooltip")
+end
+
+-- s41 f113 P01. Memory, st, warning -> "Last seen 3h ago" in the muted
+-- tone (Theme.TipTone, the house gray its label wears on the own box's
+-- line), or nil: for a character whose box was never seen, and where the
+-- warning shown after it already says how long the box has gone unopened
+-- ("mailbox last opened 24 days ago", st.unseenDays), which would say the
+-- age twice. The age is MailMemory.AgeText's, through the one table kept for
+-- it (TIP.altSeen).
+function TIP.AltSeen(Memory, st, warning)
+  local at = st.seenAt
+  if not at or type(Memory.AgeText) ~= "function" then return nil end
+  if warning and st.unseenDays and TIP.mode ~= "deleted" then return nil end
+  TIP.altSeen.seenAt = at
+  return ns.Theme.TipTone("muted", L["MINIMAP_TIP_SEEN"] .. " " .. Memory.AgeText(TIP.altSeen))
 end
 
 -- Memory -> this character's own line of MailMemory.Characters (its name,

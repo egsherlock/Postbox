@@ -586,6 +586,10 @@ end
 --                  came is not known, only that some did. An auction
 --                  posted since the visit says the same once it has
 --                  surely ended (Uncounted): every ending sends mail.
+--   leftAt         s41: when the player last logged out of that character
+--                  while its auctions ran on past that moment (MM.NoteLeft):
+--                  they can end unheard, so its count says "N+" from then
+--                  until its next visit (MM.EndedAway). Cleared by the visit.
 --
 -- Mail lives thirty days. Either time is therefore the earliest that unseen
 -- mail could start to be lost, and a character is flagged a week before it.
@@ -879,6 +883,8 @@ function MM._SettleWatch(realm, name, now, snapshot)
     watch.pendingMoreWay, watch.pendingMoreWayAt = nil, nil
   end
   watch.uncountedAt, watch.auctionAfter = nil, nil
+  -- What came while it was left is in this visit's record (MM.EndedAway).
+  watch.leftAt = nil
   if watch.auctionsUntil and watch.auctionsUntil > now then
     watch.auctionAt = now
   else
@@ -929,6 +935,34 @@ local function Uncounted(watch, seenAt, now)
   if posted ~= nil and posted <= seen then posted = tonumber(watch.auctionAfter) end
   return (posted ~= nil and posted > seen
     and now - posted >= AUCTION_LONGEST and now - posted < UNSEEN_STOP) and true or false
+end
+
+-- s41 f113 P01. watch, seenAt, now -> whether that character's auctions
+-- could still end after the player last left it, so mail may have come that
+-- nothing told this client of: the time it was left (`leftAt`, written at
+-- logout by MM.NoteLeft, only while its auctions ran on) before the latest
+-- they can end (`auctionsUntil`), and after its last visit (a time left
+-- before it, written by a build that does not clear it at a visit, says
+-- nothing); while that mail can still be there. Cleared by the next visit
+-- (_SettleWatch). Reads two numbers; makes nothing.
+function MM.EndedAway(watch, seenAt, now)
+  local left, untilAt = tonumber(watch.leftAt), tonumber(watch.auctionsUntil)
+  if not (left and untilAt) or untilAt <= left then return false end
+  if left < (tonumber(seenAt) or 0) then return false end
+  return now - untilAt < MAIL_LIFE
+end
+
+-- s41 f113 P01. At logout (and a /reload, where the game sends it then): the
+-- character being played is left now. Kept only while its auctions run on
+-- past this moment, else taken away: one number a character at most.
+function MM.NoteLeft()
+  if not MemoryEnabled() then return end
+  local realm, name = Me()
+  local watch = WatchFor(realm, name, false)
+  if not watch then return end
+  local now = time()
+  local untilAt = tonumber(watch.auctionsUntil)
+  watch.leftAt = (untilAt and untilAt > now) and now or nil
 end
 
 -- realm, name, now -> what there is to say about that character's mail: the
@@ -1045,6 +1079,14 @@ local function Status(realm, name, now, look, st)
   st.box = st.count
   if watch then
     st.uncounted = Uncounted(watch, st.seenAt, now)
+    -- s41 f113 P01: another character left with auctions still running, whose
+    -- endings this client can no longer hear (MM.EndedAway): "N+" too, on a
+    -- count above 0 only. With nothing counted it would read "new", and no
+    -- mail is known to have come; the count of 0 stays as it is.
+    if not st.uncounted and st.collect > 0 and not (realm == myRealm and name == myName)
+        and MM.EndedAway(watch, st.seenAt, now) then
+      st.uncounted = true
+    end
     local since = watch.newAt
     if watch.auctionAt and (not since or watch.auctionAt < since) then since = watch.auctionAt end
     if since and now - since >= UNSEEN_WARN and now - since < UNSEEN_STOP then
@@ -10410,7 +10452,12 @@ if bus then
   -- saved variables. PersistOnClose returns at once with no visit open;
   -- what it reads of the game (MM.ReadMailFlags) is protected and secret-
   -- checked already.
-  registered.logout = bus.Register("PLAYER_LOGOUT", function() pcall(PersistOnClose) end)
+  -- Then the time this character is left, where its auctions run on
+  -- (MM.NoteLeft, s41 f113 P01), after the visit's save, which clears it.
+  registered.logout = bus.Register("PLAYER_LOGOUT", function()
+    pcall(PersistOnClose)
+    pcall(MM.NoteLeft)
+  end)
   registered.show = bus.Register("MAIL_SHOW", OnMailboxOpened)
   registered.showInteraction = bus.Register("PLAYER_INTERACTION_MANAGER_FRAME_SHOW", function(_, kind)
     if ns.Helpers.IsMailInteraction(kind) then OnMailboxOpened() end

@@ -480,7 +480,9 @@ icon steps aside.
   lists at a time, **Done (read)** for read mail you keep with nothing
   left in it, **On its way** for sales whose gold has not landed, and
   **Last seen**. Then each of your other
-  characters with mail waiting, and how much. Click for Mail Memory,
+  characters with mail waiting, how long ago its mailbox was seen ("Last
+  seen 3h ago") and how much; "28+" while auctions you left it with could
+  have sold or run out since, until its next mailbox visit. Click for Mail Memory,
   right-click for the options.
 - Under EllesmereUI's minimap it restyles *their* mail button in place, and
   EllesmereUI keeps its size, place and its own Hide Mail setting.

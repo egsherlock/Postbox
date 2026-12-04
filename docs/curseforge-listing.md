@@ -42,7 +42,7 @@
 <p style="text-align:center"><img src="https://raw.githubusercontent.com/egsherlock/Postbox/main/docs/screenshots/send.gif" width="770" alt="A name completing as it is typed, then one click attaching every stack"></p>
 <p>&nbsp;</p>
 <h2 style="text-align:center">Every alt's mail, at a glance</h2>
-<p style="text-align:center">The minimap icon's tooltip lists every character with mail waiting. Mail Memory remembers each character's box at your last visit, to search from anywhere.</p>
+<p style="text-align:center">The minimap icon's tooltip lists every character with mail waiting and when its mailbox was last seen, with a + while auctions you left it with could have ended since. Mail Memory remembers each character's box at your last visit, to search from anywhere.</p>
 <p style="text-align:center">Mail you send your other characters shows in their box before they log in, and auctions you win, sell or cancel are counted as they happen. A sale on its way shows the time its gold arrives.</p>
 <p style="text-align:center"><img src="https://raw.githubusercontent.com/egsherlock/Postbox/main/docs/screenshots/minimap.gif" width="708" alt="The minimap icon's tooltip, then Mail Memory"></p>
 <p>&nbsp;</p>

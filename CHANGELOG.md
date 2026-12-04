@@ -87,6 +87,12 @@ and auctions counted the moment they happen.**
 - **The count wears a + when mail came that Postbox could not count**
   (Options > Minimap > Count on icon), as the tooltip says it: 242+, or
   a + alone when nothing could be counted.
+- **Another character's line says how old its count is** (Minimap icon,
+  tooltip > Characters): "Bank Neek  Last seen 3h ago  28".
+- **A character you left with auctions running counts with a +** (Minimap
+  icon, tooltip > Characters, and Mail Memory): 28+ until its next mailbox
+  visit, as its auctions can sell or run out while you play another
+  character. The icon's count wears it too (Count on icon: All characters).
 - Also: the count is the mail waiting as a plain number, in a Count size
   of your choice; Pulse has levels; the expiring-mail marker never moves;
   the Minimap tab reads in three groups.
