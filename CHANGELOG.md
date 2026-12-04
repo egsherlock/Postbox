@@ -106,6 +106,9 @@ and auctions counted the moment they happen.**
   hourglass and the time of day.
 - **Sound on a sale** (Options > General > Alerts) plays when an auction
   sells; four cash-register sounds join the list.
+- **See the mail past the game's 100 away from a mailbox too** (Mail
+  Memory, end of a box's list): "150 more mails · the game lists 100 at a
+  time", then the auctions Postbox knows are among them, as gray rows.
 - **Expired mail looks gone** (Mail Memory and other characters' boxes),
   under its own line, and no longer asks you to log in for it.
 - Also: one mail count everywhere (Mail Memory and Mail tab > Inbox); a

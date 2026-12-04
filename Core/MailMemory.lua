@@ -5134,6 +5134,14 @@ function MM.RowTip(row, owner)
   local R = Rules()
   if not (mail and R and R.TipItem) then return false end
   if mail.wayLine then return MM.WayLineTip(row, owner) end
+  -- s41 f113 P02: a row of the rest of a box (MM.Rest) says what the Mail
+  -- tab's remembered row says (the rules' RemTip, RV.RemTip): "Not listed
+  -- by the game yet", and where Postbox knows it from.
+  if mail.rem then
+    if not R.RemTip then return false end
+    row.rem = mail
+    return R.RemTip(row, owner)
+  end
   local T = ns.Theme
   owner = owner or row
   T.TipRow(owner)
@@ -5667,6 +5675,30 @@ local function RowTexts(mail, now, fs)
     return texts
   end
   texts.money, texts.slots, texts.time, texts.facts, texts.expiryText, texts.expired, texts.cod = Figures(mail, now, fs)
+  -- s41 f113 P02: a tally's row in the rest of a box (MM.Rest) names no
+  -- mail: no time left, and its count where the slots stand, "× 265", as
+  -- the Mail tab's (RV.REM.Times), made once a count and kept, bounded.
+  if mail.tally then
+    texts.time, texts.expiryText = nil, nil
+    if R and R.Shows("slots") then
+      local T, times = ns.Theme, MM.Rest.times
+      local n = tonumber(mail.times) or 0
+      local hex = T.InkHex("textSecondary", T.ROW)
+      local text = times.hex == hex and times[n] or nil
+      if not text then
+        if times.n >= 64 or times.hex ~= hex then
+          for key in pairs(times) do times[key] = nil end
+          times.n, times.hex = 0, hex
+        end
+        text = T.Colorize("textSecondary", L("ROWS_REM_TIMES", n), T.ROW)
+        times[n] = text
+        times.n = times.n + 1
+      end
+      texts.slots = text
+    else
+      texts.slots = nil
+    end
+  end
   return texts
 end
 
@@ -5869,6 +5901,14 @@ end
 function MM.FillRow(row, mail, now, cols, position, onHeader, realm, name)
   local R = Rules()
   local T = ns.Theme
+  -- s41 f113 P02: a row last a gray row of the rest (MM.Rest) is put back
+  -- as it was before it binds anything else (the rules' Unquiet), and one
+  -- last the line over them has its words to the left again.
+  if row._quiet and not mail.rem and R and R.Unquiet then R.Unquiet(row) end
+  if row._restLine and not mail.restLine then
+    row._restLine = nil
+    row.Sender:SetJustifyH("LEFT")
+  end
   T.StyleMailRow(row, position, false)
   -- The ground the look lays under its mail rows, where it has one; a
   -- character's heading and a line of words are not mail and stand on none.
@@ -5964,13 +6004,25 @@ function MM.FillRow(row, mail, now, cols, position, onHeader, realm, name)
       R.Wash(row, nil)
     end
     if R and R.PaintSender then R.PaintSender(row.Sender, nil) end
-    T.SetColor(row.Sender, "textSecondary")
+    -- s41 f113 P02: the line over the rest of a box is the Mail tab's
+    -- (RV.PlaceLine): centred across the row, its count bright and its
+    -- reason in the quiet ink (MM.Rest.Line); in the look's one ink where
+    -- the look lays it a ground of its own.
+    T.SetColor(row.Sender, mail.restLine and "textPrimary" or "textSecondary")
     -- A look that draws such a line as a plate of its own lays it and inks
     -- the words on it (the Blizzard style's, between its papers).
     if T.NoteGround then T.NoteGround(row) end
     row.Sender:Show()
     row.Subject:Show()
-    T.FitText(row.Sender, width - 12, mail.label, nil)
+    if mail.restLine then
+      if not row._restLine then
+        row._restLine = true
+        row.Sender:SetJustifyH("CENTER")
+      end
+      T.FitText(row.Sender, width - 12, row.__pbNoteOn and mail.plain or mail.label, nil)
+    else
+      T.FitText(row.Sender, width - 12, mail.label, nil)
+    end
     T.FitText(row.Subject, 1, "", nil)
     if R and R.PaintQuality then R.PaintQuality(row, nil) end
     if R and R.PaintNameMark then R.PaintNameMark(row, nil) end
@@ -6169,6 +6221,11 @@ function MM.FillRow(row, mail, now, cols, position, onHeader, realm, name)
   -- server); the row stays listed -- it was true when seen -- but visibly
   -- belongs to the past.
   row:SetAlpha(expired and 0.45 or 1)
+  -- s41 f113 P02: an auction known to be in the rest of the box (MM.Rest),
+  -- drawn as any mail, then quiet as the Mail tab's remembered rows are:
+  -- every word and figure gray, the icon gray and faint, Mail Memory's mark
+  -- where the read dot stands (the rules' Quiet, RV.Quiet).
+  if mail.rem and R and R.Quiet then R.Quiet(row) end
   row:Show()
 end
 
@@ -7782,7 +7839,8 @@ local sentScratch = {}
 -- the row's time cell follows (ExpiryText); never an arrival, a line of
 -- the list's own or the mail sent the box since.
 function MM.IsGone(mail, now)
-  if mail.pending or mail.sent or mail.header or mail.note then return false end
+  -- (Nor a row of the rest the box held back, MM.Rest: none is past its date.)
+  if mail.pending or mail.sent or mail.header or mail.note or mail.rem then return false end
   return (tonumber(mail.expires) or 0) <= now
 end
 
@@ -8149,6 +8207,207 @@ do
   end
 end
 
+-------------------------------------------------------------
+-- 3d'. The rest of a box, in Mail Memory (s41 f113 P02)
+--
+-- A box bigger than the game lists: after the mails its last visit listed,
+-- Mail Memory's list ends as the Mail tab's does, under the Mail tab's own
+-- line ("150 more mails · the game lists 100 at a time", ROWS_MORE and
+-- ROWS_MORE_WHY), with the auctions Postbox knows are in that rest: the
+-- notes the visit never listed (2g, watch.unlisted, A.Settle) and the
+-- tallies past the cap (watch.over), newest first, gray, each with Mail
+-- Memory's mark (the Mail tab's RV.Quiet, through the row rules), and none
+-- naming one mail while they would claim more mail than the box held back
+-- (the Mail tab's rule, MM.Remembered's R.Held). Nothing is saved, counted
+-- or collected; a click on one does nothing, and its tooltip is the Mail
+-- tab's for such a row (RV.RemTip). Away from a mailbox only, in this
+-- window only (MM.RowsFor's opts.rest).
+--
+-- One row a note or tally, kept while it is (weakly keyed) and filled again
+-- only when what the rows stand on moved (the list's generation: a watch
+-- written, a visit settled, an hour gone by, or another count held back);
+-- one line a box, its words made again only when its count or ink moved.
+-------------------------------------------------------------
+MM.Rest = {}
+do
+  local Rest = MM.Rest
+  local SUBJECT = { sold = "AUCTION_SOLD_MAIL_SUBJECT", bought = "AUCTION_WON_MAIL_SUBJECT",
+    canceled = "AUCTION_REMOVED_MAIL_SUBJECT", expired = "AUCTION_EXPIRED_MAIL_SUBJECT" }
+  local DOT = " \194\183 "
+  local rowOf = setmetatable({}, { __mode = "k" })
+  local lineOf = setmetatable({}, { __mode = "k" })
+  local keptOf = setmetatable({}, { __mode = "k" })
+  -- A tally's "× 265" by its count, in the ink it was made in (RowTexts).
+  Rest.times = { n = 0, hex = false }
+
+  local function Newest(x, y) return x.expires > y.expires end
+
+  -- kind, said -> the game's subject for that outcome around `said`.
+  local function Subject(kind, said)
+    local template = _G[SUBJECT[kind]]
+    if type(template) == "string" then
+      local ok, text = pcall(string.format, template, said)
+      if ok and type(text) == "string" then return text end
+    end
+    return said
+  end
+
+  local function RowFor(key)
+    local row = rowOf[key]
+    if not row then
+      row = { rem = true, tally = false, src = "sold", kind = "sold", ah = true, entry = key,
+        sender = "", subject = "", money = 0, cod = 0, paid = false, price = nil,
+        items = 0, count = false, read = false, stuck = false, icon = false, expires = 0, approx = true,
+        n0 = 0, q0 = 0, w = 1, m0 = nil, mails = 0, times = 0, quantity = 0, iconCount = 0, stacks = 0 }
+      rowOf[key] = row
+    end
+    return row
+  end
+
+  -- e (a note the visit never listed), now, gen -> its row, or nil for one
+  -- that cannot be told or is past its date (the Mail tab's NoteRow).
+  function Rest.NoteRow(e, now, gen)
+    local kind = e.k
+    if not SUBJECT[kind] then return nil end
+    local A = MM.Auctions
+    local item = A and A.Name(e)
+    local t = tonumber(e.t) or 0
+    if not item or now - t >= MAIL_LIFE then return nil end
+    local row = RowFor(e)
+    local n = tonumber(e.n) or 1
+    local slots = (kind ~= "sold") and (A.Slots(e) or 1) or 0
+    local sum = tonumber(e.m)
+    if sum and sum <= 0 then sum = nil end
+    row.tally, row.src, row.kind = false, kind, kind
+    row.sender = L["MEMORY_FROM_AH"]
+    local subject = Subject(kind, (n > 1) and (item .. " (" .. n .. ")") or item)
+    if row.subject ~= subject then
+      searchText[row] = nil
+      row.subject = subject
+    end
+    row.money = (kind == "sold") and sum or 0
+    row.paid = (kind == "bought") and sum or false
+    row.price = (kind == "bought") and sum or nil
+    row.items, row.stacks = slots, (slots > 0) and 1 or 0
+    row.count = (slots > 0) and n or false
+    row.quantity, row.iconCount = (slots > 0) and n or 0, (slots > 0) and n or 0
+    row.icon = PendingIcon(e, gen)
+    row.expires = t + MAIL_LIFE
+    return row
+  end
+
+  -- o (a tally past the cap), now, gen -> its row, the whole of it, or nil
+  -- (the Mail tab's R.OverRow, by its R.OverItem).
+  function Rest.TallyRow(o, now, gen)
+    local R = MM.Remembered
+    local item = R.OverItem(o, now)
+    if not item then return nil end
+    local row = RowFor(o)
+    local kind = o.k
+    local sold = (kind == "sold")
+    local n = tonumber(o.n) or 0
+    local w = tonumber(o.w) or 1
+    if w < 1 then w = 1 end
+    row.tally, row.src, row.kind = true, kind, kind
+    row.sender = L["MEMORY_FROM_AH"]
+    local subject = Subject(kind, item)
+    if row.subject ~= subject then
+      searchText[row] = nil
+      row.subject = subject
+    end
+    row.money, row.paid, row.price, row.cod = 0, false, nil, 0
+    row.items, row.stacks = sold and 0 or 1, sold and 0 or 1
+    row.icon = PendingIcon(o, gen)
+    row.expires = (tonumber(o.u) or now) + MAIL_LIFE
+    row.n0, row.q0, row.w = n, tonumber(o.q) or n, w
+    row.m0 = sold and tonumber(o.m) or nil
+    row.mails, row.times = n, row.q0
+    return row
+  end
+
+  -- realm, name, hidden (the mail the box held back), now -> its rows as
+  -- they stand under the line, newest first, in one table kept for the
+  -- box: the same table, unfilled again, while nothing they stand on moved.
+  function Rest.Rows(realm, name, hidden, now)
+    local watch = WatchFor(realm, name, false)
+    if not watch then return nil end
+    local kept = keptOf[watch]
+    if not kept then
+      kept = { gen = false, hidden = false, hour = false, all = {}, out = {} }
+      keptOf[watch] = kept
+    end
+    local hour = math.floor(now / 3600)
+    local posts = MM.PostsGen and MM.PostsGen() or 0
+    if kept.gen == charactersGen and kept.hidden == hidden and kept.hour == hour and kept.posts == posts then
+      return kept.out
+    end
+    kept.gen, kept.hidden, kept.hour, kept.posts = charactersGen, hidden, hour, posts
+    local all, out = kept.all, kept.out
+    for i = #all, 1, -1 do all[i] = nil end
+    for i = #out, 1, -1 do out[i] = nil end
+    local known = type(watch.unlisted) == "table" and watch.unlisted or nil
+    for i = 1, known and #known or 0 do all[#all + 1] = Rest.NoteRow(known[i], now, posts) end
+    local over = type(watch.over) == "table" and watch.over or nil
+    for i = 1, over and #over or 0 do all[#all + 1] = Rest.TallyRow(over[i], now, posts) end
+    if #all == 0 then return out end
+    table.sort(all, Newest)
+    -- What stands under a line of `hidden` mails: the Mail tab's rule.
+    local held = MM.Remembered.Held(all, hidden)
+    for i = 1, #held do
+      local row = held[i]
+      if row.tally then
+        -- Its figures as R.Show left them: the count on its icon, the
+        -- times where the slots stand (RowTexts).
+        row.count = (row.quantity or 0) > 0 and row.quantity or false
+      end
+      out[#out + 1] = row
+    end
+    return out
+  end
+
+  -- snapshot, n, grounded -> the line over the rest: the Mail tab's words,
+  -- the reason in the quiet ink; in one ink where a look grounds the line.
+  function Rest.Line(snapshot, n)
+    local line = lineOf[snapshot]
+    if not line then
+      line = { note = true, restLine = true, label = "", plain = "", n = false, hex = false }
+      lineOf[snapshot] = line
+    end
+    local T = ns.Theme
+    local hex = T.InkHex("textSecondary", T.ROW)
+    if line.n ~= n or line.hex ~= hex then
+      line.n, line.hex = n, hex
+      local words, why = ns.Plural("ROWS_MORE", n), L["ROWS_MORE_WHY"]
+      line.label = words .. "|cff" .. hex .. DOT .. why .. "|r"
+      line.plain = words .. DOT .. why
+    end
+    return line
+  end
+
+  -- rows, realm, name, snapshot, hidden, query, now -> the line and the
+  -- rows appended to `rows` (with a search, only the rows it finds, and the
+  -- line only over some); how many rows.
+  function Rest.Into(rows, realm, name, snapshot, hidden, query, now)
+    local list = Rest.Rows(realm, name, hidden, now)
+    local n = list and #list or 0
+    if query == "" then
+      rows[#rows + 1] = Rest.Line(snapshot, hidden)
+      for i = 1, n do rows[#rows + 1] = list[i] end
+      return n
+    end
+    local at, found = #rows + 1, 0
+    for i = 1, n do
+      local row = list[i]
+      if Matches(row, query) then
+        found = found + 1
+        rows[at + found] = row
+      end
+    end
+    if found > 0 then rows[at] = Rest.Line(snapshot, hidden) end
+    return found
+  end
+end
+
 -- realm, name, opts -> rows, info. `realm`/`name` nil for the character
 -- being played. opts.query: the search, folded ("" for none); opts.all:
 -- search every character's box; opts.sort: "expiry" for the soonest first,
@@ -8228,6 +8487,15 @@ function MM.RowsFor(realm, name, opts)
       rows = kept
       info.matched = #rows
     end
+  end
+  -- s41 f113 P02: a box bigger than the game listed ends, in this window, as
+  -- the Mail tab's list does: its line, and the auctions known to be in the
+  -- rest (MM.Rest), before the mail past its date (below). Away from a
+  -- mailbox: there this character's box is the visit's own look, and the
+  -- Mail tab lists the rest itself.
+  if opts.rest and (info.hidden or 0) > 0 and not atBox and not (query ~= "" and opts.all) then
+    local found = MM.Rest.Into(rows, realm, name, snapshot, info.hidden, query, now)
+    if info.matched then info.matched = info.matched + found end
   end
   -- s39 f99: the mail past its date at the foot, under its own line
   -- (MM.GoneTail; a search of every box does it under each box's heading).
@@ -9443,6 +9711,9 @@ function Refresh(frame)
   opts.query, opts.all, opts.sort, opts.characters = query, frame.searchAll, order, characters
   -- The foot below says when the box was seen (SentBlock).
   opts.footSeen = true
+  -- A box bigger than the game listed ends under the Mail tab's line, with
+  -- the auctions known to be in the rest (MM.Rest).
+  opts.rest = true
   local rows, info = MM.RowsFor(v and v.realm, v and v.name, opts)
   opts.characters = nil
   -- The arrange mode's Preview mail: the samples in the box's place.

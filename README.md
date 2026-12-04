@@ -329,6 +329,10 @@ Most mail, Name or Last played.
   the foot of the box under its own line, says Expired with what became
   of it, and no longer asks you to log in for it; Earned and Spent count
   only what is still there.
+- **Past the 100 mails the game lists at a time,** a box ends as the Mail
+  tab's list does: a line such as `150 more mails · the game lists 100 at a
+  time`, then the auctions Postbox knows are among the rest, as gray rows
+  with Mail Memory's mark. Search finds them; they take no click.
 - **One count everywhere:** Mail Memory and the character list give the
   same number for a mailbox, the mail the game has not listed yet and
   read mail you keep included.

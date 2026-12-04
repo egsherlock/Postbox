@@ -20571,6 +20571,9 @@ do
   -- (MailMemory.lua, MM.FanSource), through the row rules it draws with.
   CT.RowRules.FanHover, CT.RowRules.FanLeave, CT.RowRules.FanCheck = RV.FanHover, RV.FanLeave, RV.FanCheck
   CT.RowRules.FanScrolled, CT.RowRules.FanGone = RV.FanScrolled, RV.FanGone
+  -- And its gray rows of the mail past the game's 100 (s41 f113 P02, MM.Rest)
+  -- wear the remembered rows' quiet look and tooltip.
+  CT.RowRules.Quiet, CT.RowRules.Unquiet, CT.RowRules.RemTip = RV.Quiet, RV.Unquiet, RV.RemTip
 end
 
 local function LayoutPanel(panel)
