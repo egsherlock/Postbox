@@ -433,49 +433,65 @@ lists.
 Optional, and off until you turn it on; while it's on, the game's own mail
 icon steps aside.
 
-- **For each kind of mail:** a **Look** and a **Color** for **New mail**
-  (come since you last opened this character's mailbox), **Mail waiting
-  here** (unread, or still holding gold, items or a C.O.D.), **Mail on
-  other characters** (as far as Mail Memory knows) and **Nothing
-  waiting**. The Look is Glowing, Lit, Dimmed, Small or Hidden (Glowing
-  and Lit only for this character's mail); the Color is Own colors, Gray,
-  Blue, Green, Purple, Gold, Class color or Custom. When more than one
-  kind is true, the first in the list decides; one set to Hidden passes
-  to the next. New setups start on Glowing, Lit, Dimmed in blue and Small
-  in gray: with nothing waiting the icon waits small on the map and grows
-  when mail comes. Settings from 2.0 carry over, and where 2.0 kept the
-  icon off the map it stays off.
+- **For each kind of mail:** **New mail** (come since you last opened
+  this character's mailbox), **Mail waiting here** (unread, or still
+  holding gold, items or a C.O.D.), **Mail on other characters** (as far
+  as Mail Memory knows) and **Nothing waiting**, one row each. The row's
+  box sets the kind's **icon** and shows it as the map draws it: New
+  mail's is the icon style, and each other kind is **Same as New mail**
+  until you give it another style, your style with a layer of art (**With
+  your icon**: two figures for other characters, a snooze mark for
+  nothing waiting) or an art of its own (**Its own icon**). A layer of
+  art cannot go on the
+  game's own envelope or inside EllesmereUI's ring: it is listed grayed
+  there, saying why. The **adjust button** at the row's end opens the
+  kind's card: its **look** (Glowing, Lit, Dimmed, Small or Hidden;
+  Glowing and Lit only for this character's mail) and its **color** (Own
+  colors, Gray, Blue, Green, Purple, Gold, Class color or Custom) as
+  pictures, and while it is Glowing its **Glow color** and **Pulse**;
+  its **Shadow**; and, with an icon of its own, **Nudge** to move it a
+  unit at a time (not on EllesmereUI's button, which places the icon).
+  Point at a choice and the preview shows it before you pick it. Escape
+  or a click elsewhere closes the card. When more than one kind is true,
+  the first in the list decides; one set to Hidden passes to the next,
+  and the icon fades from one kind to the next. New setups start on
+  Glowing, Lit, Dimmed in blue and Small in gray: with nothing waiting
+  the icon waits small on the map and grows when mail comes. Settings
+  from 2.0 carry over, and where 2.0 kept the icon off the map it stays
+  off. Glow color, Pulse and Shadow you set before a kind had its own
+  stay what every kind wears until you change that kind's; Reset this
+  tab clears them all.
 - **Ctrl-click the icon** to quiet New mail until more mail comes: it
   takes the next kind's look, nothing is marked read, and the tooltip
   says when you quieted it. It lasts through a reload, and ends when more
   mail comes or you open the mailbox; Ctrl-click again shows it as new.
 - **Expiring mail:** a small marker, red unless you pick another color, when
   mail on any character is about to be deleted or sent back. **Marker on
-  the icon** (Options > Minimap > Expiring mail) switches it on, and
-  **Warn about expiring mail** (Options > General) says which mail counts.
-  Choose its shape (dot, ring,
-  square, bar, "!" or a triangle that fits its spot), put it on any corner,
-  side or the center of the icon, and nudge it a pixel at a time with
-  **Offset X** and **Offset Y**. While it shows, the icon is at least
-  Dimmed and full size, so the marker never moves.
+  the icon** (Options > Minimap > Icon) is one row whose box shows the
+  marker; it opens a card that switches it on and sets its shape (dot,
+  ring, square, bar, "!" or a triangle that fits its spot), its color, its
+  **Anchor** (any corner, side or the center of the icon) and **Offset
+  X** and **Offset Y**, a pixel at a time. **Warn about expiring mail**
+  (Options > General) says which mail counts. While it shows, the icon is
+  at least Dimmed and full size, so the marker never moves.
 - **Count on icon** (the mail waiting, never Done mail; this character or
   all; always the plain number, with a + when mail came that Postbox could
   not count, a long one drawn smaller to fit, the same
   size for every number with as many digits) in a **Count size** of
-  Small, Normal or Large, shadow, and the glow of the Glowing look with
-  its **Pulse** (Off, Gentle, Steady or Strong) and a
-  **Glow color** of gold, your accent, your class color, white or any color
-  you pick. **Flash on new mail** (Options > General) swells a
-  halo in that color when mail arrives.
-- **The Minimap tab** reads in three groups (For each kind of mail, each
-  kind's Look with its Color under it; Icon, with Position and Lock
-  position; Expiring mail). Its preview draws the icon large beside a copy at
-  its real size, wearing every setting; settings with choices show them
-  side by side, each kind of mail shows the icon as the map will show it
-  in a small cell beside its name, and a grayed-out setting says what
-  turns it on. What needs Mail Memory (Mail waiting here, Mail on other
+  Small, Normal or Large. The glow of the Glowing look has its **Pulse**
+  (Off, Gentle, Steady or Strong) and a **Glow color** of gold, your
+  accent, your class color, white or any color you pick, each kind its
+  own. **Flash on new mail** (Options > General) swells a halo in the
+  glow's color when mail arrives.
+- **The Minimap tab** reads in two groups (For each kind of mail; Icon,
+  with Count on icon, Marker on the icon, and Size, Position and Lock
+  position). Its preview shows all four kinds as the map will show them,
+  the one you point at or adjust marked, its words under them; the Icon
+  rows show the icon large beside a copy at its real size, and the
+  marker's choices side by side. A grayed-out setting says what turns it
+  on. What needs Mail Memory (Mail waiting here, Mail on other
   characters, Count on icon, the marker) is grayed out while it is off,
-  and the marker's look also while Warn about expiring mail is Off.
+  and the marker also while Warn about expiring mail is Off.
 - Two dozen hand-painted styles from 16 to 40 px, on the minimap's rim or
   anywhere on screen (Shift-drag; Alt-click locks it).
 - **Its tooltip** shows your own mailbox first: **In the mailbox**, the
