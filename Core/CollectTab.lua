@@ -9171,8 +9171,13 @@ do
     if not (iconX and iconX > dotX) then return RV.REM_SHIFT end
     local dx = iconX / 2 - mid
     -- A dot already centred there (RV.Place's s.evenDot, Mail Memory's
-    -- window): the mark centred on it is too.
-    if dx > -0.5 and dx < 0.5 then return 0 end
+    -- window): the mark centred on it is too, its left edge on the whole
+    -- unit nearer the row's edge (an even mark on an odd dot's middle
+    -- would stand on half a unit).
+    if dx > -0.5 and dx < 0.5 then
+      local left = mid - RV.REM_MARK / 2
+      return math.floor(left) - left
+    end
     if dx < RV.REM_MIN or dx > RV.REM_MAX then dx = RV.REM_SHIFT end
     local most = iconX - 1 - RV.REM_MARK / 2 - mid
     if dx > most then dx = most end
