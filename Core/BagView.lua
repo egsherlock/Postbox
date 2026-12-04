@@ -89,6 +89,13 @@ BV.UNKNOWN = "Interface\\Icons\\INV_Misc_QuestionMark"
 BV.GLYPH = "pouch"
 
 BV.tiles, BV.heads = {}, {}
+-- Each tile and line keeps where it was last put and whether it was shown
+-- (pbX, pbY, pbPlaced; pbShown, pbShownAt), so a bind that finds it where
+-- it belongs sets nothing (BV.Bind). What was kept holds only for the
+-- generation it was kept at (BV.PlaceGen): it moves as the bag comes up,
+-- at a resize, at a change of view, and with the skins' own (Theme
+-- SkinGeneration), and then every tile and line is put and shown again.
+BV.placeGen = 0
 -- The mails a tile's run is started with, copied from its kind: the list
 -- may be built again before the run reads them.
 BV.queue = {}
@@ -1521,13 +1528,42 @@ function BV.NewHead()
   return head
 end
 
--- The tiles and lines in view bound, each tile placed again where it
--- stands; the rest of both pools put away.
+-- The generation a tile's or line's kept place and shown state hold for:
+-- the bag's own (BV.placeGen) and the skins' (both only rise, so the sum
+-- moves when either does).
+function BV.PlaceGen()
+  local T = Th()
+  return BV.placeGen + (type(T.SkinGeneration) == "function" and T.SkinGeneration() or 0)
+end
+
+-- What every tile and line was last given is let go: the next bind puts
+-- and shows each again.
+function BV.Unplace()
+  BV.placeGen = BV.placeGen + 1
+end
+
+-- frame, gen -> hidden, unless it is known hidden at this generation.
+function BV.PutAway(frame, gen)
+  if frame.pbShown == false and frame.pbShownAt == gen then return end
+  frame.pbShown, frame.pbShownAt = false, gen
+  frame:Hide()
+end
+
+-- frame, gen -> shown, unless it is known shown at this generation.
+function BV.PutUp(frame, gen)
+  if frame.pbShown and frame.pbShownAt == gen then return end
+  frame.pbShown, frame.pbShownAt = true, gen
+  frame:Show()
+end
+
+-- The tiles and lines in view bound, each put where it stands where it is
+-- not there already (BV.PlaceGen); the rest of both pools put away.
 function BV.Bind()
   local m = model
   local RV = Parts().RV
   local scroll, child = BV.scroll, BV.child
   local size = Th().Metrics.slotSize
+  local gen = BV.PlaceGen()
   local offset = scroll:GetVerticalScroll() or 0
   local top, bottom = offset - size, offset + (scroll:GetHeight() or 0)
   local used, lines, remUp, letUp = 0, 0, false, false
@@ -1547,9 +1583,13 @@ function BV.Bind()
         lines = lines + 1
         head = BV.Head(lines)
       end
-      head:ClearAllPoints()
-      head:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -s.y)
-      head:SetPoint("TOPRIGHT", child, "TOPRIGHT", 0, -s.y)
+      local hy = s.y
+      if head.pbPlaced ~= gen or head.pbY ~= hy then
+        head.pbPlaced, head.pbY = gen, hy
+        head:ClearAllPoints()
+        head:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -hy)
+        head:SetPoint("TOPRIGHT", child, "TOPRIGHT", 0, -hy)
+      end
       if s.letters then
         BV.LettersLook(head, s.head)
       elseif s.mail then
@@ -1558,7 +1598,7 @@ function BV.Bind()
         BV.HeadLook(head, s.head, s.plain)
       end
       if not s.rem then BV.HeadPointer(head, s, every) end
-      head:Show()
+      BV.PutUp(head, gen)
     end
     local list = s.tiles
     for i = 1, s.tn do
@@ -1572,23 +1612,29 @@ function BV.Bind()
         BV.Paint(tile, kind)
         -- Its Return mark while the Alt marks show, or put away (7).
         if tile.AltMark or BV.Alt.Live() then BV.Alt.PaintTile(tile) end
-        tile:ClearAllPoints()
-        tile:SetPoint("TOPLEFT", child, "TOPLEFT", kind.x, -y)
-        tile:Show()
+        local x = kind.x
+        if tile.pbPlaced ~= gen or tile.pbX ~= x or tile.pbY ~= y then
+          tile.pbPlaced, tile.pbX, tile.pbY = gen, x, y
+          tile:ClearAllPoints()
+          tile:SetPoint("TOPLEFT", child, "TOPLEFT", x, -y)
+        end
+        -- BV.PutUp, in line: this runs for every tile in view.
+        if not tile.pbShown or tile.pbShownAt ~= gen then
+          tile.pbShown, tile.pbShownAt = true, gen
+          tile:Show()
+        end
       end
     end
   end
   local tiles, heads = BV.tiles, BV.heads
   for i = used + 1, #tiles do
     local tile = tiles[i]
-    if tile.kind ~= nil or tile:IsShown() then
-      tile.kind = nil
-      tile:Hide()
-    end
+    tile.kind = nil
+    BV.PutAway(tile, gen)
   end
-  for i = lines + 1, #heads do heads[i]:Hide() end
-  if BV.remHead and not remUp then BV.remHead:Hide() end
-  if BV.lettersHead and not letUp then BV.lettersHead:Hide() end
+  for i = lines + 1, #heads do BV.PutAway(heads[i], gen) end
+  if BV.remHead and not remUp then BV.PutAway(BV.remHead, gen) end
+  if BV.lettersHead and not letUp then BV.PutAway(BV.lettersHead, gen) end
   Th().TipFollow(child)
   -- A tile that was answered (BV.NoTake) and is bound to something else.
   if BV.NT.on then BV.NoTakeCheck() end
@@ -1686,6 +1732,7 @@ end
 function BV.OnSize(scroll, width)
   if not (BV.area and BV.area:IsShown()) then return end
   if width and width > 10 then BV.child:SetWidth(width) end
+  BV.Unplace()
   BV.Layout()
   BV.Apply(BV.panel)
 end
@@ -1740,6 +1787,8 @@ function BV.Refresh(panel)
     -- during a run: the mail may have changed while it was away, so it is
     -- tallied anew from the list (BV.Build holds only a bag left up).
     model.sn = 0
+    -- Every tile and line put and shown again (BV.PlaceGen).
+    BV.Unplace()
     -- By mail's lines say their words in the inks of now (BV.MailWords).
     BV.wordsGen = BV.wordsGen + 1
     local RV = Parts().RV
@@ -1946,6 +1995,7 @@ end
 function BV.PickLook(panel, id)
   if not BV.LOOK_BY[id] or id == BV.GetLook().id then return end
   BV.SetLook(id)
+  BV.Unplace()
   if BV.Many.open then BV.Many.Close() end
   local area = BV.area
   if not (area and area:IsShown() and BV.panel == panel) then return end
