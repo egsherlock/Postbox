@@ -164,6 +164,31 @@ local function MemoryEnabled()
   return true
 end
 
+-- The last look as the capture made it, to line the next one up against
+-- (CaptureNow). While Postbox follows the inbox (MailService, "the inbox,
+-- followed"), its log says where each mail of the last look is now
+-- (Mail.LinedUp), and that mail keeps its record: the same table, moved to
+-- its new place. A mail the log names whose header reads exactly as it did,
+-- whose invoice reads as it did, and whose slots were wholly read last time
+-- (every item the header counts, each with its art and id, so nothing more
+-- can arrive for them while the header stands) holds what it held: its
+-- slots are not read again, its kind is not asked again, and its record is
+-- not written again but for what moves without the mail moving (whether it
+-- is stuck, its fate, its expiry). A first item the client had no link for
+-- is asked again. Anything else is read in full, as before.
+--   mark   the log's mark the last look was read at; nil, not followed
+--   n      how many indices the last look went through
+--   recOf  index -> the record the last look made there (false: none)
+--   the rest: by record, what the look read for it (weak keys, so a record
+--   let go takes its entries with it)
+local rawLook = { mark = nil, n = 0, gen = 0, map = {}, inv = {}, recOf = {}, order = {}, free = {} }
+do
+  local weak = { __mode = "k" }
+  for _, key in ipairs({ "claimed", "s", "j", "m", "c", "i", "r", "pk", "st", "tok", "done", "first", "ic" }) do
+    rawLook[key] = setmetatable({}, weak)
+  end
+end
+
 local function CaptureNow()
   captureQueued = false
 
@@ -192,43 +217,69 @@ local function CaptureNow()
   local prev = live
   local mails = prev and prev.mails or {}
   local count, waiting = 0, 0
+  -- The last look lined up with this one (rawLook): inv[index] is the
+  -- record of the mail now at `index`, or false. Records no mail of this
+  -- look claims are free for the mail that has none (`free`).
+  local RL = rawLook
+  local service = ns.MailService
+  RL.gen = RL.gen + 1
+  local G = RL.gen
+  local inv, recOf, order, free, claimed = RL.inv, RL.recOf, RL.order, RL.free, RL.claimed
+  for y = 1, numItems do inv[y] = false end
+  if prev and RL.mark and service and type(service.LinedUp) == "function"
+      and service.LinedUp(RL.mark, RL.n, RL.map) then
+    local map = RL.map
+    for x = 1, RL.n do
+      local y, rec = map[x], recOf[x]
+      if rec and y and y > 0 and y <= numItems then
+        inv[y] = rec
+        claimed[rec] = G
+      end
+    end
+  end
+  local nFree = 0
+  for p = #mails, 1, -1 do
+    local rec = mails[p]
+    if claimed[rec] ~= G then
+      nFree = nFree + 1
+      free[nFree] = rec
+    end
+  end
+  local check = MM.check
+  local looked = 0
+  -- Asked once for the look rather than once a mail.
+  local rDone, rS, rJ, rM, rC, rI = RL.done, RL.s, RL.j, RL.m, RL.c, RL.i
+  local rR, rPk, rSt, rTok, rIc, rFirst = RL.r, RL.pk, RL.st, RL.tok, RL.ic, RL.first
+  local invoiceFn = type(GetInboxInvoiceInfo) == "function" and GetInboxInvoiceInfo or nil
+  local linkFn = type(GetInboxItemLink) == "function" and GetInboxItemLink or nil
+  local stuckFn = service and type(service.StuckReason) == "function" and service.StuckReason or nil
+  local fateFn = service and type(service.ExpiryFate) == "function" and service.ExpiryFate or nil
+  local floor = math.floor
   for index = 1, numItems do
+    looked = index
+    recOf[index] = false
     local packageIcon, stationeryIcon, sender, subject, money, cod, daysLeft,
       itemCount, wasRead = GetInboxHeaderInfo(index)
     -- A header that has not arrived yet answers all-nil; recording it would
     -- save a blank row for a mail the next look would fill in properly.
     if sender ~= nil or subject ~= nil then
-      -- What the mail holds, from one scan of its slots. The first item is
-      -- the one the Mail tab's row shows (Mail.GetMailIcon): its own icon --
-      -- the header's package icon is a generic crate for a mail of several
-      -- items -- its link, when the client has it, which buys the row the
-      -- item's real tooltip, and its count for the row's icon (nil for 1,
-      -- as the row writes nothing for it). Then every item's id and count,
-      -- in slot order, for what the icon's hover lists (section 3): numbers,
-      -- not links, so a mail of sixteen stacks costs thirty-two of them.
-      -- The scan stops at the header's count of items: a mail of one item
-      -- in its first slot costs one read, as it did before the list.
-      local itemIcon, link, stack
-      local held, found = 0, 0
-      local attached = tonumber(itemCount) or 0
-      if attached > 0 and type(GetInboxItem) == "function" then
-        for slot = 1, (ns.MailService and ns.MailService.MAX_ATTACHMENTS) or 16 do
-          local _, itemID, texture, n = GetInboxItem(index, slot)
-          if texture then
-            n = tonumber(n) or 1
-            if not itemIcon then
-              itemIcon = texture
-              if n > 1 then stack = n end
-              if type(GetInboxItemLink) == "function" then link = GetInboxItemLink(index, slot) end
-            end
-            itemID = tonumber(itemID)
-            if itemID then
-              scanned[held + 1], scanned[held + 2] = itemID, n
-              held = held + 2
-            end
-            found = found + 1
-            if found >= attached then break end
-          end
+      -- The invoice's first answer, which the line-up compares (and the
+      -- kind is read from).
+      local token
+      if invoiceFn then
+        local ok, t = pcall(invoiceFn, index)
+        if ok then token = t end
+      end
+      -- This mail's record from the last look, and whether it reads the same.
+      local rec = inv[index]
+      local same = false
+      if rec and rDone[rec] and subject ~= RETRIEVING_DATA and rec.kind ~= "bought"
+          and rS[rec] == sender and rJ[rec] == subject and rM[rec] == money and rC[rec] == cod
+          and rI[rec] == itemCount and rR[rec] == wasRead and rPk[rec] == packageIcon
+          and rSt[rec] == stationeryIcon and rTok[rec] == token then
+        same = true
+        if rIc[rec] and rec.link == nil and linkFn and linkFn(index, rFirst[rec]) ~= nil then
+          same = false
         end
       end
       -- Whether the server refused this mail's attachments on a previous
@@ -236,113 +287,197 @@ local function CaptureNow()
       -- it is session state -- the record has to carry it or a reopened
       -- memory could not tell a stuck mail from an ordinary one.
       local stuck = false
-      local service = ns.MailService
-      if service and type(service.StuckReason) == "function" then
-        local ok, reason = pcall(service.StuckReason, index)
+      if stuckFn then
+        local ok, reason = pcall(stuckFn, index)
         stuck = (ok and reason) and true or false
-      end
-      -- What kind of mail it is, so the row can say "AH Sold" in its tone as
-      -- the mail list does; and what a won auction cost, which only its
-      -- invoice knows. "other" is not stored: it is what a missing kind means.
-      -- "auction", the auction house's mail whose subject never arrived
-      -- (MailService's Mail.SubjectPending), is, so its row says "AH Mail".
-      local kind, paid
-      if service and type(service.ClassifyMail) == "function" then
-        local ok, k = pcall(service.ClassifyMail, index)
-        if ok and k ~= "other" then kind = k end
-      end
-      -- Such a mail is kept under what the Mail tab shows in the
-      -- placeholder's place: the item it holds (CollectTab's
-      -- RV.PendingShown). One comparison for every other mail.
-      if subject == RETRIEVING_DATA and service and type(service.SubjectPending) == "function"
-          and service.SubjectPending(sender, subject) then
-        local R = ns.CollectTab and ns.CollectTab.RowRules
-        local ok, shown = false, nil
-        if R and type(R.PendingShown) == "function" then ok, shown = pcall(R.PendingShown, index) end
-        if ok and type(shown) == "string" and shown ~= "" then subject = shown end
-      end
-      if kind == "bought" and type(GetInboxInvoiceInfo) == "function" then
-        local ok, invoiceType, _, _, bid = pcall(GetInboxInvoiceInfo, index)
-        bid = ok and tonumber(bid) or 0
-        if invoiceType == "buyer" and bid > 0 then paid = bid end
       end
       -- What the server does with it when it expires (MailService's
       -- ExpiryFate), for the rows' expiry mark: true, it goes back to its
       -- sender; false, it is deleted; nil where the client cannot say, as
       -- every record saved before this was asked, which then shows no mark.
       local back
-      if service and type(service.ExpiryFate) == "function" then
-        local fate = service.ExpiryFate(index)
+      if fateFn then
+        local fate = fateFn(index)
         if fate then back = (fate == "back") end
       end
-
-      sender, subject = tostring(sender or ""), tostring(subject or "")
       count = count + 1
-      local mail = mails[count]
-      if not mail then
-        -- Sized for all its fields at once; each is set just below.
-        mail = { stuck = false, icon = false, sender = "", subject = "", money = 0, cod = 0, items = 0,
-          read = false, link = false, kind = false, paid = false, expires = 0, count = false, it = false,
-          back = false }
-        mails[count] = mail
-      elseif mail.sender ~= sender or mail.subject ~= subject or mail.kind ~= kind then
-        -- Another mail in this slot now: the text a search folded is not its.
-        searchText[mail] = nil
-      end
-      -- The items, into the list this slot's mail kept from the last look;
-      -- none is no list at all, so a letter or gold alone saves nothing.
-      local list = mail.it
-      if held > 0 then
-        if type(list) ~= "table" then
-          list = spareLists[#spareLists] or {}
-          spareLists[#spareLists] = nil
-          mail.it = list
-          -- Items the text a search folded did not have: it names them now.
-          searchText[mail] = nil
-        elseif #list ~= held then
-          searchText[mail] = nil
+      local mail
+      if same and not check then
+        mail = rec
+      else
+        -- The harness's check (MM.check): what the line-up kept, against
+        -- the full read below.
+        local kIcon, kLink, kCount, kKind, kPaid, kList
+        if same then
+          kIcon, kLink, kCount, kKind, kPaid, kList = rec.icon, rec.link, rec.count, rec.kind, rec.paid, rec.it
+          kList = type(kList) == "table" and table.concat(kList, ",") or tostring(kList)
         end
-        for k = 1, held do
-          if list[k] ~= scanned[k] then
-            -- Another item in a slot (an odd place; the even ones are
-            -- counts): the search's text may not name it.
-            if k % 2 == 1 then searchText[mail] = nil end
-            list[k] = scanned[k]
+        -- What the mail holds, from one scan of its slots. The first item is
+        -- the one the Mail tab's row shows (Mail.GetMailIcon): its own icon --
+        -- the header's package icon is a generic crate for a mail of several
+        -- items -- its link, when the client has it, which buys the row the
+        -- item's real tooltip, and its count for the row's icon (nil for 1,
+        -- as the row writes nothing for it). Then every item's id and count,
+        -- in slot order, for what the icon's hover lists (section 3): numbers,
+        -- not links, so a mail of sixteen stacks costs thirty-two of them.
+        -- The scan stops at the header's count of items: a mail of one item
+        -- in its first slot costs one read, as it did before the list.
+        local itemIcon, link, stack, first
+        local held, found = 0, 0
+        local attached = tonumber(itemCount) or 0
+        if attached > 0 and type(GetInboxItem) == "function" then
+          for slot = 1, (ns.MailService and ns.MailService.MAX_ATTACHMENTS) or 16 do
+            local _, itemID, texture, n = GetInboxItem(index, slot)
+            if texture then
+              n = tonumber(n) or 1
+              if not itemIcon then
+                itemIcon = texture
+                first = slot
+                if n > 1 then stack = n end
+                if type(GetInboxItemLink) == "function" then link = GetInboxItemLink(index, slot) end
+              end
+              itemID = tonumber(itemID)
+              if itemID then
+                scanned[held + 1], scanned[held + 2] = itemID, n
+                held = held + 2
+              end
+              found = found + 1
+              if found >= attached then break end
+            end
           end
         end
-        for k = #list, held + 1, -1 do list[k] = nil end
-      else
-        if type(list) == "table" then searchText[mail] = nil end
-        if type(list) == "table" and #spareLists < MAX_MAILS then
-          for k = #list, 1, -1 do list[k] = nil end
-          spareLists[#spareLists + 1] = list
+        -- What kind of mail it is, so the row can say "AH Sold" in its tone as
+        -- the mail list does; and what a won auction cost, which only its
+        -- invoice knows. "other" is not stored: it is what a missing kind means.
+        -- "auction", the auction house's mail whose subject never arrived
+        -- (MailService's Mail.SubjectPending), is, so its row says "AH Mail".
+        local kind, paid
+        if service and type(service.ClassifyMail) == "function" then
+          local ok, k = pcall(service.ClassifyMail, index)
+          if ok and k ~= "other" then kind = k end
         end
-        mail.it = nil
+        -- Such a mail is kept under what the Mail tab shows in the
+        -- placeholder's place: the item it holds (CollectTab's
+        -- RV.PendingShown). One comparison for every other mail.
+        local shownSubject = subject
+        if subject == RETRIEVING_DATA and service and type(service.SubjectPending) == "function"
+            and service.SubjectPending(sender, subject) then
+          local R = ns.CollectTab and ns.CollectTab.RowRules
+          local ok, shown = false, nil
+          if R and type(R.PendingShown) == "function" then ok, shown = pcall(R.PendingShown, index) end
+          if ok and type(shown) == "string" and shown ~= "" then shownSubject = shown end
+        end
+        if kind == "bought" and type(GetInboxInvoiceInfo) == "function" then
+          local ok, invoiceType, _, _, bid = pcall(GetInboxInvoiceInfo, index)
+          bid = ok and tonumber(bid) or 0
+          if invoiceType == "buyer" and bid > 0 then paid = bid end
+        end
+
+        local senderText, subjectText = tostring(sender or ""), tostring(shownSubject or "")
+        -- The record: this mail's own from the last look; or, for a mail it
+        -- has none for, the one this place held if no mail claims it, else
+        -- any the look let go.
+        mail = rec
+        if not mail then
+          mail = mails[count]
+          if mail and claimed[mail] == G then mail = nil end
+          if not mail then
+            while nFree > 0 and not mail do
+              local f = free[nFree]
+              free[nFree] = nil
+              nFree = nFree - 1
+              if claimed[f] ~= G then mail = f end
+            end
+          end
+        end
+        if not mail then
+          -- Sized for all its fields at once; each is set just below.
+          mail = { stuck = false, icon = false, sender = "", subject = "", money = 0, cod = 0, items = 0,
+            read = false, link = false, kind = false, paid = false, expires = 0, count = false, it = false,
+            back = false }
+        elseif mail.sender ~= senderText or mail.subject ~= subjectText or mail.kind ~= kind then
+          -- Another mail in this slot now: the text a search folded is not its.
+          searchText[mail] = nil
+        end
+        claimed[mail] = G
+        -- The items, into the list this slot's mail kept from the last look;
+        -- none is no list at all, so a letter or gold alone saves nothing.
+        local list = mail.it
+        if held > 0 then
+          if type(list) ~= "table" then
+            list = spareLists[#spareLists] or {}
+            spareLists[#spareLists] = nil
+            mail.it = list
+            -- Items the text a search folded did not have: it names them now.
+            searchText[mail] = nil
+          elseif #list ~= held then
+            searchText[mail] = nil
+          end
+          for k = 1, held do
+            if list[k] ~= scanned[k] then
+              -- Another item in a slot (an odd place; the even ones are
+              -- counts): the search's text may not name it.
+              if k % 2 == 1 then searchText[mail] = nil end
+              list[k] = scanned[k]
+            end
+          end
+          for k = #list, held + 1, -1 do list[k] = nil end
+        else
+          if type(list) == "table" then searchText[mail] = nil end
+          if type(list) == "table" and #spareLists < MAX_MAILS then
+            for k = #list, 1, -1 do list[k] = nil end
+            spareLists[#spareLists + 1] = list
+          end
+          mail.it = nil
+        end
+        mail.icon    = itemIcon or packageIcon or stationeryIcon
+        mail.sender  = senderText
+        mail.subject = subjectText
+        mail.money   = tonumber(money) or 0
+        mail.cod     = tonumber(cod) or 0
+        mail.items   = tonumber(itemCount) or 0
+        mail.read    = wasRead and true or false
+        mail.link    = link
+        mail.count   = stack
+        mail.kind    = kind
+        mail.paid    = paid
+        -- What this look read of it, for the next to line up against.
+        RL.s[mail], RL.j[mail], RL.m[mail], RL.c[mail], RL.i[mail] = sender, subject, money, cod, itemCount
+        RL.r[mail], RL.pk[mail], RL.st[mail], RL.tok[mail] = wasRead, packageIcon, stationeryIcon, token
+        RL.ic[mail], RL.first[mail] = itemIcon, first
+        -- Wholly read: every item the header counts was found, with its id.
+        RL.done[mail] = attached == 0 or (found >= attached and held == found * 2)
+        if same then
+          local nowList = type(mail.it) == "table" and table.concat(mail.it, ",") or tostring(mail.it)
+          if kIcon ~= mail.icon or kLink ~= mail.link or kCount ~= mail.count or kKind ~= mail.kind
+              or kPaid ~= mail.paid or kList ~= nowList then
+            MM.checkMisses = (MM.checkMisses or 0) + 1
+          end
+          MM.checkLined = (MM.checkLined or 0) + 1
+        end
       end
+      order[count] = mail
+      recOf[index] = mail
       mail.stuck   = stuck
-      mail.icon    = itemIcon or packageIcon or stationeryIcon
-      mail.sender  = sender
-      mail.subject = subject
-      mail.money   = tonumber(money) or 0
-      mail.cod     = tonumber(cod) or 0
-      mail.items   = tonumber(itemCount) or 0
-      mail.read    = wasRead and true or false
-      mail.link    = link
-      mail.count   = stack
-      mail.kind    = kind
-      mail.paid    = paid
       mail.back    = back
       -- Absolute, so "has this expired since I saw it" is answerable in a
       -- later session without trusting a stale daysLeft.
-      mail.expires = now + math.floor((tonumber(daysLeft) or 0) * 86400)
+      mail.expires = now + floor((tonumber(daysLeft) or 0) * 86400)
       -- Still waiting, by the rule every count follows (Holds, section 2b).
       if mail.items > 0 or mail.money > 0 or mail.cod > 0 or not mail.read then waiting = waiting + 1 end
       if count >= MAX_MAILS then break end
     end
   end
+  for k = nFree, 1, -1 do free[k] = nil end
 
-  -- A box that shrank keeps nothing past its new end.
+  -- The records in this look's order. A box that shrank keeps nothing past
+  -- its new end.
+  for i = 1, count do mails[i] = order[i] end
   for i = #mails, count + 1, -1 do mails[i] = nil end
+  for i = #order, count + 1, -1 do order[i] = nil end
+  -- This look is the one the next lines up against, at the log's mark now.
+  RL.n = looked
+  RL.mark = service and type(service.LogMark) == "function" and service.LogMark() or nil
   if prev then
     prev.seenAt, prev.total = now, totalItems
   else

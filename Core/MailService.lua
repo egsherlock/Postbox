@@ -2555,6 +2555,59 @@ function Mail.Rebase(index, stamp)
   return index
 end
 
+do
+  -- stamp, n, map -> whether the inbox is followed and the log reaches back
+  -- to `stamp`; when it does, map[x] for x = 1..n is where the mail that was
+  -- at x when `stamp` was taken is now, as Mail.Rebase answers it one at a
+  -- time: an index, 0 (it went) or false (the log cannot say). Mail
+  -- Memory's capture lines its last look up with this (CaptureNow). Arms
+  -- nothing and reads nothing: it answers false where the inbox is not
+  -- followed, or where the reading kept is not the inbox as it stands (an
+  -- update not yet read, a count that moved), so it never reads ahead of the
+  -- take path's own reading.
+  local function TrackCurrent()
+    local t = track
+    if not t.on or t.dirty then return false end
+    local now, total = GetInboxNumItems()
+    now = tonumber(now) or 0
+    return now == t.n and (tonumber(total) or now) == t.total
+  end
+
+  function Mail.LinedUp(stamp, n, map)
+    local t = track
+    if type(stamp) ~= "number" or not TrackCurrent() then return false end
+    local seq = t.seq
+    if stamp > seq or seq - stamp >= TRACK_LOG then return false end
+    for x = 1, n do map[x] = x end
+    for e = stamp + 1, seq do
+      local k = (e - 1) % TRACK_LOG + 1
+      local kind = t.kind[k]
+      if kind == T_LOST then return false end
+      local a = t.a[k]
+      for x = 1, n do
+        local at = map[x]
+        if at then
+          if kind == T_AMB then
+            if at >= a and at <= t.b[k] then map[x] = false end
+          elseif kind == T_DEL then
+            if at == a then map[x] = 0 elseif at > a then map[x] = at - 1 end
+          elseif kind == T_INS then
+            if at > 0 then map[x] = at + a end
+          end
+        end
+      end
+    end
+    return true
+  end
+
+  -- -> the log's mark now (a stamp for Mail.LinedUp), or nil where the
+  -- reading kept is not the inbox as it stands (TrackCurrent). Arms nothing.
+  function Mail.LogMark()
+    if not TrackCurrent() then return nil end
+    return track.seq
+  end
+end
+
 -- A command sequence's mail, followed while it works (Mail.CollectMail,
 -- Mail.TakeAttachment, the single commands): begun at `index`, then asked
 -- where it is before each command and after each answer.
