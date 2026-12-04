@@ -4441,6 +4441,95 @@ function UI.GripHint(grip, saved)
   UI.ShowGripHint(grip, H, keptW, keptH, keptW ~= nil and UI.AtKeptSize(grip:GetParent()), saved == "saved")
 end
 
+-- When a grip's hint shows, the one place for all three grips (the mail
+-- window, Mail Memory, Manage Recipients): `show(grip)` is the grip's own
+-- (UI.GripHint, MM.Grip.Hint, the recipients' GripHint). It shows as the
+-- pointer arrives and goes on a press, as before, and two more:
+--  * A press let go with the pointer still on the grip shows it again (the
+--    pointer never left, so no OnEnter would). A hint the gesture itself
+--    just put up stands: a right-click's, and the Shift-right-click's
+--    "Saved: W × H" (Theme.HintShownFor).
+--  * Arriving while a button is held, the hint is refused (Theme.ShowHint:
+--    never during a drag); it is tried once more when that button comes up
+--    with the pointer still on the grip. GLOBAL_MOUSE_UP is heard only
+--    while a grip waits so, and let go on leaving it, on a press on it and
+--    once it has been heard. Nothing runs otherwise. The handlers are made
+--    once, for every grip.
+UI.GripFollow = UI.GripFollow or {}
+do
+  local GF = UI.GripFollow
+
+  local function Held()
+    return type(IsMouseButtonDown) == "function"
+      and (IsMouseButtonDown("LeftButton") or IsMouseButtonDown("RightButton")) or false
+  end
+
+  function GF.Stop()
+    local w = GF.watch
+    if w and w.grip then
+      w.grip = nil
+      w:UnregisterEvent("GLOBAL_MOUSE_UP")
+    end
+  end
+
+  -- Shows `grip`'s hint; refused under a held button, waits for its release.
+  function GF.Show(grip)
+    local show = grip and grip.__pbHintShow
+    if not show then return end
+    show(grip)
+    local T = ns.Theme
+    if T and T.HintShownFor and T.HintShownFor(grip) then return end
+    if not Held() or not (grip.IsMouseOver and grip:IsMouseOver()) then return end
+    local w = GF.watch
+    if not w then
+      w = CreateFrame("Frame")
+      w:SetScript("OnEvent", function(self)
+        local g = self.grip
+        GF.Stop()
+        if g and g:IsVisible() and g:IsMouseOver() then GF.Show(g) end
+      end)
+      GF.watch = w
+    end
+    if w.grip ~= grip then
+      w.grip = grip
+      w:RegisterEvent("GLOBAL_MOUSE_UP")
+    end
+  end
+
+  function GF.Enter(grip) GF.Show(grip) end
+
+  function GF.Leave()
+    GF.Stop()
+    if ns.Theme then ns.Theme.HideHint() end
+  end
+
+  -- Gone the moment the grip is pressed: a drag moves the window from
+  -- under it, and it has said what it had to.
+  function GF.Down()
+    GF.Stop()
+    if ns.Theme then ns.Theme.HideHint() end
+  end
+
+  -- After the grip's own OnMouseUp (a hook runs after the script), so a
+  -- right-click's reset or keep has already said its own.
+  function GF.Up(grip)
+    if not (grip:IsVisible() and grip:IsMouseOver()) then return end
+    local T = ns.Theme
+    if T and T.HintShownFor and T.HintShownFor(grip) then return end
+    GF.Show(grip)
+  end
+end
+
+function UI.FollowGripHint(grip, show)
+  if not grip or type(show) ~= "function" or grip.__pbHintShow then return end
+  local GF = UI.GripFollow
+  grip.__pbHintShow = show
+  grip:HookScript("OnEnter", GF.Enter)
+  grip:HookScript("OnLeave", GF.Leave)
+  grip:HookScript("OnMouseDown", GF.Down)
+  grip:HookScript("OnMouseUp", GF.Up)
+end
+
 -- Taint-free: this reads MailFrame's position and writes only our own anchor.
 local function DockToSlot()
   local frame = UI._frame
@@ -5983,16 +6072,10 @@ local function BuildFrame()
     -- The right-click cannot be discovered by looking: a small hint of the
     -- theme's own says the gestures, one to a line, quieter than a full
     -- tooltip (UI.GripHint: its lines made once, the kept size's line when
-    -- the kept size changes).
+    -- the kept size changes). When it shows: UI.FollowGripHint.
     local grip = frame.ResizeButton
     if grip and ns.Theme and ns.Theme.ShowHint then
-      grip:HookScript("OnEnter", function(self)
-        UI.GripHint(self)
-      end)
-      grip:HookScript("OnLeave", function() ns.Theme.HideHint() end)
-      -- Gone the moment the grip is pressed: a drag moves the window from
-      -- under it, and it has said what it had to.
-      grip:HookScript("OnMouseDown", function() ns.Theme.HideHint() end)
+      UI.FollowGripHint(grip, UI.GripHint)
     end
   end
 

@@ -10167,10 +10167,9 @@ local function Build()
     self.sizing = true
   end, nil, MM.Grip.Reset, nil, MM.Grip.Keep)
   frame.ResizeButton = grip
-  if grip then
-    grip:HookScript("OnEnter", MM.Grip.Hint)
-    grip:HookScript("OnLeave", function() ns.Theme.HideHint() end)
-    grip:HookScript("OnMouseDown", function() ns.Theme.HideHint() end)
+  -- Its hint shows as the Postbox window's does (UI.FollowGripHint).
+  if grip and ns.MailboxUI and ns.MailboxUI.FollowGripHint then
+    ns.MailboxUI.FollowGripHint(grip, MM.Grip.Hint)
   end
   frame:HookScript("OnHide", function()
     MM.ClosePicker()

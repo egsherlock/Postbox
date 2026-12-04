@@ -7373,6 +7373,8 @@ function Theme.ShowHint(owner, lines, anchor)
   end
   hint:SetSize(width + 2 * HINT_PAD_X, #lines * lineH + (#lines - 1) * HINT_GAP + 2 * HINT_PAD_Y)
   hint:ClearAllPoints()
+  -- Whose it is, for Theme.HintShownFor.
+  hint.owner = owner
   if anchor then
     hint:SetPoint(anchor[1], anchor[2], anchor[3], anchor[4] or 0, anchor[5] or 0)
     hint:Show()
@@ -7389,6 +7391,13 @@ end
 
 function Theme.HideHint()
   if Theme._hint then Theme._hint:Hide() end
+end
+
+-- Whether the hint stands now for `owner` (the grips ask, so a hint their
+-- own gesture just put up is not drawn over: "Saved: W × H").
+function Theme.HintShownFor(owner)
+  local hint = Theme._hint
+  return hint ~= nil and owner ~= nil and hint.owner == owner and hint:IsShown() and true or false
 end
 
 -------------------------------------------------------------

@@ -181,6 +181,9 @@ and auctions counted the moment they happen.**
   at an open mailbox is no longer counted again.
 - Mail tab, Island look: the bar over Done mail opens as it stands,
   instead of springing there.
+- Resize grip (mailbox window, Mail Memory and Manage Recipients): its
+  hint comes back after you let go of a drag or click with the pointer
+  still on it, and shows when you reach it holding a mouse button.
 - Also fixed: a caged battle pet is named in its tooltip; Last seen gives
   one age everywhere; Options > Window under ElvUI follows ElvUI's colors
   after you change them.

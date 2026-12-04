@@ -3184,10 +3184,9 @@ function BUILD.Grip(frame)
 
   frame.ResizeButton = helpers.CreateResizeButton(frame, OnGripStop, OnGripStart, nil, OnGripReset, nil, OnGripKeep)
   local grip = frame.ResizeButton
-  if grip then
-    grip:HookScript("OnEnter", GripHint)
-    grip:HookScript("OnLeave", function() Theme.HideHint() end)
-    grip:HookScript("OnMouseDown", function() Theme.HideHint() end)
+  -- Its hint shows as the Postbox window's does (UI.FollowGripHint).
+  if grip and ns.MailboxUI and ns.MailboxUI.FollowGripHint then
+    ns.MailboxUI.FollowGripHint(grip, GripHint)
   end
 
   -- After the frame's own OnDragStop is set: ApplyWindowPersistence wraps it.
