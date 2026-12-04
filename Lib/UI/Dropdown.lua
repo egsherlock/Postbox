@@ -1001,7 +1001,9 @@ function Dropdown.Create(parent, opts)
     end
     local label = toggle:GetFontString()
     if paintArt then
-      -- The owner's drawing, in a square of the list's size that clips it.
+      -- The owner's drawing, in a square of the list's size that clips it:
+      -- the clip holds the square's child frames, so the owner draws on a
+      -- frame of its own inside it, never on the square itself.
       if not art.painted then
         art.painted = true
         art.Tex:Hide()
@@ -1611,6 +1613,8 @@ function Dropdown.Create(parent, opts)
           if row._off ~= off then
             row._off = off
             row._text:SetAlpha(off and 0.4 or 1)
+            -- Its picture with its words.
+            if row._art then row._art:SetAlpha(off and 0.4 or 1) end
           end
         end
       end

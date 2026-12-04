@@ -3712,7 +3712,8 @@ do
   MM.GET = { marker = "GetMarker", corner = "GetMarkerCorner", color = "GetMarkerColor" }
   -- The answers drawn in two rows (three, or as many as are offered, over
   -- the rest), and Custom's: offered only where the client has the colour
-  -- picker (S.mmGlowCustom), and drawn only where it is offered.
+  -- picker (Theme.CanPickColor, asked as it is drawn), and drawn only where
+  -- it is offered.
   MM.ROWS2 = { marker = true, color = true }
   MM.PICKED = { color = true }
   -- Anchor's grid: each row's choices, by their place in MM.IDS.corner,
@@ -4078,7 +4079,8 @@ do
         -- are with no picker to offer Custom (three over two). Colours
         -- whether or not the marker is on: what each would be.
         local n = #ids
-        if MM.PICKED[mode] and not S.mmGlowCustom then n = n - 1 end
+        local T = ns.Theme
+        if MM.PICKED[mode] and not (T.CanPickColor and T.CanPickColor()) then n = n - 1 end
         local split = (n == 4) and 2 or 3
         P.mark = true
         local rowH = math.floor((stageH + capRoom - G.ROW_GAP) / 2) - capRoom

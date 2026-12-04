@@ -223,8 +223,28 @@ end
 function Draw.State(b, chosen, off)
   b.off = off
   b:SetAlpha(off and 0.4 or 1)
+  local dot = b.Dot
+  if dot then
+    -- A round swatch's ring: the accent's disc round its color.
+    if chosen then
+      local T = ns.Theme
+      local r, g, bl
+      if T.GetAccentTone then r, g, bl = T.GetAccentTone("mark") else r, g, bl = T.GetAccent() end
+      dot:SetVertexColor(r, g, bl, 1)
+    end
+    dot:SetShown(chosen and true or false)
+    return
+  end
   if chosen then Draw.Accent(b.Mark) end
   Draw.Shown(b.Mark, chosen and true or false)
+end
+
+-- A frame filling `holder`, for what is drawn in it: a frame that clips
+-- (SetClipsChildren) clips its child frames' regions, not its own.
+function Draw.Inner(holder)
+  local inner = CreateFrame("Frame", nil, holder)
+  inner:SetAllPoints(holder)
+  return inner
 end
 
 -- A figure set PaintKind draws on: the icon, and where asked its glow,
@@ -304,12 +324,32 @@ end
 function Draw.Swatch(parent, round, script)
   local b = Draw.Control(parent, K.SWATCH, K.SWATCH, script)
   if round and b.CreateMaskTexture then
-    local mask = b:CreateMaskTexture()
-    mask:SetTexture(I.ROUND_MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-    mask:SetAllPoints(b)
-    b.Ground:AddMaskTexture(mask)
-    b.Back:AddMaskTexture(mask)
+    -- Round all through: the back, the wash and the chosen ring (an accent
+    -- disc, Draw.State) on the whole square's circle, the color on a
+    -- circle a ring's width inside it. Where the client has no masks, the
+    -- square swatch as it is.
+    local outer = b:CreateMaskTexture()
+    outer:SetTexture(I.ROUND_MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+    outer:SetAllPoints(b)
+    b.Back:AddMaskTexture(outer)
+    b.Wash:AddMaskTexture(outer)
+    local dot = b:CreateTexture(nil, "BACKGROUND", nil, -7)
+    dot:SetAllPoints()
+    dot:SetTexture(I.WHITE)
+    dot:AddMaskTexture(outer)
+    dot:Hide()
+    b.Dot = dot
+    local ground = b.Ground
+    ground:SetDrawLayer("BACKGROUND", -6)
+    ground:ClearAllPoints()
+    ground:SetPoint("TOPLEFT", b, "TOPLEFT", K.RING, -K.RING)
+    ground:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -K.RING, K.RING)
+    local inner = b:CreateMaskTexture()
+    inner:SetTexture(I.ROUND_MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+    inner:SetAllPoints(ground)
+    ground:AddMaskTexture(inner)
     for i = 1, 4 do b.Edge[i]:Hide() end
+    Draw.Shown(b.Mark, false)
   end
   local plus = ns.Theme.CreateText(b.Art, "secondary")
   plus:SetPoint("CENTER", b, "CENTER", 0, 0)
@@ -558,8 +598,12 @@ function Kinds.PaintArt(holder, item, size, onToggle)
   if not (Icon and item) then return end
   local set = holder.pbSet
   if not set then
-    set = Draw.Figure(holder, onToggle, false)
-    if onToggle then set.none = Draw.Hidden(holder, 3, nil) end
+    -- On a frame inside the holder: the box's square clips its child
+    -- frames, never its own textures, and the glow reaches 2.2 times the
+    -- icon's side.
+    local inner = Draw.Inner(holder)
+    set = Draw.Figure(inner, onToggle, false)
+    if onToggle then set.none = Draw.Hidden(inner, 3, nil) end
     holder.pbSet = set
   end
   if onToggle then
@@ -1155,12 +1199,14 @@ function Card.SCRIPT.click(b)
     State.MinimapRows()
   elseif what == "color" then
     if id == "custom" then
+      Card.pickKind = kind
       if not Icon.PickColor(kind, Card.Picked) then return end
     else
       Icon.SetColor(kind, id)
     end
   elseif what == "glow" then
     if id == "custom" then
+      Card.pickKind = kind
       if not Icon.PickKindGlowColor(kind, Card.Picked) then return end
     else
       Icon.SetKindGlowColor(kind, id)
@@ -1185,9 +1231,10 @@ function Card.Painted(kind)
   Four.PaintTile(kind)
 end
 
--- Each color the game's picker picks, and its Cancel.
+-- Each color the game's picker picks, and its Cancel: on the kind it was
+-- opened for (Card.pickKind), whichever kind's card is open meanwhile.
 function Card.Picked()
-  local kind = Card.kind
+  local kind = Card.pickKind
   if kind then Card.Painted(kind) end
 end
 
@@ -1232,7 +1279,10 @@ Mark.OFF = { blank = true }
 function Mark.PaintArt(holder, item)
   local Icon = MB()
   if not (Icon and item and item.id ~= "off") then return end
-  Icon.PaintMarkerFace(holder, holder, K.FACE_MARK, item.id, Icon.GetMarkerColor())
+  -- Inside the box's clipped square, as a kind's face (Kinds.PaintArt).
+  local inner = holder.pbInner or Draw.Inner(holder)
+  holder.pbInner = inner
+  Icon.PaintMarkerFace(inner, inner, K.FACE_MARK, item.id, Icon.GetMarkerColor())
 end
 
 -- Its box never opens a list, so nothing is picked from it.
