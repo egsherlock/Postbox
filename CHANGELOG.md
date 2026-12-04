@@ -75,6 +75,9 @@ and auctions counted the moment they happen.**
   Nothing is marked read.
 - **The tooltip leads with In the mailbox** (Minimap icon), the number your
   mailbox will show, and On its way counts sales not in it yet.
+- **The count wears a + when mail came that Postbox could not count**
+  (Options > Minimap > Count on icon), as the tooltip says it: 242+, or
+  a + alone when nothing could be counted.
 - Also: the count is the mail waiting as a plain number, in a Count size
   of your choice; Pulse has levels; the expiring-mail marker never moves;
   the Minimap tab reads in three groups.

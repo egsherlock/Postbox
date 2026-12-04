@@ -452,7 +452,8 @@ icon steps aside.
   **Offset X** and **Offset Y**. While it shows, the icon is at least
   Dimmed and full size, so the marker never moves.
 - **Count on icon** (the mail waiting, never Done mail; this character or
-  all; always the plain number, a long one drawn smaller to fit, the same
+  all; always the plain number, with a + when mail came that Postbox could
+  not count, a long one drawn smaller to fit, the same
   size for every number with as many digits) in a **Count size** of
   Small, Normal or Large, shadow, and the glow of the Glowing look with
   its **Pulse** (Off, Gentle, Steady or Strong) and a

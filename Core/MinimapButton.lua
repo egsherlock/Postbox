@@ -796,11 +796,13 @@ MB._hold = { on = false, armed = false, checked = false }
 -- (Section 1b's fields; see Evaluate.) `fresh`: a reading of its own, made
 -- where the icon's look must be asked afresh without moving the one the
 -- painters read (EnsureEuiOverlay's OnShow).
-local view = { lit = false, shown = false, mine = 0, all = 0, count = 0, alert = false, look = 0, row = "none",
-  new = false, quiet = false,
+-- `more`: the count is a floor, more mail having come than it can hold
+-- (Evaluate): the icon's number wears a "+" then, as the tooltip's does.
+local view = { lit = false, shown = false, mine = 0, all = 0, count = 0, more = false, alert = false, look = 0,
+  row = "none", new = false, quiet = false,
   full = false, bright = false, glow = false, small = false, holder = nil, anchor = nil, side = nil }
-MB._fresh = { lit = false, shown = false, mine = 0, all = 0, count = 0, alert = false, look = 0, row = "none",
-  new = false, quiet = false,
+MB._fresh = { lit = false, shown = false, mine = 0, all = 0, count = 0, more = false, alert = false, look = 0,
+  row = "none", new = false, quiet = false,
   full = false, bright = false, glow = false, small = false }
 
 -- Warn about (General, Expiring mail): what the marker warns of, by the
@@ -823,12 +825,15 @@ local function Evaluate(v)
   -- this one that nothing named (MailMemory's Status, `uncounted`), waiting
   -- all the same, though no number can say it.
   local mine, all, warn, alts, unnamed = 0, 0, false, false, false
+  -- `altMore`: another character not hidden had mail come uncounted, which
+  -- the tooltip's Characters list says as "N+" or "new" (st.uncounted).
+  local altMore, here = false, nil
   if memory and Memory and type(Memory.Characters) == "function" then
     local list = Memory.Characters()
     local warns = Memory.Warns
     -- At a mailbox this character's mail is this visit's look, as the
     -- tooltip reads it (MailMemory.LiveCount); nil away from one.
-    local here = type(Memory.LiveCount) == "function" and Memory.LiveCount() or nil
+    here = type(Memory.LiveCount) == "function" and Memory.LiveCount() or nil
     for i = 1, #list do
       local st = list[i]
       if not st.hidden then
@@ -842,6 +847,7 @@ local function Evaluate(v)
           mine = n
         elseif n > 0 or st.uncounted then
           alts = true
+          if st.uncounted then altMore = true end
         end
         all = all + n
         if not warn and warns and warns(st, warnMode) then warn = true end
@@ -886,6 +892,17 @@ local function Evaluate(v)
   v.small = look == Looks.LEVEL.small
   v.shown = look > Looks.LEVEL.hide
   v.count = (countMode == "me" and mine) or (countMode == "all" and all) or 0
+  -- The count is a floor where the tooltip's is: this character's by the
+  -- one tally the tooltip's Waiting reads (MailMemory.Tally's `more`, false
+  -- at a mailbox, where the look holds what came), and in All characters
+  -- also another's that came uncounted, as the tooltip's Characters list
+  -- says it. Asked only while the icon wears a count at all.
+  local more = false
+  if countMode ~= "off" and memory and Memory then
+    if not here and type(Memory.Tally) == "function" then more = Memory.Tally().more and true or false end
+    if countMode == "all" and altMore then more = true end
+  end
+  v.more = more
   -- s33 mmcount. A sale on its way joins this character's mail or another's
   -- when its gold lands: while the icon wears a count, or a landing could
   -- hand the look to another kind (any but New mail, which a landing
@@ -903,8 +920,9 @@ end
 -- RV.PaintCount): the game's number font, outlined, white, at the icon's
 -- bottom-right corner, a hair out past it. Its size follows the icon's --
 -- 10 at the default 20 px, as on a mail row's icon -- and so does the hair.
--- Hidden at zero. Always the number itself, whole: never a "+", never a
--- short form. One or two digits are drawn so. Three or more are drawn a
+-- Hidden at zero. Always the number itself, whole: never a short form; a
+-- "+" after it only where more came than it can hold (below). One or two
+-- digits are drawn so. Three or more are drawn a
 -- step smaller (one unit, 9 at 20 px), where they fit: no wider than the
 -- icon's side, or than the ruler "99+" where that is wider (a width only,
 -- never shown; it is what three digits were always given). Every number
@@ -920,6 +938,13 @@ end
 -- `off` units from the size the icon gives the count (Small a size less,
 -- Normal as above, Large two more), before the floors, which stay. A wide
 -- number steps down from there by the same rule at every size.
+-- A floor (`more`: mail came that nothing could count, as the tooltip's
+-- "N+" says) wears a "+" after the number, and the "+" is one more
+-- character in the rule: "+" alone and "1+" to "9+" at the size of one or
+-- two digits, "12+" and longer measured as above, the widest number of
+-- that many digits with its "+" (kept apart from the plain lengths in
+-- fs.__pbMoreSteps), so "242+" and "888+" are drawn at one size. With
+-- nothing counted it is the "+" alone, where the lists say "new".
 local function CountFontSize(size, step, off)
   local floor = (step <= 0 and 9) or (step == 1 and 8) or 7
   return math.max(floor, math.floor(size * 0.4 + 2.5) + (off or 0) - step)
@@ -950,8 +975,8 @@ end
 -- step-one font and kept as fs.__pbWide; the widest number of a length is
 -- that digit repeated, made once per length here and never on a paint.
 local COUNT_DIGITS = { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9" }
-local function CountStep(fs, size, off, digits)
-  local steps = fs.__pbSteps
+local function CountStep(fs, size, off, digits, more)
+  local steps = more and fs.__pbMoreSteps or fs.__pbSteps
   local step = steps[digits]
   if step then return step end
   step = 1
@@ -973,7 +998,7 @@ local function CountStep(fs, size, off, digits)
     end
     fs.__pbWide = wide
   end
-  fs:SetText(string.rep(wide, digits))
+  fs:SetText(more and (string.rep(wide, digits) .. "+") or string.rep(wide, digits))
   while (fs:GetStringWidth() or 0) > room and CountFontSize(size, step + 1, off) < CountFontSize(size, step, off) do
     step = step + 1
     CountFont(fs, size, step)
@@ -983,19 +1008,21 @@ local function CountStep(fs, size, off, digits)
 end
 
 -- holder: the frame the count is drawn on; anchor: the icon texture; size:
--- the icon's side.
-local function PaintCount(holder, anchor, size, n)
+-- the icon's side; more: the count is a floor (view.more), a "+" after it.
+local function PaintCount(holder, anchor, size, n, more)
   local fs = holder.__pbCount
-  if not n or n <= 0 then
+  more = more == true
+  if (not n or n <= 0) and not more then
     if fs then fs:Hide() end
     return
   end
+  n = n or 0
   if not fs then
     fs = holder:CreateFontString(nil, "OVERLAY")
     fs:SetDrawLayer("OVERLAY", 7)
     fs:SetJustifyH("RIGHT")
     fs:SetWordWrap(false)
-    fs.__pbSteps = {}
+    fs.__pbSteps, fs.__pbMoreSteps = {}, {}
     holder.__pbCount = fs
   end
   local off = MB.COUNT_SIZE_OFF[Settings().countSize] or 0
@@ -1005,17 +1032,31 @@ local function PaintCount(holder, anchor, size, n)
     fs.__pbN, fs.__pbStep, fs.__pbRoom, fs.__pbWide = nil, nil, nil, nil
     local steps = fs.__pbSteps
     for k in pairs(steps) do steps[k] = nil end
+    steps = fs.__pbMoreSteps
+    for k in pairs(steps) do steps[k] = nil end
     fs:SetTextColor(1, 1, 1, 1)
     fs:ClearAllPoints()
     fs:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMRIGHT",
       math.floor(size * 0.1 + 0.5), -math.floor(size * 0.05 + 0.5))
   end
-  if fs.__pbN ~= n then
-    fs.__pbN = n
-    local text = string.format("%d", n)
-    -- One step for every number of a length: 100-999 never differ.
-    CountFont(fs, size, n >= 100 and CountStep(fs, size, off, #text) or 0)
-    fs:SetText(text)
+  if fs.__pbN ~= n or fs.__pbMore ~= more then
+    fs.__pbN, fs.__pbMore = n, more
+    if not more then
+      local text = string.format("%d", n)
+      -- One step for every number of a length: 100-999 never differ.
+      CountFont(fs, size, n >= 100 and CountStep(fs, size, off, #text) or 0)
+      fs:SetText(text)
+    elseif n <= 0 then
+      -- Nothing counted, mail come all the same: the "+" alone (the lists'
+      -- "new"), at the size of one digit.
+      CountFont(fs, size, 0)
+      fs:SetText("+")
+    else
+      -- The "+" is one more character: 10 and up take three or more.
+      local text = string.format("%d+", n)
+      CountFont(fs, size, n >= 10 and CountStep(fs, size, off, #text - 1, true) or 0)
+      fs:SetText(text)
+    end
   end
   fs:Show()
 end
@@ -1057,6 +1098,12 @@ end
 -- and wears it too.
 local function CountShown()
   return (view.full or view.bigSmall) and view.count or 0
+end
+
+-- Whether that number wears a "+" (view.more, Evaluate): where it is worn
+-- at all. On MB, a chunk-level local fewer.
+function MB._CountMore()
+  return (view.full or view.bigSmall) and view.more == true or false
 end
 
 -- The grow (f88's Soft): with mail the small icon grows to full size in
@@ -2022,7 +2069,7 @@ local function EuiMotion(btn, icon)
     -- Their icon in the look the copy ended on, while we still dress it.
     local mine = euiSkin.applied and euiSkin.button == btn and btn._icon
     if mine then mine:SetAlpha(overlay.__pbHand or 1) end
-    if view.holder == overlay then PaintCount(overlay, view.anchor, view.side, CountShown()) end
+    if view.holder == overlay then PaintCount(overlay, view.anchor, view.side, CountShown(), MB._CountMore()) end
   end)
   overlay.__pbMotion = mv
   return mv
@@ -2207,7 +2254,8 @@ ApplyEuiSkin = function()
   -- there, by its box: the style's, and on Blizzard their own stock art,
   -- which is the same atlas at the same 19.5 : 15 (their indicator's ratio).
   -- A count comes in once the icon has grown (the motion's end paints it).
-  PaintCount(overlay, icon, side, (animate and k > wasK) and 0 or CountShown())
+  PaintCount(overlay, icon, side, (animate and k > wasK) and 0 or CountShown(),
+    not (animate and k > wasK) and MB._CountMore())
   view.holder, view.anchor, view.side = overlay, icon, side
   PaintMark(overlay, icon, side, view.alert, MarkerShape(prefs), MarkerCorner(prefs),
     prefs.markerX, prefs.markerY, MarkerColorMode(prefs), spec.box)
@@ -2557,7 +2605,8 @@ local function ApplyLook(button)
   -- The count at full size only, coming in once a grow is over (the
   -- motion's end paints it); the marker on the full-size rect, over the art
   -- and never scaled with it.
-  PaintCount(over, ref, size, (animate and k > wasK) and 0 or CountShown())
+  PaintCount(over, ref, size, (animate and k > wasK) and 0 or CountShown(),
+    not (animate and k > wasK) and MB._CountMore())
   view.holder, view.anchor, view.side = over, ref, size
   PaintMark(over, ref, size, view.alert, MarkerShape(prefs), MarkerCorner(prefs),
     prefs.markerX, prefs.markerY, MarkerColorMode(prefs), spec.box)
@@ -2704,6 +2753,7 @@ MB.HOLD, MB.HOLD_CLOSE = 0.5, 5
 
 local function Reevaluate()
   local lit, shown, alert, count, look = view.lit, view.shown, view.alert, view.count, view.look
+  local more = view.more
   Evaluate()
   local hold = MB._hold
   if lit and not view.lit and not hold.on and not hold.checked and view.holder and not MB.AtMailbox() then
@@ -2727,10 +2777,11 @@ local function Reevaluate()
   if moved or redressed then
     MB.PaintLog.Note("whole", lit, shown, count, redressed)
     MB.Refresh()
-  elseif view.count ~= count then
+  elseif view.count ~= count or view.more ~= more then
+    -- The number, or its "+" coming or going (view.more).
     MB.PaintLog.Note("count", lit, shown, count, false)
     if view.holder then
-      PaintCount(view.holder, view.anchor, view.side, CountShown())
+      PaintCount(view.holder, view.anchor, view.side, CountShown(), MB._CountMore())
     else
       MB.Refresh()
     end
@@ -3032,8 +3083,8 @@ ShowTooltip = function(button, hostMode)
     -- (the auctions noted since in the auction house's count), then the
     -- mail the game has not listed yet (past the 100 it lists at a time),
     -- with a footnote under it that says why. With "+" where more came
-    -- than can be counted (MailMemory.CountText): the icon itself never
-    -- wears one.
+    -- than can be counted (MailMemory.CountText): the icon's count wears
+    -- one then too, read from the same `more` (Evaluate).
     if waiting > 0 or state.stuckGroups then
       if waiting > 0 then
         TIP.Fact(L["MINIMAP_TIP_WAITING"], Memory.CountText and Memory.CountText(waiting, state.more) or waiting)
@@ -3225,7 +3276,7 @@ local function Build()
   -- The grow (Motion, section 1b), on the art holder; its end puts the
   -- count on.
   button.mv = Motion.Build(art, icon, twin, glow, pulse, function()
-    if view.holder == over then PaintCount(over, ref, view.side, CountShown()) end
+    if view.holder == over then PaintCount(over, ref, view.side, CountShown(), MB._CountMore()) end
   end)
 
   -- Wrapped, not passed directly: OnEnter hands the handler (self, motion),
@@ -3543,7 +3594,7 @@ MB.Refresh = Refresh
 -- visibility depends on, captured at the moment the report is built.
 function MB.Diagnose()
   return string.format(
-    "runtime %s | suppressing %s | eui candidate %s applied %s tries %d fallback %s | own button %s | mail waiting %s | looks new %s here %s alts %s none %s | colors %s %s %s %s | now %s by %s | count %s %d | marker %s %s | %s %s %s %+d,%+d | glow %s",
+    "runtime %s | suppressing %s | eui candidate %s applied %s tries %d fallback %s | own button %s | mail waiting %s | looks new %s here %s alts %s none %s | colors %s %s %s %s | now %s by %s | count %s %d%s | marker %s %s | %s %s %s %+d,%+d | glow %s",
     tostring(runtimeActive), tostring(suppressing),
     tostring((EuiSkinCandidate())), tostring(euiSkin.applied),
     euiSkin.tries, tostring(euiSkin.fallback),
@@ -3551,7 +3602,7 @@ function MB.Diagnose()
     tostring((MailWaiting())), MB.GetLook("new"), MB.GetLook("here"), MB.GetLook("alts"), MB.GetLook("none"),
     MB.GetColor("new"), MB.GetColor("here"), MB.GetColor("alts"), MB.GetColor("none"),
     MB.LOOKS[#MB.LOOKS - (view.look or 0)] or "?", tostring(view.row),
-    CountMode(), view.count,
+    CountMode(), view.count, view.more and "+" or "",
     MarkerOn() and "on" or "off", view.alert and "SHOWING" or "quiet",
     MarkerShape(), MarkerColorMode(), MarkerCorner(), MarkerOffset(Settings().markerX), MarkerOffset(Settings().markerY),
     GlowColorMode()) .. MB.PaintLog.Lines()
