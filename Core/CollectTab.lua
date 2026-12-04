@@ -11081,14 +11081,22 @@ end
 -- new first row each take would measure every width again on new strings.
 -- So the first place's row is bound in full, and the rows follow from the
 -- second place down.
--- Never while the pointer is on a row, its icon or its delete mark (a row
--- moved under a resting pointer would be another frame under it), nor
--- while a fan or Alt's lit row stands on one. -> the row for this slot.
+-- Never the row the pointer rests on, or the one under its icon or its
+-- delete mark (a row moved under a resting pointer would be another frame
+-- under it): neither of the two that would change places may be it. The
+-- rows away from the pointer follow as before; it held every row of the
+-- list still while it rested anywhere on one. Nor while a fan or Alt's lit
+-- row stands on one. -> the row for this slot.
 function RV.Follow(panel, slot, row, index, position, skip)
-  if RV.ptr or RV.fanOpen or RV.Marks.lit then return row end
+  if RV.fanOpen or RV.Marks.lit then return row end
   local rows = panel._rows
   local nxt = rows[slot + 1]
   if not (nxt and nxt._skGen == skip and nxt._skPos == position + 1) then return row end
+  local ptr = RV.ptr
+  if ptr then
+    local up = ptr.GetParent and ptr:GetParent()
+    if ptr == row or ptr == nxt or up == row or up == nxt then return row end
+  end
   local _, _, sender, subject, money, cod, _, itemCount, wasRead = GetInboxHeaderInfo(index)
   if row._skGen == skip and row._skPos == position and row._skSender == sender and row._skSubject == subject
       and row._skMoney == money and row._skCod == cod and row._skItems == itemCount and row._skRead == wasRead then
