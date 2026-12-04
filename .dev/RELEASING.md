@@ -17,6 +17,15 @@ the thing this checklist exists to prevent.
 - [ ] **`Postbox.toc`** `## Notes` — only if the one-line pitch changed. It is kept
       identical to the CurseForge summary on purpose.
 - [ ] **Locales** — every new user-facing string in all seven blocks.
+- [ ] **License** (from 2.1.0) — `LICENSE` is the PolyForm Noncommercial License 1.0.0
+      under four notes of the maintainer's (playing always allowed; no copy that earns;
+      the name and art stay his; only he publishes on addon sites). `Postbox.toc`
+      `## X-License` names it. **CurseForge's License field is set by hand** (project
+      settings > License > Custom, with the LICENSE's opening and four notes pasted in):
+      CurseForge's moderators go by what that field says, not by GitHub. Check it still
+      says so at each release. Public text says "open code you can fork", never "open
+      source" (a license that bars selling is not one). 2.0.0 and earlier stay GPL v3.
+      The Chinese lines are samuelbears': the maintainer asks his permission himself.
 - [ ] **In-game What's new** -- the release's own `WHATSNEW_<ver>_*` section in
       `Core/Locales.lua` (all seven blocks), condensed from its changelog, and
       registered at the top of `Core/WhatsNew.lua`, which shows the newest

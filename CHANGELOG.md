@@ -55,7 +55,9 @@ and auctions counted the moment they happen.**
   look it waits there as the island.
 - **History takes about a third less memory** (Mail tab > History): what
   it already holds is converted once, at your first login after the
-  update, and nothing in it changes.
+  update, and nothing in it changes. If you go back to 2.0.0, History
+  lists those mails without their items until you update again; nothing
+  is lost.
 - Also: special bags count only for what fits them; "Kept free: 6 slots"
   in the title bar; a slot count on All mail (Options > Mail tab); Gold
   summary in chat can be unticked; Bar says can say Letters; Delete is
@@ -203,9 +205,14 @@ and auctions counted the moment they happen.**
 - Resize grip (mailbox window, Mail Memory and Manage Recipients): its
   hint comes back after you let go of a drag or click with the pointer
   still on it, and shows when you reach it holding a mouse button.
+- Buttons that open and close something (the options cog on the mailbox
+  window and on Mail Memory, Manage Recipients on the Send tab, the
+  arrange button): the tooltip says what the next click does right after
+  you click, instead of still saying "Click: open".
 - Also fixed: a caged battle pet is named in its tooltip; Last seen gives
   one age everywhere; Options > Window under ElvUI follows ElvUI's colors
-  after you change them.
+  after you change them; in Mail Memory's list the read dot and the
+  hourglass stand clear of the left edge.
 
 ### License
 
