@@ -1015,6 +1015,17 @@ end
 -- no nudge keeps the one point it was made with.
 function Kinds.Paint(set, spec, ov, w, h, ox, oy, gray, r, g, b, alpha, fixed)
   local main = set.main
+  -- A texture of ours going from an atlas to a file has the atlas's crop
+  -- put back first: SetTexture keeps the coordinates SetAtlas set (the
+  -- options' faces, list pictures, chips and tiles are reused across kinds
+  -- and styles, and so is the map's own after a style change). An atlas
+  -- sets its own; nothing here crops a file. Only on that switch, and
+  -- never on EllesmereUI's own icon (`fixed`), whose crop is theirs.
+  local src = spec.atlas and "atlas" or "file"
+  if not fixed then
+    if main.__pbSrc == "atlas" and src == "file" then main:SetTexCoord(0, 1, 0, 1) end
+    main.__pbSrc = src
+  end
   if spec.atlas then main:SetAtlas(spec.atlas) else main:SetTexture(spec.texture) end
   local s = ov and ov.scale or 1
   main:SetSize(w * s, h * s)
