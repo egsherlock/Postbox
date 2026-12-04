@@ -10092,7 +10092,7 @@ local function OpenOptions()
 end
 
 -- The grip's size of the player's own, as the Postbox window's grip keeps
--- one (UI.KeptWindowSize and its neighbours): Shift-right-click keeps the
+-- one (UI.KeptWindowSize and its neighbours): Shift-click keeps the
 -- size on screen in profile.mmWindow (keptW, keptH), so Reset settings
 -- clears it with the other settings; a right-click goes back to it, and at
 -- it, or with nothing kept, to the default width and six rows. Back at it,
@@ -10134,7 +10134,7 @@ function MM.Grip.AtKept(frame)
   return math.abs((frame:GetWidth() or 0) - w) < 0.5 and math.abs((frame:GetHeight() or 0) - h) < 0.5
 end
 
--- Shift-right-click: the size on screen kept as the player's own. Nothing
+-- Shift-click: the size on screen kept as the player's own. Nothing
 -- moves.
 function MM.Grip.Keep(frame)
   local store = ns.Store.EnsurePath("profile.mmWindow", {})
@@ -10167,7 +10167,7 @@ end
 
 -- The grip's hint: the Postbox window's (UI.ShowGripHint), on this
 -- window's kept size, its lists in a table of its own; `saved` is "saved"
--- just after a Shift-right-click kept it (OnEnter passes its own second
+-- just after a Shift-click kept it (OnEnter passes its own second
 -- argument here, a boolean).
 function MM.Grip.Hint(grip, saved)
   local UI = ns.MailboxUI
@@ -10306,7 +10306,7 @@ local function Build()
   -- The grip changes both: once the user has chosen a size it is theirs for
   -- the session; Refresh keeps honouring it within the content's bounds.
   -- The same three gestures as the Postbox window's grip (MM.Grip):
-  -- Shift-right-click keeps the size as the player's own, a right-click
+  -- Shift-click keeps the size as the player's own, a right-click
   -- goes back to it, and from it to the default width and six rows (or the
   -- content, if less).
   local grip = ns.Core.UI.Helpers.CreateResizeButton(frame, function(self)

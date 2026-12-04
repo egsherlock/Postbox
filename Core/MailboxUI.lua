@@ -4336,7 +4336,7 @@ local function ApplyResizeBounds()
   end
 end
 
--- (s32 widths, f78 "shift") A SIZE OF THE PLAYER'S OWN. Shift-right-click on
+-- (s32 widths, f78 "shift") A SIZE OF THE PLAYER'S OWN. Shift-click on
 -- the grip keeps the window's size as it stands: the width the player chose
 -- (less a raised floor's loan, extraW) and the height without the compose
 -- screen's transient extra (TotalExtra), held to the bounds, kept in the
@@ -4384,8 +4384,8 @@ end
 -- reset"): Drag; the right-click's line, which says where it goes, "your
 -- size (W × H)" while a size is kept and the window stands elsewhere, else
 -- "reset size" (nothing kept, or at it, where a right-click goes to
--- Postbox's size, so "reset" keeps one meaning); Shift-right-click.
--- `saved`, the moment after a Shift-right-click kept the size: its last
+-- Postbox's size, so "reset" keeps one meaning); Shift-click.
+-- `saved`, the moment after a Shift-click kept the size: its last
 -- line says "Saved: W × H" in the accent instead. Nothing remembers it:
 -- the keep's own redraw passes it, and the next redraw comes only from a
 -- right-click (which moves the window) or from the pointer coming back
@@ -4428,7 +4428,7 @@ function UI.ShowGripHint(grip, H, keptW, keptH, atKept, saved)
 end
 
 -- The mail window's grip's hint (UI.ShowGripHint, on its kept size);
--- `saved` is "saved" just after a Shift-right-click kept it, as Mail
+-- `saved` is "saved" just after a Shift-click kept it, as Mail
 -- Memory's and Manage Recipients' grips pass it.
 function UI.GripHint(grip, saved)
   if not grip then return end
@@ -4447,7 +4447,7 @@ end
 -- pointer arrives and goes on a press, as before, and two more:
 --  * A press let go with the pointer still on the grip shows it again (the
 --    pointer never left, so no OnEnter would). A hint the gesture itself
---    just put up stands: a right-click's, and the Shift-right-click's
+--    just put up stands: a right-click's, and the Shift-click's
 --    "Saved: W × H" (Theme.HintShownFor).
 --  * Arriving while a button is held, the hint is refused (Theme.ShowHint:
 --    never during a drag); it is tried once more when that button comes up
@@ -6029,7 +6029,7 @@ local function BuildFrame()
     -- stands on that instead, on loan, and comes back to the default width
     -- when the floor does.
     --
-    -- (s32 widths, f78 "shift") A size the player kept (Shift-right-click,
+    -- (s32 widths, f78 "shift") A size the player kept (Shift-click,
     -- UI.KeepWindowSize) comes first: a right-click goes back to it, and
     -- from it, one more goes to the size above. Read before the extension
     -- is folded away, so "at it" is the size the player chose.
@@ -6051,7 +6051,7 @@ local function BuildFrame()
       UI.GripHint(target.ResizeButton)
     end
 
-    -- Shift-right-click on the grip: the window's size as it stands is kept
+    -- Shift-click on the grip: the window's size as it stands is kept
     -- as the player's own (UI.KeepWindowSize). Nothing moves; the hint says
     -- what was saved until the pointer leaves the grip.
     local function OnResizeKeep(target)

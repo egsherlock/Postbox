@@ -530,7 +530,7 @@ itself opens beside the game's other windows while **Window position**
 (Options > Window) is **Beside game windows**, and goes back there at the
 next mailbox if you drag it away; choose **Where I leave it** and it
 remembers its position, stays wherever you leave it, and the game's
-windows no longer make room for it. Shift-right-click a resize grip to
+windows no longer make room for it. Shift-click a resize grip to
 save the window's size as your own (the mail window, Mail Memory and
 Manage Recipients); a right-click on the grip goes back to it. **Reset to defaults** opens a menu below it: **Reset this tab**, **Reset
 settings** (your recipients, groups, Mail Memory and History are kept) or

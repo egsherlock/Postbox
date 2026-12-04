@@ -3116,7 +3116,7 @@ function BUILD.Grip(frame)
   end
 
   -- A size of the player's own, as the Postbox window's grip keeps one
-  -- (UI.KeptWindowSize and its neighbours): Shift-right-click keeps the
+  -- (UI.KeptWindowSize and its neighbours): Shift-click keeps the
   -- size as the player chose it (the window less the floor's loan) beside
   -- the saved one (keptW, keptH), so Reset settings clears it with it.
   -- -> the kept size as a right-click back to it leaves the window's own
@@ -3144,7 +3144,7 @@ function BUILD.Grip(frame)
 
   -- The grip's hint: the Postbox window's (UI.ShowGripHint), on this
   -- window's kept size, its lists in a table of its own; `saved` is
-  -- "saved" just after a Shift-right-click kept it (OnEnter passes its own
+  -- "saved" just after a Shift-click kept it (OnEnter passes its own
   -- second argument here, a boolean).
   local hint = {}
   local function GripHint(grip, saved)
@@ -3155,7 +3155,7 @@ function BUILD.Grip(frame)
       w ~= nil and AtKept(frame), saved == "saved")
   end
 
-  -- Shift-right-click: the size as the player chose it, kept. Nothing moves.
+  -- Shift-click: the size as the player chose it, kept. Nothing moves.
   local function OnGripKeep(f)
     local w = f:GetWidth() - (RM._loanW or 0)
     local h = f:GetHeight() - (RM._loanH or 0)

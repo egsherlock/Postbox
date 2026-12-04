@@ -133,8 +133,9 @@ and auctions counted the moment they happen.**
 
 - **Window position** (Options > Window): Beside game windows, or Where I
   leave it, which keeps the window wherever you drag it.
-- **Keep a window size of your own** (resize grip): Shift-right-click it,
-  on the mailbox window, Mail Memory and Manage Recipients.
+- **Keep a window size of your own** (the resize grip of the mailbox
+  window, Mail Memory and Manage Recipients): Shift-click it to save the
+  size; a right-click goes back to it, then to the default size.
 - **Items wear their quality color, as in your bags**: the one bag's
   tiles, a row's icon (Mail tab, History and Mail Memory), a mail's
   attachments and the Send tab's slots.

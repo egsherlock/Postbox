@@ -548,9 +548,22 @@ end
 -- the drag proposes, after the bounds have been applied: the owner puts it
 -- on whatever steps its content comes in (whole rows), and the bounds are
 -- applied once more to what it answers.
--- `onKeep` (optional): a Shift-right-click's, in onReset's place, where the
--- owner keeps a size of the player's own (the mail window, Mail Memory and
--- Manage Recipients).
+-- `onKeep` (optional): a Shift-click's, where the owner keeps a size of the
+-- player's own (the mail window, Mail Memory and Manage Recipients). A
+-- Shift-click is a left press let go on the grip with Shift held at the
+-- release and the window's size never changed during the press; a press
+-- that sized the window is a drag, Shift or not, and saves nothing. So a
+-- hand's tremor cannot turn the click into a one-unit resize, a press
+-- with Shift held does not size the window until the cursor has left a
+-- small square around where it was pressed (KEEP_SLOP, in the cursor's
+-- own units: about the drag square Windows uses); past it the drag
+-- tracks the cursor from the press as any drag does. Without Shift a
+-- press sizes from the first unit, as it always has. onStart and onStop
+-- run for a Shift-click as for any press, so the window is left exactly
+-- as a plain click on the grip leaves it; onKeep comes after onStop.
+-- A right-click is only ever the reset, Shift or not.
+local KEEP_SLOP = 3
+
 function Helpers.CreateResizeButton(frame, onStop, onStart, dragMinHeightFn, onReset, snapFn, onKeep)
   if not frame then return nil end
 
@@ -609,6 +622,9 @@ function Helpers.CreateResizeButton(frame, onStop, onStart, dragMinHeightFn, onR
   -- pressed and let go elsewhere, nothing is reset. Only the left button
   -- sizes; the others do nothing here.
   local resetArmed = false
+  -- A left press that may yet be a Shift-click: armed on the press where
+  -- the owner keeps a size, disarmed the moment the press sizes the window.
+  local keepArmed = false
 
   button:SetScript("OnMouseDown", function(self, mouseButton)
     if mouseButton == "RightButton" then
@@ -620,6 +636,7 @@ function Helpers.CreateResizeButton(frame, onStop, onStart, dragMinHeightFn, onR
     if mouseButton ~= "LeftButton" then return end
     held = true
     Tint(true)
+    keepArmed = type(onKeep) == "function"
     -- Before anything is measured: the owner may fold transient height into the
     -- base here, and the start height read below has to be the settled one.
     sizing = true
@@ -632,6 +649,7 @@ function Helpers.CreateResizeButton(frame, onStop, onStart, dragMinHeightFn, onR
     if type(scale) ~= "number" or scale <= 0 then scale = 1 end
 
     local cursorX, cursorY = GetCursorPosition()
+    local pressX, pressY = cursorX, cursorY
     local startX, startY = cursorX / scale, cursorY / scale
     local startW, startH = frame:GetWidth(), frame:GetHeight()
     local lastW, lastH = startW, startH
@@ -659,6 +677,12 @@ function Helpers.CreateResizeButton(frame, onStop, onStart, dragMinHeightFn, onR
 
     self:SetScript("OnUpdate", function()
       local x, y = GetCursorPosition()
+      -- A Shift press that has not sized the window yet waits out a tremor.
+      if keepArmed and x - pressX <= KEEP_SLOP and pressX - x <= KEEP_SLOP
+          and y - pressY <= KEEP_SLOP and pressY - y <= KEEP_SLOP
+          and type(IsShiftKeyDown) == "function" and IsShiftKeyDown() then
+        return
+      end
       x, y = x / scale, y / scale
 
       local width = startW + (x - startX)   -- drag right -> wider
@@ -688,6 +712,7 @@ function Helpers.CreateResizeButton(frame, onStop, onStart, dragMinHeightFn, onR
       -- frame, firing OnSizeChanged and everything hooked to it.
       if width ~= lastW or height ~= lastH then
         lastW, lastH = width, height
+        keepArmed = false
         frame:SetSize(width, height)
       end
     end)
@@ -696,17 +721,19 @@ function Helpers.CreateResizeButton(frame, onStop, onStart, dragMinHeightFn, onR
   button:SetScript("OnMouseUp", function(self, mouseButton)
     local reset = resetArmed and mouseButton == "RightButton"
     if mouseButton == "RightButton" then resetArmed = false end
+    local keep = keepArmed and mouseButton == "LeftButton"
+    if mouseButton == "LeftButton" then keepArmed = false end
     StopSizing()
-    if reset and self:IsMouseOver() then
-      if type(onKeep) == "function" and type(IsShiftKeyDown) == "function" and IsShiftKeyDown() then
-        onKeep(frame)
-      else
-        onReset(frame)
-      end
+    if not self:IsMouseOver() then return end
+    if reset then
+      onReset(frame)
+    elseif keep and type(IsShiftKeyDown) == "function" and IsShiftKeyDown() then
+      onKeep(frame)
     end
   end)
   button:SetScript("OnHide", function()
     resetArmed = false
+    keepArmed = false
     StopSizing()
   end)
 
