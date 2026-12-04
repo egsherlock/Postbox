@@ -535,7 +535,8 @@ save the window's size as your own (the mail window, Mail Memory and
 Manage Recipients); a right-click on the grip goes back to it. **Reset to defaults** opens a menu below it: **Reset this tab**, **Reset
 settings** (your recipients, groups, Mail Memory and History are kept) or
 **Reset everything**, each saying what it clears before it asks. **What's
-new?** in the footer shows the last three releases. It never opens by
+new?** in the footer shows the last three releases; where a line's place
+names a setting, a click on it opens the options there. It never opens by
 itself: after an update a dot on the options cog says there is news until
 you open the options, and one on What's new? stays until you read it.
 

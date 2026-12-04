@@ -140,6 +140,10 @@ and auctions counted the moment they happen.**
 - **With ElvUI and EllesmereUI both on, the window wears ElvUI's look**
   (Options > Window > Window style), unless EllesmereUI's Blizz UI
   Enhanced is on. A style you picked is kept.
+- **What's new takes you to the settings it names** (Options > What's
+  new?): a place that names a setting opens Options on it with the row
+  marked (on WoW Forever, the Sender column's opens Arrange on its card);
+  each place follows its line without brackets.
 - Also: under EllesmereUI the Mail window fades in; Window style offers
   ElvUI beside EllesmereUI; ElvUI's bags gray what cannot be mailed; the
   mailbox window is a little wider; Down to (Arrange > Gold column); a

@@ -20,7 +20,10 @@ local _, ns = ...
 -- other Postbox windows one at a time while two or more are up. It
 -- stands outside the window, so nothing the player needs is under it, and
 -- it steps aside while the arrange mode's inspector stands beside the
--- window (WN.Aside, from Core/Arrange.lua).
+-- window (WN.Aside, from Core/Arrange.lua), as What's new itself does.
+--
+-- A line's place is drawn after its words without brackets, and a place
+-- that names a setting is a link there (section 2e).
 --
 -- Unread: while a release with news for everyone (NEWS, section 5) has
 -- not had its window opened, a still dot in the accent stands on the
@@ -56,9 +59,10 @@ local ONCE = {}
 -- line a highlight (.dev/RELEASING.md: the in-game What's new is the same
 -- release, condensed and translated); a release with the plain shape shares
 -- the New, Improved and Fixed headings. The next release adds its own at
--- the top, and the one that falls past KEEP goes, with its WHATSNEW_ keys:
--- nothing shows them any more. Made when the window is first built, not at
--- load.
+-- the top, and the one that falls past KEEP goes, with its WHATSNEW_ keys
+-- and its links (section 2e, PLACE.LINKS): nothing shows them any more. A
+-- release's lines keep their order in every language: a link names its
+-- line by number. Made when the window is first built, not at load.
 --
 -- A release may also carry a note, a line of its own under the title:
 -- 1.60's asks for bug reports. That Postbox runs on Forever too is said
@@ -127,6 +131,16 @@ local WIN = {
 }
 local BULLET = "\226\128\162"
 local win
+
+-- A line's place, drawn after its words without its brackets (section
+-- 2e). LINK is the tone of a place that links, at rest, and LINK_HOVER
+-- the tone it brightens to under the pointer, both as they stand on
+-- Postbox's gold (f119 R06, "soft gold"): the one line to change for
+-- another tone. Another accent is toned from GOLD by the same proportions.
+local PLACE = {
+  LINK = "b39a66", LINK_HOVER = "e2c078",
+  GOLD = "d3a44a",         -- Postbox's gold, as Theme's accent has it
+}
 
 -- The pages' width: the window's, less the card's edges, the text's own
 -- inset and the scroll bar's gutter, which is theirs whether it shows or not.
@@ -198,6 +212,20 @@ function WIN.PaintHeadings(f)
       end
     end
   end
+  -- What the places that link are toned from (PLACE.Paint): the headings'
+  -- ink and their rules' mark, as just painted.
+  local P = PLACE
+  if tr and not light then
+    P.hr, P.hg, P.hb = tr, tg, tb
+  else
+    P.hr, P.hg, P.hb = T.Ink("accent")
+  end
+  if mr then
+    P.mr, P.mg, P.mb = mr, mg, mb
+  else
+    P.mr, P.mg, P.mb = T.GetAccentTone("mark")
+  end
+  P.light = light and true or false
 end
 
 -------------------------------------------------------------
@@ -484,6 +512,209 @@ function PLAQUE.Layout(f)
   plaque:Show()
 end
 
+-------------------------------------------------------------
+-- 2e. The places
+--
+-- A line ends with its place: where in Postbox the line's news is, in
+-- brackets, "(Options > Minimap > Nothing waiting).", or in Chinese
+-- "（…）。". The place is drawn without its brackets, after the line's
+-- words and their own stop, in the quiet gray the bullets wear; a line
+-- with no place is drawn as it is. Split once, when the window is built,
+-- at the line's last bracket: the locale strings stay as they are.
+--
+-- A place that names a setting links to it (LINKS, by the locale key of
+-- its lines and the line's number in them; the place's words are never
+-- parsed for that): drawn in LINK, toned from the headings' ink, and
+-- LINK_HOVER under the pointer. A click does what picking that setting in
+-- Find a setting does (OptionsPanel's Panel.Reveal): the options open on
+-- its tab with the row marked, or arranging opens on its card; a place
+-- that names a tab alone opens the tab. The window then stands beside the
+-- options (or, while arranging, steps aside with them: WN.Aside).
+--
+-- The link is the line's own text, a |H link in it, on the pages' frame
+-- with hyperlinks on: no frame per link, and a place that wraps onto a
+-- second line is still one link. The line's words carry their own ink in
+-- the string and the place takes the string's color, so the hover is a
+-- color set on the line, never its text set again. A client whose frames
+-- take no hyperlinks draws every place in the gray, linking nothing.
+-------------------------------------------------------------
+-- tab (an Options tab's key, or "arrange") and what on it: a row's title
+-- key, or for "arrange" a column's id (AR.COLUMNS); no second, the tab.
+-- `forever`: on WoW Forever only (the Sender card's first or last name is
+-- Forever's alone, Core/Arrange.lua).
+PLACE.LINKS = {
+  WHATSNEW_210_MAIL_LINES = { [4] = { "mail", "OPT_ALL_TAKES_TITLE" } },
+  -- For each kind of mail is a group: its first row, New mail.
+  WHATSNEW_210_MINIMAP_LINES = { [1] = { "minimap", "OPT_MINIMAP_LOOK_NEW_TITLE" },
+    [2] = { "minimap", "OPT_MINIMAP_LOOK_NONE_TITLE" } },
+  WHATSNEW_210_AUCTIONS_LINES = { [3] = { "general", "OPT_ALERT_SALE_TITLE" } },
+  WHATSNEW_210_FOREVER_LINES = { [1] = { "arrange", "sender", forever = true } },
+  WHATSNEW_200_NEW_LINES = { [6] = { "general" } },
+  WHATSNEW_200_LOOKS_LINES = { [1] = { "window", "OPT_STYLE_TITLE" }, [2] = { "general", "OPT_CLASS_ICONS_TITLE" },
+    [3] = { "window" }, [4] = { "window" } },
+  -- Memory and history is a group: the row the line is about, Keep History for.
+  WHATSNEW_200_OPTIONS_LINES = { [2] = { "send" }, [3] = { "general", "OPT_HISTORY_KEEP_TITLE" },
+    [4] = { "minimap", "OPT_MINIMAP_LOOK_NEW_TITLE" }, [5] = { "general", "OPT_ALERT_SOUND_TITLE" } },
+  WHATSNEW_200_FOREVER_LINES = { [1] = { "arrange", "sender", forever = true } },
+  WHATSNEW_160_OPTIONS_LINES = { [2] = { "general" } },
+}
+-- The brackets: Latin " (" and ").", and the full-width "（" and "）。".
+PLACE.OPEN, PLACE.CLOSE, PLACE.STOP = " (", ").", "."
+PLACE.WOPEN, PLACE.WCLOSE, PLACE.WSTOP = "\239\188\136", "\239\188\137\227\128\130", "\227\128\130"
+
+-- Where `pat` last starts in `s`, or nil.
+function PLACE.Last(s, pat)
+  local at, from = nil, 1
+  while true do
+    local i = s:find(pat, from, true)
+    if not i then return at end
+    at, from = i, i + 1
+  end
+end
+
+-- `line` as its words (with their stop), its place, and what stands
+-- between them; or nil where the line ends with no place.
+function PLACE.Split(line)
+  local P = PLACE
+  local close, open, stop, gap = P.CLOSE, P.OPEN, P.STOP, " "
+  if line:sub(-#close) ~= close then
+    close, open, stop, gap = P.WCLOSE, P.WOPEN, P.WSTOP, ""
+    if line:sub(-#close) ~= close then return nil end
+  end
+  local at = P.Last(line, open)
+  if not at or at == 1 then return nil end
+  local place = line:sub(at + #open, -#close - 1)
+  if place == "" then return nil end
+  return line:sub(1, at - 1) .. stop, place, gap
+end
+
+-- r, g, b of "rrggbb".
+function PLACE.RGB(hex)
+  return tonumber((hex:sub(1, 2)), 16) / 255, tonumber((hex:sub(3, 4)), 16) / 255, tonumber((hex:sub(5, 6)), 16) / 255
+end
+
+-- r, g, b toned as `tone` is toned from GOLD: its hue kept, its saturation
+-- and brightness scaled by the proportions `tone` has to the gold's. The
+-- gold itself (a unit's rounding either way) is `tone` exactly.
+function PLACE.Tone(r, g, b, tone)
+  local tr, tg, tb = PLACE.RGB(tone)
+  local gr, gg, gb = PLACE.RGB(PLACE.GOLD)
+  if math.abs(r - gr) + math.abs(g - gg) + math.abs(b - gb) < 3.5 / 255 then return tr, tg, tb end
+  local gv = max(gr, gg, gb)
+  local tv = max(tr, tg, tb)
+  local gs, ts = (gv - min(gr, gg, gb)) / gv, (tv - min(tr, tg, tb)) / tv
+  local hi, lo = max(r, g, b), min(r, g, b)
+  local v = min(1, hi * tv / gv)
+  if hi - lo < 1e-6 then return v, v, v end
+  local s = min(1, (hi - lo) / hi * ts / gs)
+  local k = v * s / (hi - lo)
+  return v - k * (hi - r), v - k * (hi - g), v - k * (hi - b)
+end
+
+-- Made with the window `f`: a line's words and place, its link where it
+-- has one (`key`, the locale key of its lines, `n`, its number in them;
+-- `index`, the line's in the window's items), and the pages' frame `page`
+-- taking the links, where the client lets it.
+function PLACE.Build(f, page, item, index, line, key, n)
+  local words, place, gap = PLACE.Split(line)
+  if not words then return end
+  item.words, item.place, item.gap = words, place, gap
+  local spec = PLACE.LINKS[key]
+  spec = spec and spec[n]
+  if not spec or (spec.forever and not ns.IsForever) then return end
+  if not page.__links then
+    if type(page.SetHyperlinksEnabled) ~= "function" then return end
+    page.__links, page.__win = {}, f
+    page:SetHyperlinksEnabled(true)
+    page:EnableMouse(true)
+    -- The pages take the pointer for their links; a drag from them still
+    -- moves the window, as one from anywhere on it does.
+    page:RegisterForDrag("LeftButton")
+    page:SetScript("OnDragStart", PLACE.Drag)
+    page:SetScript("OnDragStop", PLACE.Drop)
+    page:SetScript("OnHyperlinkClick", PLACE.Click)
+    page:SetScript("OnHyperlinkEnter", PLACE.Enter)
+    page:SetScript("OnHyperlinkLeave", PLACE.Leave)
+  end
+  local id = "postbox:whatsnew:" .. index
+  item.link, item.linkId = spec, id
+  page.__links[id] = item
+end
+
+function PLACE.Drag(page)
+  page.__win:StartMoving()
+end
+
+function PLACE.Drop(page)
+  page.__win:StopMovingOrSizing()
+end
+
+-- Every open, before the layout: each place's text in the inks of the
+-- look as it is now (the headings', WIN.PaintHeadings).
+function PLACE.Paint(f)
+  local T, P = ns.Theme, PLACE
+  local gray = T.InkHex("textSecondary") or "d1d1d1"
+  local ink = T.InkHex("textPrimary") or "ffffff"
+  -- The links' tones, once an open: on a light palette the rules' mark at
+  -- rest and the headings' ink under the pointer; else the headings' ink
+  -- toned as LINK and LINK_HOVER are from the gold.
+  if P.light then
+    P.r, P.g, P.b = P.mr, P.mg, P.mb
+    P.hoverR, P.hoverG, P.hoverB = P.hr, P.hg, P.hb
+  else
+    P.r, P.g, P.b = P.Tone(P.hr, P.hg, P.hb, P.LINK)
+    P.hoverR, P.hoverG, P.hoverB = P.Tone(P.hr, P.hg, P.hb, P.LINK_HOVER)
+  end
+  f.Page.__hot = nil
+  local items = f.Items
+  for i = 1, #items do
+    local item = items[i]
+    local place = item.place
+    if place then
+      if item.linkId then
+        T.SetTextRGB(item.text, P.r, P.g, P.b, 1)
+        item.text:SetText("|cff" .. ink .. item.words .. "|r" .. item.gap .. "|H" .. item.linkId .. "|h" .. place .. "|h")
+      else
+        item.text:SetText(item.words .. item.gap .. "|cff" .. gray .. place .. "|r")
+      end
+    end
+  end
+end
+
+function PLACE.Enter(page, link)
+  local item = page.__links[link]
+  if not item then return end
+  page.__hot = item
+  ns.Theme.SetTextRGB(item.text, PLACE.hoverR, PLACE.hoverG, PLACE.hoverB, 1)
+end
+
+function PLACE.Leave(page)
+  local item = page.__hot
+  if not item then return end
+  page.__hot = nil
+  ns.Theme.SetTextRGB(item.text, PLACE.r, PLACE.g, PLACE.b, 1)
+end
+
+-- A link clicked: the options' own way there (Panel.Reveal). The window
+-- then stands beside the options and over them, as when opened from their
+-- footer; where arranging took it aside, it comes back there.
+function PLACE.Click(page, link)
+  local item = page.__links[link]
+  local panel = ns.OptionsPanel
+  if not (item and panel and type(panel.Reveal) == "function") then return end
+  local spec = item.link
+  panel.Reveal(spec[1], spec[2])
+  local f = page.__win
+  local options = _G.PostboxOptionsFrame
+  if not f:IsShown() then
+    -- Aside for arranging, with the options: it comes back beside them.
+    if f.__aside and options then f.__beside, f.__foot = options, true end
+    return
+  end
+  if options and options:IsShown() and f.__beside ~= options then WIN.Place(f, options, true) end
+  f:Raise()
+end
+
 local function BuildWindow()
   local T = ns.Theme
 
@@ -561,14 +792,19 @@ local function BuildWindow()
       local rule = page:CreateTexture(nil, "ARTWORK")
       rule:SetHeight(1)
       items[#items + 1] = { kind = "heading", text = heading, mark = mark, rule = rule }
-      for line in string.gmatch(L[game and group.lines or group[2]], "[^\n]+") do
+      local key, n = game and group.lines or group[2], 0
+      for line in string.gmatch(L[key], "[^\n]+") do
         local dot = T.CreateText(page, "secondary")
         dot:SetText(BULLET)
         local words = T.CreateText(page, "bodySmall")
         words:SetJustifyH("LEFT")
         words:SetWordWrap(true)
         words:SetText(line)
-        items[#items + 1] = { kind = "line", text = words, dot = dot }
+        local item = { kind = "line", text = words, dot = dot }
+        n = n + 1
+        items[#items + 1] = item
+        -- Its place, and its link (section 2e).
+        PLACE.Build(f, page, item, #items, line, key, n)
       end
     end
   end
@@ -631,6 +867,9 @@ end
 -- room, right first -- level with its foot when `foot`, where the footer
 -- that opened it sits, else with its top -- or in the middle of the screen.
 local function Place(f, beside, foot)
+  -- Kept: where it comes back to after arranging (WN.Aside), and whether
+  -- a link must move it beside the options (PLACE.Click).
+  f.__beside, f.__foot = beside, foot
   f:ClearAllPoints()
   local left = beside and beside:IsShown() and beside:GetLeft()
   local right = left and beside:GetRight()
@@ -648,6 +887,7 @@ local function Place(f, beside, foot)
     f:SetPoint(edge .. "LEFT", beside, edge .. "RIGHT", 8, 0)
   end
 end
+WIN.Place = Place
 
 -- Shown (or raised, where it is up) beside `beside`, as Place puts it.
 -- However it is opened, the news it brings counts as read (section 5).
@@ -660,6 +900,8 @@ function WN.Open(beside, foot)
     local apply = skin and (skin.ApplyWindow or skin.Apply)
     if apply then apply(win) end
   end
+  -- Opened by hand while it stood aside for arranging: it no longer waits.
+  win.__aside = nil
   if win:IsShown() then
     win:Raise()
     return
@@ -669,6 +911,7 @@ function WN.Open(beside, foot)
   local skin = ns.Skin
   if skin and skin.Refresh then pcall(skin.Refresh, win) end
   WIN.PaintHeadings(win)
+  PLACE.Paint(win)
   LayoutWindow(win)
   Place(win, beside, foot)
   PLAQUE.Layout(win)
@@ -857,7 +1100,24 @@ end
 
 -- The arrange mode opened (true) or closed (false) (Core/Arrange.lua): its
 -- inspector stands where the notice does, which waits for it to close.
+-- What's new steps aside too, as the options do (a link to an Arrange card
+-- opens the mode from it, section 2e): hidden while the mode is open, and
+-- back beside what it stood beside when it ends, if that is still up (the
+-- options come back first, AR.Leave); a mailbox closed under the mode
+-- leaves it closed.
 function WN.Aside(on)
+  if win then
+    if on then
+      if win:IsShown() then
+        win.__aside = true
+        win:Hide()
+      end
+    elseif win.__aside then
+      win.__aside = nil
+      local beside = win.__beside
+      if not beside or beside:IsShown() then WN.Open(beside, win.__foot) end
+    end
+  end
   local frame = card and card:GetParent()
   if not frame then return end
   if on then

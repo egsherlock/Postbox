@@ -13373,6 +13373,40 @@ function Panel.Open()
   Panel.Toggle(nil)
 end
 
+-- What's new's places that name a setting (Core/WhatsNew.lua, section 2e):
+-- the panel opened where it is closed (Panel.Open), then what Find a
+-- setting's pick of that setting does (Find.Pick): `tab` selected and the
+-- row whose title is L[rowKey] marked with search's own mark, or, for
+-- `tab` "arrange", arranging opened on the card of the column `rowKey`
+-- (Arrange's AR.COLUMNS). Without `rowKey`, or where this client offers
+-- no such row, the tab alone. Looked up in the index search keeps (Find.
+-- Index); answers whether the row or card was found.
+function Panel.Reveal(tab, rowKey)
+  Panel.Open()
+  if not S.frame then return false end
+  local arrange = tab == "arrange"
+  local want = rowKey and (arrange and rowKey or L[rowKey]) or nil
+  local list = want and Find.Index() or nil
+  for i = 1, list and #list or 0 do
+    local e = list[i]
+    -- A row's own line, or a card's: never a choice, a switch or a group.
+    if e.row == nil and e.toggle == nil and e.span == nil and e.pick == nil then
+      local hit
+      if arrange then
+        hit = e.arrange == "column" and e.id == want
+      else
+        hit = e.tab == tab and not e.head and e.cell and e.cell.entry and e.cell.entry.title == want
+      end
+      if hit then
+        Find.Pick(e, "link")
+        return true
+      end
+    end
+  end
+  if not arrange then Panel.SelectTab(tab) end
+  return false
+end
+
 -------------------------------------------------------------
 -- Where the panel stands
 --
