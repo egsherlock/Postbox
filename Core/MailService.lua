@@ -1229,9 +1229,9 @@ function bagsCatch.Updated()
 end
 
 -- keepFree -> the bags' update count as an item take is issued, or nil
--- where the run keeps nothing free and nothing is watched.
+-- where the run counts no slots (nil) and nothing is watched.
 function bagsCatch.Watch(keepFree)
-  if type(keepFree) ~= "number" or keepFree <= 0 then return nil end
+  if type(keepFree) ~= "number" or keepFree < 0 then return nil end
   bagsCatch.watching = true
   bagsCatch.Listen(true)
   return bagsCatch.gen
@@ -1269,15 +1269,17 @@ end
 -- item: the next one could fill a slot, and there are no more free than
 -- that. Counted from the general bags only, as the option says; what may
 -- still go into a special bag or the reagent bag past that point is
--- Mail.KeepFreeGoesOn's to say. 0 or nil keeps nothing free and
--- is never reached -- runs then go until the bags are full, as they always
--- have -- and bags that cannot be counted do not stop a run.
+-- Mail.KeepFreeGoesOn's to say. nil is never reached -- runs then go until
+-- the bags are full, as they always have; 0 is a run that keeps none free
+-- filling the bags to their last slot by its plan (CollectTab, BeginRun),
+-- reached with none left -- and bags that cannot be counted do not stop a
+-- run.
 --
 -- Asked of the bags as they stand once they have caught up with the run's
 -- last take (bagsCatch, above); a take whose update never came counts as
 -- the slot it would have used.
 function Mail.KeepFreeReached(keepFree)
-  if type(keepFree) ~= "number" or keepFree <= 0 then return false end
+  if type(keepFree) ~= "number" or keepFree < 0 then return false end
   local free = Mail.FreeBagSlots()
   return free ~= nil and free - bagsCatch.unconfirmed <= keepFree
 end
@@ -1295,7 +1297,7 @@ end
 -- special bag or the reagent bag has room, the general slots are not below
 -- those kept), and, given an item id, whether that item fits such a bag.
 function Mail.KeepFreeGoesOn(keepFree, id)
-  if type(keepFree) ~= "number" or keepFree <= 0 then return false, false end
+  if type(keepFree) ~= "number" or keepFree < 0 then return false, false end
   local free = Mail.FreeBagSlots()
   if free == nil or free - bagsCatch.unconfirmed < math.min(keepFree, bagsCatch.floor or keepFree) then
     return false, false
@@ -1336,7 +1338,7 @@ end
 -- (CollectTab, RunStep), and passes over the ones it is true of.
 function Mail.KeptBack(index, opts)
   local keepFree = opts and opts.keepFree
-  if type(keepFree) ~= "number" or keepFree <= 0 then return false end
+  if type(keepFree) ~= "number" or keepFree < 0 then return false end
   local _, _, _, _, money, cod, _, itemCount = GetInboxHeaderInfo(index)
   money, itemCount = tonumber(money) or 0, tonumber(itemCount) or 0
   -- What Mail.CollectMail answers otherwise before it asks this: a C.O.D. it
@@ -3381,6 +3383,14 @@ function Mail.BagsFull()
     return false
   end
   return true
+end
+
+-- The same state without a refusal: a run that keeps no slot free stopped
+-- by its own plan with no general slot left (CollectTab, FinishRun), before
+-- the game was asked for a stack it had no room for. Held and lifted as one
+-- a refusal set.
+function Mail.BagsFilled()
+  SetBagsFull()
 end
 
 -- index [, itemCount] -> why bulk collection leaves this mail where it is for

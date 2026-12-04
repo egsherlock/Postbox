@@ -38,8 +38,10 @@ and auctions counted the moment they happen.**
   already knows of, as gray rows.
 - **The title bar says when the game has not sent the mailbox's list**
   (Mail window): "No list yet", gone by itself when the list comes.
-- **When not everything fits, a run takes every mail that does** (Mail
-  tab, All mail), where it used to stop at the first without room.
+- **When not everything fits, a run fills your bags stack by stack** (Mail
+  tab, All mail and the sweeps): it asks first, counting stacks, then
+  takes as many of each mail's stacks as there is room for, where it used
+  to stop at the first mail without room. Gold still comes out.
 - **Keep bag slots free fills the bags down to the slots you keep** (Mail
   tab, All mail and the sweeps): when not everything fits it asks first,
   counting stacks, then takes stack by stack, a mail's stacks included, and

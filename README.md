@@ -145,10 +145,10 @@ instead, or be deleted the moment Postbox empties it (**Done mail**,
   many mails are left. Nothing is collected behind your back. Special bags
   (an herb bag, a quiver, a profession bag, the reagent bag) count only
   for the items that fit them, and a run that has reached the slots it
-  keeps free goes on taking what fits one of those. With slots kept
-  free, a run takes stack by stack down to them, a mail's stacks
-  included, after asking first when not everything fits. With none kept and not everything fitting,
-  the run takes every mail that does, skipping one that does not.
+  keeps free goes on taking what fits one of those. When not everything
+  fits, a run asks first, counting stacks, then takes stack by stack, a
+  mail's stacks included, down to the slots kept free, or to the last
+  slot with none kept.
 - **One bag:** the pouch button after Sort shows the list on screen as
   a bag: one tile for each kind of item with its total, gold first,
   green items and better framed in their quality color as in your bags

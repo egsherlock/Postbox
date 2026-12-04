@@ -14752,6 +14752,15 @@ local function FinishRun(left, stopReason)
   local perf = ns.Perf
   if perf and perf.run then perf.RunEnd(stopReason or "done", collected) end
   ResetRun()
+  -- A run that keeps no slot free, filling the bags by its plan (BeginRun,
+  -- keepFree 0), stopped at their last general slot: the bags are full, and
+  -- it is said and held as a run the bags stopped (MailService, bags full),
+  -- with no "Kept free". `filled` keeps its line's glow (below).
+  local filled = stopReason == "keep" and keepFree <= 0
+  if filled then
+    stopReason = "bags"
+    Mail().BagsFilled()
+  end
 
   -- A bad ending is written down for next visit; a clean one erases the note.
   if (tonumber(left) or 0) > 0 or (tonumber(refused) or 0) > 0 then
@@ -14889,6 +14898,10 @@ local function FinishRun(left, stopReason)
     local done = passed >= queued and unitTotal or lineDone
     if left > 0 and stopReason ~= "bags" and stopReason ~= "keep" then
       UI.RunLineEnd(done, unitTotal, true, "negative", true)
+    elseif filled and stuck == 0 and Run.planGot >= unitTotal then
+      -- Filled to the last slot, all its plan said taken: it runs out to the
+      -- end as a kept-free run's line does (below), whatever "Bags full" says.
+      UI.RunLineEnd(unitTotal, unitTotal)
     elseif stuck > 0 or waiting > 0 then
       UI.RunLineEnd(done, unitTotal, true, "warning", stopReason == "keep")
     elseif stopReason == "keep" and Run.planned and Run.planGot >= unitTotal then
@@ -15250,7 +15263,12 @@ local function BeginRun(panel, queue, ids, subset, others, only)
   -- the item take that would go below it (MailService, RunPlan). One table
   -- for every mail of every run, not one per mail. And a take that meets
   -- another mail at its index answers "moved": the run finds it again.
-  Run.opts.keepFree = RV.KeepFreeSlots()
+  -- With none kept (Never), a run the player was asked about (RV.AskKept,
+  -- ids.units) fills the bags to their last general slot by the same rule,
+  -- 0 kept, and stops there before the game is asked for a stack with no
+  -- slot; every other run keeps nothing (nil) and goes as it always has.
+  local keep = RV.KeepFreeSlots()
+  Run.opts.keepFree = (keep > 0 or (ids and ids.units)) and keep or nil
   -- And the general slots free as it begins: a run that begins below the
   -- kept number still takes what fits a special bag (MailService,
   -- Mail.KeepFreeGoesOn), as its question counted.
@@ -15304,7 +15322,8 @@ function RV.AskKept(panel, queue, subset, others, only, free, keep, reagent)
     planned[i] = queue[i]
     ids.sender[i], ids.subject[i], ids.cod[i] = M.QueuedIdentity(queue[i])
   end
-  -- "Room for 6 of 13 stacks: you have 6 slots free (+4 kept free)." The
+  -- "Room for 6 of 13 stacks: you have 6 slots free (+4 kept free)."; with
+  -- none kept (Never) the kept part is not said (RV.KeptExtra). The
   -- special bags' part is what the plan put in them. The gold needs no slot
   -- and all of it comes out: said, so it is not read as left behind.
   local extra = RV.KeptExtra(free, keep) .. RV.ReagentExtra(reagent) .. RV.SpecialExtra()
@@ -15453,8 +15472,9 @@ local function StartCategoryRun(panel, category, only, indices)
     -- MailService, RunPlan): it takes every mail of the queue as far as the
     -- bags allow and says where it stopped. It asks first, in stacks
     -- (RV.AskKept, below), and does not begin at all where nothing could
-    -- come out (below).
-    local filling = general > usable and usable < free
+    -- come out (below). With none kept (Never) and not everything fitting,
+    -- the run fills the general slots to the last one the same way, 0 kept.
+    local filling = general > usable and (usable < free or keep <= 0)
     if filling and (fits > 0 or usable > 0 or needed > general) then
       filling = "run"
     elseif filling and only == nil then
@@ -15522,8 +15542,9 @@ local function StartCategoryRun(panel, category, only, indices)
         end)
       return
     end
-    -- The run fills down to the kept slots and will not take all of its
-    -- queue: asked first (RV.AskKept), unless its plan takes every stack.
+    -- The run fills down to the kept slots (or, with none kept, to the last
+    -- slot) and will not take all of its queue: asked first (RV.AskKept),
+    -- unless its plan takes every stack.
     if filling == "run" and RV.AskKept(panel, queue, subset, info.left, only, free, keep, reagent) then return end
   end
 
