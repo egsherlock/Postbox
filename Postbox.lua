@@ -782,10 +782,22 @@ end
 -------------------------------------------------------------
 
 -- Perf.cur is the open being counted, or nil, Perf.visit the open whose
--- visit is being recorded, or nil, and Perf.detail whether recording is on in
--- detail: the fields a call site may read directly, as the cheapest possible
--- "is anything measuring". Published as ns.Perf only while recording is on
+-- visit is being recorded, or nil, Perf.run the collect run being recorded,
+-- or nil, and Perf.detail whether recording is on in detail: the fields a
+-- call site may read directly, as the cheapest possible "is anything
+-- measuring". Published as ns.Perf only while recording is on
 -- (ns.SetPerfRecording, below).
+--
+-- A collect run is recorded whole, whatever the window (Perf.RunBegin and
+-- Perf.RunEnd, from Core/CollectTab.lua's BeginRun, FinishRun and StopRun):
+-- the window's 30 seconds rarely hold one, and a run is where a player
+-- feels the frames go. Its takes, the mails it emptied, the same timed steps
+-- as the window's (a step counts into both while both are live), the bag
+-- calls, the rows its refreshes left as they were or that followed their
+-- mail, and the game's profiler at its two ends: frames over 5, 10, 50 and
+-- 100 ms for the game, all addons and Postbox, and which addons gained the
+-- most frames over 5 ms. The last three runs are kept; a report made during
+-- one shows it so far.
 local Perf = {}
 
 do
@@ -796,6 +808,7 @@ do
   -- profiler without the enum. The enum wins wherever it answers.
   local METRIC = {
     RecentAverageTime = 1, PeakTime = 4,
+    CountTimeOver1Ms = 5, CountTimeOver5Ms = 6, CountTimeOver10Ms = 7, CountTimeOver50Ms = 8,
     CountTimeOver100Ms = 9, CountTimeOver500Ms = 10, CountTimeOver1000Ms = 11,
   }
   local SLOW = { "CountTimeOver100Ms", "CountTimeOver500Ms", "CountTimeOver1000Ms" }
@@ -853,6 +866,19 @@ do
   for i = 1, #CLOSE_PARTS do PART_AT[CLOSE_PARTS[i]] = 100 + i end
   local BAG_MS, SCANS, SCANS_END, CLOSE_AT, CLOSE_MS, END_WALK, REPORT_MS =
     106, 107, 108, 109, 110, 111, 112
+
+  -- A collect run's record (Perf.RunBegin, below), in numbered slots too:
+  --     1-15  the timed steps, at KIND_AT as an open's are, so End adds to
+  --           both the same way;
+  --    16-42  each bag call (BAGS): count, total ms and longest ms, from
+  --           RUN.BAG_AT[kind];
+  --    43-54  the profiler's counts of frames over 5 / 10 / 50 / 100 ms at
+  --           the run's start, four at a time: the game's, all addons',
+  --           Postbox's (RUN.OVER);
+  --    55-66  the same at its end.
+  local RUN = { KEEP = 3, P0 = 43, P1 = 55, SLOTS = 66, BAG_AT = {},
+    OVER = { "CountTimeOver5Ms", "CountTimeOver10Ms", "CountTimeOver50Ms", "CountTimeOver100Ms" } }
+  for i = 1, #BAGS do RUN.BAG_AT[BAGS[i]] = 13 + 3 * i end
 
   local opens, count = {}, 0
   local firstDone = {}      -- which of FIRST_AT this session has already timed
@@ -1135,36 +1161,53 @@ do
     return Clock()
   end
 
-  -- A measured step: Begin -> mark or nil, End(kind, mark).
+  -- A measured step: Begin -> mark or nil, End(kind, mark). Measured while
+  -- the open's window is counting or a collect run is being recorded
+  -- (Perf.run), and counted into whichever of the two is live: the call
+  -- sites ask for a mark only when one of them is.
   function Perf.Begin()
-    if not Perf.Live() then return nil end
+    if not (Perf.Live() or Perf.run) then return nil end
     return Clock()
   end
 
   function Perf.End(kind, mark)
-    local rec = Perf.cur
-    if not (rec and mark) then return end
+    if not mark then return end
+    local rec, run = Perf.cur, Perf.run
+    if not (rec or run) then return end
     local ms = Since(mark)
     local at = KIND_AT[kind]
-    if at then
-      rec[at] = rec[at] + 1
-      rec[at + 1] = rec[at + 1] + ms
-      if ms > rec[at + 2] then rec[at + 2] = ms end
+    if rec then
+      if at then
+        rec[at] = rec[at] + 1
+        rec[at + 1] = rec[at + 1] + ms
+        if ms > rec[at + 2] then rec[at + 2] = ms end
+      end
+      Note(rec, ms, kind)
     end
-    Note(rec, ms, kind)
+    if run and at then
+      run[at] = run[at] + 1
+      run[at + 1] = run[at + 1] + ms
+      if ms > run[at + 2] then run[at + 2] = ms end
+    end
   end
 
   -- The list refresh's walk, up to where it binds rows: a part of the
   -- refresh, so it is added up but never the longest step on its own.
   function Perf.Walk(mark)
-    local rec = Perf.cur
-    if rec and mark then rec.walk = rec.walk + Since(mark) end
+    if not mark then return end
+    local rec, run = Perf.cur, Perf.run
+    if not (rec or run) then return end
+    local ms = Since(mark)
+    if rec then rec.walk = rec.walk + ms end
+    if run then run.walk = run.walk + ms end
   end
 
   function Perf.Rows(mark, bound)
-    local rec = Perf.cur
-    if not (rec and mark) then return end
-    rec.binds = rec.binds + (tonumber(bound) or 0)
+    if not mark then return end
+    local rec, run = Perf.cur, Perf.run
+    bound = tonumber(bound) or 0
+    if rec then rec.binds = rec.binds + bound end
+    if run then run.binds = run.binds + bound end
     Perf.End("rows", mark)
   end
 
@@ -1178,9 +1221,10 @@ do
   end
 
   -- MAIL_INBOX_UPDATE, from the shell's handler. -> a mark for End("sync").
+  -- Past the window, a run being recorded still times the handler.
   function Perf.InboxEvent()
     local rec = Perf.Live()
-    if not rec then return nil end
+    if not rec then return Perf.run and Clock() or nil end
     rec.evt = rec.evt + 1
     local now = Now()
     if now ~= rec.lastFrame then
@@ -1222,6 +1266,14 @@ do
       if rec.closing then
         local part = PART_AT.bags
         rec[part] = (rec[part] or 0) + ms
+      end
+      -- And on the collect run being recorded, if one is.
+      local run = Perf.run
+      if run then
+        local r = RUN.BAG_AT[kind]
+        run[r] = run[r] + 1
+        run[r + 1] = run[r + 1] + ms
+        if ms > run[r + 2] then run[r + 2] = ms end
       end
     end
     local first = FIRST_AT[kind]
@@ -1331,6 +1383,9 @@ do
     rec.closing = false
     rec[SCANS_END] = TooltipScans()
     Perf.visit = nil
+    -- A run the close stopped is over with it, whether or not the run has
+    -- heard yet (Core/CollectTab.lua, StopRun).
+    if Perf.run then Perf.RunEnd("closed") end
   end
 
   -- The window is over: the mailbox closed, time ran out, or another open
@@ -1411,6 +1466,7 @@ do
     mode = m
     if m == "off" then
       if Perf.cur then Perf.Settle("recording off") end
+      if Perf.run then Perf.RunEnd("recording off") end
       Perf.visit = nil
       Perf.detail = false
       ns.Perf = nil
@@ -1811,6 +1867,244 @@ do
     return "  Data: " .. concat(parts, " | "), readMs
   end
 
+  -----------------------------------------------------------
+  -- The collect run's record
+  -----------------------------------------------------------
+
+  -- The runs kept (RUN.KEEP, a ring, each table made once and filled again),
+  -- how many this session, and three tables used again by every run: each
+  -- loaded addon's frames over the run's threshold at the live run's start,
+  -- by addon index (`n` of them), the top five's deltas and indices, and the
+  -- profiler as it is now, for a run still going.
+  RUN.list, RUN.count = {}, 0
+  RUN.addOns = { n = 0 }
+  RUN.topV, RUN.topI = { 0, 0, 0, 0, 0 }, { 0, 0, 0, 0, 0 }
+  RUN.now = {}
+
+  -- Frames over 5 / 10 / 50 / 100 ms so far this session into t[at]
+  -- onwards: the game's four, all addons' four, Postbox's four; false where
+  -- the client will not say. -> whether the profiler answered at all.
+  function RUN.Prof(t, at)
+    local api = Profiler()
+    if not api then return false end
+    local over = RUN.OVER
+    for j = 1, #over do
+      local id = MetricId(over[j])
+      t[at + j - 1] = id and Metric(api.GetApplicationMetric, id) or false
+      t[at + j + 3] = id and Metric(api.GetOverallMetric, id) or false
+      t[at + j + 7] = id and Metric(api.GetAddOnMetric, ADDON_NAME, id) or false
+    end
+    return true
+  end
+
+  -- The client's addon list (C_AddOns, as the report's neighbours read
+  -- it): -> how many, and the info call; 0 where it has none.
+  function RUN.AddOnList()
+    local C = type(C_AddOns) == "table" and C_AddOns or nil
+    local num = C and C.GetNumAddOns
+    local info = C and C.GetAddOnInfo
+    if type(num) ~= "function" or type(info) ~= "function" then return 0 end
+    local ok, n = pcall(num)
+    return ok and tonumber(n) or 0, info
+  end
+
+  -- Each loaded addon's frames over `id` now, into RUN.addOns by index.
+  function RUN.Snap(api, id)
+    local t = RUN.addOns
+    local n, info = RUN.AddOnList()
+    local C = type(C_AddOns) == "table" and C_AddOns or nil
+    local loaded = C and C.IsAddOnLoaded
+    if type(loaded) ~= "function" then n = 0 end
+    for i = 1, n do
+      local v = false
+      local ok, on = pcall(loaded, i)
+      if ok and on then
+        local got, name = pcall(info, i)
+        if got and type(name) == "string" then v = Metric(api.GetAddOnMetric, name, id) or false end
+      end
+      t[i] = v
+    end
+    t.n = n
+  end
+
+  -- The five addons that gained the most frames over the run's threshold
+  -- since its start, "Baganator 48, Postbox 12"; "none" where none did, nil
+  -- where it could not be read.
+  function RUN.Top(rec)
+    local api = Profiler()
+    if not (api and rec.topId) then return nil end
+    local n, info = RUN.AddOnList()
+    local t, topV, topI = RUN.addOns, RUN.topV, RUN.topI
+    for k = 1, 5 do topV[k], topI[k] = 0, 0 end
+    if t.n < n then n = t.n end
+    for i = 1, n do
+      local was = t[i]
+      if was then
+        local got, name = pcall(info, i)
+        local now = got and type(name) == "string" and Metric(api.GetAddOnMetric, name, rec.topId)
+        local d = now and (now - was) or 0
+        if d > topV[5] then
+          local k = 5
+          while k > 1 and d > topV[k - 1] do
+            topV[k], topI[k] = topV[k - 1], topI[k - 1]
+            k = k - 1
+          end
+          topV[k], topI[k] = d, i
+        end
+      end
+    end
+    local parts = {}
+    for k = 1, 5 do
+      if topI[k] > 0 then
+        local got, name = pcall(info, topI[k])
+        parts[#parts + 1] = format("%s %d", got and tostring(name) or "?", floor(topV[k] + 0.5))
+      end
+    end
+    if #parts == 0 then return "none" end
+    return concat(parts, ", ")
+  end
+
+  -- A collect run has begun (Core/CollectTab.lua, BeginRun): its record,
+  -- the inbox and the profiler as it starts.
+  function Perf.RunBegin()
+    if Perf.run then Perf.RunEnd("replaced") end
+    RUN.count = RUN.count + 1
+    local slot = (RUN.count - 1) % RUN.KEEP + 1
+    local rec = RUN.list[slot]
+    if not rec then
+      rec = {}
+      RUN.list[slot] = rec
+    end
+    for i = 1, RUN.P0 - 1 do rec[i] = 0 end
+    for i = RUN.P0, RUN.SLOTS do rec[i] = false end
+    rec.no = RUN.count
+    rec.at = (type(date) == "function" and date("%H:%M")) or "?"
+    rec.startAt, rec.firstTake, rec.endAt, rec.ended = Now(), false, false, false
+    rec.takes, rec.emptied, rec.walk, rec.binds, rec.skipped, rec.followed = 0, 0, 0, 0, 0, 0
+    rec.shown0, rec.total0 = InboxCount()
+    rec.shown1, rec.total1 = rec.shown0, rec.total0
+    rec.top, rec.topId, rec.topMs = false, false, false
+    rec.prof0 = RUN.Prof(rec, RUN.P0)
+    rec.prof1 = false
+    -- Which addons take the frames: over 5 ms where the client counts it
+    -- for an addon, else over 10.
+    local api = Profiler()
+    if api and type(api.GetAddOnMetric) == "function" then
+      local id, ms = MetricId("CountTimeOver5Ms"), 5
+      if not Metric(api.GetAddOnMetric, ADDON_NAME, id) then
+        id, ms = MetricId("CountTimeOver10Ms"), 10
+      end
+      if Metric(api.GetAddOnMetric, ADDON_NAME, id) then
+        RUN.Snap(api, id)
+        rec.topId, rec.topMs = id, ms
+      end
+    end
+    Perf.run = rec
+  end
+
+  -- One take of the run landed: items or gold (Core/CollectTab.lua, Run.Took).
+  function Perf.RunTake()
+    local rec = Perf.run
+    if not rec then return end
+    rec.takes = rec.takes + 1
+    if not rec.firstTake then rec.firstTake = Now() end
+  end
+
+  -- The run emptied a mail.
+  function Perf.RunEmptied()
+    local rec = Perf.run
+    if rec then rec.emptied = rec.emptied + 1 end
+  end
+
+  -- The run is over: `reason` is its own stop ("done", "keep", "bags",
+  -- "timeout", "closed"), `emptied` the run's own count where it has one.
+  -- Safe with no run recording.
+  function Perf.RunEnd(reason, emptied)
+    local rec = Perf.run
+    if not rec then return end
+    Perf.run = nil
+    rec.endAt = Now()
+    rec.ended = reason or "done"
+    if tonumber(emptied) then rec.emptied = tonumber(emptied) end
+    rec.shown1, rec.total1 = InboxCount()
+    rec.prof1 = RUN.Prof(rec, RUN.P1)
+    local ok, top = pcall(RUN.Top, rec)
+    rec.top = ok and top or false
+  end
+
+  -- Four counts' differences, "12/3/0/0": b[bi..bi+3] less a[ai..ai+3].
+  function RUN.Four(a, ai, b, bi)
+    local out = {}
+    for i = 0, 3 do
+      local x, y = a[ai + i], b[bi + i]
+      out[i + 1] = (x and y) and format("%d", floor(y - x + 0.5)) or "?"
+    end
+    return concat(out, "/")
+  end
+
+  -- A run's two lines, into `out`: what it did and what Postbox's steps
+  -- cost, then the profiler's frames. A run still going is read as it
+  -- stands now.
+  function RUN.Lines(rec, out)
+    local live = Perf.run == rec
+    local stop = live and Now() or rec.endAt
+    local parts = {}
+    local head = format("run #%d %s %d takes", rec.no, rec.at, rec.takes)
+    if rec.firstTake then head = head .. format(" in %.1fs", stop - rec.firstTake) end
+    head = head .. format(" (%.1fs from the start), %d mails emptied, %s", stop - rec.startAt, rec.emptied,
+      live and "still going" or ("ended " .. tostring(rec.ended)))
+    parts[1] = head
+    local shown1, total1 = rec.shown1, rec.total1
+    if live then shown1, total1 = InboxCount() end
+    parts[#parts + 1] = format("inbox %d/%d->%d/%d", rec.shown0, rec.total0, shown1, total1)
+    local refresh = Timed(rec, "refresh", true)
+    parts[#parts + 1] = refresh and (refresh .. ", walk " .. Ms(rec.walk)) or "refresh 0"
+    local rows = Timed(rec, "rows", true)
+    if rows then
+      parts[#parts + 1] = format("%s, %d rows, %d left as they were, %d followed", rows, rec.binds,
+        rec.skipped, rec.followed)
+    end
+    parts[#parts + 1] = Timed(rec, "capture", true)
+    parts[#parts + 1] = Timed(rec, "sync", true)
+    parts[#parts + 1] = Timed(rec, "summary", true)
+    local n, ms, most, each = 0, 0, 0, {}
+    for i = 1, #BAGS do
+      local at = RUN.BAG_AT[BAGS[i]]
+      if rec[at] > 0 then
+        n, ms = n + rec[at], ms + rec[at + 1]
+        if rec[at + 2] > most then most = rec[at + 2] end
+        each[#each + 1] = format("%s %dx %sms", BAGS[i], rec[at], Ms(rec[at + 1]))
+      end
+    end
+    if n > 0 then
+      parts[#parts + 1] = format("bags %dx %sms max %s (%s)", n, Ms(ms), Ms(most), concat(each, ", "))
+    end
+    out[#out + 1] = "  " .. concat(parts, " | ")
+
+    local stopAt, read = rec, rec.prof1
+    local at = RUN.P1
+    if live then
+      stopAt, at = RUN.now, 1
+      read = RUN.Prof(RUN.now, 1)
+    end
+    local frames
+    if rec.prof0 and read then
+      frames = format("frames over 5/10/50/100ms in the run: game %s, addons %s, Postbox %s",
+        RUN.Four(rec, RUN.P0, stopAt, at), RUN.Four(rec, RUN.P0 + 4, stopAt, at + 4),
+        RUN.Four(rec, RUN.P0 + 8, stopAt, at + 8))
+    else
+      local _, why = Profiler()
+      frames = "frames in the run: profiler " .. (why or "n/a")
+    end
+    local top = rec.top
+    if live then
+      local ok, now = pcall(RUN.Top, rec)
+      top = ok and now or false
+    end
+    frames = frames .. format(" | most over %sms: %s", rec.topMs and tostring(rec.topMs) or "5", top or "?")
+    out[#out + 1] = "    " .. frames
+  end
+
   local HEADING = {
     off = "Performance (recording off):",
     on = "Performance (recording on):",
@@ -1844,6 +2138,20 @@ do
       end
     end
 
+    -- The collect runs, built here too: a run still going reads the
+    -- profiler for its lines. Added under the opens.
+    local runLines = {}
+    for n = math.max(1, RUN.count - RUN.KEEP + 1), RUN.count do
+      local built = pcall(RUN.Lines, RUN.list[(n - 1) % RUN.KEEP + 1], runLines)
+      if not built then runLines[#runLines + 1] = "  run #" .. n .. " unreadable" end
+    end
+    local function addRuns()
+      if #runLines == 0 then return end
+      add(format("  Last %d runs (Postbox's steps through the whole run, whatever the window; frames from the game's profiler, the run's end less its start):",
+        math.min(RUN.count, RUN.KEEP)))
+      for i = 1, #runLines do add(runLines[i]) end
+    end
+
     local readMs
     ok, text, readMs = pcall(DataLine)
     if ok then add(text) end
@@ -1867,11 +2175,13 @@ do
     if mode == "off" then
       if count == 0 then
         add("  Visits: not recorded, because performance recording is off. To record them, set it to On in this window (or type /postbox perf on), then visit the mailbox again.")
+        addRuns()
         return lines
       end
       add("  Visits: performance recording is off now, so only the opens below, recorded before it was turned off, are here. Set it to On in this window (or type /postbox perf on) to record more.")
     elseif count == 0 then
       add("  Opens: none this session")
+      addRuns()
       return lines
     end
     add(format("  Last %d opens (slow = frames over 100/500/1000ms in the window: game, addons, Postbox):",
@@ -1880,6 +2190,7 @@ do
     if visits then
       add("  (Indented: the whole visit, not only the window. The bag calls run inside the switches and the close; the verdicts inside the bag calls and the bag addons' own repaints.)")
     end
+    addRuns()
     return lines
   end
 end

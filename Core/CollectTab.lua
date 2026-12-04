@@ -11151,6 +11151,14 @@ local function BindRow(panel, row, index, position, compact, done, skip)
     row._skMoved = nil
     local same = RV.SkipSame(panel, row, index, position, compact, showDelete, pkgIcon, letterIcon, sender,
       subject, money, cod, daysLeft, itemCount, wasRead, kind, hasCOD, stuckReason, skip, moved)
+    -- Counted on the collect run being recorded (Postbox.lua, 5b): rows left
+    -- as they were, and rows that followed their mail.
+    local pr = ns.Perf
+    pr = pr and pr.run
+    if pr then
+      if same == true then pr.skipped = pr.skipped + 1 end
+      if moved then pr.followed = pr.followed + 1 end
+    end
     if same == true then
       -- A row that followed its mail here (RV.Follow): what goes by the
       -- mail's index and by the place, as a whole bind writes it.
@@ -13035,10 +13043,10 @@ local function UpdateVisibleRows(panel)
     panel._rowStride = stride
     return
   end
-  -- Timed, with the rows it binds, while an open is being measured
-  -- (Postbox.lua, 5b); nil otherwise.
+  -- Timed, with the rows it binds, while an open is being measured or a
+  -- collect run recorded (Postbox.lua, 5b); nil otherwise.
   local perf = ns.Perf
-  local perfAt = perf and perf.cur and perf.Begin and perf.Begin()
+  local perfAt = perf and (perf.cur or perf.run) and perf.Begin and perf.Begin()
   -- While the arrange mode is open over this tab its column header stands on
   -- the lanes this pass publishes (Core/Arrange.lua): told before, so a pass
   -- that places no one-line row leaves none, and after.
@@ -13436,10 +13444,11 @@ function CT.RefreshMailList(panel)
     return
   end
   panel._dirty = false
-  -- Timed while an open is being measured (Postbox.lua, 5b): the whole
-  -- refresh, and the walk up to the row binds. nil otherwise.
+  -- Timed while an open is being measured or a collect run recorded
+  -- (Postbox.lua, 5b): the whole refresh, and the walk up to the row binds.
+  -- nil otherwise.
   local perf = ns.Perf
-  local perfAt = perf and perf.cur and perf.Begin and perf.Begin()
+  local perfAt = perf and (perf.cur or perf.run) and perf.Begin and perf.Begin()
   RV.TrimCaches()
 
   CloseDetailIfStale(panel)
@@ -14739,6 +14748,9 @@ local function FinishRun(left, stopReason)
   -- on; where the line was told last, and all it had to take.
   local queued, dropped = #Run.queue, Run.dropped or 0
   local lineDone, unitTotal = Run.lineDone, Run.unitTotal
+  -- The run's record ends here, while recording is on (Postbox.lua, 5b).
+  local perf = ns.Perf
+  if perf and perf.run then perf.RunEnd(stopReason or "done", collected) end
   ResetRun()
 
   -- A bad ending is written down for next visit; a clean one erases the note.
@@ -14906,6 +14918,8 @@ end
 local function StopRun()
   local panel = Run.panel
   local earned, spent = Run.earned, Run.spent
+  local perf = ns.Perf
+  if perf and perf.run then perf.RunEnd("closed", Run.collected) end
   ResetRun()
   StatusMailboxClosed()
   -- The line holds where the run was, in the words' warning tone (the
@@ -14947,6 +14961,8 @@ local function RunStep()
     -- shows, and what came out of it is counted.
     if not index and why ~= "dropped" and Run.record[Run.cursor] then
       Run.collected = Run.collected + 1
+      local perf = ns.Perf
+      if perf and perf.run then perf.RunEmptied() end
       Run.Tally(Run.cursor)
     end
     -- Past the bag slots the run keeps free, a mail holding only items, none
@@ -15084,6 +15100,8 @@ function Run.OnCollected(status, refused, reason, refusal, _, took, record)
     end
   else
     Run.collected = Run.collected + 1
+    local perf = ns.Perf
+    if perf and perf.run then perf.RunEmptied() end
   end
 
   -- An emptied letter goes before the next mail, in the "delete" read-mail
@@ -15144,6 +15162,9 @@ end
 -- more of its share, never past it -- a header that counted short leaves the
 -- line waiting at the share's end until the run moves on.
 function Run.Took()
+  -- Counted on the run's record while recording is on (Postbox.lua, 5b).
+  local perf = ns.Perf
+  if perf and perf.run then perf.RunTake() end
   local i = Run.cursor
   if not Run.active or Run.takenAt ~= i then return end
   local u = Run.units[i]
@@ -15250,6 +15271,10 @@ local function BeginRun(panel, queue, ids, subset, others, only)
   local UI = ns.MailboxUI
   if UI and UI.RunLineBegin then UI.RunLineBegin(Run.unitTotal, 2) end
   CT.RefreshRunStatus()
+  -- Recorded whole while recording is on (Postbox.lua, 5b), from here to
+  -- FinishRun or StopRun.
+  local perf = ns.Perf
+  if perf and perf.RunBegin then perf.RunBegin() end
   RunStep()
 end
 

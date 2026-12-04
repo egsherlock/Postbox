@@ -176,9 +176,10 @@ local function CaptureNow()
   -- that boundary -- the same one its status line trusts.
   if not state.inboxSeen then return end
 
-  -- Timed while an open is being measured (Postbox.lua, 5b); nil otherwise.
+  -- Timed while an open is being measured or a collect run recorded
+  -- (Postbox.lua, 5b); nil otherwise.
   local perf = ns.Perf
-  local perfAt = perf and perf.cur and perf.Begin and perf.Begin()
+  local perfAt = perf and (perf.cur or perf.run) and perf.Begin and perf.Begin()
 
   local numItems, totalItems = GetInboxNumItems()
   numItems = tonumber(numItems) or 0
