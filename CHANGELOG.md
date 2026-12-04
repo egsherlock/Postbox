@@ -195,6 +195,13 @@ and auctions counted the moment they happen.**
   one age everywhere; Options > Window under ElvUI follows ElvUI's colors
   after you change them.
 
+### License
+
+- From 2.1.0 Postbox is under the PolyForm Noncommercial License 1.0.0
+  with four notes (the LICENSE file): free to use, read, change and fork;
+  nobody earns money from a copy, and only the author publishes it on
+  addon sites. 2.0.0 and earlier stay under the GPL v3.
+
 ## 2.0.0
 
 *Restart the game once after updating (a /reload is not enough).*

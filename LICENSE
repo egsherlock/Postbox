@@ -4,9 +4,9 @@ Copyright (c) 2026 egsherlock
 Required Notice: Copyright (c) 2026 egsherlock (https://github.com/egsherlock/Postbox)
 
 Postbox 2.1.0 and later are offered under the PolyForm Noncommercial License
-1.0.0, printed in full below, with the three notes that follow. In short: you
-may use Postbox, read its code, change it, fork it and share it, as long as
-nobody earns money from it.
+1.0.0, printed in full below, with the four notes that follow. In short: you
+may use Postbox, read its code, change it, fork it and share its code, as long
+as nobody earns money from it and only the author puts it on addon sites.
 
 1. Playing is always allowed. Using Postbox while you play World of Warcraft
    is a permitted purpose, whatever you earn from playing or streaming.
@@ -21,6 +21,11 @@ nobody earns money from it.
    for use in another addon. A fork goes by a name and icon of its own, and
    credits Postbox: it says it is based on Postbox by egsherlock and links to
    https://github.com/egsherlock/Postbox.
+
+4. Addon sites are the author's. Only the author publishes Postbox, or
+   anything built from it, on an addon site or through an addon updater
+   (CurseForge, Wago, WoWInterface, WowUp and any like them), whether or not
+   the copy earns anything. A fork is shared as code, for example on GitHub.
 
 Files from other people (the fonts in Media/Fonts/, the Phosphor and Octicons
 icons, the class icons in Media/ClassIcons/ and the sale sounds in
