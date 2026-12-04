@@ -7636,6 +7636,8 @@ local function NewPickList(anchor)
     MM.PaintPickIcon(self.anchor)
   end)
   list:SetScript("OnHide", function(self)
+    -- An unroll under way lands first (Dropdown.Land), as a menu's does.
+    ns.Core.UI.Dropdown.Land(self)
     self:UnregisterEvent("GLOBAL_MOUSE_DOWN")
     -- Put away with its button (a row stepping aside, the window closing),
     -- it stays closed when the button comes back.
@@ -7704,6 +7706,10 @@ function MM.OpenPicker(anchor, current, onPick)
   list:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -2)
   list:SetFrameLevel((ns.Theme.LevelOf(anchor) or 0) + 40)
   list:Show()
+  -- Laid out whole, placed and shown: it unrolls as every menu does
+  -- (Dropdown.Unroll; a wheel turn or a row's click mid-way, which sizes
+  -- it again, lands it whole).
+  ns.Core.UI.Dropdown.Unroll(list)
   -- The button's own tooltip would stand over the list's first rows: it
   -- goes with the click that opened it, and its OnEnter says nothing while
   -- the list is open (MM.PickerOpen); the next time the pointer comes onto
@@ -7718,7 +7724,12 @@ function MM.PickerOpen(anchor)
 end
 
 function MM.ClosePicker()
-  if MM._picker then MM._picker:Hide() end
+  local list = MM._picker
+  if not list then return end
+  list:Hide()
+  -- Its unroll lands even where the hide raised no OnHide (its window
+  -- already hidden), as a menu's does (Dropdown's CloseList).
+  ns.Core.UI.Dropdown.Land(list)
 end
 
 -------------------------------------------------------------

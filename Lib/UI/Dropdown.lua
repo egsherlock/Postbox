@@ -295,6 +295,20 @@ function Dropdown.TurnCaret(toggle, open)
   themed.TurnGlyph(caret, turned)
 end
 
+-- The unroll, for a list built elsewhere (Mail Memory's character
+-- switcher, on the Mail tab and in Mail Memory): Unroll right after the
+-- list is shown, laid out whole and hung from a TOPLEFT point; Land at the
+-- top of its OnHide. Exactly as every list and menu here (MOTION.Open and
+-- MOTION.Land): the Postbox look's glide, EllesmereUI's Unroll with its
+-- Menus & Popups on, at once in any other look or held by the screen.
+function Dropdown.Unroll(list)
+  if list then MOTION.Open(list) end
+end
+
+function Dropdown.Land(list)
+  if list then MOTION.Land(list) end
+end
+
 -- One mark for a chosen row, in every list and menu here as on the mail
 -- rows and the character picker: a wash of the accent over the whole row,
 -- an accent bar at its left edge, and its words in the accent's bright tone.

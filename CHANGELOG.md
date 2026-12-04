@@ -139,6 +139,8 @@ and auctions counted the moment they happen.**
   EllesmereUI with its Menus & Popups animation).
 - **A dropdown's arrow turns while its list is open** (Options, Postbox
   style), and turns back as it closes.
+- **The character list unrolls like the other menus** (Mail tab and Mail
+  Memory, the character button).
 - **With ElvUI and EllesmereUI both on, the window wears ElvUI's look**
   (Options > Window > Window style), unless EllesmereUI's Blizz UI
   Enhanced is on. A style you picked is kept.

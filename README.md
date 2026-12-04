@@ -561,8 +561,8 @@ you open the options, and one on What's new? stays until you read it.
   Thin or Thick) and its color, corners, row stripes, sheen, font (the
   game's, Barlow Semi Condensed, Expressway, Fira Sans Condensed, Noto Sans,
   Overpass or Roboto Condensed), text weight (Regular or Bold) and text size. In Light mode text is crisp dark ink and your accent stays in the
-  marks; each mode keeps its own background. Dropdown lists and menus
-  unroll as they open.
+  marks; each mode keeps its own background. Dropdown lists and menus,
+  the character list among them, unroll as they open.
 - **Blizzard** (the default on the game's own UI), rebuilt from the game's
   own art: its window frame, red and dark buttons, tabs, boxes, dropdowns,
   checkboxes and scroll bars (bronze on WoW Forever), with your mail on the
