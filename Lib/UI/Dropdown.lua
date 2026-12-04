@@ -771,8 +771,20 @@ end
 -- opts.artLeft: where the items carry art, the toggle shows the chosen
 -- one's at its left, where a colour square stands, rather than just before
 -- the value (the options' Class icons); the list is as without it.
+-- opts.paintArt(holder, item, size, onToggle): the owner draws the items'
+-- art itself (the options' Minimap kinds, whose pictures are made of more
+-- than one texture): each item with an icon table gets a frame `size`
+-- square in its art's place, `holder`, painted on every open; the toggle's
+-- (onToggle true, clipped to its square) whenever its value is painted.
+-- The owner makes its textures on the holder the first time and reuses
+-- them. opts.beforeOpen(): asked as each open begins, before its rows are
+-- painted (where the owner sets an item aside for now: item.off).
+-- opts.onEnter(row, item), opts.onLeave(row, item): a choice's row pointed
+-- at and left, a faint one too (the options' tooltip saying why it is).
 function Dropdown.Create(parent, opts)
   opts = type(opts) == "table" and opts or {}
+  local paintArt = type(opts.paintArt) == "function" and opts.paintArt or nil
+  local beforeOpen = type(opts.beforeOpen) == "function" and opts.beforeOpen or nil
   local swatchFor = type(opts.swatchFor) == "function" and opts.swatchFor or nil
   local sample = type(opts.sample) == "table" and opts.sample or nil
   local sampleFor = sample and type(opts.sampleFor) == "function" and opts.sampleFor or nil
@@ -849,15 +861,16 @@ function Dropdown.Create(parent, opts)
   -- The art an item carries ({ texture= or atlas=, aspect= }, or { glyph= },
   -- one of the addon theme's glyphs), or nil. { blank = true } is an item
   -- with no art in a list of items that have it: nothing on the toggle.
-  local function ArtOf(id)
+  local function ItemOf(id)
     for i = 1, #items do
-      local item = items[i]
-      if item.id == id then
-        local spec = item.icon
-        return (type(spec) == "table" and not spec.blank) and spec or nil
-      end
+      if items[i].id == id then return items[i] end
     end
     return nil
+  end
+  local function ArtOf(id)
+    local item = ItemOf(id)
+    local spec = item and item.icon
+    return (type(spec) == "table" and not spec.blank) and spec or nil
   end
 
   -- The art's side: the list rows' own (BuildList).
@@ -987,7 +1000,16 @@ function Dropdown.Create(parent, opts)
       toggle:HookScript("OnDisable", ArtState)
     end
     local label = toggle:GetFontString()
-    if art.spec ~= spec then
+    if paintArt then
+      -- The owner's drawing, in a square of the list's size that clips it.
+      if not art.painted then
+        art.painted = true
+        art.Tex:Hide()
+        art:SetSize(artSize, artSize)
+        if art.SetClipsChildren then art:SetClipsChildren(true) end
+      end
+      paintArt(art, ItemOf(container._selectedId), artSize, true)
+    elseif art.spec ~= spec then
       art.spec = spec
       local tex = art.Tex
       local g = GlyphOf(spec)
@@ -1366,6 +1388,11 @@ function Dropdown.Create(parent, opts)
           local g = GlyphOf(item.icon)
           if item.icon.blank then
             row._art = nil -- the square stays empty
+          elseif paintArt then
+            -- The owner's drawing, painted on each open (OpenList).
+            local holder = CreateFrame("Frame", nil, row)
+            holder:SetSize(size, size)
+            row._art, row._paint = holder, holder
           elseif g then
             -- A glyph at its own size, centred in the art's square, in the
             -- caption's ink (painted on each open).
@@ -1411,6 +1438,7 @@ function Dropdown.Create(parent, opts)
         ChosenArt(row)
 
         row:SetScript("OnEnter", function()
+          if opts.onEnter then opts.onEnter(row, item) end
           if item.off then return end
           -- (A look's own hover for a menu's row: Theme.MenuHover, the
           -- Blizzard style's; nil in every other look.)
@@ -1420,6 +1448,7 @@ function Dropdown.Create(parent, opts)
         end)
         row:SetScript("OnLeave", function()
           bg:SetColorTexture(0, 0, 0, 0)
+          if opts.onLeave then opts.onLeave(row, item) end
         end)
         row._item, row._text, row._textX0 = item, text, textOffset
         row:SetScript("OnClick", function()
@@ -1522,6 +1551,7 @@ function Dropdown.Create(parent, opts)
   end
 
   local function OpenList()
+    if beforeOpen then beforeOpen(container) end
     local built = not list
     BuildList()
     Dropdown.CloseAll(list)
@@ -1572,6 +1602,7 @@ function Dropdown.Create(parent, opts)
         if row._selWash then PaintChosen(row, row._text, row._itemId == container._selectedId) end
         if row._swatch then PaintSwatch(row._swatch, swatchFor(row._itemId)) end
         if row._glyph and row._text then row._glyph:SetVertexColor(row._text:GetTextColor()) end
+        if row._paint then paintArt(row._paint, row._item, rowHeight - 4, false) end
         -- A choice set aside (item.off, the owner's to set): faint, at
         -- half strength, whatever ink a skin gave it.
         local item = row._item
