@@ -3230,12 +3230,25 @@ end
 -- caller has it, and as the options window opens and closes
 -- (Core/OptionsPanel.lua's Build hooks its OnShow and OnHide once). The
 -- glyphs kept in the accent's icon tone (Theme.TintAccentGlyph) follow too.
+-- A cog the pointer rests on, whose tooltip is still up, has its tooltip
+-- built again (MailboxUI's UI.CogTip): the window opens and closes under
+-- it by its own click, the other cog, Escape, its close button, a slash
+-- command or the arrange mode stepping it aside, and the click's hint
+-- follows every one. OnShow and OnHide run with the window already shown
+-- or hidden, so IsShown answers for the state it is in now.
 function Theme.RepaintCog()
   local frame = ns.MailboxUI and ns.MailboxUI._frame
-  if frame and frame.OptionsButton then Theme.PaintCog(frame.OptionsButton) end
+  if frame and frame.OptionsButton then Theme.RepaintOneCog(frame.OptionsButton) end
   frame = ns.MailMemory and ns.MailMemory._frame
-  if frame and frame.OptionsButton then Theme.PaintCog(frame.OptionsButton) end
+  if frame and frame.OptionsButton then Theme.RepaintOneCog(frame.OptionsButton) end
   if Theme.RepaintAccentGlyphs then Theme.RepaintAccentGlyphs() end
+end
+
+function Theme.RepaintOneCog(button)
+  Theme.PaintCog(button)
+  if not (button.hover and GameTooltip and GameTooltip:IsOwned(button)) then return end
+  local UI = ns.MailboxUI
+  if UI and type(UI.CogTip) == "function" then UI.CogTip(button) end
 end
 
 -- The accent-tinted icons outside the plates and the text: the minimap mail

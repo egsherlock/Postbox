@@ -8747,16 +8747,7 @@ local function BuildRecipientField(panel)
   Theme.SetPlateSelected(manage, false)
 
   -- Hooked: the plate's own hover paint stays (Theme.CreatePlate).
-  manage:HookScript("OnEnter", function(self)
-    Theme.TipBegin(self, "ANCHOR_RIGHT")
-    Theme.TipTitle(L["RM_OPT_BUTTON"])
-    Theme.TipLine(ns.Summary(L["RM_OPT_BUTTON_DESC"]))
-    -- The click toggles the window, as the cog's toggles the options, and
-    -- says so in the cog's words.
-    local rm = _G.PostboxRecipientManagerFrame
-    Theme.TipHint(L[(rm and rm:IsShown()) and "OPTIONS_COG_TOOLTIP_CLOSE" or "OPTIONS_COG_TOOLTIP"])
-    GameTooltip:Show()
-  end)
+  manage:HookScript("OnEnter", ST.ManageTip)
   manage:HookScript("OnLeave", function()
     GameTooltip:Hide()
   end)
@@ -8779,15 +8770,29 @@ local function BuildRecipientField(panel)
   ST.Pin.Build(panel, ST.Pin.TO)
 end
 
+-- The Manage Recipients key's tooltip. The click toggles the window, as
+-- the cog's toggles the options, and says so in the cog's words.
+function ST.ManageTip(self)
+  Theme.TipBegin(self, "ANCHOR_RIGHT")
+  Theme.TipTitle(L["RM_OPT_BUTTON"])
+  Theme.TipLine(ns.Summary(L["RM_OPT_BUTTON_DESC"]))
+  local rm = _G.PostboxRecipientManagerFrame
+  Theme.TipHint(L[(rm and rm:IsShown()) and "OPTIONS_COG_TOOLTIP_CLOSE" or "OPTIONS_COG_TOOLTIP"])
+  GameTooltip:Show()
+end
+
 -- The Manage Recipients key lit while its window is open, as the Mail
 -- tab's keys are while what they open stands (Theme.SetPlateSelected);
--- the window's show and hide call it (RecipientManager, RM.KeyLit).
+-- the window's show and hide call it (RecipientManager, RM.KeyLit). Its
+-- tooltip, still up under a pointer resting on it, is built again, so
+-- the click's hint follows the window however it opened or closed.
 function ST.PaintManageKey()
   local panel = ActivePanel()
   local key = panel and panel.ManageRecipients
   if not key then return end
   local rm = _G.PostboxRecipientManagerFrame
   Theme.SetPlateSelected(key, (rm and rm:IsShown()) and true or false)
+  if GameTooltip and GameTooltip:IsOwned(key) then ST.ManageTip(key) end
 end
 
 local function BuildContactBar(panel)

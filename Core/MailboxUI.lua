@@ -5604,27 +5604,7 @@ local function BuildOptionsButton(frame, theme, onClick)
     local T = ns.Theme
     self.hover = true
     if T and T.PaintCog then T.PaintCog(self) end
-    if not (GameTooltip and T) then return end
-    T.TipBegin(self, "ANCHOR_RIGHT")
-    T.TipTitle(L("OPTIONS_TITLE"))
-    -- What the dot means, while it shows: the dot, then "What's new?
-    -- Postbox 2.0", from the window's own title and release heading.
-    local dot = self.newsDot
-    local news = ns.WhatsNew
-    if dot and dot:IsShown() and news and news.NewsKey and T.GetAccentTone then
-      local r, g, b = T.GetAccentTone("mark")
-      T.TipLine(("|cff%02x%02x%02x%s|r %s %s"):format(
-        math.floor((r or 1) * 255 + 0.5), math.floor((g or 1) * 255 + 0.5),
-        math.floor((b or 1) * 255 + 0.5), TAB_DOT,
-        L("WHATSNEW_TITLE"), LF("WHATSNEW_RELEASE", news.NewsKey())))
-    end
-    -- The gesture, muted after the blank line as the arrange mark's is: the
-    -- title already says what opens. The click toggles: with the options
-    -- on screen it closes them (OptionsPanel.Toggle; options stepped aside
-    -- for the arrange mode are hidden, and come back).
-    local open = _G.PostboxOptionsFrame
-    T.TipHint(L((open and open:IsShown()) and "OPTIONS_COG_TOOLTIP_CLOSE" or "OPTIONS_COG_TOOLTIP"))
-    GameTooltip:Show()
+    UI.CogTip(self)
   end)
   button:SetScript("OnLeave", function(self)
     self.hover = false
@@ -5636,6 +5616,35 @@ local function BuildOptionsButton(frame, theme, onClick)
   return button
 end
 UI.BuildOptionsButton = BuildOptionsButton
+
+-- A cog's tooltip, from the state as it is now: built as the pointer
+-- arrives, and again by Theme.RepaintCog as the options window opens or
+-- closes under a pointer resting on it, so the click's hint always says
+-- what the next click does, however the window came or went.
+function UI.CogTip(self)
+  local T = ns.Theme
+  if not (GameTooltip and T) then return end
+  T.TipBegin(self, "ANCHOR_RIGHT")
+  T.TipTitle(L("OPTIONS_TITLE"))
+  -- What the dot means, while it shows: the dot, then "What's new?
+  -- Postbox 2.0", from the window's own title and release heading.
+  local dot = self.newsDot
+  local news = ns.WhatsNew
+  if dot and dot:IsShown() and news and news.NewsKey and T.GetAccentTone then
+    local r, g, b = T.GetAccentTone("mark")
+    T.TipLine(("|cff%02x%02x%02x%s|r %s %s"):format(
+      math.floor((r or 1) * 255 + 0.5), math.floor((g or 1) * 255 + 0.5),
+      math.floor((b or 1) * 255 + 0.5), TAB_DOT,
+      L("WHATSNEW_TITLE"), LF("WHATSNEW_RELEASE", news.NewsKey())))
+  end
+  -- The gesture, muted after the blank line as the arrange mark's is: the
+  -- title already says what opens. The click toggles: with the options
+  -- on screen it closes them (OptionsPanel.Toggle; options stepped aside
+  -- for the arrange mode are hidden, and come back).
+  local open = _G.PostboxOptionsFrame
+  T.TipHint(L((open and open:IsShown()) and "OPTIONS_COG_TOOLTIP_CLOSE" or "OPTIONS_COG_TOOLTIP"))
+  GameTooltip:Show()
+end
 
 -- The cog on a style's own title strip (the Postbox style's, on this
 -- window and Mail Memory's): 5 units in, its top on a whole unit, the
@@ -5973,9 +5982,15 @@ local function BuildFrame()
       if UI._state.activeTab ~= "collect" then
         UI.SelectTab("collect")
         collect.ToggleStuckFilter(CollectPanel(), true)
-        return
+      else
+        collect.ToggleStuckFilter(CollectPanel())
       end
-      collect.ToggleStuckFilter(CollectPanel())
+      -- The tooltip, still up under the pointer, says what the next click
+      -- does: built again from the filter as it is now.
+      if GameTooltip:IsOwned(self) then
+        local enter = self:GetScript("OnEnter")
+        if enter then enter(self) end
+      end
     end)
     frame.StatusHover = statusHover
   end

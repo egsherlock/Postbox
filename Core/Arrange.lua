@@ -1128,6 +1128,14 @@ local function ToggleTip(button)
   GameTooltip:Show()
 end
 
+-- The key painted as the mode opens or ends, and its tooltip, still up
+-- under a pointer resting on it, built again: the mode ends by the key's
+-- click, Escape, the cog or the window closing, and the hint follows.
+function AR.RepaintToggle(button)
+  AR.PaintToggle(button)
+  if button.hover and GameTooltip:IsOwned(button) then ToggleTip(button) end
+end
+
 -- The key's art, made once with the key. Back to front: the keyline, the
 -- fill, the accent's wash, the ring, the lit top edge, the underline and
 -- the hover wash, then the mark, the check and the word.
@@ -1221,8 +1229,8 @@ function AR.BuildToggle(parent, place, getHost)
       host.toggle = self
       AR.Enter(host)
     end
-    -- The tooltip says what the next click does.
-    if GameTooltip:IsOwned(self) then ToggleTip(self) end
+    -- The tooltip says what the next click does: AR.Enter and AR.Leave
+    -- build it again (AR.RepaintToggle), whatever opened or ended the mode.
   end)
   AR.PaintToggle(button)
   return button
@@ -7383,7 +7391,7 @@ function AR.Enter(host)
   -- Sample mail for the whole mode, where the host has none of its own.
   if host.PreviewLocked and host.PreviewLocked() then AR.SetPreview(true) end
   AR.CatchEscape(true)
-  if host.toggle then AR.PaintToggle(host.toggle) end
+  if host.toggle then AR.RepaintToggle(host.toggle) end
   -- The rows placed again for the mode, publishing the lanes the header
   -- stands on, and the header laid on them as each pass ends
   -- (AR.ListPlaced) -- and here, for a list that placed none.
@@ -7443,7 +7451,7 @@ function AR.Leave()
     if own and host.Preview and not (host.PreviewLocked and host.PreviewLocked()) then host.Preview(false) end
   end
   if host.OnLeave then host.OnLeave() end
-  if host.toggle then AR.PaintToggle(host.toggle) end
+  if host.toggle then AR.RepaintToggle(host.toggle) end
   -- A card that went with the mode may have had the pointer.
   AR.MoveCursor(false)
   -- The rows placed again with nothing marked on them.
