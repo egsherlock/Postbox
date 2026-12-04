@@ -7968,6 +7968,7 @@ local function BuildRow(panel)
   end))
   row.IconHit:SetScript("OnEnter", function(self)
     local owner = self:GetParent()
+    RV.ptr = self
     -- Moving onto a child that takes the mouse fires the ROW's OnLeave, so the
     -- hover paint is re-asserted here; without it the row visibly unhighlights
     -- while the cursor is still on it.
@@ -8004,6 +8005,7 @@ local function BuildRow(panel)
   end)
   row.IconHit:SetScript("OnLeave", function(self)
     local owner = self:GetParent()
+    if RV.ptr == self then RV.ptr = nil end
     Th().StyleMailRow(owner, owner._rowIndex, false)
     RV.Marks.Light(owner)
     GameTooltip:Hide()
@@ -8071,6 +8073,7 @@ local function BuildRow(panel)
     -- so the row's own OnLeave has just fired and the hover paint needs
     -- re-asserting or the row dims under the cursor.
     local owner = self:GetParent()
+    RV.ptr = self
     -- The faded x of a mail that can be neither returned nor deleted, while
     -- Alt is down: it says why, and never turns red (RV.Marks).
     if owner._mkKind == "faded" then return RV.Marks.FadedEnter(self, owner) end
@@ -8088,6 +8091,7 @@ local function BuildRow(panel)
   end)
   row.Delete:SetScript("OnLeave", function(self)
     local owner = self:GetParent()
+    if RV.ptr == self then RV.ptr = nil end
     local T2 = Th()
     T2.StyleMailRow(owner, owner._rowIndex, false)
     T2.SetColor(self.Glyph, owner._mkKind == "faded" and "textDisabled" or "textSecondary", T2.ROW)
@@ -8165,6 +8169,8 @@ local function BuildRow(panel)
   -- The row's tooltip is built on hover, from the mail as it is now
   -- (RV.RowTip, "Mail rows :: the tooltip").
   row:SetScript("OnEnter", function(self)
+    -- Where the pointer is, for the run's rows (RV.Follow).
+    RV.ptr = self
     -- An Alt whose release never reached the client (Alt-Tab) is let go
     -- here, before the tooltip says what a click does (RV.Marks).
     RV.Marks.Check()
@@ -8173,6 +8179,7 @@ local function BuildRow(panel)
     RV.RowTip(self)
   end)
   row:SetScript("OnLeave", function(self)
+    if RV.ptr == self then RV.ptr = nil end
     Th().StyleMailRow(self, self._rowIndex, false)
     RV.Marks.Light(self)
     GameTooltip:Hide()
@@ -10935,9 +10942,10 @@ end
 -- again, and the answer is "read". `gen` is the mark the pass began at.
 -- -> true where the row may be left as it is.
 function RV.SkipSame(panel, row, index, position, compact, done, pkgIcon, letterIcon, sender, subject, money,
-    cod, daysLeft, itemCount, wasRead, kind, hasCOD, stuck, gen)
+    cod, daysLeft, itemCount, wasRead, kind, hasCOD, stuck, gen, moved)
   local days = row._skDays
-  if not (row._skGen == gen and gen == RV.SKIP.gen and row._skIndex == index and row._skPos == position
+  if not (row._skGen == gen and gen == RV.SKIP.gen
+      and (moved or (row._skIndex == index and row._skPos == position))
       and row._skCompact == compact and row._skDone == done and row._skPkg == pkgIcon
       and row._skLetter == letterIcon and row._skSender == sender and row._skSubject == subject
       and row._skMoney == money and row._skCod == cod and row._skItems == itemCount and row._skRead == wasRead
@@ -11055,6 +11063,47 @@ function RV.SkipKeep(row, index, remaining, quantity, iconSlot, iconCount, stack
   row._skGen = gen
 end
 
+-- A run's take that empties a mail takes it out of the list, and every mail
+-- under it comes up one place: none of their rows is "the same mail at the
+-- same place", though each shows what the row under it showed. So a run's
+-- pass, before it binds the row at `slot` (the list's place `position`, the
+-- mail at inbox `index`), looks at the row the pass before bound one place
+-- lower, the next in the pool: where it was bound from the mail now due
+-- here (its header the same) and this slot's own row was not, the two
+-- change places in the pool, and the one that showed this mail is placed
+-- and bound here. Its bind then compares all it shows as the skip does
+-- (RV.SkipSame, `moved`); where nothing differs, only what goes by the
+-- mail's index, the place and the inbox's mark is written (BindRow). The
+-- row it changed places with goes down the pool the same way, so only the
+-- row that comes into view at the foot is bound from scratch. The pool
+-- stays in the list's order: panel._rows[k] is the k-th row shown. The
+-- first row stays the first: the list's walk measures its columns with it
+-- (its font strings and their memos are that row's, MeasureWith), and a
+-- new first row each take would measure every width again on new strings.
+-- So the first place's row is bound in full, and the rows follow from the
+-- second place down.
+-- Never while the pointer is on a row, its icon or its delete mark (a row
+-- moved under a resting pointer would be another frame under it), nor
+-- while a fan or Alt's lit row stands on one. -> the row for this slot.
+function RV.Follow(panel, slot, row, index, position, skip)
+  if RV.ptr or RV.fanOpen or RV.Marks.lit then return row end
+  local rows = panel._rows
+  local nxt = rows[slot + 1]
+  if not (nxt and nxt._skGen == skip and nxt._skPos == position + 1) then return row end
+  local _, _, sender, subject, money, cod, _, itemCount, wasRead = GetInboxHeaderInfo(index)
+  if row._skGen == skip and row._skPos == position and row._skSender == sender and row._skSubject == subject
+      and row._skMoney == money and row._skCod == cod and row._skItems == itemCount and row._skRead == wasRead then
+    return row
+  end
+  if not (nxt._skSender == sender and nxt._skSubject == subject and nxt._skMoney == money and nxt._skCod == cod
+      and nxt._skItems == itemCount and nxt._skRead == wasRead) then
+    return row
+  end
+  rows[slot], rows[slot + 1] = nxt, row
+  nxt._skMoved = true
+  return nxt
+end
+
 -------------------------------------------------------------
 -- Mail rows :: the bind
 --
@@ -11098,11 +11147,20 @@ local function BindRow(panel, row, index, position, compact, done, skip)
   local keyed = skip ~= nil and S == RV.LIVE
   local known = false
   if keyed then
+    local moved = row._skMoved
+    row._skMoved = nil
     local same = RV.SkipSame(panel, row, index, position, compact, showDelete, pkgIcon, letterIcon, sender,
-      subject, money, cod, daysLeft, itemCount, wasRead, kind, hasCOD, stuckReason, skip)
+      subject, money, cod, daysLeft, itemCount, wasRead, kind, hasCOD, stuckReason, skip, moved)
     if same == true then
+      -- A row that followed its mail here (RV.Follow): what goes by the
+      -- mail's index and by the place, as a whole bind writes it.
+      if moved then
+        row.mailIndex = index
+        row._skIndex, row._skPos = index, position
+      end
       row._gen = panel._bindGen
       T.StyleMailRow(row, position, false)
+      if moved and T.RowGround then T.RowGround(row, position, ROW_GAP) end
       PaintRowSelection(panel, row)
       row:SetAlpha(showDelete and 0.6 or 1)
       row.Delete:SetShown(showDelete)
@@ -11112,8 +11170,10 @@ local function BindRow(panel, row, index, position, compact, done, skip)
       return
     end
     known = (same == "read")
+    -- Moved, and bound in full here: its place and index kept as they now are.
+    if moved then row._skIndex, row._skPos = index, position end
   else
-    row._skGen = nil
+    row._skGen, row._skMoved = nil, nil
   end
 
   -- A sample names no mail: nothing can act on it or ask the inbox about it.
@@ -13104,6 +13164,10 @@ local function UpdateVisibleRows(panel)
     else
     used = used + 1
     local row = AcquireRow(panel, used)
+    -- A run's pass: the row that showed this mail a place lower comes up
+    -- with it (RV.Follow); never into the first slot, whose row the list's
+    -- walk measures with.
+    if skip and used > 1 then row = RV.Follow(panel, used, row, filtered[i], i, skip) end
     -- Before the bind, and before the row is positioned: this is what gives a
     -- freshly built row its height, and what re-lays a pooled one the first time
     -- it is bound after the option changed.
@@ -13133,7 +13197,7 @@ local function UpdateVisibleRows(panel)
     row.stuckReason = nil
     row.tipMoney = nil
     -- Bound in full when it is used again (RV.SKIP).
-    row._skGen = nil
+    row._skGen, row._skMoved = nil, nil
     row.Warning:Hide()
     row:Hide()
     if row._mkKind then RV.Marks.Clear(row) end
