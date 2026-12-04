@@ -47,6 +47,12 @@ and auctions counted the moment they happen.**
   counting stacks, then takes stack by stack, a mail's stacks included, and
   a mail with more stacks than the room gives as many as fit. Gold still
   comes out after that.
+- **Done mail rests at the bottom of the list** (Mail tab): when your mail
+  and Done mail fit in the window, the room goes between them, so Done
+  stays still while you collect and "Nothing to collect." shows over the
+  room once the last mail goes. Opening, folding and unfolding Done carry
+  its letters up from the bottom or down under it, and folded in the Island
+  look it waits there as the island.
 - Also: special bags count only for what fits them; "Kept free: 6 slots"
   in the title bar; a slot count on All mail (Options > Mail tab); Gold
   summary in chat can be unticked; Bar says can say Letters; Delete is

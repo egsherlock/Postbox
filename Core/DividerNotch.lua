@@ -963,7 +963,7 @@ end
 -- Whether anything is still to move: a glide, the bar's springs, the
 -- copy's eases or its fold sign.
 function DN.Busy(panel)
-  if panel._glideTo then return true end
+  if panel._glideTo or panel._padRide then return true end
   local to = panel._barTo
   if to ~= nil and (panel._barE ~= to or (panel._barEV or 0) ~= 0 or (panel._barYO or 0) ~= 0) then return true end
   local f = panel.Notch
@@ -1007,7 +1007,17 @@ function DN.Tick(driver, elapsed)
   local dt = min(elapsed or 0, DN.STEP)
   local moving = false
   panel._ticking = true
+  -- The ride (CollectTab's RV.RideStep: the bar and its letters rising
+  -- from the foot or sinking under it, the list's pad a spring's step
+  -- nearer its rest): stepped first, and the list's pass made after the
+  -- glide's, only where the glide made none this frame.
+  local P = panel._padRide and Parts()
+  local rode, drawn = false, false
+  if P and P.RideStep then rode, drawn = P.RideStep(panel, dt) end
+  if rode then moving = true end
+  local set = panel._glideSet
   if panel._glideTo and GlideStep(panel, dt) then moving = true end
+  if drawn and panel._glideSet == set then P.RidePass(panel) end
   local to = panel._barTo
   if to ~= nil then
     local e, v = panel._barE or to, panel._barEV or 0
@@ -1067,6 +1077,10 @@ function DN.Hidden(driver)
   if panel._barTo ~= nil then
     panel._barE, panel._barEV = panel._barTo, 0
     panel._barYO, panel._barYV = 0, 0
+  end
+  if panel._padRide then
+    local P = Parts()
+    if P and P.RideEnd then P.RideEnd(panel) end
   end
   local f = panel.Notch
   if f then DN.Land(f) end
@@ -1167,7 +1181,7 @@ function DN.Off(panel)
     DN.Land(N)
   end
   DN.Forget(panel)
-  if not panel._ticking and not panel._glideTo then DN.Stop(panel) end
+  if not panel._ticking and not panel._glideTo and not panel._padRide then DN.Stop(panel) end
 end
 
 -- A visit's first look at its inbox: from the mailbox's open until its
@@ -1185,9 +1199,13 @@ end
 -- below the stand, in the room over its shadow, the rows seen through it.
 -- It opens while its place's top is in the view, and closes once it is
 -- not. `held` (CollectTab's RV.HoldBar): the bar waits at the foot, as
--- though its place were below the view, until it is let go; that pass
--- then sees its place come up and flies it there, opening.
-function DN.Update(panel, at, offset, viewport, stride, band, compact, held)
+-- though its place were below the view, until it is let go (and in the
+-- Island look while folded); "sink" while a fold's ride carries it and its
+-- letters under the floor: it closes on the way, wherever its place.
+-- `pad`: how much lower the bar's place stands
+-- with Done mail on the list's floor (CollectTab's RV.BarAt), a ride's
+-- while the bar and its letters ride up from the foot or sink under it.
+function DN.Update(panel, at, offset, viewport, stride, band, compact, held, pad)
   local N = panel.Notch
   if not (at and N) or viewport <= 0 then
     DN.Off(panel)
@@ -1195,14 +1213,14 @@ function DN.Update(panel, at, offset, viewport, stride, band, compact, held)
   end
   local P = Parts()
   local m = (P.BarSlot(compact) - band) / 2
-  local place = (at - 1) * stride - offset
-  if held and place < viewport then place = viewport end
+  local place = (at - 1) * stride + (pad or 0) - offset
+  if held == true and place < viewport then place = viewport end
   local stand = viewport - band - m
   local y = place
   if y > stand then y = stand end
   local k = place - y
   local foot = k > 0
-  local to = (place < viewport) and 1 or 0
+  local to = (place < viewport and held ~= "sink") and 1 or 0
   -- Until a visit's inbox has come, and on the first pass once it has, the
   -- bar stands as it then stands: whatever the list showed before was not
   -- this visit's.
@@ -1217,12 +1235,16 @@ function DN.Update(panel, at, offset, viewport, stride, band, compact, held)
   if e == nil then
     -- First seen: as it stands, with no move.
     panel._barE, panel._barEV, panel._barYO, panel._barYV = to, 0, 0, 0
-  elseif panel._barYT and foot ~= panel._barFoot and abs(y - panel._barYT) > band and e < 0.5 and not panel._glideTo then
+  elseif panel._barYT and foot ~= panel._barFoot and abs(y - panel._barYT) > band and (e < 0.5 or panel._barFly)
+      and not panel._glideTo and not panel._padRide then
     -- Carried across the stand in one pass while still mostly island (a
-    -- wheel step; a glide carries it by the rule): it stays where it was
-    -- on screen and flies to its new place.
+    -- wheel step; a glide carries it by the rule, a ride by its pad): it
+    -- stays where it was on screen and flies to its new place. So does the
+    -- open bar folded in a scrolled list, to the foot as the island
+    -- (CollectTab's RV.RideMark).
     panel._barYO, panel._barYV = (panel._barYO or 0) + (panel._barYT - y), 0
   end
+  panel._barFly = nil
   panel._barYT, panel._barFoot, panel._barK, panel._barTo = y, foot, k, to
   -- In the list with the rows, a few levels over them (under the fan's
   -- plate, CollectTab + 10), at y in the view.

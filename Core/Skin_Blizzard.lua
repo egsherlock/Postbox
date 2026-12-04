@@ -4678,15 +4678,19 @@ do
     local h = ScreenH()
     local top = L.n * L.stride - L.rise
     if L.n == 0 then top = 0 end
+    -- Done mail on the floor (CollectTab's RV.BarAt): the gap over the bar,
+    -- `pad` units from the top of entry `gapAt + 1`, is empty too.
+    local pad = L.pad
     -- Nothing to lay where the rows fill the view (or the paper is off and
     -- nothing is shown); else only when something it is laid from moved.
-    local need = on and top < viewport
+    local need = on and (top < viewport or pad ~= nil)
     if not force and L.on == on and L.top == top and L.vp == viewport and L.s == s and L.h == h
         and L.mode == mode and L.st == L.stride and L.ht == L.height and L.dn == L.done
-        and (need or L.shown == 0) then
+        and L.pa == L.gapAt and L.pd == pad and (need or L.shown == 0) then
       return
     end
     L.on, L.top, L.vp, L.s, L.h, L.mode, L.st, L.ht, L.dn = on, top, viewport, s, h, mode, L.stride, L.height, L.done
+    L.pa, L.pd = L.gapAt, pad
     Paint(L, on)
     local bands, shown = L.bands, 0
     if need then
@@ -4705,9 +4709,28 @@ do
       local v = (mode == "dark") and DARK_V or 1
       local a = L.done and DONE_A or 1
       local pos = L.n
-      while top < viewport do
+      -- The gap first: empty rows down from the last mail's place, the
+      -- last cut where the bar's slot begins; under finished mail's
+      -- strength where no mail stands over it.
+      local gTop, gEnd = 0, 0
+      if pad then
+        gTop = L.gapAt * stride
+        gEnd = gTop + pad
+      end
+      local p = L.gapAt or 0
+      while gTop < gEnd or top < viewport do
         shown = shown + 1
-        pos = pos + 1
+        local y, ht, cut, ga, k
+        if gTop < gEnd then
+          p = p + 1
+          y, ht, ga, k = gTop, math.min(tall, gEnd - gTop), (L.gapAt == 0) and DONE_A or 1, p
+          cut = ht / tall
+          gTop = gTop + stride
+        else
+          pos = pos + 1
+          y, ht, cut, ga, k = top, tall, 1, a, pos
+          top = top + stride
+        end
         local t = bands[shown]
         if not t then
           t = child:CreateTexture(nil, "BACKGROUND", nil, -2)
@@ -4716,15 +4739,14 @@ do
           bands[shown] = t
         end
         t:ClearAllPoints()
-        t:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -top)
-        t:SetPoint("TOPRIGHT", child, "TOPRIGHT", 0, -top)
-        t:SetHeight(tall)
-        local at = PY0 + (pos * STEP) % span
-        t:SetTexCoord(PX0 / SIZE, PX1 / SIZE, at / SIZE, (at + band) / SIZE)
+        t:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -y)
+        t:SetPoint("TOPRIGHT", child, "TOPRIGHT", 0, -y)
+        t:SetHeight(ht)
+        local at = PY0 + (k * STEP) % span
+        t:SetTexCoord(PX0 / SIZE, PX1 / SIZE, at / SIZE, (at + band * cut) / SIZE)
         t:SetVertexColor(v, v, v, 1)
-        t:SetAlpha(a)
+        t:SetAlpha(ga)
         t:Show()
-        top = top + stride
       end
     end
     for i = shown + 1, L.shown do bands[i]:Hide() end
@@ -4736,10 +4758,13 @@ do
   -- child (the rows' parent), `n` the rows the list holds, `stride` their
   -- pitch, `rise` how much higher the rows after the bar stand, `gap` the
   -- units between two rows, `empty` the list's empty-state words (or nil),
-  -- `done` true where the list's last entry is finished mail.
+  -- `done` true where the list's last entry is finished mail. `gapAt`,
+  -- `pad`: Done mail on the list's floor (CollectTab's RV.BarAt), the
+  -- empty room of `pad` units under the first `gapAt` entries (nil for
+  -- none).
   -- The rows' own gap is kept on their parent for a binder that does not
   -- pass it (Mail Memory's rows, listed in the main window).
-  function Skin.ListGround(scroll, child, n, stride, rise, gap, empty, done)
+  function Skin.ListGround(scroll, child, n, stride, rise, gap, empty, done, gapAt, pad)
     if not (scroll and child and stride and stride > 0) then return end
     local L = child.__pbBands
     if not L then
@@ -4758,6 +4783,7 @@ do
     end
     L.n, L.stride, L.height, L.rise, L.empty = n or 0, stride, stride - gap, rise or 0, empty
     L.done = done and true or false
+    if pad and pad > 0 and gapAt then L.gapAt, L.pad = gapAt, pad else L.gapAt, L.pad = nil, nil end
     LayBands(L)
   end
 

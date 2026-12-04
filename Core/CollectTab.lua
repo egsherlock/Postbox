@@ -11119,8 +11119,11 @@ end
 -- view, which is the whole of what makes the all view work.
 -------------------------------------------------------------
 
-local function BindRow(panel, row, index, position, compact, done, skip)
+local function BindRow(panel, row, index, position, compact, done, skip, shade)
   local T = Th()
+  -- The place whose stripe and paper the row wears: its own, or under Done
+  -- mail on the floor the place it stands nearest (UpdateVisibleRows).
+  shade = shade or position
   local M = T.Metrics
   -- Where the mail's facts are read from: the inbox, or while the arrange
   -- mode previews sample mail, the sample set (RV.SAMPLE) -- the same
@@ -11167,8 +11170,9 @@ local function BindRow(panel, row, index, position, compact, done, skip)
         row._skIndex, row._skPos = index, position
       end
       row._gen = panel._bindGen
-      T.StyleMailRow(row, position, false)
-      if moved and T.RowGround then T.RowGround(row, position, ROW_GAP) end
+      T.StyleMailRow(row, shade, false)
+      if (moved or row._skShade ~= shade) and T.RowGround then T.RowGround(row, shade, ROW_GAP) end
+      row._skShade = shade
       PaintRowSelection(panel, row)
       row:SetAlpha(showDelete and 0.6 or 1)
       row.Delete:SetShown(showDelete)
@@ -11204,9 +11208,10 @@ local function BindRow(panel, row, index, position, compact, done, skip)
   row.fingerprint = (S == RV.LIVE) and FingerprintOf(sender, subject, cod) or nil
   -- StyleMailRow writes _rowIndex / _hovered, which the hover handlers repaint
   -- from. `position` is the DISPLAYED position, never the inbox index.
-  T.StyleMailRow(row, position, false)
+  T.StyleMailRow(row, shade, false)
+  row._skShade = shade
   -- The ground the look lays under its rows, where it has one.
-  if T.RowGround then T.RowGround(row, position, ROW_GAP) end
+  if T.RowGround then T.RowGround(row, shade, ROW_GAP) end
   PaintRowSelection(panel, row)
   -- A finished mail is kept, not waiting: it sits back under the divider.
   row:SetAlpha(showDelete and 0.6 or 1)
@@ -11577,10 +11582,12 @@ end
 
 -- The bar let go of its wait (a click on the island, a wheel step down over
 -- the list): its Done mail listed again, unfolded where it was folded, as a
--- click on the island does (RV.GoToBar), and the list drawn again; that
--- pass flies the island from the foot to its place, opening.
+-- click on the island does (RV.GoToBar), and the list drawn again; the bar
+-- and its letters ride up from the foot as one piece, opening as they come
+-- (RV.RideMark), to where they rest.
 function RV.Unhold(panel)
   if not panel._barHeld then return end
+  RV.RideMark(panel, false)
   panel._barHeld = false
   if RV.Folded(panel) then RV.SetFolded(false, panel) end
   CT.RefreshMailList(panel)
@@ -12860,15 +12867,17 @@ end
 -- and the bar in its place is drawn there. `at`: the bar's place (nil for
 -- none), `height`: the bar's (Hairline's thin one, or a row's). Answers
 -- whether it stands.
-function RV.UpdatePin(panel, at, offset, viewport, stride, height, compact)
+function RV.UpdatePin(panel, at, offset, viewport, stride, height, compact, pad)
   local pin = panel.DividerPin
   if not pin then return false end
   local foot = pin.Foot
+  -- Done mail on the floor: the bar's place stands `pad` lower (RV.BarAt).
+  pad = pad or 0
   -- The foot fills the list's bottom margin under whichever copy of the
   -- bar is standing on the view's foot -- this one, or the one in its
   -- place at the very end -- so the bar is one height either side of the
   -- hand-over.
-  local slotBottom = at and ((at - 1) * stride + height) or 0
+  local slotBottom = at and ((at - 1) * stride + pad + height) or 0
   local viewBottom = offset + viewport
   -- Handed over within half a unit of its place, so the bar does not move.
   if not at or viewport <= 0 or slotBottom <= viewBottom + 0.5 then
@@ -12877,7 +12886,7 @@ function RV.UpdatePin(panel, at, offset, viewport, stride, height, compact)
       pin:Hide()
     end
     if foot then
-      local on = RV.OnFoot(at, offset, viewport, stride, height)
+      local on = RV.OnFoot(at, offset - pad, viewport, stride, height)
       if on then RV.PaintFoot(panel, foot) end
       if foot.__up ~= on then
         foot.__up = on
@@ -12958,6 +12967,7 @@ end
 function RV.GoToBar(panel)
   if RV.Arranging(panel) then return end
   if RV.Folded(panel) then
+    RV.RideMark(panel, false)
     RV.SetFolded(false, panel)
     CT.RefreshMailList(panel)
   end
@@ -13005,24 +13015,213 @@ CT.BarParts = {
 -- screen and that lift; nil and 0 with no bar in it (History, another
 -- character's box, no finished mail listed). The rows' places and the
 -- list's height both read it here.
+--
+-- Done mail rests on the list's floor (s41, D02): where the whole list is
+-- shorter than the view, the room left over goes between the mail to
+-- collect and the bar, so the bar, its letters and anything after them end
+-- on the view's foot. That room is the pad: the view less the list, never
+-- below 0, one subtraction a pass. The bar's place and every entry after
+-- it stand pad lower, so the lift handed back is the bar's lift less the
+-- pad (every sum after the bar already adds it); the pad itself, for the
+-- bar's own place, comes third; and the pad at rest fourth, which the
+-- list's height adds (RV.ContentHeight: a list that fits is exactly the
+-- view, nothing to scroll). While the bar is the island at the foot (the
+-- hold, or the Island look folded: RV.Island) nothing is placed under it
+-- and the pad is 0. During a ride (RV.RideStep: the bar and its letters
+-- rising from the foot or sinking under it) the pad drawn is the ride's;
+-- the list's height stays the rest's.
 function RV.BarAt(panel, compact, stride)
-  if panel.viewMode == VIEW_HISTORY or AV.Active(panel) then return nil, 0 end
+  if panel.viewMode == VIEW_HISTORY or AV.Active(panel) then return nil, 0, 0, 0 end
   local at = panel._dividerAt
   local list = (panel._preview and panel._pvList) or panel._filtered
-  if not (at and list and list[at] == DIVIDER) then return nil, 0 end
+  if not (at and list and list[at] == DIVIDER) then
+    -- No bar, no ride: what a ride kept listed goes at the next refresh.
+    if panel._padRide then
+      panel._padRide, panel._padRideX, panel._padRideV, panel._padRideTo = nil, nil, nil, nil
+    end
+    if panel._sinking then
+      panel._sinking = nil
+      RequestRefresh(panel)
+    end
+    return nil, 0, 0, 0
+  end
   -- Hairline's height is its font's: the bar typed before it is read.
   if panel.Divider and RV.LookOf() ~= "notch" then RV.LineReady(panel.Divider, RV.LookOf(), compact) end
-  return at, stride - RV.BarSlotOf(compact)
+  local lift = stride - RV.BarSlotOf(compact)
+  local rest = 0
+  if not RV.Island(panel) then
+    rest = (panel.MailListScroll:GetHeight() or 0) - (RV.ListHeight(#list + (panel._remExtra or 0), stride) - lift)
+    if rest < 0 then rest = 0 end
+  end
+  local pad = panel._padRide or rest
+  return at, lift - pad, pad, rest
 end
 
 -- The list's content: `listed` entries at this pitch, less the bar's lift
 -- while the bar is one of them, so it ends where its last row (or the bar,
--- last) ends and no air is left under it at the scroll's end. The child's
+-- last) ends and no air is left under it at the scroll's end; and the pad
+-- at rest (RV.BarAt), so a list that fits is the view's height. The child's
 -- height and every sum of the scroll's end read it.
 function RV.ContentHeight(panel, listed, stride)
   local compact = RowMetrics()
-  local _, lift = RV.BarAt(panel, compact, stride)
-  return max(0, RV.ListHeight(listed, stride) - lift)
+  local _, lift, pad, rest = RV.BarAt(panel, compact, stride)
+  return max(0, RV.ListHeight(listed, stride) - lift - pad + rest)
+end
+
+-- Whether the bar stands as the island at the list's foot whatever its
+-- place: the hold (RV.HoldBar), and in the Island look the bar folded
+-- (s41, D03: shut is always the island at the foot, open always the bar on
+-- its letters), but not while its letters are still sinking under it.
+function RV.Island(panel)
+  if panel._barHeldNow then return true end
+  return (RV.LookOf() == "notch" and not panel._sinking and RV.Folded(panel)) and true or false
+end
+
+-- The ride (s41, D02/D03): a fold, an unfold or the hold let go moves the
+-- bar and its letters as one piece, the pad drawn from where the bar stood
+-- to where it now rests, on DN.FLY on the bar's own driver
+-- (Core/DividerNotch.lua's DN.Tick, one pass of the list a frame), never
+-- while the list is scrolled. Called before the fold changes: where the bar
+-- stands now (its place, or the view's foot for the island), and on a
+-- fold, where it will rest: the island's place under the floor, or the bar
+-- on the floor with no letters under it; its letters stay listed until the
+-- ride lands (`_sinking`). An Island look's fold in a scrolled list flies
+-- the bar to the foot instead (DN.Update's flight).
+function RV.RideMark(panel, folding)
+  panel._rideFrom, panel._padRideTo = nil, nil
+  if not folding then panel._sinking = nil end
+  local scroll = panel.MailListScroll
+  local view = scroll and scroll:GetHeight() or 0
+  local compact, _, stride = RowMetrics()
+  local at, lift, pad = RV.BarAt(panel, compact, stride)
+  if not at or view <= 0 then return end
+  local island = RV.Island(panel)
+  if (scroll:GetVerticalScroll() or 0) > 0.5 then
+    if folding and not island and RV.LookOf() == "notch" then panel._barFly = true end
+    return
+  end
+  local top = (at - 1) * stride
+  local from = island and view or (top + pad)
+  if folding then
+    local to
+    if RV.LookOf() == "notch" then
+      to = view + RV.BarHeight(compact)
+    else
+      to = top + max(0, view - (RV.ListHeight(at + (panel._remExtra or 0), stride) - lift - pad))
+    end
+    if math.abs(to - from) < 0.5 then return end
+    panel._padRideTo = to - top
+    panel._sinking = true
+  end
+  panel._rideFrom = from
+end
+
+-- The pass after a fold, an unfold or the hold let go (UpdateVisibleRows):
+-- the ride set going from where RV.RideMark found the bar, where that is
+-- not where it rests.
+function RV.RideBegin(panel, compact, stride, offset)
+  local from = panel._rideFrom
+  panel._rideFrom = nil
+  local at, _, _, rest = RV.BarAt(panel, compact, stride)
+  local s = at and (from - (at - 1) * stride)
+  local to = panel._padRideTo or rest
+  if not at or offset > 0.5 or math.abs(s - to) < 0.5 then
+    panel._padRide, panel._padRideX, panel._padRideV, panel._padRideTo = nil, nil, nil, nil
+    if panel._sinking then
+      panel._sinking = nil
+      RequestRefresh(panel)
+    end
+    return
+  end
+  -- A ride under way keeps its pace.
+  if not panel._padRide then panel._padRideV = 0 end
+  panel._padRideX, panel._padRide = s, s
+  local DN = ns.DividerNotch
+  if DN and DN.Start then DN.Start(panel) end
+end
+
+-- One frame of the ride (DN.Tick): the pad a spring's step nearer where it
+-- rests, drawn on whole units from there. -> whether it still moves, and
+-- whether the pad drawn moved (the tick then makes the pass).
+function RV.RideStep(panel, dt)
+  local x = panel._padRideX
+  if not x then
+    RV.RideEnd(panel)
+    return false, false
+  end
+  local compact, _, stride = RowMetrics()
+  local at, _, _, rest = RV.BarAt(panel, compact, stride)
+  if not at then return false, false end
+  local DN = ns.DividerNotch
+  local to = panel._padRideTo or rest
+  local v
+  x, v = DN.Spring(x, panel._padRideV or 0, to, DN.FLY, dt)
+  if math.abs(x - to) < DN.LAND_Y and math.abs(v) < DN.LAND_YV then
+    RV.RideEnd(panel)
+    return false, false
+  end
+  panel._padRideX, panel._padRideV = x, v
+  local drawn = to + floor(x - to + 0.5)
+  if drawn == panel._padRide then return true, false end
+  panel._padRide = drawn
+  return true, true
+end
+
+-- The ride landed (or the list hidden mid-ride): the pad at rest, and the
+-- letters a fold kept listed while they sank let go.
+function RV.RideEnd(panel)
+  local was = panel._padRide ~= nil
+  panel._padRide, panel._padRideX, panel._padRideV, panel._padRideTo = nil, nil, nil, nil
+  if panel._sinking then
+    panel._sinking = nil
+    if panel:IsVisible() then CT.RefreshMailList(panel) else RequestRefresh(panel) end
+  elseif was and panel:IsVisible() then
+    CT.RebindRows(panel)
+  end
+end
+function RV.RidePass(panel) CT.RebindRows(panel) end
+CT.BarParts.RideStep, CT.BarParts.RideEnd, CT.BarParts.RidePass = RV.RideStep, RV.RideEnd, RV.RidePass
+
+-- The list's words ("Nothing to collect.") over a list whose first entry is
+-- the bar: shown while the bar is the island, or while its top stands
+-- below them (s41, D02: the gap over Done mail on the floor; covered as the
+-- bar rides up past them). Not over a search, whose words would be the
+-- search's, nor over Preview mail. The refresh shows them by the same
+-- answer (panel._floorWords). `top`: the bar's top in the view.
+function RV.FloorWords(panel, at, island, top)
+  if at ~= 1 or panel._preview or Searching(panel) then
+    panel._floorWords = nil
+    return
+  end
+  local words = island
+  if not words then
+    local scroll, empty = panel.MailListScroll, panel.Empty
+    local st, eb = scroll:GetTop(), empty:GetBottom()
+    local foot
+    if st and eb then
+      foot = (st * scroll:GetEffectiveScale() - eb * empty:GetEffectiveScale()) / scroll:GetEffectiveScale()
+    else
+      local _, _, stride = RowMetrics()
+      foot = stride
+    end
+    words = top >= foot
+  end
+  if words ~= panel._floorWords then
+    panel._floorWords = words
+    panel.Empty:SetShown(words)
+  end
+end
+
+-- The view resized (the list's OnSizeChanged): the pad follows the view, so
+-- a list with its bar in it is made as tall as its content again before
+-- the pass, and Done mail rides the floor.
+function RV.FloorFit(panel)
+  local compact, _, stride = RowMetrics()
+  if not RV.BarAt(panel, compact, stride) then return end
+  local list = (panel._preview and panel._pvList) or panel._filtered
+  local h = max(RV.ContentHeight(panel, #list + (panel._remExtra or 0), stride), 1)
+  local child = panel.MailListChild
+  if math.abs((child:GetHeight() or 0) - h) > 0.01 then child:SetHeight(h) end
 end
 
 local function UpdateVisibleRows(panel)
@@ -13083,14 +13282,25 @@ local function UpdateVisibleRows(panel)
 
   -- The bar's place and its lift (RV.BarAt). `split` is where the rows
   -- after it begin. With no bar, both are nothing and every row is where
-  -- it always was.
-  local at, lift = RV.BarAt(panel, compact, stride)
+  -- it always was. A fold, an unfold or the hold let go sets its ride
+  -- going first (RV.RideBegin).
+  if panel._rideFrom then RV.RideBegin(panel, compact, stride, offset) end
+  local at, lift, pad, rest = RV.BarAt(panel, compact, stride)
   local look = RV.LookOf()
   local band = RV.BarHeight(compact)
   local split = at and (at * stride - lift) or 0
+  -- Done mail on the floor: the rows after the bar keep the stripe (and
+  -- the Blizzard look's paper) of the place they stand nearest, counted as
+  -- though the gap were rows, so a row that does not move keeps its look as
+  -- the mail above it goes (RV.BarAt; the pad at rest, not a ride's).
+  local shade = (at and rest > 0) and floor(rest / stride + 0.5) or 0
 
   local first = max(1, floor(offset / stride) + 1)
-  if at and offset >= split then first = at + 1 + floor((offset - split) / stride) end
+  if at and offset >= split then
+    first = at + 1 + floor((offset - split) / stride)
+  elseif at and first > at then
+    first = at
+  end
   local last = first - 1
   -- Past the list's last entry, the line and the mail remembered past it
   -- (RV.RemList): entries the list's end adds, read here and nowhere else.
@@ -13102,6 +13312,7 @@ local function UpdateVisibleRows(panel)
       last = min(entries, at + ceil((foot - split) / stride))
     else
       last = min(entries, ceil(foot / stride))
+      if at and last > at then last = at end
     end
   end
   if historyView or away then panel._rowStride = COMPACT_ROW_HEIGHT + ROW_GAP end
@@ -13155,14 +13366,14 @@ local function UpdateVisibleRows(panel)
         row:ClearAllPoints()
         row:SetPoint("TOPLEFT", panel.MailListChild, "TOPLEFT", 0, y)
         row:SetPoint("TOPRIGHT", panel.MailListChild, "TOPRIGHT", 0, y)
-        BindRow(panel, row, listEnd + 1 - i, i, compact, nil)
+        BindRow(panel, row, listEnd + 1 - i, i, compact, nil, nil, i + shade)
       end
     elseif filtered[i] == DIVIDER then
       -- At the top of its slot, the bar's own height: the copy at the foot
       -- is that height too, so it hands over without moving. Painted once
       -- the rows are placed (below): its fold sign reads its place off them.
       if look ~= "notch" then
-        local y = -((i - 1) * stride)
+        local y = -((i - 1) * stride) - pad
         divider:SetHeight(band)
         divider:ClearAllPoints()
         divider:SetPoint("TOPLEFT", panel.MailListChild, "TOPLEFT", 0, y)
@@ -13187,7 +13398,7 @@ local function UpdateVisibleRows(panel)
     row:ClearAllPoints()
     row:SetPoint("TOPLEFT", panel.MailListChild, "TOPLEFT", 0, y)
     row:SetPoint("TOPRIGHT", panel.MailListChild, "TOPRIGHT", 0, y)
-    BindRow(panel, row, filtered[i], i, compact, filteredDone[i], skip)
+    BindRow(panel, row, filtered[i], i, compact, filteredDone[i], skip, (at and i > at) and (i + shade) or nil)
     end
   end
   if lineWas and not panel._lineUp then panel.MoreLine:Hide() end
@@ -13227,15 +13438,16 @@ local function UpdateVisibleRows(panel)
     if Notch then Notch.Off(panel) end
     if divider and divider:IsShown() then
       -- On the view's foot (the list's end) the foot is under it.
-      divider.__footUnder = RV.OnFoot(at, offset, viewport, stride, band)
+      divider.__footUnder = RV.OnFoot(at, offset - pad, viewport, stride, band)
       RV.PaintBar(panel, divider, compact)
     end
-    if RV.UpdatePin(panel, at, offset, (historyView or away) and 0 or viewport, stride, band, compact) and divider then
+    if RV.UpdatePin(panel, at, offset, (historyView or away) and 0 or viewport, stride, band, compact, pad) and divider then
       divider:Hide()
     end
   elseif Notch then
     RV.PinOff(panel)
-    Notch.Update(panel, at, offset, (historyView or away) and 0 or viewport, stride, band, compact, panel._barHeldNow)
+    Notch.Update(panel, at, offset, (historyView or away) and 0 or viewport, stride, band, compact,
+      at ~= nil and (panel._sinking and "sink" or RV.Island(panel)), pad)
   elseif divider and divider:IsShown() then
     RV.PaintBar(panel, divider, compact)
     RV.ApplyBar(divider, 1)
@@ -13256,13 +13468,19 @@ local function UpdateVisibleRows(panel)
     local n, rise = entries, at and lift or 0
     -- Whether the list ends in finished mail (or the bar over it, folded).
     local done = filteredDone[n] == true
+    -- Done mail on the floor: the gap over the bar, `pad` units from the
+    -- top of the bar's own slot, is the list's empty part too.
+    local gap = (at and pad > 0) and pad or nil
     if historyView then
       n, rise, done = #panel._history, 0, false
     elseif away then
       n, rise, done = panel._avRows and #panel._avRows or 0, 0, false
     end
-    listGround(scroll, panel.MailListChild, n, panel._rowStride, rise, ROW_GAP, panel.Empty, done)
+    listGround(scroll, panel.MailListChild, n, panel._rowStride, rise, ROW_GAP, panel.Empty, done,
+      gap and at - 1, gap)
   end
+  -- The list's words over a gap at the top (RV.FloorWords).
+  if at == 1 or panel._floorWords ~= nil then RV.FloorWords(panel, at, at ~= nil and RV.Island(panel), pad - offset) end
   -- A tooltip one of the list's rows owns -- the inbox's, another
   -- character's box's or History's, all standing in the list's child --
   -- follows what that row shows now; one test while none shows.
@@ -13548,9 +13766,11 @@ function CT.RefreshMailList(panel)
   -- away under the divider (RV.Folded) or waiting in the Done tab widens no
   -- column of the inbox's, and on the Done tab a mail still to collect
   -- widens none of its. Both are known before the walk, as the split after
-  -- it reads them.
+  -- it reads them. (A fold's letters, listed while they sink under the
+  -- floor, are measured until they are gone: RV.RideMark's `_sinking`.)
   local measureOpen = measuring and view ~= VIEW_DONE
-  local measureDone = measuring and (view == VIEW_DONE or (RV.Mode() ~= "tab" and not RV.Folded(panel)))
+  local measureDone = measuring
+    and (view == VIEW_DONE or (RV.Mode() ~= "tab" and (not RV.Folded(panel) or panel._sinking == true)))
   -- The order the sort keeps (RV.Sort), its plate painted for it: in an
   -- order other than the box's the walk writes what each listed mail is
   -- sorted by where the comparator reads it (RV.LEFT, RV.SortKey), and
@@ -13693,7 +13913,10 @@ function CT.RefreshMailList(panel)
   -- Whether a row the list shows carries the delete mark: a finished mail
   -- listed, and not folded away (RV.MarkReserve). By what is listed, never
   -- by what is scrolled into view.
-  panel._markAny = #tail > 0 and (view == VIEW_DONE or (RV.Mode() ~= "tab" and not RV.Folded(panel) and not held))
+  -- (A fold's letters stay listed while they sink under the floor:
+  -- RV.RideMark's `_sinking`.)
+  panel._markAny = #tail > 0 and (view == VIEW_DONE
+    or (RV.Mode() ~= "tab" and (not RV.Folded(panel) or panel._sinking == true) and not held))
   -- Each group in the sort's order, in place: the mail to collect unless
   -- the Done tab is on screen, and the read mail where it is listed.
   if order ~= "mailbox" then
@@ -13715,7 +13938,7 @@ function CT.RefreshMailList(panel)
     filtered[#filtered + 1] = DIVIDER
     filteredDone[#filtered] = true
     panel._dividerAt = #filtered
-    if not RV.Folded(panel) and not held then
+    if (not RV.Folded(panel) or panel._sinking == true) and not held then
       for i = 1, #tail do
         filtered[#filtered + 1] = tail[i]
         filteredDone[#filtered] = true
@@ -13815,8 +14038,10 @@ function CT.RefreshMailList(panel)
   end
   panel.Empty:SetText(emptyText)
   -- The bar waiting at the foot with nothing to collect over it (RV.HoldBar):
-  -- the list's words stand where it would stand open.
-  panel.Empty:SetShown(listed == 0 or (held and panel._dividerAt == 1))
+  -- the list's words stand where it would stand open. And over the gap
+  -- above Done mail on the floor, or its island folded (RV.FloorWords,
+  -- answered by the pass just made).
+  panel.Empty:SetShown(listed == 0 or (panel._dividerAt == 1 and (held or panel._floorWords == true)))
   RV.PaintEmptyClear(panel, emptyFilter)
 
   UpdateBanner(panel, earned, spent)
@@ -20546,6 +20771,8 @@ function CT.Build(parent)
     -- A search shows it regardless; a click then would flip it unseen. The
     -- arrange mode's list folds nothing either.
     if Searching(panel) or RV.Arranging(panel) then return end
+    -- Its letters sink under the floor, or rise from it (RV.RideMark).
+    RV.RideMark(panel, not RV.Folded(panel))
     RV.SetFolded(not RV.Folded(panel), panel)
     CT.RefreshMailList(panel)
   end)
@@ -20564,6 +20791,8 @@ function CT.Build(parent)
     if panel._barHeldNow then return RV.Unhold(panel) end
     if (panel._barK or 0) > 0 then return RV.GoToBar(panel) end
     if Searching(panel) or RV.Arranging(panel) then return end
+    -- Its letters sink under the floor, or rise from it (RV.RideMark).
+    RV.RideMark(panel, not RV.Folded(panel))
     RV.SetFolded(not RV.Folded(panel), panel)
     CT.RefreshMailList(panel)
   end)
@@ -20597,6 +20826,8 @@ function CT.Build(parent)
     if width and width > 10 then panel.MailListChild:SetWidth(width) end
     -- The width added to the window, for the sender's column (RV.SenderCol).
     RV.SenderResized(panel)
+    -- Done mail on the floor rides it (RV.FloorFit).
+    RV.FloorFit(panel)
     UpdateVisibleRows(panel)
   end)
   scroll:HookScript("OnVerticalScroll", function() UpdateVisibleRows(panel) end)
