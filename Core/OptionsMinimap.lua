@@ -865,6 +865,8 @@ function Kinds.Tiles(block, rows)
       cell.control = btn
     else
       cell.control, cell.more = cb, btn
+      -- Found by Hidden too, the look its tick clears it to (Find's RowLines).
+      cell.findAlso = L["OPT_MINIMAP_LOOK_HIDE"]
     end
     cell.moreGets = Kinds.Gets(kind)
     -- What its card holds, for Find a setting (Find's RowLines), and the
@@ -1108,16 +1110,6 @@ function Card.Build()
   return card
 end
 
--- What a chosen control's kind wears now, for the marks.
-function Card.Current(what)
-  local Icon, kind = MB(), Card.kind
-  if what == "look" then return Icon.GetLook(kind) end
-  if what == "color" then return Icon.GetColor(kind) end
-  if what == "glow" then return (Icon.GetKindGlowColor(kind)) end
-  if what == "pulse" then return (Icon.GetKindPulse(kind)) end
-  return nil
-end
-
 -- Lays a row of controls from x = PAD at `y`, `pitch` apart, the first
 -- `n` shown; the rest hidden.
 function Card.Lay(list, n, y, pitch)
@@ -1354,7 +1346,6 @@ function Card.Box(kind)
   dd:SetChangeCallback(Card.BoxPicked)
   -- Kinds.BeforeOpen reads the kind and its items here.
   dd.__pbCell = box
-  dd._toggle.__pbBox = box
   box.dd = dd
   Card.boxes[kind] = box
   -- Dressed as the card's other controls were (Card.Build).
@@ -1608,9 +1599,7 @@ end
 -- its row wrote. The row greys as Marker on the icon's did, with Warn
 -- about and Mail Memory (State.Warnings); in the card the look greys,
 -- saying why, while there is no marker to wear it. Pointed at, a control
--- says its words in the inspector. (S.mmModes still names what each would
--- answer with in the drawing this tab had beside it before M16: Shape its
--- shapes, Color its colors, Anchor its grid; nothing draws it now.)
+-- says its words in the inspector.
 -------------------------------------------------------------
 Mark.SCRIPT = {}
 Mark.OFF = { blank = true }
@@ -1636,7 +1625,7 @@ function Mark.Get()
   return Icon.GetMarker()
 end
 
-function Mark.Row(block, modes, rows)
+function Mark.Row(block, rows)
   local Icon = MB()
   local items = { { id = "off", name = L["OPT_ALERT_OFF"], icon = Mark.OFF } }
   for _, id in ipairs((Icon and Icon.MARKER_SHAPES) or { "dot" }) do
@@ -1652,7 +1641,6 @@ function Mark.Row(block, modes, rows)
   Rows.Why(row, "OPT_MINIMAP_WHY_WARN")
   Rows.Why(row, "OPT_MINIMAP_WHY_MEMORY")
   Rows.Why(row, "OPT_MINIMAP_WHY_SWITCH")
-  modes[row.entry] = "set"
   row.entry.stage = "minimap"
   row.moreGets = {
     function() return MB().GetMarkerOn() end,
@@ -1748,10 +1736,7 @@ function Mark.Build()
   end
   y = y + 3 * K.DOT + 2 * K.DOT_GAP + K.PAD
   card:SetHeight(y)
-  -- What the inspector says for each control (Draw.Say), and what the
-  -- Preview answers with meanwhile, as each row did: Shape its shapes,
-  -- Color its colors, Anchor its grid, the offsets the icon as set.
-  local modes = S.mmModes
+  -- What the inspector says for each control (Draw.Say).
   Mark.entries = {
     shape = Draw.Entry("OPT_MINIMAP_MARKER_TITLE", L["OPT_MINIMAP_MARKER_DESC"]),
     color = Draw.Entry("OPT_MINIMAP_MARKERCOLOR_TITLE", L["OPT_MINIMAP_MARKERCOLOR_DESC"]),
@@ -1759,8 +1744,6 @@ function Mark.Build()
     offset = { Draw.Entry("OPT_MINIMAP_OFFSETX_TITLE", L["OPT_MINIMAP_OFFSETX_DESC"]),
       Draw.Entry("OPT_MINIMAP_OFFSETY_TITLE", L["OPT_MINIMAP_OFFSETY_DESC"]) },
   }
-  modes[Mark.entries.shape], modes[Mark.entries.color], modes[Mark.entries.corner] = "marker", "color", "corner"
-  modes[Mark.entries.offset[1]], modes[Mark.entries.offset[2]] = "set", "set"
   card.closed = Mark.Closed
   local skin = ns.Skin
   if skin and type(skin.Refresh) == "function" then pcall(skin.Refresh, card) end
@@ -2014,9 +1997,8 @@ function Pages.minimap(col)
 
   local block = Rows.Block(col, "OPT_MINIMAP_WHY_SWITCH")
   S.minimapBlock = block
-  -- The rows and tiles that grey with another setting (State.MinimapRows),
-  -- and what the marker's card answers with (Mark).
-  local modes, rows = Pages.MinimapTables()
+  -- The rows and tiles that grey with another setting (State.MinimapRows).
+  local rows = Pages.MinimapRows()
 
   -- When it shows: a tile each, in the order the rule reads them
   -- (MinimapButton's Evaluate).
@@ -2124,7 +2106,7 @@ function Pages.minimap(col)
   end
 
   -- The marker for expiring mail: one row, its card (Mark).
-  Mark.Row(block, modes, rows)
+  Mark.Row(block, rows)
 
   if hostStyled then
     -- One quiet line, not a paragraph: the whole of it is in the inspector.

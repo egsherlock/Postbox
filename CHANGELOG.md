@@ -88,8 +88,8 @@ and auctions counted the moment they happen.**
 - **Each kind of mail is a tile** (Options > Minimap > When it shows),
   drawn as the map draws it. Its tick says whether it shows; untick it and
   tick it again, and its look comes back. The key at its corner opens its
-  icon, look, color, glow, pulse and shadow, each shown on the tile as you
-  point at it.
+  look, color, glow, pulse and shadow, and for every kind but New mail its
+  icon; a look or a color shows on the tile as you point at it.
 - **A kind can have an icon of its own** (Options > Minimap > a kind's
   key): another style, your style with two figures or a snooze mark, or
   art of its own, nudged into place. Every kind starts on Same as New

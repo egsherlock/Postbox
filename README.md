@@ -455,7 +455,8 @@ icon steps aside.
   or Custom) as pictures, and while it is Glowing its **Glow color** and
   **Pulse**; its **Shadow**; and, with an icon of its own, **Nudge** to
   move it a unit at a time (not on EllesmereUI's button, which places the
-  icon). Point at a choice and its tile shows it before you pick it.
+  icon). Point at a look, a color or a glow color and its tile shows it
+  before you pick it.
   Escape or a click elsewhere closes the card. **Icon style** (Options >
   Minimap > Icon) is New mail's icon, which the others wear while they
   are Same as New mail. When more than one kind is true, the first tile
