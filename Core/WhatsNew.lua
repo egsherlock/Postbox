@@ -547,7 +547,7 @@ PLACE.LINKS = {
   WHATSNEW_210_MAIL_LINES = { [1] = { "mail", "OPT_BAG_BUTTON_TITLE" }, [2] = { "mail", "OPT_BAG_BUTTON_TITLE" },
     [3] = { "mail", "OPT_ROW_MARKS_TITLE" }, [4] = { "mail", "OPT_ALL_TAKES_TITLE" },
     [5] = { "general", "OPT_RUN_LINE_TITLE" } },
-  -- For each kind of mail is a group: its first row, New mail.
+  -- When it shows is a group: its first tile, New mail.
   WHATSNEW_210_MINIMAP_LINES = { [1] = { "minimap", "OPT_MINIMAP_LOOK_NEW_TITLE" },
     [2] = { "minimap", "OPT_MINIMAP_LOOK_NONE_TITLE" } },
   WHATSNEW_210_AUCTIONS_LINES = { [3] = { "general", "OPT_ALERT_SALE_TITLE" } },

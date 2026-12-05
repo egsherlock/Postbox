@@ -79,6 +79,9 @@ local DEFAULTS = {
   -- (When to show, `show`, seeded "new" by every version before; Stays,
   -- `rest`; Glow, `glow`), which a seeded default would hide. A profile
   -- with no `show` (a new one, or one reset) reads the new defaults.
+  -- While a kind is Hidden by its tick (Options > Minimap), the look it had
+  -- is kept in `shownHere`, `shownAlts` or `shownNone` (MB.SetShown), and
+  -- only then: never seeded.
   -- The number on the icon: "off", "me" (this character's box) or "all"
   -- (every character's, the hidden ones aside).
   count    = "off",
@@ -460,11 +463,11 @@ local Looks = {
     new  = { key = "lookNew",  ids = { "glow", "lit" },                          fresh = "glow",
              color = "colorNew",  hex = "colorNewHex",  paint = "own" },
     here = { key = "lookHere", ids = { "glow", "lit", "dim", "small", "hide" }, fresh = "lit",
-             color = "colorHere", hex = "colorHereHex", paint = "own" },
+             color = "colorHere", hex = "colorHereHex", paint = "own", shown = "shownHere" },
     alts = { key = "lookAlts", ids = { "dim", "small", "hide" },                 fresh = "dim",
-             color = "colorAlts", hex = "colorAltsHex", paint = "blue" },
+             color = "colorAlts", hex = "colorAltsHex", paint = "blue", shown = "shownAlts" },
     none = { key = "lookNone", ids = { "dim", "small", "hide" },                 fresh = "small",
-             color = "colorNone", hex = "colorNoneHex", paint = "gray" },
+             color = "colorNone", hex = "colorNoneHex", paint = "gray", shown = "shownNone" },
   },
   -- The settings they replaced in 2.1, as they could be saved.
   SHOW = { since = true, new = true, any = true, always = true },
@@ -4110,7 +4113,51 @@ end
 function MB.SetLook(id, look)
   local row = Looks.ROWS[id]
   if not (row and row.ok[look]) then return end
-  Settings()[row.key] = look
+  local prefs = Settings()
+  prefs[row.key] = look
+  -- A look it shows with is the one kept now: the look a cleared tick
+  -- kept (MB.SetShown) goes.
+  if row.shown and look ~= "hide" then prefs[row.shown] = nil end
+  Refresh()
+end
+
+-- Whether kind `id` shows (Options > Minimap's tick on its tile): any look
+-- but Hidden. New mail has no Hidden: it always shows.
+function MB.GetShown(id)
+  if not Looks.ROWS[id] then return nil end
+  return Looks.Get(Settings(), id) ~= "hide"
+end
+
+-- The look kind `id` shows with: the look it has, or while it is Hidden the
+-- look its tick kept when it was cleared (`shownHere`, `shownAlts`,
+-- `shownNone`), else the look a new profile starts on (`fresh`): a Hidden
+-- kind from before the tick kept none.
+function MB.GetShownLook(id)
+  local row = Looks.ROWS[id]
+  if not row then return nil end
+  local prefs = Settings()
+  local look = Looks.Get(prefs, id)
+  if look ~= "hide" then return look end
+  local kept = row.shown and prefs[row.shown]
+  if kept ~= "hide" and row.ok[kept] then return kept end
+  return row.fresh
+end
+
+-- The tick: cleared, the kind is Hidden and the look it had is kept; ticked
+-- again, that look comes back (MB.GetShownLook). New mail's cannot be
+-- cleared.
+function MB.SetShown(id, on)
+  local row = Looks.ROWS[id]
+  if not (row and row.shown) then return end
+  local prefs = Settings()
+  local look = Looks.Get(prefs, id)
+  if on then
+    if look == "hide" then MB.SetLook(id, MB.GetShownLook(id)) end
+    return
+  end
+  if look == "hide" then return end
+  prefs[row.key] = "hide"
+  prefs[row.shown] = look
   Refresh()
 end
 

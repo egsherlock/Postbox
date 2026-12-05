@@ -1152,10 +1152,8 @@ do
   -- does.
   function Insp.Least(key)
     if key == "mail" and (S.mailText or 0) > SAY_MIN then return S.mailText end
-    if key == "general" then return math.max(SAY_MIN, Insp.Room()) end
-    -- On Minimap, all the room under its drawing, so the text stands right
-    -- under the four kinds (Core/OptionsMinimap.lua), as M14 draws it.
-    if key == "minimap" then return math.max(SAY_MIN, Insp.Under() - 2) end
+    -- Minimap too, which draws nothing beside its settings either.
+    if key == "general" or key == "minimap" then return math.max(SAY_MIN, Insp.Room()) end
     return SAY_MIN
   end
 
@@ -1294,7 +1292,9 @@ do
       -- The drawing grows with the text size (Ctx.MiniHeight).
       return CTX_TOP + Ctx.PreviewRoom() + Ctx.MiniHeight() + Ctx.HostRoom() + 10
     end
-    if key == "minimap" then return CTX_TOP + 4 + Ctx.MinimapHeight() + 10 end
+    -- (Minimap draws nothing here either: its four kinds are tiles among its
+    -- settings, Core/OptionsMinimap.lua, and its text has the whole
+    -- inspector, from the top.)
     return 0
   end
 
@@ -3981,7 +3981,11 @@ do
   -- row of two between them.
   MM.THIRDS, MM.HALVES = { 1 / 6, 1 / 2, 5 / 6 }, { 1 / 3, 2 / 3 }
 
-  function Ctx.minimap(card)
+  -- Not drawn since the Minimap tab's four kinds became tiles among its
+  -- settings (f125's M16, Core/OptionsMinimap.lua): the tab's inspector is
+  -- its words alone, from the top (Ctx.Height). Kept, unreached, while that
+  -- design is judged in the game: named Ctx.minimap again, it is back.
+  function Ctx.MinimapStage_M14(card)
     local f = CreateFrame("Frame", nil, card)
     f:SetPoint("TOPLEFT", card, "TOPLEFT", CTX_X, -CTX_TOP)
     f:SetSize(CTX_W, 4 + STAGE)
@@ -6226,7 +6230,11 @@ do
       -- A switch of its own before the dropdown (Rows.Side): where it stands.
       if cell.side then cell.playW = Rows.FitSide(cell) end
       local inner = cell.w - NAME_X - CONTROL_R - (cell.playW or 0)
-      if kind == "note" then
+      if cell.fitSelf then
+        -- A cell that lays its own name out (Options > Minimap's tiles,
+        -- their names under them).
+        cell.fitSelf(cell)
+      elseif kind == "note" then
         T.FitText(cell.Name, inner - NAME_X, cell.nameText, cell)
       else
         local controlW = cell.controlW or 0
