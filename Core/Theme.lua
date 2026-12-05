@@ -4971,16 +4971,19 @@ end
 
 -- An item's quality on its slot, as a bag shows it (his f111 picks): green
 -- (Uncommon) and up only; white and gray items, and a quality not known
--- yet, keep ApplySlot's edge. The Blizzard look wears the game's own item
--- frame (Interface\Common\WhiteIconFrame, what the game's bags and its
--- mailbox frame an item with) tinted in the bag colors; the Postbox look and
--- the host UIs' looks draw a thin edge in the item-name colors, as
+-- yet, keep ApplySlot's edge. In the Blizzard look a slot wears the game's
+-- own item frame (Interface\Common\WhiteIconFrame, what the game's bags and
+-- its mailbox frame an item with) tinted in the bag colors; the Postbox look
+-- and the host UIs' looks draw a thin edge in the item-name colors, as
 -- EllesmereUI's and ElvUI's bags do: four strips of the slot's own, OVER
 -- the icon's outermost unit (an icon that fills its slot covers the slot's
 -- backdrop edge, which stays ApplySlot's), under the crafting mark and the
 -- count (on a frame a level above) and the warning triangle (OVERLAY 2).
--- A row's item icon wears the same, on the icon's own rect
--- (Theme.IconQuality). Never the game's item-button code
+-- A row's item icon wears the edge in every look, the Blizzard look's too
+-- (his N04 pick, "Thin line": the game's frame came out thin and uneven on
+-- a row's small icon), on the icon's own rect (Theme.IconQuality); on a
+-- light row ground (the Blizzard look's paper) a color too light to read
+-- on it takes its ON_LIGHT stand-in. Never the game's item-button code
 -- (SetItemButtonQuality reaches into overlays meant for its buttons).
 -- `NAME` and `BAG` hold each quality's r, g, b and the gray a grayed slot
 -- wears (its luminance); they are the fallbacks until Theme.SlotQualityRead
@@ -4993,10 +4996,9 @@ Theme.SlotQ = {
   DIM_A = 0.6, GRAY_A = 0.55,
   FRAME = "Interface\\Common\\WhiteIconFrame",
   -- The edge's strips: over ARTWORK (the icon, a row's own dark edge at
-  -- ARTWORK 7), under a tile's warning triangle. The game's frame on a row
-  -- stands just under them, over the row's dark edge; on a slot, at
-  -- ARTWORK 1 over the icon.
-  EDGE_LAYER = "OVERLAY", EDGE_SUB = -1, ROW_FRAME_SUB = -2,
+  -- ARTWORK 7), under a tile's warning triangle. The game's frame on a
+  -- slot stands at ARTWORK 1 over the icon.
+  EDGE_LAYER = "OVERLAY", EDGE_SUB = -1,
   -- Art a row's icon wears that is not an item's, whatever item a record
   -- names: the unknown item's question mark, and the letter and coin the
   -- rows fall back to. Such an icon wears no border.
@@ -5013,6 +5015,15 @@ Theme.SlotQ = {
     [2] = { 0.082, 0.702, 0.000 }, [3] = { 0.000, 0.569, 0.949 }, [4] = { 0.784, 0.271, 0.980 },
     [5] = { 1.000, 0.502, 0.000 }, [6] = { 0.902, 0.800, 0.502 }, [7] = { 0.000, 0.800, 1.000 },
     [8] = { 0.000, 0.800, 1.000 },
+  },
+  -- A row's edge on a light row ground (Theme._rowInks.light: the
+  -- Blizzard look's paper), where the item-name color is too light to
+  -- read: uncommon's green at 0.52 (#0e8500, the card he picked), as dark
+  -- as rare's and epic's lines (2.1:1 on the paper's median, where the
+  -- bright green is 1.7:1, lighter than the paper's brighter grain). Every
+  -- other quality keeps its item-name color there. r, g, b and the gray.
+  ON_LIGHT = {
+    [2] = { 0.055, 0.522, 0.000, 0.299 * 0.055 + 0.587 * 0.522 },
   },
   read = false,
   -- A sale's gold coin (his f122 N01 pick and note, "half way between faint
@@ -5119,12 +5130,16 @@ end
 
 -- owner, rect, frameAt, onRow, quality, state -> the quality border as it
 -- should read, on `owner`'s own textures: the edge along `rect`'s inside,
--- or in the Blizzard look the game's frame over `frameAt`. `state`: 0 as
--- it is, 1 held back (dimmed with its icon), 2 grayed (the color's
--- luminance), 3 an emptied place (none). Only a change is painted (pbQ,
--- pbQState, pbQNative; and the edge's thickness when the owner's scale
--- moved), and an owner never colored is never touched: with every item
--- white nothing is made or set. No table, closure or string per paint.
+-- or on a slot (`onRow` false) in the Blizzard look the game's frame over
+-- `frameAt`. A row (`onRow`) wears the edge in every look; on a light row
+-- ground (Theme._rowInks.light, which only the Blizzard look publishes) in
+-- a quality's ON_LIGHT color where it has one. `state`: 0 as it is, 1 held
+-- back (dimmed with its icon), 2 grayed (the color's luminance), 3 an
+-- emptied place (none). Only a change is painted (pbQ, pbQState, pbQLook:
+-- the frame, the light ground or neither; and the edge's thickness when the
+-- owner's scale moved), and an owner never colored is never touched: with
+-- every item white nothing is made or set. No table, closure or string per
+-- paint.
 function Theme.QualityPaint(owner, rect, frameAt, onRow, quality, state)
   local Q = Theme.SlotQ
   local q = quality
@@ -5135,27 +5150,34 @@ function Theme.QualityPaint(owner, rect, frameAt, onRow, quality, state)
   local old = owner.pbQ
   if not q and not old then return end
   local native = Theme.NativeLook()
+  -- What else the paint follows: the game's frame (a slot in the Blizzard
+  -- look), a light row ground, or neither (the edge in the item-name
+  -- colors). A row that made a frame before never shows it again.
+  local look = false
+  if not onRow then
+    look = native and "frame" or false
+  elseif native then
+    local inks = Theme._rowInks
+    look = (inks and inks.light) and "light" or false
+  end
+  local framed = look == "frame"
   local edge = owner.pbQEdge
-  if q and edge and not native then
+  if q and edge and not framed then
     local scale = owner:GetEffectiveScale()
     if scale ~= edge.scale then Theme.QualityEdgeSize(owner, edge, scale) end
   end
-  if q == old and owner.pbQState == state and owner.pbQNative == native then return end
-  owner.pbQ, owner.pbQState, owner.pbQNative = q, state, native
+  if q == old and owner.pbQState == state and owner.pbQLook == look then return end
+  owner.pbQ, owner.pbQState, owner.pbQLook = q, state, look
   if not Q.read then Theme.SlotQualityRead() end
   local frame = owner.pbQFrame
-  if q and native and not frame then
-    if onRow then
-      frame = owner:CreateTexture(nil, Q.EDGE_LAYER, nil, Q.ROW_FRAME_SUB)
-    else
-      frame = owner:CreateTexture(nil, "ARTWORK", nil, 1)
-    end
+  if q and framed and not frame then
+    frame = owner:CreateTexture(nil, "ARTWORK", nil, 1)
     frame:SetAllPoints(frameAt)
     frame:SetTexture(Q.FRAME)
     owner.pbQFrame = frame
   end
-  if q and not native and not edge then edge = Theme.QualityEdgeMake(owner, rect) end
-  local c = q and (native and Q.BAG[q] or Q.NAME[q])
+  if q and not framed and not edge then edge = Theme.QualityEdgeMake(owner, rect) end
+  local c = q and ((framed and Q.BAG[q]) or (look == "light" and Q.ON_LIGHT[q]) or Q.NAME[q])
   local a = (state == 1 and Q.DIM_A) or (state == 2 and Q.GRAY_A) or 1
   local r, g, b
   if c and c[5] then a = a * c[5] end
@@ -5163,7 +5185,7 @@ function Theme.QualityPaint(owner, rect, frameAt, onRow, quality, state)
     if state == 2 then r, g, b = c[4], c[4], c[4] else r, g, b = c[1], c[2], c[3] end
   end
   if frame then
-    if q and native then
+    if q and framed then
       frame:SetVertexColor(r, g, b)
       frame:SetAlpha(a)
       frame:Show()
@@ -5172,7 +5194,7 @@ function Theme.QualityPaint(owner, rect, frameAt, onRow, quality, state)
     end
   end
   if edge then
-    local on = q and not native
+    local on = q and not framed
     for i = 1, 4 do
       if on then
         edge[i]:SetColorTexture(r, g, b, a)
@@ -5193,10 +5215,10 @@ function Theme.SlotQuality(slot, quality, state)
   return Theme.QualityPaint(slot, slot, slot.Icon or slot, false, quality, state)
 end
 
--- owner, icon, quality, state -> the same border on an icon texture of a
--- row (the Mail tab's, History's and Mail Memory's): the edge round the
--- inside of the icon, over the row's own dark edge, the game's frame over
--- the icon. `owner` keeps the record; nil quality clears it.
+-- owner, icon, quality, state -> the border on an icon texture of a row
+-- (the Mail tab's, History's and Mail Memory's): the edge round the inside
+-- of the icon, over the row's own dark edge, in every look. `owner` keeps
+-- the record; nil quality clears it.
 function Theme.IconQuality(owner, icon, quality, state)
   return Theme.QualityPaint(owner, icon, icon, true, quality, state)
 end
