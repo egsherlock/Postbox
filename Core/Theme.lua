@@ -6061,14 +6061,13 @@ do
     ["stretch-mid"] = { file = MEDIA .. "glyph-stretch.tga", w = 2, h = 7, l = 0.234375, r = 0.296875, t = 0.0625, b = 0.9375 },
     ["stretch-right"] = { file = MEDIA .. "glyph-stretch.tga", w = 4, h = 7, l = 0.390625, r = 0.515625, t = 0.0625, b = 0.9375 },
     sort = { file = MEDIA .. "glyph-sort.tga", w = 9, h = 6, l = 0.03125, r = 0.59375, t = 0.0625, b = 0.8125 },
-    -- `inkY`: units the search box's toggle raises the figure from its
-    -- button's centre (Theme.CreateSearchBox), so its ink stands on the
-    -- middle line of the sort and one-bag marks beside it: the figure's ink
-    -- runs from 1.6 to 12.8 of its 14 (its art's alpha), 0.2 below the
-    -- box's middle, where theirs stands 0.7 above their 16's. The pair
-    -- (people-on) inks the marks' own rows already and is not raised.
-    people = { file = MEDIA .. "glyph-people-14.tga", w = 14, h = 14, l = 0.0625, r = 0.9375, t = 0.0625, b = 0.9375, px = true,
-      inkY = 1 },
+    -- `inkY`: units a glyph stands above (below, when negative) its
+    -- button's centre, where its button reads it (Theme.CreateSearchBox for
+    -- the figure, BagView for the pouch). The figure has none: it stands
+    -- centred, its head on the sort mark's top line, where he judged the
+    -- three marks in the game (2026-12-05); raised a unit to share the
+    -- marks' foot, its head stood a pixel over the sort mark's.
+    people = { file = MEDIA .. "glyph-people-14.tga", w = 14, h = 14, l = 0.0625, r = 0.9375, t = 0.0625, b = 0.9375, px = true },
     ["people-on"] = { file = MEDIA .. "glyph-people-on-16.tga", w = 16, h = 16, l = 0.03125, r = 0.53125, t = 0.03125, b = 0.53125, px = true },
     chevron = { file = MEDIA .. "glyph-chevron.tga", w = 10, h = 14, l = 0.03125, r = 0.65625, t = 0.03125, b = 0.90625 },
     reset = { file = MEDIA .. "glyph-reset.tga", w = 12, h = 12, l = 0.03125, r = 0.78125, t = 0.03125, b = 0.78125 },
@@ -6118,7 +6117,11 @@ do
     ["envelope-12"] = { file = MEDIA .. "glyph-envelope-12.tga", w = 12, h = 12, l = 0.0625, r = 0.8125, t = 0.0625, b = 0.8125, px = true },
     -- The one-bag button's pouch (the Mail tab's top row, after the sort),
     -- drawn in Phosphor bold's hand into the sort mark's rows (2 to 12).
-    pouch = { file = MEDIA .. "glyph-pouch-16.tga", w = 16, h = 16, l = 0.03125, r = 0.53125, t = 0.03125, b = 0.53125, px = true },
+    -- `inkY` -1: a unit under its button's centre (his word, from the game
+    -- at his scale: the pouch's tie stood a pixel over the sort mark's top;
+    -- a unit down, the two tops are level).
+    pouch = { file = MEDIA .. "glyph-pouch-16.tga", w = 16, h = 16, l = 0.03125, r = 0.53125, t = 0.03125, b = 0.53125, px = true,
+      inkY = -1 },
     ["groups-10"] = { file = MEDIA .. "glyph-groups-10.tga", w = 16, h = 12, l = 0, r = 1, t = 0, b = 0.75, px = true,
       ink = { 1, 15 } },
     ["recipients-10"] = { file = MEDIA .. "glyph-recipients-10.tga", w = 12, h = 12, l = 0, r = 0.75, t = 0, b = 0.75, px = true,
