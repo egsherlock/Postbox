@@ -3409,10 +3409,13 @@ end
 -- all of it its whole share (CollectTab, Run.Shares and Run.Took), so a
 -- mail of many stacks moves the line with each one and the line is never
 -- ahead of the run and never a guess. The words beside it still count
--- mails ("Remaining: N"). A click on one row, opening a mail and
--- taking from the reading view are no run and never draw it; nor does a run
--- with one thing to take, one stack or one mail's gold alone (one comparison,
--- at its start). One mail of twelve stacks draws it (his note on f98).
+-- mails ("Remaining: N"). A take of one whole mail that is no run -- a
+-- click on its row, the reading view's Take all, a C.O.D. mail's tile in
+-- the one bag -- draws it as a run of that one mail would, by the same
+-- count and ending by the same rule (CollectTab, RV.OneLineBegin; his note
+-- of 12-05). A take of one thing does not, a run's or a tile's: one stack
+-- or one mail's gold alone (one comparison, at its start). One mail of
+-- twelve stacks draws it (his note on f98).
 -- A press of Send that posts two mails or more draws it too (SendTab's
 -- ST.LineBegin, his f89 F05 answer), by the mails the server has taken; one
 -- run's line at a time (RunLineBegin's `who`).

@@ -2884,11 +2884,15 @@ function BV.TakeCOD(panel, kind)
     if now == nil or now ~= id then return CT.RequestRefresh(panel) end
     local record = RV.RecordFor(index)
     local before = RV.Before(index)
-    local function done(status, refused, reason, _, paid)
+    local function done(status, refused, reason, kind, paid)
+      -- The line under the title bar ends with the take (CollectTab,
+      -- RV.OneLineEnd); the mailbox closed, after its words.
+      if status ~= "closed" then RV.OneLineEnd(status, refused, kind) end
       RV.SayCODPaid(paid)
       if status == "busy" then return end
       if status == "closed" then
         P.StatusMailboxClosed()
+        RV.OneLineEnd(status)
         return
       end
       CT.RequestRefresh(panel)
@@ -2910,8 +2914,11 @@ function BV.TakeCOD(panel, kind)
       -- for what was clicked and nothing else; the rest go only to the same
       -- mail, adopted once under its paid form, each stack found again by
       -- its item and size before its command (RunPlan). Not seen to pay, or
-      -- the mail lost or changed, and nothing more is sent.
-      M.CollectMail(index, done, { allowCOD = true, history = record, clicked = what, only = id })
+      -- the mail lost or changed, and nothing more is sent. The line under
+      -- the title bar follows its stacks, as a run's (RV.OneLineBegin).
+      RV.OneLineBegin(index, id)
+      M.CollectMail(index, done, { allowCOD = true, history = record, clicked = what, only = id,
+        onTake = RV.OneLineTook })
     else
       M.TakeAttachment(index, slot, done, { allowCOD = true, history = record, fetch = true, clicked = what })
     end

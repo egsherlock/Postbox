@@ -14329,7 +14329,13 @@ function CollectSingleMail(panel, index, opts)
     -- Only a mail that held something is finished by a collect: an unread
     -- letter "collected" was read by the fetch, not by the player.
     local before = RV.HeldSomething(index) and RV.Before(index) or nil
+    -- The line under the title bar, as a run of this one mail draws it
+    -- (RV.OneLineBegin): its takes step it, its answer ends it.
+    confirmed.onTake = RV.OneLineTook
+    RV.OneLineBegin(index, confirmed.only)
     Mail().CollectMail(index, function(status, refused, reason, kind, paid)
+      -- The mailbox closed: its words first, then the line, as StopRun.
+      if status ~= "closed" then RV.OneLineEnd(status, refused, kind) end
       -- A confirmed C.O.D. that changed hands is reported in chat, with the
       -- amount, from the service's own evidence, whatever else is said.
       RV.SayCODPaid(paid)
@@ -14349,6 +14355,7 @@ function CollectSingleMail(panel, index, opts)
       if status == "busy" then return end
       if status == "closed" then
         StatusMailboxClosed()
+        RV.OneLineEnd(status)
         return
       end
       -- The index stopped naming what was clicked before a command went:
@@ -15091,8 +15098,7 @@ local function FinishRun(left, stopReason)
   -- or an earlier one did and this one took what needed no room -- the
   -- outcome says how many mails are waiting for room, and the shell takes
   -- the line down by itself once there is room (MailboxUI.OnBagsFullChanged).
-  local M = Mail()
-  local waiting = (M.BagsFull and M.BagsFull() and M.BagsWaiting and M.BagsWaiting()) or 0
+  local waiting = Run.Waiting()
 
   if left > 0 and stopReason ~= "bags" and stopReason ~= "keep" then
     RV.OthersSay(0)
@@ -15173,37 +15179,10 @@ local function FinishRun(left, stopReason)
     end
   end
 
-  -- The line under the title bar ends with the words (MailboxUI, 3b): a run
-  -- that took all it queued runs out to the end and glows; one whose words
-  -- name something holds a beat where it stopped, in the colour they wear
-  -- (its own for the kept slots alone, which wear none), then fades.
-  -- The places it passed: all but those it was stopped short of; a place
-  -- given up on was passed. Every place passed, the line has all it had to
-  -- take, whatever stayed in a mail; stopped short, it stays where it was.
-  local UI = ns.MailboxUI
-  if UI and UI.RunLineEnd then
-    local passed = queued - left + dropped
-    local done = passed >= queued and unitTotal or lineDone
-    if left > 0 and stopReason ~= "bags" and stopReason ~= "keep" then
-      UI.RunLineEnd(done, unitTotal, true, "negative", true)
-    elseif filled and stuck == 0 and Run.planGot >= unitTotal then
-      -- Filled to the last slot, all its plan said taken: it runs out to the
-      -- end as a kept-free run's line does (below), whatever "Bags full" says.
-      UI.RunLineEnd(unitTotal, unitTotal)
-    elseif stuck > 0 or waiting > 0 then
-      UI.RunLineEnd(done, unitTotal, true, "warning", stopReason == "keep")
-    elseif stopReason == "keep" and Run.planned and Run.planGot >= unitTotal then
-      -- A run the player was asked about took all its plan said (Run.Shares,
-      -- Run.TookPlanned; kept as they were by ResetRun): it runs out to the
-      -- end as a finished run's line does, its words saying the kept slots.
-      -- Short of its plan, it holds where it stopped, as below.
-      UI.RunLineEnd(unitTotal, unitTotal)
-    elseif stopReason == "keep" then
-      UI.RunLineEnd(done, unitTotal, true, nil, true)
-    else
-      UI.RunLineEnd(done, unitTotal)
-    end
-  end
+  -- The line under the title bar ends with the words (Run.LineEnd). The
+  -- places it passed: all but those it was stopped short of; a place given
+  -- up on was passed.
+  Run.LineEnd(left, queued - left + dropped >= queued, stopReason, stuck, waiting, filled, lineDone, unitTotal)
 
   -- After the outcome, never instead of it: a stopped run's "3 left" is the line
   -- the player has to act on, and the money is context under it.
@@ -15477,10 +15456,124 @@ end
 -- One function for every mail of every run, set once.
 Run.opts.onTake = Run.Took
 
--- Each place's share of the line, from its header as the run begins: its
--- stacks and one for its gold, at least one (a letter, a C.O.D. the run
--- leaves); one each where the run takes one thing alone. In place, in the
--- run's own arrays: `before[i]` the shares ahead of place i, and
+-- How many mails wait for bag room while the bags are full (MailService,
+-- "Bags full"): 0 when they are not.
+function Run.Waiting()
+  local M = Mail()
+  return (M.BagsFull and M.BagsFull() and M.BagsWaiting and M.BagsWaiting()) or 0
+end
+
+-- The line under the title bar ends as its take ended (MailboxUI, 3b): one
+-- that took all it queued runs out to the end and glows; one whose words
+-- name something holds a beat where it stopped, in the colour they wear
+-- (its own for the kept slots alone, which wear none), then fades. `left`,
+-- the mails it was stopped short of, `stopReason` and `stuck` as FinishRun
+-- has them, `waiting` (Run.Waiting) and `filled` (a run filling the bags by
+-- its plan). `passed`: every place passed, and the line has all it had to
+-- take, whatever stayed in a mail; stopped short, it stays where it was
+-- told last (`lineDone` of `unitTotal`). A run's end (FinishRun) and a
+-- take of one mail's (RV.OneLineEnd) are ended by this one rule. `one`, a
+-- take of one mail: it writes no outcome whose parts come down by
+-- themselves (its stuck mail and its wait for room are said by the line's
+-- summary), so its held line keeps its whole beat (`lasting`, MailboxUI).
+function Run.LineEnd(left, passed, stopReason, stuck, waiting, filled, lineDone, unitTotal, one)
+  local UI = ns.MailboxUI
+  if not (UI and UI.RunLineEnd) then return end
+  local done = passed and unitTotal or lineDone
+  if left > 0 and stopReason ~= "bags" and stopReason ~= "keep" then
+    UI.RunLineEnd(done, unitTotal, true, "negative", true)
+  elseif filled and stuck == 0 and Run.planGot >= unitTotal then
+    -- Filled to the last slot, all its plan said taken: it runs out to the
+    -- end as a kept-free run's line does (below), whatever "Bags full" says.
+    UI.RunLineEnd(unitTotal, unitTotal)
+  elseif stuck > 0 or waiting > 0 then
+    UI.RunLineEnd(done, unitTotal, true, "warning", stopReason == "keep" or one == true)
+  elseif stopReason == "keep" and Run.planned and Run.planGot >= unitTotal then
+    -- A run the player was asked about took all its plan said (Run.Shares,
+    -- Run.TookPlanned; kept as they were by ResetRun): it runs out to the
+    -- end as a finished run's line does, its words saying the kept slots.
+    -- Short of its plan, it holds where it stopped, as below.
+    UI.RunLineEnd(unitTotal, unitTotal)
+  elseif stopReason == "keep" then
+    UI.RunLineEnd(done, unitTotal, true, nil, true)
+  else
+    UI.RunLineEnd(done, unitTotal)
+  end
+end
+
+-- A take of one mail that is no run -- a row's click, the reading view's
+-- Take all, a C.O.D. mail's tile in the one bag -- draws the line as a run
+-- of that one mail would: begun on its share (Run.Share), so a take of two
+-- things or more draws it and a take of one does not; a step for each take
+-- that lands (MailService, opts.onTake: RV.OneLineTook, one function for
+-- every such take); and ended by the run's own rule (Run.LineEnd), from the
+-- take's answer. Begun only where the take will have the channel (no run,
+-- nothing else taking), right before it is sent. Its count lives on the
+-- run's table, apart from the run's own.
+Run.oneOn, Run.oneTotal, Run.oneDone = false, 0, 0
+
+function RV.OneLineBegin(index, only)
+  if Run.active or Run.oneOn or Mail().IsBusy() or not MailboxOpen() then return end
+  Run.oneOn, Run.oneTotal, Run.oneDone = true, Run.Share(index, only), 0
+  local UI = ns.MailboxUI
+  if UI and UI.RunLineBegin then UI.RunLineBegin(Run.oneTotal, 2) end
+end
+
+-- One more of the mail's share, never past it (as Run.Took).
+function RV.OneLineTook()
+  if not Run.oneOn then return end
+  local n = Run.oneDone + 1
+  if n > Run.oneTotal then return end
+  Run.oneDone = n
+  local UI = ns.MailboxUI
+  if UI and UI.RunLineStep then UI.RunLineStep(n, Run.oneTotal) end
+end
+
+-- The take's answer (status, refused, kind: Mail.CollectMail's), read as
+-- Run.OnCollected reads it for a run of this one mail: the mailbox closed
+-- under it as StopRun ends; the bags full, a mail left; a timeout, left
+-- with the run stopped; items refused, one stuck; else the mail passed.
+-- An answer no run of it gives ("moved", "busy") ends where it stands with
+-- nothing said.
+function RV.OneLineEnd(status, refused, kind)
+  if not Run.oneOn then return end
+  Run.oneOn = false
+  local UI = ns.MailboxUI
+  if not (UI and UI.RunLineEnd) then return end
+  local done, total = Run.oneDone, Run.oneTotal
+  if status == "closed" then
+    UI.RunLineEnd(nil, nil, true, "warning", true)
+  elseif status == "timeout" then
+    Run.LineEnd(1, false, "timeout", 0, Run.Waiting(), false, done, total, true)
+  elseif status == "refused" and kind == "bags" then
+    Run.LineEnd(1, false, "bags", 0, Run.Waiting(), false, done, total, true)
+  elseif status == "collected" or status == "refused" then
+    local stuck = (status == "refused" and (tonumber(refused) or 0) > 0) and 1 or 0
+    Run.LineEnd(0, true, nil, stuck, Run.Waiting(), false, done, total, true)
+  else
+    UI.RunLineEnd(done, total)
+  end
+end
+
+-- One mail's share of the line, from its header and its item ids before
+-- its first take: its stacks and one for its gold, at least one (a letter,
+-- a C.O.D. the run leaves); where one thing alone is taken (MailService,
+-- opts.only), the stacks of that item, at least one, and one for the gold
+-- alone. The run's places and a take of one mail (RV.OneLineBegin) are
+-- counted by this one rule.
+function Run.Share(index, only)
+  if only == "money" then return 1 end
+  if only ~= nil then
+    local n = Mail().OnlyCount(index, only)
+    return n > 1 and n or 1
+  end
+  local _, _, _, _, money, _, _, items = GetInboxHeaderInfo(index)
+  local u = (tonumber(items) or 0) + (((tonumber(money) or 0) > 0) and 1 or 0)
+  return u > 1 and u or 1
+end
+
+-- Each place's share of the line as the run begins (Run.Share). In place,
+-- in the run's own arrays: `before[i]` the shares ahead of place i, and
 -- `before[#queue + 1]` all of them.
 -- `planned`, for a run the player was asked about first (RV.AskKept): each
 -- place's share is what the plan the question counted takes of it, its
@@ -15489,13 +15582,11 @@ Run.opts.onTake = Run.Took
 function Run.Shares(only, planned)
   local units, before, sum = Run.units, Run.before, 0
   for i = 1, #Run.queue do
-    local u = 1
+    local u
     if planned then
       u = planned[i] or 0
-    elseif only == nil then
-      local _, _, _, _, money, _, _, items = GetInboxHeaderInfo(Run.at[i] or Run.queue[i])
-      u = (tonumber(items) or 0) + (((tonumber(money) or 0) > 0) and 1 or 0)
-      if u < 1 then u = 1 end
+    else
+      u = Run.Share(Run.at[i] or Run.queue[i], only)
     end
     units[i], before[i] = u, sum
     sum = sum + u
