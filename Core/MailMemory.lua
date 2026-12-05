@@ -34,8 +34,14 @@ local L = ns.L
 -- while the Collect tab counted 56. The client's inbox holds at most 100.
 local MAX_MAILS = 100
 
--- The Mail tab's compact row height, so a row reads the same in both windows.
+-- The pitch of this window's list: a row and the gap under it. A mail row
+-- stands ROW_HEIGHT - ROW_GAP tall with the Mail tab's gap (CollectTab's
+-- ROW_GAP) under it, so the list shows what the Mail tab's shows between
+-- two rows (the list's own ground; the dark line between two papers on a
+-- parchment) where the rows used to touch. A heading and a line of words
+-- keep the whole pitch (BindRows).
 local ROW_HEIGHT = 26
+local ROW_GAP = 2
 -- The plain divider under the mail sent a box since its last visit, in the
 -- window whose foot says when the box was seen (SentBlock): a band this
 -- tall holding a one-unit line, so the rows under it stand higher.
@@ -6283,11 +6289,14 @@ function MM.FillRow(row, mail, now, cols, position, onHeader, realm, name)
     local line = row.Divider
     if not line then
       -- Made the first time this row is the divider; the palette's repaint
-      -- paints it again (Theme.FillColor keeps its token).
+      -- paints it again (Theme.FillColor keeps its token). In the middle
+      -- of the room between the mail row over it and the one under it: the
+      -- band and the gap under the mail row above (ROW_GAP), 5 units each
+      -- side of the line.
       line = row:CreateTexture(nil, "ARTWORK")
       line:SetHeight(1)
-      line:SetPoint("TOPLEFT", row, "TOPLEFT", 0, -math.floor((RULE_H - 1) / 2))
-      line:SetPoint("TOPRIGHT", row, "TOPRIGHT", 0, -math.floor((RULE_H - 1) / 2))
+      line:SetPoint("TOPLEFT", row, "TOPLEFT", 0, ROW_GAP / 2 - math.floor((RULE_H - 1) / 2))
+      line:SetPoint("TOPRIGHT", row, "TOPRIGHT", 0, ROW_GAP / 2 - math.floor((RULE_H - 1) / 2))
       T.FillColor(line, "surfaceBorder")
       row.Divider = line
     end
@@ -9974,12 +9983,15 @@ local function BindRows(frame)
     row:ClearAllPoints()
     row:SetPoint("TOPLEFT", frame.ListChild, "TOPLEFT", 0, y)
     row:SetPoint("TOPRIGHT", frame.ListChild, "TOPRIGHT", 0, y)
-    -- The divider's row its own height, and a row that was it a row's
-    -- again, before it is filled (a look reads the height as it lays it).
-    local short = (i == rule)
-    if (row._short == true) ~= short then
-      row._short = short
-      row:SetHeight(short and RULE_H or ROW_HEIGHT)
+    -- The divider's row its own height, a heading's or a line of words'
+    -- the whole pitch, a mail's the pitch less the gap under it, set before
+    -- the row is filled (a look reads the height as it lays it) and only
+    -- when it is another.
+    local m = rows[i]
+    local h = (i == rule) and RULE_H or ((m.header or m.note) and ROW_HEIGHT) or (ROW_HEIGHT - ROW_GAP)
+    if row._h ~= h then
+      row._h = h
+      row:SetHeight(h)
     end
     MM.FillRow(row, rows[i], now, frame._cols or {}, i, onHeader, realm, name)
   end
@@ -9992,9 +10004,10 @@ local function BindRows(frame)
   if R and R.FanCheck then R.FanCheck() end
   -- The ground a look lays under the list's empty part, where it has one
   -- (Theme.ListGround); nil in every other look. The rows under the plain
-  -- divider stand `cut` higher, and that ground starts under the last row.
+  -- divider stand `cut` higher, and that ground starts under the last row;
+  -- the mail rows' gap told, as the Mail tab tells its own.
   local listGround = ns.Theme.ListGround
-  if listGround then listGround(scroll, frame.ListChild, #rows, ROW_HEIGHT, cut, 0, frame.Empty) end
+  if listGround then listGround(scroll, frame.ListChild, #rows, ROW_HEIGHT, cut, ROW_GAP, frame.Empty) end
   -- A row's tooltip follows what the row shows now (Theme.TipFollow).
   ns.Theme.TipFollow(frame.ListChild)
 end
