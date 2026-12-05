@@ -46,8 +46,16 @@ and auctions counted the moment they happen.**
 ### Minimap icon
 
 - **When it shows** (Options > Minimap): New mail, Mail waiting here, Mail
-  on other characters and Nothing waiting each get a tile, with a look,
-  color and icon of their own. Your 2.0 settings carry over.
+  on other characters and Nothing waiting each get a tile. Click one and
+  its own icon, look, color, glow and shadow are right under the tiles.
+  Your 2.0 settings carry over.
+- **The preview** (Options > Minimap, beside the settings): the icon you
+  are setting on a piece of minimap at its real size, and enlarged level
+  with its settings. Play shows each kind in turn, as the map changes
+  from one to the next.
+- **Expiry marker** (Options > Minimap): a heading of its own, with Shape
+  as one list (Off, or the shape), and the marker shown enlarged in the
+  preview as you choose.
 - **Nothing waiting** (Options > Minimap): on Small, the icon stays on the
   map, small, and grows when mail comes.
 - **Ctrl-click the minimap icon** to quiet New mail until more comes.

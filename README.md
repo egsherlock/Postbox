@@ -444,23 +444,29 @@ icon steps aside.
   drawn as the map draws it. A kind's **tick** says whether it shows:
   untick it and the icon passes over it (Hidden), tick it again and the
   look it had comes back. New mail always shows, so its tick stays gray.
-  The **adjust key** at a tile's corner opens the kind's card under it:
-  every kind but New mail has its **icon** there, **Same as New mail**
-  until you give it another style, your style with a layer of art (**With
-  your icon**: two figures for other characters, a snooze mark for
-  nothing waiting) or an art of its own (**Its own icon**). A layer of
-  art cannot go on the game's own envelope or inside EllesmereUI's ring:
-  it is listed grayed there, saying why. Then its **look** (Glowing, Lit,
-  Dimmed or Small; Glowing and Lit only for this character's mail) and
-  its **color** (Own colors, Gray, Blue, Green, Purple, Gold, Class color
-  or Custom) as pictures, and while it is Glowing its **Glow color** and
-  **Pulse**; its **Shadow**; and, with an icon of its own, **Nudge** to
-  move it a unit at a time (not on EllesmereUI's button, which places the
-  icon). Point at a look, a color or a glow color and its tile shows it
-  before you pick it.
-  Escape or a click elsewhere closes the card. **Icon style** (Options >
-  Minimap > Icon) is New mail's icon, which the others wear while they
-  are Same as New mail. When more than one kind is true, the first tile
+  **Click a tile** (its picture or its name) and that kind's settings are
+  the rows right under the tiles, the same rows in the same places for
+  every kind; New mail is the one selected when the options open. First
+  its icon: New mail's is **Icon style**, which the others wear while
+  they are **Same as New mail**; another kind can take your style with a
+  layer of art (**With your icon**: two figures for other characters, a
+  snooze mark for nothing waiting), an art of its own (**Its own icon**)
+  or any style. A layer of art cannot go on the game's own envelope or
+  inside EllesmereUI's ring: it is listed grayed there, saying why. Then
+  its **Look** (Glowing, Lit, Dimmed or Small; Glowing and Lit only for
+  this character's mail), its **Color** (Own colors, Gray, Blue, Green,
+  Purple, Gold, Class color or Custom), its **Glow color** and **Pulse**
+  (for the Glowing look), its **Shadow**, and **Nudge X** and **Nudge Y**
+  to move an icon of its own a unit at a time (not on EllesmereUI's
+  button, which places the icon). A row a kind cannot use is grayed and
+  says why. Point at a choice in an open list and the preview and its
+  tile show it before you pick it.
+- **The preview**, beside the settings: the selected kind's icon on a
+  piece of minimap at its real size and, joined to it, enlarged level
+  with the rows that set it, with its count and marker. **Play** (the key
+  on the preview) shows each kind in turn, as the map changes from one to
+  the next; it changes nothing, and stops when you click it again,
+  choose a tile or leave the tab. When more than one kind is true, the first tile
   decides; one that is unticked passes to the next, and the icon fades
   from one kind to the next. New setups start on
   Glowing, Lit, Dimmed in blue and Small in gray: with nothing waiting
@@ -475,12 +481,12 @@ icon steps aside.
   says when you quieted it. It lasts through a reload, and ends when more
   mail comes or you open the mailbox; Ctrl-click again shows it as new.
 - **Expiring mail:** a small marker, red unless you pick another color, when
-  mail on any character is about to be deleted or sent back. **Marker on
-  the icon** (Options > Minimap > Icon) is one row whose box shows the
-  marker; it opens a card that switches it on and sets its shape (dot,
-  ring, square, bar, "!" or a triangle that fits its spot), its color, its
-  **Anchor** (any corner, side or the center of the icon) and **Offset
-  X** and **Offset Y**, a pixel at a time. **Warn about expiring mail**
+  mail on any character is about to be deleted or sent back. Under
+  **Expiry marker** (Options > Minimap): **Shape** (Off, or dot, ring,
+  square, bar, "!" or a triangle that fits its spot, which turns it on),
+  its **Color**, its **Anchor** (any corner, side or the center of the
+  icon) and **Offset X** and **Offset Y**, a pixel at a time; the preview
+  shows it enlarged as you choose. **Warn about expiring mail**
   (Options > General) says which mail counts. While it shows, the icon is
   at least Dimmed and full size, so the marker never moves.
 - **Count on icon** (the mail waiting, never Done mail; this character or
@@ -492,11 +498,11 @@ icon steps aside.
   accent, your class color, white or any color you pick, each kind its
   own. **Flash on new mail** (Options > General) swells a halo in the
   glow's color when mail arrives.
-- **The Minimap tab** reads in two groups (When it shows, the four tiles;
-  Icon, with Icon style, Count on icon, Count size, Marker on the icon,
-  and Size, Position and Lock position, then a line on Ctrl-click). The
-  tiles are its pictures: beside them the panel says what the setting
-  you point at does. A grayed-out setting says what turns it on. What
+- **The Minimap tab** reads in three groups (When it shows: the four
+  tiles and the selected kind's rows; Icon: Count on icon, Count size,
+  and Size, Position and Lock position; Expiry marker). Beside them the
+  preview, and under it what the setting you point at does. A grayed-out
+  setting says what turns it on. What
   needs Mail Memory (Mail waiting here, Mail on other characters, Count
   on icon, the marker) is grayed out while it is off, and the marker also
   while Warn about expiring mail is Off.

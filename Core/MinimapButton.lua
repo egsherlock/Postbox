@@ -4746,6 +4746,228 @@ function MB.PaintMarkerFace(holder, anchor, size, shape, color)
   PaintMark(holder, anchor, size, true, shape or MarkerShape(), "CENTER", 0, 0, color or MarkerColorMode(), nil)
 end
 
+-------------------------------------------------------------
+-- 8c. The options' stage (Core/OptionsMinimap.lua)
+--
+-- The Minimap tab's preview draws one kind of mail as Postbox's own button
+-- draws it (ApplyLook): the same layers made the same way (the art holder
+-- scaled for Small, the shadow and the glow on it, the icon and its twin,
+-- the count and the marker on the icon's full-size rect over it), the
+-- same looks, colors, glow and pulse, the same nudge, and between two
+-- kinds the same motion (Motion: the grow and the shrink, the crossfade
+-- between looks of one size, the glow in and out). Only what decides is
+-- the caller's: the kind, not the mail; the count a sample (STAGE_COUNT);
+-- the marker whenever it is on, as a sample, not only for mail to warn
+-- about; and a choice pointed at in the tab's lists (`o`, below) drawn in
+-- place of what is saved, saving nothing.
+--   MB.StageFigure(parent) -> fig     made once per figure.
+--   MB.PaintStage(fig, kind, size[, o[, move]]) -> shown
+--       `o` (nil, or a table the caller keeps and fills): look, color (an
+--       MB.COLORS id), glow (a GLOW_COLORS id), pulse (a level), entry (an
+--       MB.KindIconChoices entry), mark (a table: on, shape, color, corner,
+--       x, y; each nil reads what is saved). `move`: from what this figure
+--       showed last to this, as the map moves between kinds.
+--   MB.StopStage(fig)   every group of the figure stopped where it stands.
+-- Nothing here runs unless a figure is painted; a figure at rest runs only
+-- the glow's pulse, as the map's, while its look glows and it is shown.
+-------------------------------------------------------------
+MB.STAGE_COUNT = { off = 0, me = 3, all = 12 }
+MB.STAGE_MARK = {}
+
+function MB.StageFigure(parent)
+  local fig = CreateFrame("Frame", nil, parent)
+  fig:SetSize(DEFAULTS.size, DEFAULTS.size)
+  local art = CreateFrame("Frame", nil, fig)
+  art:SetPoint("CENTER", fig, "CENTER", 0, 0)
+  art:SetSize(DEFAULTS.size, DEFAULTS.size)
+  local shadow = art:CreateTexture(nil, "BACKGROUND", nil, -1)
+  shadow:SetPoint("CENTER", art, "CENTER", 0, -1)
+  shadow:SetTexture(MEDIA .. "minimap-glow.tga")
+  shadow:SetVertexColor(0, 0, 0)
+  shadow:Hide()
+  local glow = art:CreateTexture(nil, "BACKGROUND", nil, 0)
+  glow:SetPoint("CENTER")
+  glow:SetTexture(MEDIA .. "minimap-glow.tga")
+  glow:SetBlendMode("ADD")
+  glow:Hide()
+  local icon = art:CreateTexture(nil, "ARTWORK")
+  icon:SetPoint("CENTER")
+  local twin = art:CreateTexture(nil, "ARTWORK", nil, 4)
+  twin:SetPoint("CENTER")
+  twin:Hide()
+  -- The marker and the count over the art, on the icon's full-size rect.
+  local over = CreateFrame("Frame", nil, fig)
+  over:SetPoint("CENTER", fig, "CENTER", 0, 0)
+  over:SetSize(DEFAULTS.size, DEFAULTS.size)
+  over:SetFrameLevel(art:GetFrameLevel() + 2)
+  local ref = over:CreateTexture(nil, "ARTWORK")
+  ref:SetPoint("CENTER")
+  local pulse = glow:CreateAnimationGroup()
+  pulse:SetLooping("BOUNCE")
+  local fade = pulse:CreateAnimation("Alpha")
+  fade:SetFromAlpha(1)
+  fade:SetToAlpha(0.55)
+  fade:SetDuration(1.6)
+  fade:SetSmoothing("IN_OUT")
+  pulse.__pbFade = fade
+  fig.art, fig.shadow, fig.glow, fig.icon, fig.twin = art, shadow, glow, icon, twin
+  fig.over, fig.ref, fig.pulse = over, ref, pulse
+  fig.set, fig.twins = Kinds.Set(art, icon, 0), Kinds.Set(art, twin, 4)
+  -- Its grow's end puts the count on, as the button's does.
+  fig.mv = Motion.Build(art, fig.set, fig.twins, glow, pulse, function()
+    if fig.__pbUp then PaintCount(over, ref, fig.__pbSide or DEFAULTS.size, fig.__pbN or 0, false) end
+  end)
+  return fig
+end
+
+function MB.StopStage(fig)
+  if not fig then return end
+  Motion.Stop(fig.mv)
+  if fig.pulse:IsPlaying() then fig.pulse:Stop() end
+  if not Motion.Busy(fig.mv) then Kinds.Hide(fig.twins) end
+end
+
+-- Whether a figure's motion or its pulse is running (the options' proof
+-- that nothing is left playing).
+function MB.StageBusy(fig)
+  return fig ~= nil and (Motion.Busy(fig.mv) or fig.pulse:IsPlaying())
+end
+
+function MB.PaintStage(fig, kind, size, o, move)
+  if not Looks.ROWS[kind] then return false end
+  o = o or MB.STAGE_MARK
+  local prefs = Settings()
+  local look = o.look or Looks.Get(prefs, kind)
+  local art, over, ref, mv = fig.art, fig.over, fig.ref, fig.mv
+  fig:SetSize(size, size)
+  art:SetSize(size, size)
+  over:SetSize(size, size)
+  fig.__pbSide = size
+  if look == "hide" or not Looks.LEVEL[look] then
+    Motion.Stop(mv)
+    Kinds.Hide(fig.set)
+    Kinds.Hide(fig.twins)
+    fig.pulse:Stop()
+    fig.glow:Hide()
+    fig.shadow:Hide()
+    fig.__pbUp, fig.__pbN = false, 0
+    PaintCount(over, ref, size, 0, false)
+    PaintMark(over, ref, size, false)
+    return false
+  end
+  local spec, ov, nx, ny = Kinds.Resolve(prefs, kind, "own")
+  local e = o.entry
+  if e then
+    -- A choice of the kind's icon list, pointed at: drawn as it would be
+    -- chosen (MB.PaintChoice's reading), with the nudge it would then wear.
+    local style = ICONS[IconId(prefs.icon)]
+    local key = Kinds.KEY[kind]
+    if e.form == "style" then
+      spec, ov = ICONS[e.id] or style, nil
+    elseif e.form == "art" then
+      spec, ov = Kinds.ARTS[e.id] or style, nil
+    elseif e.form == "over" then
+      spec, ov = style, (not Kinds.NoLayer(style, "own")) and Kinds.OVERLAYS[e.id] or nil
+    else
+      spec, ov = style, nil
+    end
+    if kind == "new" then
+      nx, ny = 0, 0
+    elseif e.form == "same" or not (key and key.nx) then
+      nx, ny = 0, 0
+    else
+      nx, ny = Kinds.Whole(prefs[key.nx]), Kinds.Whole(prefs[key.ny])
+    end
+  end
+  local small = look == "small"
+  local resting = look == "dim" or small
+  local bright = not resting
+  local k = small and MB.RestScale(size, MB.REST_SCALE) or 1
+  local alpha = (not resting and 1) or (small and MB.REST_SMALL_ALPHA) or REST_ALPHA
+  local glowing = look == "glow"
+  local gray, tr, tg, tb = Looks.Tint(prefs, kind, o.color)
+  local level = o.pulse or Kinds.Pulse(prefs, kind)
+  Looks.PulseTo(fig.pulse, level)
+  local pulseOn = level ~= "off" and not fig.still
+  local h = size * (spec.aspect or 1)
+  fig.twin:SetSize(size, h)
+  ref:SetSize(size, h)
+  -- From what it showed last, as ApplyLook moves the button.
+  local wasK, wasBright, wasAlpha, wasGlow, wasUp = fig.__pbK, fig.__pbBright, fig.__pbAlpha, fig.__pbGlow,
+    fig.__pbUp
+  local wasGray, wasR, wasG, wasB = fig.__pbGray, fig.__pbR, fig.__pbG, fig.__pbB
+  local wasSpec, wasOv, wasNx, wasNy = fig.__pbSpec, fig.__pbOv, fig.__pbNx or 0, fig.__pbNy or 0
+  local tinted = wasGray ~= gray or wasR ~= tr or wasG ~= tg or wasB ~= tb
+  local drawn = wasSpec ~= spec or wasOv ~= ov or wasNx ~= nx or wasNy ~= ny
+  local changed = wasK ~= k or wasBright ~= bright or wasGlow ~= glowing or tinted or drawn
+  if changed then Motion.Stop(mv) end
+  local shown = fig:IsVisible() and true or false
+  local animate = move and changed and wasUp and wasK ~= nil and wasK ~= k and shown
+  local cross = move and changed and not animate and wasUp and wasK == k and shown
+    and not spec.atlas and not (wasSpec and wasSpec.atlas)
+  fig.__pbK, fig.__pbBright, fig.__pbAlpha, fig.__pbGlow, fig.__pbUp = k, bright, alpha, glowing, true
+  fig.__pbGray, fig.__pbR, fig.__pbG, fig.__pbB = gray, tr, tg, tb
+  fig.__pbSpec, fig.__pbOv, fig.__pbNx, fig.__pbNy = spec, ov, nx, ny
+  art:SetScale(k)
+  local ax, ay = nx / k, ny / k
+  if (art.__pbNx or 0) ~= ax or (art.__pbNy or 0) ~= ay then
+    art.__pbNx, art.__pbNy = ax, ay
+    art:ClearAllPoints()
+    art:SetPoint("CENTER", fig, "CENTER", ax, ay)
+  end
+  if (ref.__pbNx or 0) ~= nx or (ref.__pbNy or 0) ~= ny then
+    ref.__pbNx, ref.__pbNy = nx, ny
+    ref:ClearAllPoints()
+    ref:SetPoint("CENTER", over, "CENTER", nx, ny)
+  end
+  Kinds.Paint(fig.set, spec, ov, size, h, 0, 0, gray, tr, tg, tb, alpha, false)
+  fig.icon:SetAlpha(alpha)
+  if not Motion.Busy(mv) then Kinds.Hide(fig.twins) end
+  local glow, pulse = fig.glow, fig.pulse
+  glow:SetSize(size * GLOW_SCALE, size * GLOW_SCALE)
+  glow:SetVertexColor(Kinds.GlowRGB(prefs, kind, o.glow))
+  local glowMove = nil
+  if (animate or cross) and glowing ~= (wasGlow and true or false) then glowMove = glowing and "in" or "out" end
+  if glowMove then
+    -- The motion's (Motion.Play, below).
+  elseif Motion.GlowBusy(mv) then
+    mv.wantPulse = glowing and pulseOn
+  elseif glowing then
+    glow:SetAlpha(1)
+    glow:Show()
+    if pulseOn then
+      if not pulse:IsPlaying() then pulse:Play() end
+    else
+      pulse:Stop()
+    end
+  else
+    pulse:Stop()
+    glow:Hide()
+  end
+  local shadow = fig.shadow
+  shadow:SetSize(size * 1.8, size * 1.8)
+  shadow:SetAlpha(small and MB.REST_SHADOW_ALPHA or 0.9)
+  shadow:SetShown(Kinds.Shadow(prefs, kind) or small)
+  -- The count's sample at full size only, in once a grow is over; the
+  -- marker on the full-size rect, as on the map.
+  local n = (not small) and (MB.STAGE_COUNT[CountMode(prefs)] or 0) or 0
+  fig.__pbN = n
+  PaintCount(over, ref, size, (animate and k > wasK) and 0 or n, false)
+  local m = o.mark or MB.STAGE_MARK
+  local on = m.on
+  if on == nil then on = MarkerOn(prefs) end
+  PaintMark(over, ref, size, on, m.shape or MarkerShape(prefs), m.corner or MarkerCorner(prefs),
+    m.x or prefs.markerX, m.y or prefs.markerY, m.color or MarkerColorMode(prefs), Kinds.Box(spec, ov))
+  if animate or cross then
+    local was = wasSpec or spec
+    Kinds.Paint(fig.twins, was, wasOv, size, size * (was.aspect or 1), (wasNx - nx) / k, (wasNy - ny) / k,
+      wasGray and true or false, wasR or 1, wasG or 1, wasB or 1, wasAlpha or alpha, false)
+    Motion.Play(mv, wasK, k, cross or bright ~= wasBright or tinted or drawn, wasGray, wasAlpha or alpha, alpha,
+      glowMove, pulseOn, cross)
+  end
+  return true
+end
+
 function MB.GetPosition()
   local position = NormalizeSettings(Settings()).position
   if IsKnownPosition(position) then return position end

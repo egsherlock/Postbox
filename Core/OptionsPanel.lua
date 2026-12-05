@@ -1149,8 +1149,10 @@ do
   -- does.
   function Insp.Least(key)
     if key == "mail" and (S.mailText or 0) > SAY_MIN then return S.mailText end
-    -- Minimap too, which draws nothing beside its settings either.
-    if key == "general" or key == "minimap" then return math.max(SAY_MIN, Insp.Room()) end
+      if key == "general" then return math.max(SAY_MIN, Insp.Room()) end
+    -- Minimap: all the room under its stage, so the selected kind's words
+    -- stand right under the loupe.
+    if key == "minimap" then return math.max(SAY_MIN, Insp.Room() - Ctx.Height(key)) end
     return SAY_MIN
   end
 
@@ -1289,9 +1291,9 @@ do
       -- The drawing grows with the text size (Ctx.MiniHeight).
       return CTX_TOP + Ctx.PreviewRoom() + Ctx.MiniHeight() + Ctx.HostRoom() + 10
     end
-    -- (Minimap draws nothing here either: its four kinds are tiles among its
-    -- settings, Core/OptionsMinimap.lua, and its text has the whole
-    -- inspector, from the top.)
+    -- Minimap: its stage, the selected kind on a piece of minimap and in a
+    -- loupe level with its rows (Core/OptionsMinimap.lua).
+    if key == "minimap" and Ctx.MinimapHeight then return Ctx.MinimapHeight() end
     return 0
   end
 
@@ -3647,8 +3649,8 @@ do
   ---------------------------------------------------------
   -- The drawings' captions, and the stage following the pointer
   --
-  -- (The Minimap tab drew the icon here until its four kinds became tiles
-  -- among its settings, f125's M16: it draws nothing beside them now.)
+  -- (The Minimap tab's stage is drawn by Core/OptionsMinimap.lua, as
+  -- Ctx.minimap, with this file's captions.)
   ---------------------------------------------------------
 
   -- A caption under a figure: centred, two lines at most.
@@ -3915,6 +3917,8 @@ do
     local cell = dd.__pbCell
     if not cell then return end
     if open then Rows.Hold(cell) else Rows.Release(cell) end
+    -- A row that previews its choices (Options > Minimap's) hears it too.
+    if cell.onList then cell.onList(cell, open) end
   end
 
   local function CellEnter(self)
@@ -7455,6 +7459,8 @@ function State.Warnings()
   if cells then
     Rows.SetEnabled(cells.chat, memory and warning, (not memory and "OPT_MEMORY_WHY") or "OPT_WARN_WHY")
   end
+  -- The marker's other rows, which grey with it and while it is off.
+  if Pages.MarkerState then Pages.MarkerState() end
   local marker = S.markerCell
   if not marker then return end
   local icon = Icon and Icon.GetEnabled and Icon.GetEnabled() and true or false
@@ -9637,7 +9643,7 @@ function Pages.Alerts(col)
   -- expiry marks' arrow, mirrored). Outside Warn about's block, so it stays live
   -- whatever greys here; in the options search as every row is.
   local tab = L["OPT_MINIMAP_HEADING"]
-  local group = L["OPT_MINIMAP_GROUP_ICON"]
+  local group = L["OPT_MINIMAP_GROUP_EXPIRY"]
   Rows.Button(col, {
     title = L["OPT_MINIMAP_EXPIRY_TITLE"], text = string.format(L["OPT_MARKER_OPEN_DESC"], tab, group),
     caption = L["OPT_MARKER_OPEN"], glyph = "expiry-back", glyphAfter = true, mirror = true, minWidth = DD_W,
@@ -10646,7 +10652,10 @@ do
         -- Every row is built and listed, a grey one too. A row hidden for
         -- now would be listed only where it names the row that brings it
         -- back (`findVia`), and a pick would lead there (Find.Pick).
-        if kind ~= "note" and (Offered(cell, page) or (cell.findVia and Offered(cell.findVia, page))) then
+        -- A row listed by another's lines (Options > Minimap's kind rows,
+        -- under their tiles: `findSkip`) is not listed again.
+        if kind ~= "note" and not cell.findSkip
+            and (Offered(cell, page) or (cell.findVia and Offered(cell.findVia, page))) then
           -- Made again where the row's name or its list of choices has
           -- changed: a select whose list is swapped (State.Postbox's
           -- background colours by Mode, State.Tone's sounds) is handed a
@@ -12447,7 +12456,7 @@ end
 -- no new local here: this file stays clear of the 200 a chunk may hold).
 Panel.Inner = {
   S = S, Rows = Rows, Ctx = Ctx, Insp = Insp, Pages = Pages, State = State, Find = Find, Tip = Tip,
-  Entry = Entry, TextW = TextW, ArtHolder = ArtHolder,
+  Entry = Entry, TextW = TextW, ArtHolder = ArtHolder, CTX_X = CTX_X,
   ROW_H = ROW_H, ROW_W = ROW_W, DD_W = DD_W, DD_H = DD_H, NAME_X = NAME_X, CONTROL_R = CONTROL_R,
   NAME_GAP = NAME_GAP, CHECK_H = CHECK_H, BUTTON_H = BUTTON_H, CTX_W = CTX_W, WHITE = WHITE, GLOW_TGA = GLOW_TGA,
   ROUND_MASK = ROUND_MASK, HAIR_A = HAIR_A, WASH_A = WASH_A,
