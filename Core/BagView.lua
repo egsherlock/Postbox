@@ -2053,9 +2053,9 @@ function BV.PlaceSwitch(panel)
       cell._panel, cell._gray = panel, false
       cell.Icon = T.Glyph and T.Glyph(cell, BV.GLYPH, nil, "OVERLAY") or nil
       if cell.Icon then
-        -- A unit under the centre (Theme.GLYPHS' inkY), its top on the sort
-        -- mark's beside it.
-        cell.Icon:SetPoint("CENTER", cell, "CENTER", 0, T.GLYPHS[BV.GLYPH].inkY or 0)
+        -- Its ink in the middle of the cell, its rows the sort mark's
+        -- beside it (Theme.SeatGlyph).
+        T.SeatGlyph(cell.Icon, cell)
         T.SetPlateGlyph(cell, cell.Icon, BV.PaintGlyph)
       else
         cell:SetText("#")

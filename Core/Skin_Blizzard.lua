@@ -2997,6 +2997,18 @@ do
       local bar = plate.__pbBlizzBar
       local owner = bar and bar.owner
       Lay(art, plate, state, role, gap, h, owner, owner)
+      -- A field's cell at the outer end has the rim at its right (two art
+      -- units) and the one-unit line at its left: its inner box's middle
+      -- stands that much left of the cell's, for a glyph seated by its ink
+      -- (Theme.SeatGlyph: the one-bag pouch, the sort without it).
+      if plate.__pbBlizzJoin == "field" then
+        local dx = role == "last" and (1 - 2 * Geo(state, h).s) / 2 or 0
+        if plate.__pbInDX ~= dx then
+          plate.__pbInDX = dx
+          local T = ns.Theme
+          if plate.__pbGlyph and T and T.SeatGlyph then T.SeatGlyph(plate.__pbGlyph) end
+        end
+      end
     end
     art.next = nxt
     Line(plate, nxt)

@@ -9434,8 +9434,8 @@ function MM.NewSortButton(parent, size, spec)
   sort:SetText("")
   sort.Icon = T.Glyph and T.Glyph(sort, "sort-list", 16, "OVERLAY") or nil
   if sort.Icon then
-    -- Centred by its ink, as the Mail tab's (Theme.GLYPHS' inkX).
-    sort.Icon:SetPoint("CENTER", sort, "CENTER", T.GLYPHS["sort-list"].inkX or 0, 0)
+    -- Its ink in the middle of the cell, as the Mail tab's (Theme.SeatGlyph).
+    T.SeatGlyph(sort.Icon, sort)
     T.SetPlateGlyph(sort, sort.Icon, MM.PaintSortMark)
   else
     sort:SetText("v")

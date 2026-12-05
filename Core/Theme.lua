@@ -5950,7 +5950,11 @@ Theme.AtlasSets = {
 --     its arrow turned: the long bar's pixels as they are, the arrow's
 --     pixels mirrored top to bottom in its own rows (its head at the foot),
 --     the two short bars on their rows with their lengths swapped, so the
---     shorter is always the one beside the head. 16 units square.
+--     shorter is always the one beside the head. 16 units square. The
+--     arrow's shaft runs from texel row 6 to 21 in both (2026-12-05: its
+--     tail was a texel shorter, and at one pixel a unit the turned one's
+--     tail was a 37% pixel on the top row, so its top read a row under the
+--     pouch's beside it); the two still mirror each other exactly.
 --   memory, groups, recipients  the three tools (Mail Memory, Character
 --     Groups, Manage Recipients): an envelope with a clock, three busts,
 --     an address book. All three are Phosphor's, 16 (the title bars, the
@@ -6032,6 +6036,12 @@ Theme.AtlasSets = {
 --     last } in units of `w` (read off the master's alpha), for a caller
 --     that places the ink itself rather than the box (the options' button
 --     icons, OptionsPanel's Rows.IconInk).
+--   `ink1`, `ink2`, where given: the ink's box { left, top, right, bottom }
+--     in units from the glyph's top-left, as drawn at one pixel a unit
+--     (`ink1`: whole units, the units whose 2 x 2 texels average 40% or
+--     more) and at two or more (`ink2`: half units, the texels at 40% or
+--     more). Measured from the masters' alpha (s42-glyphs' measure.py); a
+--     master redrawn is measured again. Theme.SeatGlyph places by them.
 --
 -- Sharpness. The art is 2 texels per UI unit. A texel snapping bias above 0
 -- "sharpens": the renderer picks a texel instead of blending texels (the API
@@ -6065,14 +6075,12 @@ do
     ["stretch-mid"] = { file = MEDIA .. "glyph-stretch.tga", w = 2, h = 7, l = 0.234375, r = 0.296875, t = 0.0625, b = 0.9375 },
     ["stretch-right"] = { file = MEDIA .. "glyph-stretch.tga", w = 4, h = 7, l = 0.390625, r = 0.515625, t = 0.0625, b = 0.9375 },
     sort = { file = MEDIA .. "glyph-sort.tga", w = 9, h = 6, l = 0.03125, r = 0.59375, t = 0.0625, b = 0.8125 },
-    -- `inkY`: units a glyph stands above (below, when negative) its
-    -- button's centre, where its button reads it (Theme.CreateSearchBox for
-    -- the figure, BagView for the pouch). The figure has none: it stands
-    -- centred, its head on the sort mark's top line, where he judged the
-    -- three marks in the game (2026-12-05); raised a unit to share the
-    -- marks' foot, its head stood a pixel over the sort mark's.
-    people = { file = MEDIA .. "glyph-people-14.tga", w = 14, h = 14, l = 0.0625, r = 0.9375, t = 0.0625, b = 0.9375, px = true },
-    ["people-on"] = { file = MEDIA .. "glyph-people-on-16.tga", w = 16, h = 16, l = 0.03125, r = 0.53125, t = 0.03125, b = 0.53125, px = true },
+    -- The search box's figures, seated by their ink (`ink1` / `ink2`,
+    -- Theme.SeatGlyph) on the marks' middle line.
+    people = { file = MEDIA .. "glyph-people-14.tga", w = 14, h = 14, l = 0.0625, r = 0.9375, t = 0.0625, b = 0.9375, px = true,
+      ink1 = { 1, 2, 13, 13 }, ink2 = { 1, 1.5, 13, 13 } },
+    ["people-on"] = { file = MEDIA .. "glyph-people-on-16.tga", w = 16, h = 16, l = 0.03125, r = 0.53125, t = 0.03125, b = 0.53125, px = true,
+      ink1 = { 0, 3, 16, 13 }, ink2 = { 0, 2.5, 16, 13 } },
     chevron = { file = MEDIA .. "glyph-chevron.tga", w = 10, h = 14, l = 0.03125, r = 0.65625, t = 0.03125, b = 0.90625 },
     reset = { file = MEDIA .. "glyph-reset.tga", w = 12, h = 12, l = 0.03125, r = 0.78125, t = 0.03125, b = 0.78125 },
     ["reset-16"] = { file = MEDIA .. "glyph-reset-16.tga", w = 16, h = 16, l = 0.03125, r = 0.53125, t = 0.03125, b = 0.53125, px = true },
@@ -6094,15 +6102,13 @@ do
     tray = { file = MEDIA .. "glyph-tray.tga", w = 11, h = 7, l = 0.03125, r = 0.71875, t = 0.0625, b = 0.9375 },
     ["tray-28"] = { file = MEDIA .. "glyph-tray-28.tga", w = 28, h = 28, l = 0.03125, r = 0.90625, t = 0.03125, b = 0.90625, px = true },
     cap = { file = MEDIA .. "glyph-cap.tga", w = 13, h = 13, l = 0.03125, r = 0.84375, t = 0.03125, b = 0.84375 },
-    -- `inkX`: where the sort buttons (CollectTab's RV.NewSortButton,
-    -- MailMemory's MM.NewSortButton) put the mark from their plate's
-    -- centre, so its ink is centred: the ink runs from 2.6 to 14.9 of its
-    -- 16 (the bars' faint left ends to the arrow's head, read off the art's
-    -- alpha), 0.75 right of the box's middle, in both arts.
+    -- The sort cells' mark (CollectTab's RV.NewSortButton, MailMemory's
+    -- MM.NewSortButton), seated by its ink (Theme.SeatGlyph). The two arts
+    -- have the same ink box, so a turn of the order moves nothing.
     ["sort-list"] = { file = MEDIA .. "glyph-sort-list-16.tga", w = 16, h = 16, l = 0.03125, r = 0.53125, t = 0.03125, b = 0.53125, px = true,
-      inkX = -1 },
+      ink1 = { 3, 2, 15, 13 }, ink2 = { 2.5, 2, 15, 12.5 } },
     ["sort-list-turned"] = { file = MEDIA .. "glyph-sort-list-turned-16.tga", w = 16, h = 16, l = 0.03125, r = 0.53125, t = 0.03125, b = 0.53125, px = true,
-      inkX = -1 },
+      ink1 = { 3, 2, 15, 13 }, ink2 = { 2.5, 2, 15, 12.5 } },
     memory = { file = MEDIA .. "glyph-memory-16.tga", w = 16, h = 16, l = 0.03125, r = 0.53125, t = 0.03125, b = 0.53125, px = true,
       large = { from = 21, file = MEDIA .. "glyph-memory-large.tga", w = 30, h = 30, l = 0.03125, r = 0.96875, t = 0.03125, b = 0.96875, px = true } },
     groups = { file = MEDIA .. "glyph-groups-16.tga", w = 16, h = 16, l = 0.03125, r = 0.53125, t = 0.03125, b = 0.53125, px = true,
@@ -6120,12 +6126,10 @@ do
     -- to the grid at 12 as the lock is).
     ["envelope-12"] = { file = MEDIA .. "glyph-envelope-12.tga", w = 12, h = 12, l = 0.0625, r = 0.8125, t = 0.0625, b = 0.8125, px = true },
     -- The one-bag button's pouch (the Mail tab's top row, after the sort),
-    -- drawn in Phosphor bold's hand into the sort mark's rows (2 to 12).
-    -- `inkY` -1: a unit under its button's centre (his word, from the game
-    -- at his scale: the pouch's tie stood a pixel over the sort mark's top;
-    -- a unit down, the two tops are level).
+    -- drawn in Phosphor bold's hand into the sort mark's rows (2 to 12),
+    -- seated by its ink as the sort mark is: its ink rows are the mark's.
     pouch = { file = MEDIA .. "glyph-pouch-16.tga", w = 16, h = 16, l = 0.03125, r = 0.53125, t = 0.03125, b = 0.53125, px = true,
-      inkY = -1 },
+      ink1 = { 3, 2, 13, 13 }, ink2 = { 3.5, 2, 13, 12.5 } },
     ["groups-10"] = { file = MEDIA .. "glyph-groups-10.tga", w = 16, h = 12, l = 0, r = 1, t = 0, b = 0.75, px = true,
       ink = { 1, 15 } },
     ["recipients-10"] = { file = MEDIA .. "glyph-recipients-10.tga", w = 12, h = 12, l = 0, r = 0.75, t = 0, b = 0.75, px = true,
@@ -6185,7 +6189,9 @@ do
   --     SetPoint on the texture does this itself, so its callers anchor it
   --     as any other texture. Asked for at another size, a glyph of the
   --     family is drawn as any other (the arrange mode's six-unit peg eye).
-  local PX = { list = setmetatable({}, { __mode = "k" }), BIAS = 0.25 }
+  -- TIE: Theme.SeatGlyph's lean, in screen pixels, for a glyph whose true
+  -- place is half way between two.
+  local PX = { list = setmetatable({}, { __mode = "k" }), BIAS = 0.25, TIE = 1 / 64 }
 
   -- The screen's height in pixels, read once and again after the client
   -- says the screen or the UI scale changed.
@@ -6345,10 +6351,72 @@ do
       local filter = tex.__pbFilter or "LINEAR"
       tex.__pbFilter = nil
       PX.Filter(tex, filter)
+      -- A seated glyph by its new art's ink (PX.Fit does it on the branch
+      -- above).
+      if tex.__pbSeat then Theme.SeatGlyph(tex) end
     else
       tex:SetTexture(g.file)
       tex:SetTexCoord(g.l, g.r, g.t, g.b)
     end
+  end
+
+  -- Theme.SeatGlyph(tex, cell): a glyph of the small family with an ink
+  -- box (`ink1` / `ink2` in Theme.GLYPHS) anchored by CENTER on `cell` so
+  -- that its ink, not its texture, stands in the middle of the cell's inner
+  -- box: the search bar's three marks (the every-character figure, the sort,
+  -- the one-bag pouch) and Mail Memory's sort. One rule for all of them:
+  --   * The ink is taken in the glyph's own pixels at the whole number of
+  --     pixels a unit it is drawn at (PX.Fit): `ink1` at one, `ink2` beyond,
+  --     its edges out to whole pixels. Its middle's distance from the
+  --     texture's middle, in pixels, is turned into units at the scale it
+  --     draws at, so it is the same pixels at every scale.
+  --   * The inner box is the cell less what a look draws inside its edges.
+  --     Every look draws the same on opposite sides (a one-unit divider or
+  --     edge, a rim top and foot alike), but for the Blizzard look's cell at
+  --     a field's outer end, whose rim is wider than the divider at its
+  --     left: the look names that as `cell.__pbInDX`, units the inner box's
+  --     middle stands right of the cell's (Skin_Blizzard's PaintSeg).
+  --   * The glyph goes to the pixel nearest that place: PX.Put's quarter
+  --     pixel right and down is taken back here (it leans every glyph a
+  --     quarter pixel, and a cell's edges round to their nearest pixel).
+  --     Where the room left over is an odd number of pixels, the odd pixel
+  --     goes under the mark and before it: it sits high (as the figure's
+  --     head beside the sort mark's top was judged in the game) and to the
+  --     right, by PX.TIE.
+  -- Seated again whenever the art or the scale moves (Theme.SetGlyphArt,
+  -- PX.Fit through `__pbFitted`), and set only when the place moved.
+  -- Nothing is allocated. `cell` is given once; nil re-seats.
+  function Theme.SeatGlyph(tex, cell)
+    if not tex then return end
+    if cell then
+      tex.__pbSeat = cell
+      tex.__pbFitted = Theme.SeatGlyph
+    end
+    cell = tex.__pbSeat
+    if not cell then return end
+    local g = tex.__pbSpec
+    local dx, dy = cell.__pbInDX or 0, 0
+    local p = tex.__pbPx
+    if tex.__pbPixel and g and p and p > 0 and g.ink1 then
+      local n = floor(p + 0.5)
+      if n < 1 then n = 1 end
+      local ink = (n == 1 or not g.ink2) and g.ink1 or g.ink2
+      local m = (ink == g.ink1) and 1 or n
+      local k = (ink == g.ink1) and n or 1
+      -- The ink's edges in the glyph's pixels, its middle from the
+      -- texture's middle (right and down).
+      local l, t = floor(ink[1] * m) * k, floor(ink[2] * m) * k
+      local r, b = ceil(ink[3] * m) * k, ceil(ink[4] * m) * k
+      -- PX.Put's quarter pixel taken back, so the glyph lands on the pixel
+      -- nearest its true place, and a sixty-fourth of one given, so a tie
+      -- goes up and right.
+      dx = dx - ((l + r) / 2 - g.w * n / 2 + PX.BIAS - PX.TIE) / p
+      dy = ((t + b) / 2 - g.h * n / 2 + PX.BIAS + PX.TIE) / p
+    end
+    if tex.__pbSeatX == dx and tex.__pbSeatY == dy and tex.__pbSeatOn == cell then return end
+    tex.__pbSeatX, tex.__pbSeatY, tex.__pbSeatOn = dx, dy, cell
+    tex:ClearAllPoints()
+    tex:SetPoint("CENTER", cell, "CENTER", dx, dy)
   end
 
   -- A glyph in the accent's icon tone (Theme.GetAccentTone "icon"), kept
@@ -7104,8 +7172,9 @@ function Theme.CreateSearchBox(parent, width, height, placeholderText, opts)
   all:SetSize(14, 14)
   all:SetPoint("RIGHT", wrap, "RIGHT", -SEARCH_TOGGLE_IN, 0)
   all.icon = Theme.Glyph(all, "people", 14, "ARTWORK") or all:CreateTexture(nil, "ARTWORK")
-  all.icon.__pbDy = Theme.GLYPHS.people.inkY or 0
-  all.icon:SetPoint("CENTER", all, "CENTER", 0, all.icon.__pbDy)
+  -- Its ink in the middle of the button, on the bar's middle line, as the
+  -- sort's and the pouch's are in their cells (Theme.SeatGlyph).
+  Theme.SeatGlyph(all.icon, all)
   local function Tip(self)
     if not opts.toggleTip then return end
     Theme.TipBegin(self, "ANCHOR_TOPRIGHT")
@@ -7130,15 +7199,8 @@ function Theme.CreateSearchBox(parent, width, height, placeholderText, opts)
   -- dark one) does not.
   function search.PaintToggle(on)
     local art = on and "people-on" or "people"
+    -- Seated by the new figure's ink as it takes it (Theme.SeatGlyph).
     Theme.SetGlyphArt(all.icon, art)
-    -- Each figure's ink on the marks' middle line (Theme.GLYPHS' inkY);
-    -- placed again only when the figure changes it.
-    local dy = Theme.GLYPHS[art].inkY or 0
-    if all.icon.__pbDy ~= dy then
-      all.icon.__pbDy = dy
-      all.icon:ClearAllPoints()
-      all.icon:SetPoint("CENTER", all, "CENTER", 0, dy)
-    end
     if on and Theme.GetAccentTone then
       all.icon:SetVertexColor(Theme.GetAccentTone("text"))
       all.icon:SetAlpha(1)
