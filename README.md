@@ -324,10 +324,11 @@ Most mail, Name or Last played.
   its gold lands, an hour later). A sold auction's
   row says the gold its mail will hold (the price less the cut, plus your
   deposit), with the price asked in its tooltip.
-- **Sales on the way:** until its gold lands, a sale wears an hourglass
-  and the time of day the gold arrives; its tooltip says when it sold and
-  the price each where Postbox knows it. Two sales or more share one
-  line, "12 sales on the way", whose tooltip lists them by item.
+- **Sales on the way:** until its gold lands, a sale reads "On its way"
+  in gray, with an hourglass and the time of day the gold arrives; its
+  tooltip says when it sold and the price each where Postbox knows it.
+  Two sales or more share one line, "On its way" and "12 sales", whose
+  tooltip lists them by item. Once the gold lands, the row says AH Sold.
 - **Expired mail** (time run out since that box's last visit) gathers at
   the foot of the box under its own line, says Expired with what became
   of it, and no longer asks you to log in for it; Earned and Spent count

@@ -123,7 +123,8 @@ and auctions counted the moment they happen.**
   sell, cancel or let run out is a row at once. A sale counts once its
   gold lands.
 - **A sale on its way says when its gold comes** (Mail Memory): the gold
-  coin, an hourglass and the time of day.
+  coin, an hourglass, "On its way" in gray and the time of day, and two
+  or more share one line ("3 sales"). Once the gold lands, it says AH Sold.
 - **A sold auction's gold coin wears a thin gold edge** (Mail Memory, Mail
   tab and History), as an item's icon wears its quality color.
 - **Mail Memory's rows stand as the Mail tab's do** (Mail Memory): the same

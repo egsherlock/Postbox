@@ -6128,7 +6128,7 @@ do
     for i = 1, #rows do
       local mail = rows[i]
       if not (mail.header or mail.note) and (cols.sender < cap or (cols.senderWide or 0) < to) then
-        local label = R.OutcomeSender(mail.kind, ns.Theme.ROW) or R.DisplaySender(mail.sender) or ""
+        local label = MM.OutcomeWords(mail, R, ns.Theme.ROW) or R.DisplaySender(mail.sender) or ""
         local width = Width(widths, owner, R, sample.Sender, label) + 2
         if R.NoteSender then
           R.NoteSender(cols, width, cap)
@@ -6217,6 +6217,19 @@ function MM.HeadParts(row)
   row.HeaderRule:SetPoint("TOPLEFT", row, "TOPLEFT", 0, 0)
   row.HeaderRule:SetPoint("TOPRIGHT", row, "TOPRIGHT", 0, 0)
   ns.Theme.FillChrome(row.HeaderRule, 0.16)
+end
+
+-- s42 f125 N08. mail, R (the row rules), ground -> what an auction's row says
+-- where its sender would be, or nil for any other mail: a sale whose gold
+-- has not landed (a row of its own, or the line for two or more) "On its
+-- way" in the hourglass's quiet ink; any other its outcome in its own tone
+-- (the rules' OutcomeSender: "AH Sold" once the gold is in). MM.FillRow and
+-- MM.MeasureRows both ask here, so the column is measured for the words the
+-- row draws. A search still reads the kind's words (Matches): "sold" finds
+-- a sale on its way.
+function MM.OutcomeWords(mail, R, ground)
+  if mail.onWay then return ns.Theme.Colorize("textSecondary", L["MEMORY_ON_WAY"], ground) end
+  return R and R.OutcomeSender(mail.kind, ground) or nil
 end
 
 -- s39 f100. row, quiet, way -> the read mark of a mail with nothing to read
@@ -6491,7 +6504,7 @@ function MM.FillRow(row, mail, now, cols, position, onHeader, realm, name)
   local trail = 6
 
   local named = (mail.sender ~= "" and mail.sender) or nil
-  local outcome = R and R.OutcomeSender(mail.kind, T.ROW) or nil
+  local outcome = MM.OutcomeWords(mail, R, T.ROW)
   local senderText = (R and (outcome or R.DisplaySender(named)))
     or named or L["MEMORY_SENDER_UNKNOWN"]
   -- On Forever, the first name alone, or the last, where no other sender
@@ -6767,8 +6780,9 @@ function Arrivals.Row(p, gen)
 end
 
 -- s39 f100. watch, pending (LivePending's), now -> the one line that stands
--- for this box's sales on their way, from two of them on, or nil: "AH Sold
--- | 12 sales on the way", the hourglass in the dot's place, and when the
+-- for this box's sales on their way, from two of them on, or nil: "On its
+-- way | 12 sales" (s42 f125 N08: the sender in the hourglass's gray,
+-- MM.OutcomeWords), the hourglass in the dot's place, and when the
 -- first lands where a time left stands (`at`, the oldest notice: RowTexts).
 -- Its tooltip lists them by item (MM.WayLineTip, from `list`); `ways` says
 -- which notes it holds, so their rows are not listed too. A sale whose gold
@@ -6809,7 +6823,7 @@ function Arrivals.WayLine(watch, pending, now)
   line.at = first
   if line.n ~= n then
     line.n = n
-    line.subject = ns.Plural("MEMORY_WAY_LINE", n)
+    line.subject = ns.Plural("MEMORY_WAY_PART", n)
     searchText[line] = nil
   end
   return line
