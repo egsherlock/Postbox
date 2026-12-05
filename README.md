@@ -93,8 +93,9 @@ instead, or be deleted the moment Postbox empties it (**Done mail**,
 - **All mail** collects everything still holding something, one server
   command at a time, in the order the list shows. Under a search it collects
   what's shown; with rows selected (Shift-click a range, Ctrl-click one) it
-  collects your picks. C.O.D. mail is never swept. A run with more than
-  one thing to take draws a thin line under the title bar that glides
+  collects your picks. C.O.D. mail is never swept. A run, or a click on
+  one mail, with more than one thing to take draws a thin line under the
+  title bar that glides
   with every item and gold taken (one press of Send that sends two mails
   or more draws it too, mail by mail); if it stops
   early, the line fades where it stopped, holding a moment first in the

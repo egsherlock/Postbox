@@ -31,7 +31,8 @@ and auctions counted the moment they happen.**
   mail takes): Auction house, The game, My alts, Other players. What you
   untick stays in your mailbox.
 - **A progress line under the title bar** (Mail tab and Send tab) fills as
-  a run takes each item or sends each mail. Progress line (Options >
+  a run, or a click on one mail, takes each item, and as a send posts each
+  mail. Progress line (Options >
   General > Alerts) turns it off.
 - **See the mail past the game's 100** (Mail tab, foot of the list): "45
   more mails · the game lists 100 at a time", then the mail Postbox
