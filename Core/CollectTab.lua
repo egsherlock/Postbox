@@ -6575,13 +6575,9 @@ function RV.NewSortButton(panel, size)
   sort:SetText("")
   sort.Icon = T.Glyph and T.Glyph(sort, "sort-list", 16, "OVERLAY") or nil
   if sort.Icon then
-    -- Centred by its ink, a unit left of its box's centre: the mark's ink
-    -- runs from 2.6 to 14.9 of its 16 (the bars' faint left ends to the
-    -- arrow's head; its art's alpha), 0.75 right of the box's middle, so
-    -- the box centred in the cell left 5 units of room before the ink and
-    -- 4 after it. A unit left it stands 4.6 and 5.1, on whole units, as
-    -- the one-bag pouch after it stands in its own cell.
-    sort.Icon:SetPoint("CENTER", sort, "CENTER", -1, 0)
+    -- Centred by its ink (Theme.GLYPHS' inkX, a unit left of its box's
+    -- centre), as Mail Memory's sort and the one-bag pouch after it are.
+    sort.Icon:SetPoint("CENTER", sort, "CENTER", T.GLYPHS["sort-list"].inkX or 0, 0)
     T.SetPlateGlyph(sort, sort.Icon, RV.PaintSortMark)
   else
     sort:SetText("v")

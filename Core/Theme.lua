@@ -6062,8 +6062,15 @@ do
     tray = { file = MEDIA .. "glyph-tray.tga", w = 11, h = 7, l = 0.03125, r = 0.71875, t = 0.0625, b = 0.9375 },
     ["tray-28"] = { file = MEDIA .. "glyph-tray-28.tga", w = 28, h = 28, l = 0.03125, r = 0.90625, t = 0.03125, b = 0.90625, px = true },
     cap = { file = MEDIA .. "glyph-cap.tga", w = 13, h = 13, l = 0.03125, r = 0.84375, t = 0.03125, b = 0.84375 },
-    ["sort-list"] = { file = MEDIA .. "glyph-sort-list-16.tga", w = 16, h = 16, l = 0.03125, r = 0.53125, t = 0.03125, b = 0.53125, px = true },
-    ["sort-list-turned"] = { file = MEDIA .. "glyph-sort-list-turned-16.tga", w = 16, h = 16, l = 0.03125, r = 0.53125, t = 0.03125, b = 0.53125, px = true },
+    -- `inkX`: where the sort buttons (CollectTab's RV.NewSortButton,
+    -- MailMemory's MM.NewSortButton) put the mark from their plate's
+    -- centre, so its ink is centred: the ink runs from 2.6 to 14.9 of its
+    -- 16 (the bars' faint left ends to the arrow's head, read off the art's
+    -- alpha), 0.75 right of the box's middle, in both arts.
+    ["sort-list"] = { file = MEDIA .. "glyph-sort-list-16.tga", w = 16, h = 16, l = 0.03125, r = 0.53125, t = 0.03125, b = 0.53125, px = true,
+      inkX = -1 },
+    ["sort-list-turned"] = { file = MEDIA .. "glyph-sort-list-turned-16.tga", w = 16, h = 16, l = 0.03125, r = 0.53125, t = 0.03125, b = 0.53125, px = true,
+      inkX = -1 },
     memory = { file = MEDIA .. "glyph-memory-16.tga", w = 16, h = 16, l = 0.03125, r = 0.53125, t = 0.03125, b = 0.53125, px = true,
       large = { from = 21, file = MEDIA .. "glyph-memory-large.tga", w = 30, h = 30, l = 0.03125, r = 0.96875, t = 0.03125, b = 0.96875, px = true } },
     groups = { file = MEDIA .. "glyph-groups-16.tga", w = 16, h = 16, l = 0.03125, r = 0.53125, t = 0.03125, b = 0.53125, px = true,
