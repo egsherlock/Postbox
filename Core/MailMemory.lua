@@ -34,17 +34,19 @@ local L = ns.L
 -- while the Collect tab counted 56. The client's inbox holds at most 100.
 local MAX_MAILS = 100
 
--- The pitch of this window's list: a row and the gap under it. A mail row
--- stands ROW_HEIGHT - ROW_GAP tall with the Mail tab's gap (CollectTab's
--- ROW_GAP) under it, so the list shows what the Mail tab's shows between
--- two rows (the list's own ground; the dark line between two papers on a
--- parchment) where the rows used to touch. A heading and a line of words
--- keep the whole pitch (BindRows).
+-- The Mail tab's one-line row, so a row reads the same in both windows: 26
+-- tall (CollectTab's COMPACT_ROW_HEIGHT) with the Mail tab's gap under it
+-- (its ROW_GAP), at their sum's pitch. The list shows what the Mail tab's
+-- shows between two rows: the list's own ground, the dark line between
+-- two papers on a parchment. Every row but the plain divider is a row's
+-- height, as every row of the Mail tab's view of another box is.
 local ROW_HEIGHT = 26
 local ROW_GAP = 2
+local ROW_PITCH = ROW_HEIGHT + ROW_GAP
 -- The plain divider under the mail sent a box since its last visit, in the
 -- window whose foot says when the box was seen (SentBlock): a band this
--- tall holding a one-unit line, so the rows under it stand higher.
+-- tall holding a one-unit line, standing in its slot's top (after the gap
+-- under the row above), so the rows under it stand higher.
 local RULE_H = 9
 -- Narrowest and widest: the grip stretches it between the two.
 local WINDOW_WIDTH = 400
@@ -65,8 +67,11 @@ local CHROME_BOTTOM = 26
 local DEFAULT_ROWS = 6
 local MIN_ROWS = 6
 
+-- The window that shows `rows` whole rows: the chrome, the card's ring (1
+-- unit top and foot), and the rows at their pitch less the gap after the
+-- last one (the list ends where its last row ends, as the Mail tab's does).
 local function RowsHeight(rows)
-  return CHROME_TOP + CHROME_BOTTOM + rows * ROW_HEIGHT + 2
+  return CHROME_TOP + CHROME_BOTTOM + rows * ROW_PITCH - ROW_GAP + 2
 end
 
 -- A hover target takes MOTION and never clicks. This window is dragged from
@@ -9950,17 +9955,17 @@ local function BindRows(frame)
   local rows = frame._list or {}
   local scroll = frame.Scroll
   local viewport = scroll:GetHeight() or 0
-  if viewport <= 0 then viewport = DEFAULT_ROWS * ROW_HEIGHT end
+  if viewport <= 0 then viewport = DEFAULT_ROWS * ROW_PITCH end
   local offset = scroll:GetVerticalScroll() or 0
   -- One row may be the plain divider (frame._rule), RULE_H tall: the rows
   -- under it stand `cut` higher than a row's pitch would put them, so a
   -- place below its foot is found as if it were a whole row.
   local rule = frame._rule
-  local cut = rule and (ROW_HEIGHT - RULE_H) or 0
-  local foot = rule and rule * ROW_HEIGHT - cut
+  local cut = rule and (ROW_PITCH - RULE_H) or 0
+  local foot = rule and rule * ROW_PITCH - cut
   local bottom = offset + viewport
-  local first = math.max(1, math.floor(((rule and offset >= foot) and offset + cut or offset) / ROW_HEIGHT) + 1)
-  local last = math.min(#rows, math.ceil(((rule and bottom > foot) and bottom + cut or bottom) / ROW_HEIGHT))
+  local first = math.max(1, math.floor(((rule and offset >= foot) and offset + cut or offset) / ROW_PITCH) + 1)
+  local last = math.min(#rows, math.ceil(((rule and bottom > foot) and bottom + cut or bottom) / ROW_PITCH))
   local now = frame._now or time()
   local onHeader = frame._onHeader
   -- While the arrange mode is open over this window its column header stands
@@ -9978,17 +9983,15 @@ local function BindRows(frame)
       row = MM.NewRow(frame.ListChild)
       frame.Rows[used] = row
     end
-    local y = -(i - 1) * ROW_HEIGHT
+    local y = -(i - 1) * ROW_PITCH
     if rule and i > rule then y = y + cut end
     row:ClearAllPoints()
     row:SetPoint("TOPLEFT", frame.ListChild, "TOPLEFT", 0, y)
     row:SetPoint("TOPRIGHT", frame.ListChild, "TOPRIGHT", 0, y)
-    -- The divider's row its own height, a heading's or a line of words'
-    -- the whole pitch, a mail's the pitch less the gap under it, set before
-    -- the row is filled (a look reads the height as it lays it) and only
-    -- when it is another.
-    local m = rows[i]
-    local h = (i == rule) and RULE_H or ((m.header or m.note) and ROW_HEIGHT) or (ROW_HEIGHT - ROW_GAP)
+    -- The divider's row its own height, and a row that was it a row's
+    -- again, before it is filled (a look reads the height as it lays it);
+    -- only when it is another.
+    local h = (i == rule) and RULE_H or ROW_HEIGHT
     if row._h ~= h then
       row._h = h
       row:SetHeight(h)
@@ -10007,7 +10010,7 @@ local function BindRows(frame)
   -- divider stand `cut` higher, and that ground starts under the last row;
   -- the mail rows' gap told, as the Mail tab tells its own.
   local listGround = ns.Theme.ListGround
-  if listGround then listGround(scroll, frame.ListChild, #rows, ROW_HEIGHT, cut, ROW_GAP, frame.Empty) end
+  if listGround then listGround(scroll, frame.ListChild, #rows, ROW_PITCH, cut, ROW_GAP, frame.Empty) end
   -- A row's tooltip follows what the row shows now (Theme.TipFollow).
   ns.Theme.TipFollow(frame.ListChild)
 end
@@ -10123,8 +10126,8 @@ function Refresh(frame)
   -- at a row's pitch (BindRows).
   local under = (not frame._preview) and (info.sent or 0) > 0 and rows[info.sent + 2] or nil
   frame._rule = (under and under.rule) and info.sent + 2 or nil
-  local cutH = frame._rule and (ROW_HEIGHT - RULE_H) or 0
-  local listH = count * ROW_HEIGHT - cutH
+  local cutH = frame._rule and (ROW_PITCH - RULE_H) or 0
+  local listH = count * ROW_PITCH - ROW_GAP - cutH
   frame._cols = (count > 0) and MM.MeasureRows(frame, rows, now, frame.Rows[1]) or nil
   frame.ListChild:SetHeight(math.max(1, listH))
   -- The scroll frame re-reads its child the moment the child's height is
