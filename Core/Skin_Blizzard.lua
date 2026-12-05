@@ -5551,9 +5551,9 @@ end
 -- A Postbox window, dressed once: the template's thin frame, title tile,
 -- marble and bevel faded where the metal frame replaces them; the rock
 -- untinted with the streaks; then the panels inside it. The close button is
--- the template's own (the red RedButton-Exit art on both clients) and is
--- left exactly as it is, its click included: the Postbox window gives it
--- its own handler (Core/MailboxUI.lua), the other windows keep theirs.
+-- the template's own (the red RedButton-Exit art on both clients), its click
+-- included (the Postbox window gives it its own handler, Core/MailboxUI.lua;
+-- the other windows keep theirs), seated in the title band (SeatCloseButton).
 function Skin.Apply(frame)
   if not frame or frame.__pbBlizzWindow then return end
   frame.__pbBlizzWindow = true
@@ -5575,9 +5575,46 @@ function Skin.Apply(frame)
     if frame.Inset.NineSlice then frame.Inset.NineSlice:SetAlpha(0) end
   end
   LayGround(frame)
+  Skin.SeatCloseButton(frame)
   -- The main window's Mail and Send tabs (no other window has TabButtons).
   Parts.Tabs(frame)
   Skin.Refresh(frame)
+end
+
+-- The close button inside the title band (seen in the game: the template's
+-- button, 24 units on the frame's corner, stood on the window rather than in
+-- it, and the Progress line at its end ran into its foot). The game's own red
+-- button, CLOSE_SIZE units square, its middle where the cog's is mirrored:
+-- the cog is an 18-unit button 5 in and 2 down (MailboxUI's
+-- BuildOptionsButton), so its middle is 14 in from the left and 11 down,
+-- and the button's is 14 in from the right and 11 down (3 to 19 down, clear
+-- of the Progress line at 22, Skin.RunLinePlace). Its size and point are
+-- set outright, whatever the template gave it, on whole screen pixels
+-- (Theme.PixelBox, again whenever the scale moves); its normal, pushed,
+-- highlight and disabled art laid on the whole button, so each follows the
+-- size; its click area CLOSE_HIT units past each side, 24 square as it was.
+-- The status words stand on its left and follow it (MailboxUI). A window
+-- without the button is left as it is.
+Skin.CLOSE_SIZE, Skin.CLOSE_HIT, Skin.CLOSE_X, Skin.CLOSE_Y = 16, 4, 14, 11
+
+function Skin.SeatCloseButton(frame)
+  local btn = frame and frame.CloseButton
+  if not btn then return end
+  local T = ns.Theme
+  local size = Skin.CLOSE_SIZE
+  btn:ClearAllPoints()
+  btn:SetPoint("CENTER", frame, "TOPRIGHT", -Skin.CLOSE_X, -Skin.CLOSE_Y)
+  if T and type(T.PixelBox) == "function" then T.PixelBox(btn, size, size) else btn:SetSize(size, size) end
+  local art = btn.GetNormalTexture and btn:GetNormalTexture()
+  if art then art:ClearAllPoints(); art:SetAllPoints(btn) end
+  art = btn.GetPushedTexture and btn:GetPushedTexture()
+  if art then art:ClearAllPoints(); art:SetAllPoints(btn) end
+  art = btn.GetHighlightTexture and btn:GetHighlightTexture()
+  if art then art:ClearAllPoints(); art:SetAllPoints(btn) end
+  art = btn.GetDisabledTexture and btn:GetDisabledTexture()
+  if art then art:ClearAllPoints(); art:SetAllPoints(btn) end
+  local hit = Skin.CLOSE_HIT
+  if btn.SetHitRectInsets then btn:SetHitRectInsets(-hit, -hit, -hit, -hit) end
 end
 
 -- The secondary windows (options, Mail Memory, groups, recipients, What's

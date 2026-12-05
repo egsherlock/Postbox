@@ -6246,7 +6246,9 @@ do
   --     family is drawn as any other (the arrange mode's six-unit peg eye).
   -- TIE: Theme.SeatGlyph's lean, in screen pixels, for a glyph whose true
   -- place is half way between two.
-  local PX = { list = setmetatable({}, { __mode = "k" }), BIAS = 0.25, TIE = 1 / 64 }
+  -- boxes: Theme.PixelBox's regions (weak keys).
+  local PX = { list = setmetatable({}, { __mode = "k" }), BIAS = 0.25, TIE = 1 / 64,
+    boxes = setmetatable({}, { __mode = "k" }) }
 
   -- The screen's height in pixels, read once and again after the client
   -- says the screen or the UI scale changed.
@@ -6332,8 +6334,30 @@ do
   -- Every pixel glyph measured against the scale it draws at now.
   function Theme.RefitGlyphs()
     for tex in pairs(PX.list) do PX.Fit(tex) end
+    for box in pairs(PX.boxes) do PX.FitBox(box) end
     -- And the rarity edges, on the same changes of scale.
     Theme.QualityRefit()
+  end
+
+  -- Theme.PixelBox(region, w, h): `region` (a button of the game's art the
+  -- look keeps, such as the Blizzard look's close button) w by h units, each
+  -- way to the nearest whole screen pixel at the scale it draws at, one at
+  -- least, and again whenever that scale moves (Theme.RefitGlyphs), so its
+  -- art's edges stand on the pixel grid together. Its anchor is the
+  -- caller's. Nothing is allocated after the first call.
+  function Theme.PixelBox(region, w, h)
+    if not (region and type(region.SetSize) == "function") then return end
+    region.__pbBoxW, region.__pbBoxH, region.__pbBoxS = w, h, nil
+    PX.boxes[region] = true
+    PX.FitBox(region)
+  end
+
+  function PX.FitBox(region)
+    local s = type(region.GetEffectiveScale) == "function" and region:GetEffectiveScale() or 1
+    if region.__pbBoxS == s then return end
+    region.__pbBoxS = s
+    local px = Theme.OnePixel(region)
+    region:SetSize(max(1, floor(region.__pbBoxW / px + 0.5)) * px, max(1, floor(region.__pbBoxH / px + 0.5)) * px)
   end
 
   function PX.Forget()

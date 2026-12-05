@@ -81,6 +81,8 @@ and auctions counted the moment they happen.**
 - **Items wear their quality color**, as in your bags.
 - **What's new takes you to the settings it names** (Options > What's
   new?): a place in gold opens Options on that row.
+- **Blizzard look**: the close button sits inside the title bar, and the
+  Progress line no longer runs into it.
 - Also: menus unroll as they open; with ElvUI and EllesmereUI both on, the
   window wears ElvUI's look (Options > Window > Window style); ElvUI's
   bags gray what cannot be mailed; a one-time notice with TradeSkillMaster.
