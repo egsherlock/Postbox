@@ -105,6 +105,9 @@ and auctions counted the moment they happen.**
 - Send tab: a C.O.D. the game would refuse stops at Send with the reason;
   a stack the game will not attach no longer holds up the rest; a pinned
   name opens the next visit after a send.
+- Mail tab, Blizzard look: every row of the list sits on parchment with
+  Done mail folded or open, the open Done bar fills its row edge to edge,
+  and the closed Done button sits in the middle of the bottom row.
 - Also fixed: Where I leave it opens the game's windows at the left of the
   screen; canceled and expired auctions leave no "AH Canceled" or "AH
   Expired" row behind; Delete on an opened mail names what it still

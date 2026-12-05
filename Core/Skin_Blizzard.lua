@@ -1906,13 +1906,16 @@ do
   -- marble between the lines' inner edges, two rows in. For the island,
   -- whose box stands a unit over the list's foot (DividerNotch's stand):
   -- laid by its line, the art ran under the list's foot and was cut there.
-  function Parts.EdgeLift(pieces, marble, box, h)
+  -- `xl`, `xr`: how far each end cap stands out past the box (nil: the
+  -- rim's unit, the line on the box's ends).
+  function Parts.EdgeLift(pieces, marble, box, h, xl, xr)
     local row = h / 18
     local L, R = pieces[1], pieces[3]
-    L:SetPoint("TOPLEFT", box, "TOPLEFT", -RIM_X, row)
-    L:SetPoint("BOTTOMLEFT", box, "BOTTOMLEFT", -RIM_X, 0)
-    R:SetPoint("TOPRIGHT", box, "TOPRIGHT", RIM_X, row)
-    R:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", RIM_X, 0)
+    xl, xr = xl or RIM_X, xr or RIM_X
+    L:SetPoint("TOPLEFT", box, "TOPLEFT", -xl, row)
+    L:SetPoint("BOTTOMLEFT", box, "BOTTOMLEFT", -xl, 0)
+    R:SetPoint("TOPRIGHT", box, "TOPRIGHT", xr, row)
+    R:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", xr, 0)
     if marble then
       marble:ClearAllPoints()
       marble:SetPoint("TOPLEFT", box, "TOPLEFT", MARBLE_IN, -2 * row)
@@ -2092,12 +2095,30 @@ do
     LayMark(a.mark, open, (f.__look == "full" and not f.__compact) and SIGN_L or SIGN, MARK_LINE_H)
   end
 
-  -- The island's height as its move lays it (DN.Size); a copy not laid out
-  -- yet, the one-line rows' bar.
+  -- The island's height as its move lays it (DN.Size): its own where the
+  -- bar is a row and taller (a list of whole rows), so the plaque is drawn
+  -- as it always was and its art keeps its proportions as it opens; a copy
+  -- not laid out yet, the one-line rows' bar.
   local function Band(f)
-    local h = f.__isleBand
+    local h = f.__isleH or f.__isleBand
     if type(h) ~= "number" or h <= 0 then h = 22 end
     return h
+  end
+
+  -- f.__pbEdge (DividerNotch's DN.Shape, where the shape's edges move, `s`
+  -- and `sR` units in from the list's): each end cap stands its rim's unit
+  -- out past the shape, as on the totals strip, and no further out than
+  -- the list's own edge, so the open bar's art ends on the list's edges as
+  -- a row's paper does, every part of it inside the list's clip.
+  local OUT = 1
+  local function Edge(f, s, sR)
+    local a = f.__pbBlizzBar
+    if not (a and a.edge) then return end
+    local xl = (s < OUT) and s or OUT
+    local xr = (sR < OUT) and sR or OUT
+    if a.xl == xl and a.xr == xr then return end
+    a.xl, a.xr = xl, xr
+    Parts.EdgeLift(a.edge, a.marble, f.Shape, a.band, xl, xr)
   end
 
   -- Bar color on the island's marble: the colour laid over it at the share
@@ -2164,7 +2185,7 @@ do
       local h = Band(f)
       if a.band ~= h then
         a.band = h
-        Parts.EdgeLift(a.edge, a.marble, f.Shape, h)
+        Parts.EdgeLift(a.edge, a.marble, f.Shape, h, a.xl, a.xr)
       end
       if a.wash then Tint(a.wash) end
     end
@@ -2212,6 +2233,9 @@ do
       a.glow:Hide()
       a.lit = 0
       f.__pbColour = Light
+      -- The shape's edges as they stand now; then as they move.
+      if f.__s and f.__sR then Edge(f, f.__s * (f.__one or 1), f.__sR * (f.__one or 1)) end
+      f.__pbEdge = Edge
       Fade(P.mid)
       Fade(P.side[1])
       Fade(P.side[2])
@@ -4402,6 +4426,7 @@ do
     if not T or T.RowGround then return end
     T.RowGround = Skin.RowGround
     T.ListGround = Skin.ListGround
+    T.RowGrid = Skin.RowGrid
     T.NoteGround = Skin.NoteGround
     T.LineGround = Skin.LineGround
     T.PageGround = Skin.PageGround
@@ -4686,6 +4711,8 @@ do
     local on = (mode == "light" or mode == "dark") and true or false
     local scroll, child = L.scroll, L.child
     local viewport = scroll:GetHeight() or 0
+    -- Down to the content's end where it lies past the view's foot.
+    if L.foot and L.foot > viewport then viewport = L.foot end
     local s = child:GetEffectiveScale()
     local h = ScreenH()
     local top = L.n * L.stride - L.rise
@@ -4775,8 +4802,11 @@ do
   -- empty room of `pad` units under the first `gapAt` entries (nil for
   -- none).
   -- The rows' own gap is kept on their parent for a binder that does not
-  -- pass it (Mail Memory's rows, listed in the main window).
-  function Skin.ListGround(scroll, child, n, stride, rise, gap, empty, done, gapAt, pad)
+  -- pass it (Mail Memory's rows, listed in the main window). `foot`: where
+  -- the list's content ends, the empty rows laid down to it as well as to
+  -- the view's foot (the Mail tab's: the island's empty slot at a long
+  -- list's end, and the part row under its floor; nil: the view's foot).
+  function Skin.ListGround(scroll, child, n, stride, rise, gap, empty, done, gapAt, pad, foot)
     if not (scroll and child and stride and stride > 0) then return end
     local L = child.__pbBands
     if not L then
@@ -4795,8 +4825,20 @@ do
     end
     L.n, L.stride, L.height, L.rise, L.empty = n or 0, stride, stride - gap, rise or 0, empty
     L.done = done and true or false
+    L.foot = foot or 0
     if pad and pad > 0 and gapAt then L.gapAt, L.pad = gapAt, pad else L.gapAt, L.pad = nil, nil end
     LayBands(L)
+  end
+
+  -- Theme.RowGrid: whether the lists are laid on whole rows, every slot a
+  -- row's paper (a Row texture on). CollectTab then makes the island's bar
+  -- a row and rests Done mail on the floor's last whole row (RV.Grid), so
+  -- the paper's seams are the rows' wherever the bar stands, open or shut.
+  -- On the dark list (Row texture None) the list is laid as in every other
+  -- look.
+  function Skin.RowGrid()
+    local mode = R.mode
+    return mode == "light" or mode == "dark"
   end
 
   -- A line of words in a mail list (Mail Memory's "Sent by you since its

@@ -12133,15 +12133,51 @@ end
 -- The bar's height, and its slot, in this row size and the look chosen:
 -- Hairline's own thin height in both, measured from its font, a row's
 -- height for Full row, each a row's gap under it; the island's bar and slot.
+-- On a list of whole rows (RV.Grid) the island's bar is a row: a row's
+-- height in a row's slot, so it fills its row as the rows' paper does and
+-- nothing after it stands higher; the island keeps its own size inside it
+-- (RV.IsleHeight, Core/DividerNotch.lua's DN.Fit).
 function RV.BarHeight(compact)
   local look = RV.LookOf()
   if look == "hairline" then return RV.LINE.now or RV.LINE.band end
-  if look == "full" then return compact and COMPACT_ROW_HEIGHT or Th().Metrics.rowHeight end
+  if look == "full" or RV.Grid() then return compact and COMPACT_ROW_HEIGHT or Th().Metrics.rowHeight end
   return compact and RV.BAR.band or RV.BAR.bandL
 end
 function RV.BarSlotOf(compact)
   if RV.LookOf() ~= "notch" then return RV.BarHeight(compact) + ROW_GAP end
+  if RV.Grid() then return (compact and COMPACT_ROW_HEIGHT or Th().Metrics.rowHeight) + ROW_GAP end
   return compact and RV.BAR.slot or RV.BAR.slotL
+end
+
+-- The island's own height, closed (in every look: 22, 26 on Larger mail
+-- rows); the bar's in the other two looks. The options' drawing of the
+-- window sizes its bar by it, so it draws the island as before.
+function RV.IsleHeight(compact)
+  if RV.LookOf() ~= "notch" then return RV.BarHeight(compact) end
+  return compact and RV.BAR.band or RV.BAR.bandL
+end
+
+-- Whether the list is laid on whole rows: every slot of it, empty or not,
+-- one row's pitch, the rows' paper under each (the Blizzard look's Row
+-- texture, Theme.RowGrid; nil in every other look, which lays the list as
+-- before).
+function RV.Grid()
+  local grid = ns.Theme.RowGrid
+  return grid ~= nil and grid() == true
+end
+
+-- The list's floor on whole rows: the foot of the last whole row the view
+-- holds (`view` units tall at `stride`), and what is left under it. Done
+-- mail rests on that floor and the island stands on its last row, so
+-- neither ever straddles a seam between two rows' paper; the part row left
+-- under it is the list's empty paper, as under any list. Off the grid, the
+-- view's own foot and nothing.
+function RV.Floor(view, stride)
+  if stride <= 0 or not RV.Grid() then return view, 0 end
+  local rows = floor((view + ROW_GAP) / stride + 1e-6)
+  if rows < 1 then return view, 0 end
+  local foot = rows * stride - ROW_GAP
+  return foot, view - foot
 end
 
 function RV.WordsOf()
@@ -13100,8 +13136,12 @@ end
 -- What Core/DividerNotch.lua reads of the bar: made once, at load.
 -- And the options' drawing of the window (Core/OptionsPanel.lua), which
 -- draws the bar with these too.
+-- (The drawing's bar is the island's own height: RV.IsleHeight. The list's
+-- copy reads the island's from IsleHeight, and its floor and whether the
+-- list is on whole rows from Floor and Grid.)
 CT.BarParts = {
-  Folded = RV.Folded, Paint = RV.PaintBar, Apply = RV.ApplyBar, BarHeight = RV.BarHeight,
+  Folded = RV.Folded, Paint = RV.PaintBar, Apply = RV.ApplyBar, BarHeight = RV.IsleHeight,
+  IsleHeight = RV.IsleHeight, Floor = RV.Floor, Grid = RV.Grid, isle = RV.BAR.band, isleL = RV.BAR.bandL,
   mix = RV.BAR.mix, Look = RV.LookOf, Ground = RV.GroundColor,
   BarSlot = RV.BarSlotOf, Tip = RV.WordsTip, TipOff = RV.WordsTipOff,
   pad = RV.BAR.pad, gap = RV.BAR.gap, checkGap = RV.BAR.checkGap, edgeA = RV.BAR.edgeA, groundA = RV.BAR.groundA,
@@ -13163,7 +13203,9 @@ function RV.BarAt(panel, compact, stride)
   local lift = stride - RV.BarSlotOf(compact)
   local rest = 0
   if not RV.Island(panel) then
-    rest = (panel.MailListScroll:GetHeight() or 0) - (RV.ListHeight(#list + (panel._remExtra or 0), stride) - lift)
+    -- On whole rows, the floor's (RV.Floor).
+    rest = RV.Floor(panel.MailListScroll:GetHeight() or 0, stride)
+      - (RV.ListHeight(#list + (panel._remExtra or 0), stride) - lift)
     if rest < 0 then rest = 0 end
   end
   local pad = panel._padRide or rest
@@ -13175,10 +13217,19 @@ end
 -- last) ends and no air is left under it at the scroll's end; and the pad
 -- at rest (RV.BarAt), so a list that fits is the view's height. The child's
 -- height and every sum of the scroll's end read it.
+-- On whole rows (RV.Floor) a list with the bar ends on the floor's last row:
+-- the part row under the floor is the list's too, so a list that fits is
+-- still the view's height and at a long list's end the bar's slot (the
+-- island's room) is where the island stands.
 function RV.ContentHeight(panel, listed, stride)
   local compact = RowMetrics()
-  local _, lift, pad, rest = RV.BarAt(panel, compact, stride)
-  return max(0, RV.ListHeight(listed, stride) - lift - pad + rest)
+  local at, lift, pad, rest = RV.BarAt(panel, compact, stride)
+  local under = 0
+  if at and RV.Grid() then
+    local _, left = RV.Floor(panel.MailListScroll:GetHeight() or 0, stride)
+    under = left
+  end
+  return max(0, RV.ListHeight(listed, stride) - lift - pad + rest) + under
 end
 
 -- Whether the bar stands as the island at the list's foot whatever its
@@ -13220,7 +13271,7 @@ function RV.RideMark(panel, folding)
     if RV.LookOf() == "notch" then
       to = view + RV.BarHeight(compact)
     else
-      to = top + max(0, view - (RV.ListHeight(at + (panel._remExtra or 0), stride) - lift - pad))
+      to = top + max(0, RV.Floor(view, stride) - (RV.ListHeight(at + (panel._remExtra or 0), stride) - lift - pad))
     end
     if math.abs(to - from) < 0.5 then return end
     panel._padRideTo = to - top
@@ -13402,6 +13453,9 @@ local function UpdateVisibleRows(panel)
   -- going first (RV.RideBegin).
   if panel._rideFrom then RV.RideBegin(panel, compact, stride, offset) end
   local at, lift, pad, rest = RV.BarAt(panel, compact, stride)
+  -- Whether the bar stands as the island at the foot this pass (RV.Island),
+  -- asked once for the pass.
+  local isle = at ~= nil and RV.Island(panel)
   local look = RV.LookOf()
   local band = RV.BarHeight(compact)
   local split = at and (at * stride - lift) or 0
@@ -13564,7 +13618,7 @@ local function UpdateVisibleRows(panel)
   elseif Notch then
     RV.PinOff(panel)
     Notch.Update(panel, at, offset, (historyView or away) and 0 or viewport, stride, band, compact,
-      at ~= nil and (panel._sinking and "sink" or RV.Island(panel)), pad)
+      at ~= nil and (panel._sinking and "sink" or isle), pad)
   elseif divider and divider:IsShown() then
     RV.PaintBar(panel, divider, compact)
     RV.ApplyBar(divider, 1)
@@ -13588,16 +13642,36 @@ local function UpdateVisibleRows(panel)
     -- Done mail on the floor: the gap over the bar, `pad` units from the
     -- top of the bar's own slot, is the list's empty part too.
     local gap = (at and pad > 0) and pad or nil
+    -- The bar standing as the island at the foot leaves its own slot empty.
+    -- With nothing listed after it, the room from that slot down to the
+    -- floor's last row (RV.Floor) is the list's empty part over the island,
+    -- as the gap over Done mail on the floor is when it is open; that last
+    -- row, where the island stands, and anything under it, is the empty
+    -- part under it (as faint as the finished mail it stands for). With the
+    -- line or remembered mail after it, its slot is a gap in the list.
+    if isle and not historyView and not away then
+      -- (The island's slot: the pitch less what the rows after it rise.)
+      local slot = stride - lift
+      local from = (at - 1) * stride
+      gap = slot
+      if entries == at then
+        gap = max(0, RV.Floor(viewport, stride) - height - from)
+        rise = rise + slot - gap
+        if gap <= 0 then gap = nil end
+      else
+        rise = rise + slot - gap
+      end
+    end
     if historyView then
       n, rise, done = #panel._history, 0, false
     elseif away then
       n, rise, done = panel._avRows and #panel._avRows or 0, 0, false
     end
     listGround(scroll, panel.MailListChild, n, panel._rowStride, rise, ROW_GAP, panel.Empty, done,
-      gap and at - 1, gap)
+      gap and at - 1, gap, panel.MailListChild:GetHeight())
   end
   -- The list's words over a gap at the top (RV.FloorWords).
-  if at == 1 or panel._floorWords ~= nil then RV.FloorWords(panel, at, at ~= nil and RV.Island(panel), pad - offset) end
+  if at == 1 or panel._floorWords ~= nil then RV.FloorWords(panel, at, isle, pad - offset) end
   -- A tooltip one of the list's rows owns -- the inbox's, another
   -- character's box's or History's, all standing in the list's child --
   -- follows what that row shows now; one test while none shows.

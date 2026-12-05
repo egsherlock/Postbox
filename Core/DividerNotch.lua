@@ -280,10 +280,16 @@ end
 DN.QUARTER = { "TOPLEFT", "BOTTOMLEFT", "TOPRIGHT", "BOTTOMRIGHT", dx = { 1, 1, -1, -1 }, dy = { -1, 1, -1, 1 } }
 
 -- The shape laid out for a bar `band` tall: its radius drawn again on the
--- next frame. Only when the height moves.
-function DN.Size(f, band)
-  if f.__isleBand == band then return end
-  f.__isleBand = band
+-- next frame. Only when the height moves. `isle`: the island's own height
+-- where the bar is taller (a row, on a list of whole rows: CollectTab's
+-- RV.Grid); the island then stands that tall on the bar's middle and
+-- grows to the bar's height as it opens (DN.Fit). Nil: the bar's.
+function DN.Size(f, band, isle)
+  if isle == band then isle = nil end
+  if f.__isleBand == band and f.__isleH == isle then return end
+  -- The island's own height moved: fitted again on the next paint.
+  if f.__isleH ~= isle then f.__fitW = nil end
+  f.__isleBand, f.__isleH = band, isle
   f.__R = nil
   -- The shadow's two steps, where there is no gradient, are measured on
   -- the room.
@@ -575,10 +581,21 @@ function DN.Fit(f, W)
   -- equal. The bar keeps its whole height (DN.Shape), `__hb` whole pixels.
   local band = floor((f.__isleBand or 22) * k + 0.5)
   f.__hb = band
+  -- An island shorter than the bar (DN.Size's `isle`) stands in from its
+  -- top and foot by the difference, halved, on whole pixels; its parity
+  -- then as above, of the room left over and under the capitals.
+  local inT, inB = 0, 0
+  if f.__isleH then
+    local d = band - floor(f.__isleH * k + 0.5)
+    if d > 0 then
+      inT = floor(d / 2)
+      inB = d - inT
+    end
+  end
   local capT, capB = f.__capT, f.__capB
-  local over, under = capT and capT or 0, capB and (band - capB) or 0
-  f.__vT = (capT and over > under) and (over - under) or 0
-  f.__vB = (capT and under > over) and (under - over) or 0
+  local over, under = capT and (capT - inT) or 0, capB and (band - inB - capB) or 0
+  f.__vT = inT + ((capT and over > under) and (over - under) or 0)
+  f.__vB = inB + ((capT and under > over) and (under - over) or 0)
   -- The fold sign's art is 24 of its canvas's 32 at its longest; Delete
   -- all's words end the row's inset from the right.
   local signL = (f.__signX or 0) - (f.__canvas or 12) * 12 / 32
@@ -782,6 +799,10 @@ function DN.Shape(f, e, yo)
       inner:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, -yo)
     end
     f.__s, f.__sR, f.__vt, f.__vb, f.__yo, f.__shb = s, sR, vT, vB, yo, hb
+    -- A window style's art laid by the shape's edges (the Blizzard style's
+    -- gold edge, which stands inside the list where the shape meets its
+    -- edges; nil in every other look).
+    if f.__pbEdge then f.__pbEdge(f, s * o, sR * o) end
   end
   local h = hb - vT - vB
   local r0 = floor(h / 2)
@@ -1215,7 +1236,13 @@ function DN.Update(panel, at, offset, viewport, stride, band, compact, held, pad
   local m = (P.BarSlot(compact) - band) / 2
   local place = (at - 1) * stride + (pad or 0) - offset
   if held == true and place < viewport then place = viewport end
-  local stand = viewport - band - m
+  -- On a list of whole rows (CollectTab's RV.Grid) the stand is the floor's
+  -- last row itself (RV.Floor), as a row stands there: on the row's paper,
+  -- clear of the seams, where the bar opens over its Done mail.
+  local grid = P.Grid()
+  local base = viewport
+  if grid then base, m = (P.Floor(viewport, stride)), 0 end
+  local stand = base - band - m
   local y = place
   if y > stand then y = stand end
   local k = place - y
@@ -1263,7 +1290,7 @@ function DN.Update(panel, at, offset, viewport, stride, band, compact, held, pad
     DN.Levels(N, level)
   end
   Shown(N, true)
-  DN.Size(N, band)
+  DN.Size(N, band, grid and (compact and P.isle or P.isleL) or nil)
   -- The words cut for the shape it is going to (before the move starts).
   local wide = to == 1
   N.__wide = wide
