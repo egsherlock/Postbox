@@ -6039,7 +6039,14 @@ do
     ["stretch-mid"] = { file = MEDIA .. "glyph-stretch.tga", w = 2, h = 7, l = 0.234375, r = 0.296875, t = 0.0625, b = 0.9375 },
     ["stretch-right"] = { file = MEDIA .. "glyph-stretch.tga", w = 4, h = 7, l = 0.390625, r = 0.515625, t = 0.0625, b = 0.9375 },
     sort = { file = MEDIA .. "glyph-sort.tga", w = 9, h = 6, l = 0.03125, r = 0.59375, t = 0.0625, b = 0.8125 },
-    people = { file = MEDIA .. "glyph-people-14.tga", w = 14, h = 14, l = 0.0625, r = 0.9375, t = 0.0625, b = 0.9375, px = true },
+    -- `inkY`: units the search box's toggle raises the figure from its
+    -- button's centre (Theme.CreateSearchBox), so its ink stands on the
+    -- middle line of the sort and one-bag marks beside it: the figure's ink
+    -- runs from 1.6 to 12.8 of its 14 (its art's alpha), 0.2 below the
+    -- box's middle, where theirs stands 0.7 above their 16's. The pair
+    -- (people-on) inks the marks' own rows already and is not raised.
+    people = { file = MEDIA .. "glyph-people-14.tga", w = 14, h = 14, l = 0.0625, r = 0.9375, t = 0.0625, b = 0.9375, px = true,
+      inkY = 1 },
     ["people-on"] = { file = MEDIA .. "glyph-people-on-16.tga", w = 16, h = 16, l = 0.03125, r = 0.53125, t = 0.03125, b = 0.53125, px = true },
     chevron = { file = MEDIA .. "glyph-chevron.tga", w = 10, h = 14, l = 0.03125, r = 0.65625, t = 0.03125, b = 0.90625 },
     reset = { file = MEDIA .. "glyph-reset.tga", w = 12, h = 12, l = 0.03125, r = 0.78125, t = 0.03125, b = 0.78125 },
@@ -7068,7 +7075,8 @@ function Theme.CreateSearchBox(parent, width, height, placeholderText, opts)
   all:SetSize(14, 14)
   all:SetPoint("RIGHT", wrap, "RIGHT", -SEARCH_TOGGLE_IN, 0)
   all.icon = Theme.Glyph(all, "people", 14, "ARTWORK") or all:CreateTexture(nil, "ARTWORK")
-  all.icon:SetPoint("CENTER")
+  all.icon.__pbDy = Theme.GLYPHS.people.inkY or 0
+  all.icon:SetPoint("CENTER", all, "CENTER", 0, all.icon.__pbDy)
   local function Tip(self)
     if not opts.toggleTip then return end
     Theme.TipBegin(self, "ANCHOR_TOPRIGHT")
@@ -7092,7 +7100,16 @@ function Theme.CreateSearchBox(parent, width, height, placeholderText, opts)
   -- accent (white on a light field) or the mark tone (a dark accent on a
   -- dark one) does not.
   function search.PaintToggle(on)
-    Theme.SetGlyphArt(all.icon, on and "people-on" or "people")
+    local art = on and "people-on" or "people"
+    Theme.SetGlyphArt(all.icon, art)
+    -- Each figure's ink on the marks' middle line (Theme.GLYPHS' inkY);
+    -- placed again only when the figure changes it.
+    local dy = Theme.GLYPHS[art].inkY or 0
+    if all.icon.__pbDy ~= dy then
+      all.icon.__pbDy = dy
+      all.icon:ClearAllPoints()
+      all.icon:SetPoint("CENTER", all, "CENTER", 0, dy)
+    end
     if on and Theme.GetAccentTone then
       all.icon:SetVertexColor(Theme.GetAccentTone("text"))
       all.icon:SetAlpha(1)
