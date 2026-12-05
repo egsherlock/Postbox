@@ -5222,7 +5222,9 @@ function MM.MailIcon(mail)
   -- A sold auction's gold: the item that sold, where it can be told
   -- (CollectTab, CT.SoldIcon, kept by its subject), else the coin; the
   -- coin always where that is chosen (CT.SoldShowsItem).
+  -- A sale still on its way: its own, the coin (Arrivals.Row).
   if mail.kind == "sold" and (mail.items or 0) == 0 then
+    if mail.onWay then return mail.icon end
     local CT = ns.CollectTab
     if CT and type(CT.SoldShowsItem) == "function" and not CT.SoldShowsItem() then return mail.icon end
     local icon = CT and type(CT.SoldIcon) == "function" and CT.SoldIcon(mail.subject) or nil
@@ -6717,7 +6719,11 @@ function Arrivals.Row(p, gen)
     searchText[row] = nil
     row.subject = subject
   end
-  row.kind, row.icon, row.count = p.k, PendingIcon(p, gen), n
+  -- s42: a sale still on its way wears the coin whatever the AH Sold icon
+  -- says, as the line for two or more does; once its gold has landed, the
+  -- row follows the setting (PendingIcon).
+  local icon = (p.k == "sold" and row.onWay) and "Interface\\Icons\\INV_Misc_Coin_01" or PendingIcon(p, gen)
+  row.kind, row.icon, row.count = p.k, icon, n
   row.link, row.id = p.l or false, tonumber(p.i) or false
   -- A sale's mail holds gold alone; every other outcome brings the item.
   row.items = (p.k ~= "sold") and (A and A.Slots(p) or 1) or 0
