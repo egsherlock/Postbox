@@ -11345,8 +11345,10 @@ local function BindRow(panel, row, index, position, compact, done, skip, shade)
   RV.PaintQuality(row, mark, layout)
   RV.PaintNameMark(row, mark)
   -- The item's quality on its icon's edge: grayed on a remembered row,
-  -- whose icon is (RV.Quiet); a Done row's dims with the row.
-  RV.PaintCount(row, iconCount, stacks, layout, icon == nil and iconQuality or nil, (S == RV.REM) and 2 or 0)
+  -- whose icon is (RV.Quiet); a Done row's dims with the row. A sale's coin
+  -- (`icon`, set above only for it) wears the coin's gold edge.
+  RV.PaintCount(row, iconCount, stacks, layout, icon and T.SaleCoinQuality(kind, icon) or (icon == nil and iconQuality or nil),
+    (S == RV.REM) and 2 or 0)
 
   -- The meta line. `parts` is what the standard row draws under the name; the
   -- compact row draws the same figures in its columns and leaves the rest --

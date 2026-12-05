@@ -422,7 +422,11 @@ function HV.BindHistoryRow(panel, row, entry, position, now, style, realm)
   if not icon and entry.k == "sold" and RV.SoldShowsItem() then
     icon = tonumber(entry.ic) or RV.SoldIcon(entry.sub, panel._bindGen)
   end
-  if not icon and (entry.m or 0) > 0 then icon = "Interface\\Icons\\INV_Misc_Coin_01" end
+  if not icon and (entry.m or 0) > 0 then
+    icon = "Interface\\Icons\\INV_Misc_Coin_01"
+    -- A sale's coin wears the coin's gold edge; other gold's coin none.
+    quality = T.SaleCoinQuality(entry.k, icon)
+  end
   row.Icon:SetTexture(icon or "Interface\\Icons\\INV_Letter_02")
   -- The first item's quality mark on the icon's corner or before its name,
   -- as the list has it.

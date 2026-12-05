@@ -5015,7 +5015,28 @@ Theme.SlotQ = {
     [8] = { 0.000, 0.800, 1.000 },
   },
   read = false,
+  -- A sale's gold coin (his f122 N01 pick and note, "half way between faint
+  -- and full"): a quality of its own the rows pass for the coin of a sold
+  -- auction's gold. Outside MIN..MAX, so SlotQualityRead leaves it.
+  COIN = 100,
 }
+
+-- The sale coin's edge: the game's gold (1, 0.82, 0) at alpha 0.78, one
+-- unit thick like a rarity edge, in every look (the Blizzard look's frame is
+-- the same white frame tinted gold, at the same alpha). The 4th place is its
+-- gray (luminance), the 5th the alpha every state's own is multiplied by;
+-- an item quality's entry has no 5th, so its paint is as it was.
+Theme.SlotQ.COIN_EDGE = { 1.000, 0.820, 0.000, 0.299 + 0.587 * 0.820, 0.78 }
+Theme.SlotQ.NAME[Theme.SlotQ.COIN] = Theme.SlotQ.COIN_EDGE
+Theme.SlotQ.BAG[Theme.SlotQ.COIN] = Theme.SlotQ.COIN_EDGE
+Theme.SlotQ.COIN_ART = "Interface\\Icons\\INV_Misc_Coin_01"
+
+-- kind, icon -> Theme.SlotQ.COIN where a row of a sold auction's gold
+-- shows the coin, else nil.
+function Theme.SaleCoinQuality(kind, icon)
+  if kind == "sold" and icon == Theme.SlotQ.COIN_ART then return Theme.SlotQ.COIN end
+  return nil
+end
 
 -- One color into its entry, where all three are plain numbers; then the
 -- entry's gray.
@@ -5137,6 +5158,7 @@ function Theme.QualityPaint(owner, rect, frameAt, onRow, quality, state)
   local c = q and (native and Q.BAG[q] or Q.NAME[q])
   local a = (state == 1 and Q.DIM_A) or (state == 2 and Q.GRAY_A) or 1
   local r, g, b
+  if c and c[5] then a = a * c[5] end
   if c then
     if state == 2 then r, g, b = c[4], c[4], c[4] else r, g, b = c[1], c[2], c[3] end
   end

@@ -5238,8 +5238,9 @@ end
 -- row, mail, icon -> the quality of the item the row's icon (`icon`,
 -- MM.MailIcon's choice) shows, for the icon's edge: by the item's link
 -- where the icon is the link's, else the first of the snapshot's list, else
--- the mail's one item (or an auction's, whose icon is the item's); nil for
--- an icon that is not an item's (a sale's coin, the letter or coin a note
+-- the mail's one item (or an auction's, whose icon is the item's); a sale's
+-- coin its own (Theme.SlotQ.COIN); nil for
+-- an icon that is not an item's (the letter or coin a note
 -- falls back to, the unknown item's question mark: Theme.SlotQ.NOT_ITEM;
 -- the crate a mail of several items kept), and nil while the client does
 -- not know the item yet (the next bind asks again, never a loop of its
@@ -5248,6 +5249,8 @@ function MM.IconQuality(row, mail, icon)
   local items = tonumber(mail.items) or 0
   local ask = C_Item and C_Item.GetItemQualityByID
   local T = ns.Theme
+  -- A sale's coin: the coin's gold edge (Theme.SlotQ.COIN).
+  if items <= 0 and T and T.SaleCoinQuality then return T.SaleCoinQuality(mail.kind, icon) end
   if items <= 0 or not icon or not (T and T.SlotQ) or T.SlotQ.NOT_ITEM[icon] or type(ask) ~= "function" then
     return nil
   end
