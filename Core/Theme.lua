@@ -6042,6 +6042,8 @@ Theme.AtlasSets = {
 --     more) and at two or more (`ink2`: half units, the texels at 40% or
 --     more). Measured from the masters' alpha (s42-glyphs' measure.py); a
 --     master redrawn is measured again. Theme.SeatGlyph places by them.
+--     `downPx`, where given: whole screen pixels Theme.SeatGlyph sets the
+--     glyph under its ink's centred place (the search box's figures).
 --
 -- Sharpness. The art is 2 texels per UI unit. A texel snapping bias above 0
 -- "sharpens": the renderer picks a texel instead of blending texels (the API
@@ -6076,11 +6078,13 @@ do
     ["stretch-right"] = { file = MEDIA .. "glyph-stretch.tga", w = 4, h = 7, l = 0.390625, r = 0.515625, t = 0.0625, b = 0.9375 },
     sort = { file = MEDIA .. "glyph-sort.tga", w = 9, h = 6, l = 0.03125, r = 0.59375, t = 0.0625, b = 0.8125 },
     -- The search box's figures, seated by their ink (`ink1` / `ink2`,
-    -- Theme.SeatGlyph) on the marks' middle line.
+    -- Theme.SeatGlyph) on the marks' middle line, and `downPx` 1: a screen
+    -- pixel under it, both figures (his word from the game, 2026-12-05:
+    -- centred, they read a pixel high beside the sort mark and the pouch).
     people = { file = MEDIA .. "glyph-people-14.tga", w = 14, h = 14, l = 0.0625, r = 0.9375, t = 0.0625, b = 0.9375, px = true,
-      ink1 = { 1, 2, 13, 13 }, ink2 = { 1, 1.5, 13, 13 } },
+      ink1 = { 1, 2, 13, 13 }, ink2 = { 1, 1.5, 13, 13 }, downPx = 1 },
     ["people-on"] = { file = MEDIA .. "glyph-people-on-16.tga", w = 16, h = 16, l = 0.03125, r = 0.53125, t = 0.03125, b = 0.53125, px = true,
-      ink1 = { 0, 3, 16, 13 }, ink2 = { 0, 2.5, 16, 13 } },
+      ink1 = { 0, 3, 16, 13 }, ink2 = { 0, 2.5, 16, 13 }, downPx = 1 },
     chevron = { file = MEDIA .. "glyph-chevron.tga", w = 10, h = 14, l = 0.03125, r = 0.65625, t = 0.03125, b = 0.90625 },
     reset = { file = MEDIA .. "glyph-reset.tga", w = 12, h = 12, l = 0.03125, r = 0.78125, t = 0.03125, b = 0.78125 },
     ["reset-16"] = { file = MEDIA .. "glyph-reset-16.tga", w = 16, h = 16, l = 0.03125, r = 0.53125, t = 0.03125, b = 0.53125, px = true },
@@ -6411,7 +6415,9 @@ do
       -- nearest its true place, and a sixty-fourth of one given, so a tie
       -- goes up and right.
       dx = dx - ((l + r) / 2 - g.w * n / 2 + PX.BIAS - PX.TIE) / p
-      dy = ((t + b) / 2 - g.h * n / 2 + PX.BIAS + PX.TIE) / p
+      -- `downPx`: whole screen pixels the glyph stands under that place
+      -- (the figures'), the same pixels at every scale.
+      dy = ((t + b) / 2 - g.h * n / 2 + PX.BIAS + PX.TIE - (g.downPx or 0)) / p
     end
     if tex.__pbSeatX == dx and tex.__pbSeatY == dy and tex.__pbSeatOn == cell then return end
     tex.__pbSeatX, tex.__pbSeatY, tex.__pbSeatOn = dx, dy, cell
