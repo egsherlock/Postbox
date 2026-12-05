@@ -11709,9 +11709,38 @@ end
 
 -- A wheel step down over the list while the bar waits (the list's scroll
 -- frame's OnMouseWheel, hooked once; nothing scrolls there then).
+-- And in the Island look, Done folded by a click in a list that scrolls: a
+-- step down that comes while the list already rests at its end unfolds it,
+-- as a click on the island there does (RV.GoToBar). So a flick that reaches
+-- the end and carries on opens it; a step that only just reaches the end
+-- does not, nor does a drag of the scroll bar. This hook runs after the
+-- template's own, which has already scrolled for this step, so the list's
+-- place before it is the one a step down left at the end (`_wheelAt`),
+-- forgotten as soon as the list moves from there (the list's
+-- OnVerticalScroll). The end is the scroll bar's top value, the range
+-- RV.HoldRange holds the list to. A list that does not scroll has only the
+-- click: the fold is the one way to put Done mail out of sight there.
 function RV.HeldWheel(scroll, delta)
   local panel = scroll.__pbPanel
-  if panel and panel._barHeldNow and (tonumber(delta) or 0) < 0 then RV.Unhold(panel) end
+  if not panel or (tonumber(delta) or 0) >= 0 then return end
+  if panel._barHeldNow then return RV.Unhold(panel) end
+  local was = panel._wheelAt
+  panel._wheelAt = nil
+  -- A list that scrolls, resting at its end, the island's copy standing at
+  -- the foot at the last pass (DividerNotch's `_barK`): the cheap part first.
+  local bar = scroll.ScrollBar
+  if not (bar and panel._dividerAt and (panel._barK or 0) > 0) then return end
+  local _, high = bar:GetMinMaxValues()
+  high = high or 0
+  local now = scroll:GetVerticalScroll() or 0
+  if high <= 0 or now < high - 0.5 then return end
+  -- The island at the foot: folded, not sinking, not a search (RV.Island);
+  -- the inbox's own list, not History or another character's box.
+  if not RV.Island(panel) or panel.viewMode == VIEW_HISTORY or AV.Active(panel) or RV.Arranging(panel) then
+    return
+  end
+  if was then return RV.GoToBar(panel) end
+  panel._wheelAt = now
 end
 
 -------------------------------------------------------------
@@ -21305,7 +21334,16 @@ function CT.Build(parent)
     RV.FloorFit(panel)
     UpdateVisibleRows(panel)
   end)
-  scroll:HookScript("OnVerticalScroll", function() UpdateVisibleRows(panel) end)
+  scroll:HookScript("OnVerticalScroll", function(_, off)
+    -- The end a wheel step found the list resting on (RV.HeldWheel),
+    -- forgotten once the list moves from it.
+    local w = panel._wheelAt
+    if w then
+      off = off or 0
+      if off - w > 0.5 or w - off > 0.5 then panel._wheelAt = nil end
+    end
+    UpdateVisibleRows(panel)
+  end)
   -- Any scroll closes the fan: its row is bound to other mail.
   scroll:HookScript("OnVerticalScroll", RV.FanScrolled)
   -- And ends a lock on a row now bound to other mail (BagView's BV.NoTake).
@@ -21313,7 +21351,8 @@ function CT.Build(parent)
   -- After the template's own handler, which sets the bar from the client's
   -- measure of the list (RV.HoldRange).
   scroll:HookScript("OnScrollRangeChanged", RV.HoldRange)
-  -- A wheel step down lets the bar waiting at the foot go (RV.HeldWheel).
+  -- A wheel step down lets the bar waiting at the foot go, and past a
+  -- long list's end unfolds the island (RV.HeldWheel).
   scroll.__pbPanel = panel
   scroll:HookScript("OnMouseWheel", RV.HeldWheel)
 

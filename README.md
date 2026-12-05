@@ -81,7 +81,8 @@ delete it all at once. When everything fits, Done rests on the list's floor
 with the room above it, so it stays still while you collect. While it is out
 of view the bar waits as a small island over a soft shadow at the list's
 foot; scroll to it or click it and it opens, its letters rising with it.
-Folded in the Island look, it waits there as the island too. A mailbox that
+Folded in the Island look, it waits there as the island too; click it, or in
+a long list keep scrolling down once you reach the end, and it opens. A mailbox that
 opens with nothing to collect says so, the island waiting at its foot until
 you click it or scroll. How the bar looks (the **Island**, a thin **Hairline** or a **Full
 row**), what it says (your own words too), its count, its icon and its colors
