@@ -8874,6 +8874,7 @@ do
     panel._readCount = #tail
     panel._dividerAt = nil
     panel._markAny = #tail > 0 and (view == VIEW_DONE or (RV.Mode() ~= "tab" and not RV.Folded(panel)))
+    panel._markRoom = #tail > 0 and (view == VIEW_DONE or RV.Mode() ~= "tab")
     if order ~= "mailbox" then
       local by = RV.SORTERS[order]
       if view ~= VIEW_DONE then RV.Arrange(filtered, by) end
@@ -13496,7 +13497,7 @@ local function UpdateVisibleRows(panel)
   -- false while they are packed, each row keeping its own mark's room.
   panel._rowSpec.publish = true
   panel._markReserve = (compact and not historyView and not away and RV.LinedUp())
-    and RV.MarkReserve(RV.Layout(), panel._cols, panel._markHas, panel._markAny, true) or false
+    and RV.MarkReserve(RV.Layout(), panel._cols, panel._markHas, panel._markRoom, true) or false
   -- Whether this pass may leave a row as it is (RV.SKIP): never while the
   -- arrange mode is open anywhere or points at a column, nor over Preview
   -- mail; and what the rows stand on is looked at, a change of it moving
@@ -13838,6 +13839,175 @@ local function UpdateHint(panel, numItems, totalItems)
   end
 end
 
+-------------------------------------------------------------
+-- Done mail folded away: its columns kept
+--
+-- Folded, the finished mail under the bar is not listed, but it widens the
+-- columns as it would listed (its sender, its time left, a won auction's
+-- price, and the delete mark's room: panel._markRoom), so nothing moves
+-- sideways as the island opens or closes. Its widths are not measured on
+-- every refresh: each column's widest over the folded mail is kept
+-- (RV.FOLD), and a refresh only lays those numbers into the walk's columns.
+-- They are measured again over all the folded mail (the walk's `tail`,
+-- through the same text builders as a listed row) only when what they stand
+-- on can have moved:
+--   - how many are folded, where that is not the mail a collect run has
+--     just emptied (below); and the visit (each mailbox opened is measured
+--     once), and any walk with the bar open, after which they are not kept;
+--   - a folded mail's time left reaching the next value it is written as
+--     (a whole day, an hour under a day, its amber, the player's threshold),
+--     the earliest of them kept as a time on the game's clock;
+--   - the scale the text is measured at, any setting (MailboxUI's
+--     settingsGen: the Text size, the row size, which columns show and how,
+--     the gold's look) and the host's faces (Theme.FontGeneration).
+-- A mail a run empties that stays (a letter) is folded mail from then on:
+-- the run notes where it was (Run.OnCollected, RV.FoldJoin, with the inbox
+-- log's stamp), and the next walk finds it where it now is (Mail.Rebase),
+-- measures that one mail and widens the kept widths by it, where the count
+-- has moved by exactly those mails; anything else is measured in full.
+-- A refresh with nothing moved compares a few numbers and makes nothing.
+-------------------------------------------------------------
+RV.FOLD = { n = -1, visit = false, mg = false, sg = false, fg = false, s = 0, t = 0, tm = 0, ht = false, m = 0,
+  hm = false, till = 0, best = 0, limit = false, np = 0, pend = {}, pendS = {} }
+RV.FOLD_PEND = 32
+
+-- The days from `days` left until the mail's time left is written another
+-- way (another whole day, another hour, amber, past the threshold `limit`,
+-- or gone), from `best` (the nearest so far).
+function RV.FoldNext(days, hasCOD, limit, best)
+  local d
+  if days >= 1 then
+    d = days - floor(days)
+    if d <= 0 then d = 1 end
+  else
+    local h = floor(days * 24)
+    d = (h > 1) and (days - h / 24) or days
+  end
+  local short = RV.ShortDays(hasCOD)
+  if days >= short and days - short < d then d = days - short end
+  if limit and days >= limit and days - limit < d then d = days - limit end
+  if d < best then return d end
+  return best
+end
+
+-- One folded mail at `index` measured into the kept widths, as the walk
+-- measures a listed row.
+function RV.FoldOne(F, panel, sample, index, senderCap, compact, measureMoney, showEarned, showSpent, measureExpiry,
+    coins)
+  local _, _, sender, _, money, cod, daysLeft, itemCount = GetInboxHeaderInfo(index)
+  local kind, hasCOD = Mail().ClassifyMail(index)
+  if senderCap > 0 then
+    local label = AUCTION_OUTCOME[kind] and L()[AUCTION_OUTCOME[kind].key]
+      or DisplaySender(sender or L()["SENDER_UNKNOWN"])
+    local width = MeasureWith(panel, sample.Sender, label) + 2
+    if width > F.s then F.s = width end
+  end
+  if compact then
+    if measureMoney then
+      local text, moneyKind = RowMoneyText(index, hasCOD, tonumber(money) or 0, tonumber(cod) or 0, panel._down,
+        coins)
+      local shown = true
+      if moneyKind == "earned" then shown = showEarned elseif moneyKind == "spent" then shown = showSpent end
+      if text and shown then
+        F.m = max(F.m, MeasureWith(panel, sample.ColMoney, text))
+        F.hm = true
+      end
+    end
+    if measureExpiry then
+      local text = RowExpiryText(daysLeft, hasCOD, nil, sample.ColTime, RV.LIVE, index,
+        (tonumber(money) or 0) > 0 or (tonumber(itemCount) or 0) > 0)
+      if text then
+        F.t = max(F.t, MeasureWith(panel, sample.ColTime, text))
+        F.tm = max(F.tm, RV.FateMarkW(text))
+        F.ht = true
+      end
+    end
+  end
+  if daysLeft then F.best = RV.FoldNext(daysLeft, hasCOD, F.limit, F.best) end
+end
+
+-- A collect run emptied the mail at `index`, which stays in the box as Done
+-- mail if it has words of its own: noted with the inbox log's stamp, for the
+-- next walk (RV.FoldColumns). Nothing kept to widen, nothing noted.
+function RV.FoldJoin(index)
+  local F = RV.FOLD
+  if F.n < 0 or type(index) ~= "number" then return end
+  local np = F.np + 1
+  if np > RV.FOLD_PEND then
+    F.n, F.np = -1, 0
+    return
+  end
+  F.pend[np], F.pendS[np] = index, Mail().Stamp()
+  F.np = np
+end
+
+-- The walk's columns widened by the folded mail (`tail`, the finished mail
+-- the walk found, none of it listed), measured again only where what the
+-- kept widths stand on moved (above).
+function RV.FoldColumns(panel, sample, cols, markHas, tail, senderCap, compact, measureMoney, showEarned, showSpent,
+    measureExpiry)
+  local F = RV.FOLD
+  local n = #tail
+  if n == 0 then
+    F.n, F.np = -1, 0
+    return
+  end
+  local UI = ns.MailboxUI
+  local T = Th()
+  local st = UI and UI._state
+  local visit = st and st.visit
+  local sg = UI and UI.settingsGen
+  local fg = type(T.FontGeneration) == "function" and T.FontGeneration() or nil
+  local now = GetTime() or 0
+  -- The faces the three columns are measured in, as the rows have them now
+  -- (the Text size, a style's or a host's fonts).
+  local sp, ss, sf = sample.Sender:GetFont()
+  local tp, ts, tf = sample.ColTime:GetFont()
+  local mp, ms, mf = sample.ColMoney:GetFont()
+  local same = F.n >= 0 and F.visit == visit and F.mg == panel._measureGen and F.sg == sg and F.fg == fg
+    and now < F.till and F.sp == sp and F.ss == ss and F.sf == sf and F.tp == tp and F.ts == ts and F.tf == tf
+    and F.mp == mp and F.ms == ms and F.mf == mf
+  local whole = not same or (n ~= F.n and n ~= F.n + F.np)
+  if not whole and n ~= F.n then
+    -- The mails a run emptied, found where they now are and measured alone.
+    local coins = compact and measureMoney and RV.RowCoins(nil, sample.ColMoney) or nil
+    F.best = 3650
+    for k = 1, F.np do
+      local j = Mail().Rebase(F.pend[k], F.pendS[k])
+      if not j or not Mail().IsReadPersistent(j) then
+        whole = true
+        break
+      end
+      RV.FoldOne(F, panel, sample, j, senderCap, compact, measureMoney, showEarned, showSpent, measureExpiry, coins)
+    end
+    if not whole then F.till = min(F.till, now + F.best * 86400 + 1) end
+  end
+  F.np = 0
+  if whole then
+    local when = UI and UI.GetExpiryWhen and UI.GetExpiryWhen(nil) or "always"
+    F.limit = (when ~= "always") and tonumber(when) or nil
+    F.s, F.t, F.tm, F.ht, F.m, F.hm, F.best = 0, 0, 0, false, 0, false, 3650
+    local coins = compact and measureMoney and RV.RowCoins(nil, sample.ColMoney) or nil
+    for i = 1, n do
+      RV.FoldOne(F, panel, sample, tail[i], senderCap, compact, measureMoney, showEarned, showSpent, measureExpiry,
+        coins)
+    end
+    -- A second's margin, so the value read then is surely the next one.
+    F.till = now + F.best * 86400 + 1
+  end
+  F.n, F.visit, F.mg, F.sg, F.fg = n, visit, panel._measureGen, sg, fg
+  F.sp, F.ss, F.sf, F.tp, F.ts, F.tf, F.mp, F.ms, F.mf = sp, ss, sf, tp, ts, tf, mp, ms, mf
+  -- (As the walk notes a listed name: only while the column can still widen.)
+  if F.s > 0 and (cols.sender < senderCap or cols.senderWide < panel._senderTo) then
+    RV.NoteSender(cols, F.s, senderCap)
+  end
+  if F.t > cols.time then cols.time = F.t end
+  if F.tm > cols.timeMark then cols.timeMark = F.tm end
+  if F.ht then markHas.time = true end
+  if F.m > cols.money then cols.money = F.m end
+  if F.hm then markHas.money = true end
+end
+
 function CT.RefreshMailList(panel)
   if not panel then return end
   -- Asked for (RequestRefresh), or made directly: a direct one binds every
@@ -13956,15 +14126,19 @@ function CT.RefreshMailList(panel)
   -- auction's price; it holds nothing, so never slots.
   local markHas = panel._markHas
   markHas.time, markHas.money, markHas.slots = false, false, false
-  -- Only the mails this view lists are measured: a finished mail folded
-  -- away under the divider (RV.Folded) or waiting in the Done tab widens no
-  -- column of the inbox's, and on the Done tab a mail still to collect
-  -- widens none of its. Both are known before the walk, as the split after
-  -- it reads them. (A fold's letters, listed while they sink under the
-  -- floor, are measured until they are gone: RV.RideMark's `_sinking`.)
+  -- Only the mails this view lists are measured here: a finished mail
+  -- folded away under the divider (RV.Folded) or waiting in the Done tab is
+  -- not, and on the Done tab a mail still to collect is not. Both are known
+  -- before the walk, as the split after it reads them. (A fold's letters,
+  -- listed while they sink under the floor, are measured until they are
+  -- gone: RV.RideMark's `_sinking`.) The folded ones widen the columns all
+  -- the same, from widths kept for them (RV.FoldColumns, after the walk), so
+  -- the rows stand where they stand open.
   local measureOpen = measuring and view ~= VIEW_DONE
+  -- (Read mail in a Done tab of its own: asked once for the walk.)
+  local tabbed = view ~= VIEW_DONE and RV.Mode() == "tab"
   local measureDone = measuring
-    and (view == VIEW_DONE or (RV.Mode() ~= "tab" and (not RV.Folded(panel) or panel._sinking == true)))
+    and (view == VIEW_DONE or (not tabbed and (not RV.Folded(panel) or panel._sinking == true)))
   -- The order the sort keeps (RV.Sort), its plate painted for it: in an
   -- order other than the box's the walk writes what each listed mail is
   -- sorted by where the comparator reads it (RV.LEFT, RV.SortKey), and
@@ -14085,6 +14259,13 @@ function CT.RefreshMailList(panel)
       end
     end
   end
+  -- The finished mails folded away: their columns, kept (RV.FoldColumns).
+  if measuring and not measureDone and view ~= VIEW_DONE and not tabbed then
+    RV.FoldColumns(panel, sample, cols, markHas, tail, senderCap, compact, measureMoney, showEarned, showSpent,
+      measureExpiry)
+  elseif RV.FOLD.n >= 0 then
+    RV.FOLD.n, RV.FOLD.np = -1, 0
+  end
 
   -- The finished mails, after the divider: simply the rest of the list, so
   -- the scroll bar is the whole list from the start -- unless the player has
@@ -14111,6 +14292,9 @@ function CT.RefreshMailList(panel)
   -- RV.RideMark's `_sinking`.)
   panel._markAny = #tail > 0 and (view == VIEW_DONE
     or (RV.Mode() ~= "tab" and (not RV.Folded(panel) or panel._sinking == true) and not held))
+  -- The room the rows keep for that mark is kept folded too, as the
+  -- columns are measured (above): the rows stand where they stand open.
+  panel._markRoom = #tail > 0 and (view == VIEW_DONE or not tabbed)
   -- Each group in the sort's order, in place: the mail to collect unless
   -- the Done tab is on screen, and the read mail where it is listed.
   if order ~= "mailbox" then
@@ -15518,6 +15702,8 @@ function Run.OnCollected(status, refused, reason, refusal, _, took, record)
   -- An emptied letter goes before the next mail, in the "delete" read-mail
   -- mode; then the next mail (Run.Next).
   if status == "collected" then
+    -- (An emptied letter stays as Done mail: widens the folded columns.)
+    RV.FoldJoin(index)
     RV.AutoDelete(Run.panel, index, before, nil, Run.Next)
   else
     Run.Next()

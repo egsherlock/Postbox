@@ -108,6 +108,8 @@ and auctions counted the moment they happen.**
 - Mail tab, Blizzard look: every row of the list sits on parchment with
   Done mail folded or open, the open Done bar fills its row edge to edge,
   and the closed Done button sits in the middle of the bottom row.
+- Mail tab: the rows no longer shift sideways when Done mail is folded or
+  opened.
 - Also fixed: Where I leave it opens the game's windows at the left of the
   screen; canceled and expired auctions leave no "AH Canceled" or "AH
   Expired" row behind; Delete on an opened mail names what it still
