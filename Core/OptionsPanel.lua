@@ -8598,16 +8598,14 @@ function Pages.mail(col)
   arrange.entry.title, arrange.entry.extra = L["OPT_ARRANGE_BUTTON"], "arrange"
   S.arrangeCell = arrange
   -- The settings that live on the arrange mode's cards alone now (the marks
-  -- on an item's icon, quality by the name, the expiry marks, a sold
-  -- auction's icon) are still
+  -- on an item's icon, quality by the name, the expiry marks) are still
   -- the Mail tab's to reset (TabReset.Units): their getters ride on the
-  -- row that opens the cards.
+  -- row that opens the cards. (A sold auction's icon has its own row.)
   arrange.moreGets = {
     function() return ns.MailboxUI.GetOption("iconCounts") end,
     function() return ns.MailboxUI.GetOption("expiryMarks") end,
     function() return not ns.MailboxUI.GetQualityIcon or ns.MailboxUI.GetQualityIcon() end,
     function() return ns.MailboxUI.GetQualityName and ns.MailboxUI.GetQualityName() or "off" end,
-    function() return ns.MailboxUI.GetOption("soldItemIcon") end,
   }
 
   -- Row layout: every figure in its own column on every row (Columns), or
@@ -8674,6 +8672,24 @@ function Pages.mail(col)
     get = function() return ns.MailboxUI.GetAttachHover and ns.MailboxUI.GetAttachHover() or "fan" end,
     set = function(id)
       if ns.MailboxUI.SetAttachHover then ns.MailboxUI.SetAttachHover(id) end
+      ArrangeFollows()
+    end,
+  })
+  -- What a sold auction's mail with only its gold wears, the item that
+  -- sold or the gold coin: the Icon card's AH Sold icon (Arrange,
+  -- AR.SoldIcon), the same setting in the same words, set through the
+  -- card's own AR.SetSoldIcon, which draws every list again (the Mail tab,
+  -- History, Mail Memory) and this panel's controls; the card follows.
+  Rows.Dropdown(col, {
+    title = L["OPT_SOLD_ICON_TITLE"], text = L["OPT_SOLD_ICON_DESC"],
+    items = {
+      { id = "item", name = L["COL_ICON"] },
+      { id = "coin", name = L["OPT_ROW_GOLD"] },
+    },
+    get = function() return ns.MailboxUI.GetOption("soldItemIcon") and "item" or "coin" end,
+    set = function(id)
+      local AR = ns.Arrange
+      if AR and AR.SetSoldIcon then AR.SetSoldIcon(id) end
       ArrangeFollows()
     end,
   })

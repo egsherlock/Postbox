@@ -6683,8 +6683,8 @@ end
 -- The Icon card's other choice, over every list's rows (the Mail tab's,
 -- History's, Mail Memory's): what a sold auction's mail with no items
 -- wears, the item that sold or the gold coin (MailboxUI's soldItemIcon,
--- CollectTab's RV.SoldShowsItem). Not in the options window. The list is
--- made once.
+-- CollectTab's RV.SoldShowsItem). Also a row of the options' Mail tab,
+-- which sets it through AR.SetSoldIcon. The list is made once.
 function AR.SoldIcon()
   local ui = UI()
   if not (AR.host and ui and ui.GetOption and ui.SetOption) then return nil end
