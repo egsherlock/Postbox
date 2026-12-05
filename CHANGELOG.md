@@ -82,15 +82,16 @@ and auctions counted the moment they happen.**
 
 ### Minimap icon
 
-- **A look and a color for each kind of mail** (Options > Minimap > For
-  each kind of mail): New mail, Mail waiting here, Mail on other
-  characters and Nothing waiting. Your 2.0 settings carry over.
-- **Each kind of mail is one row** (Options > Minimap > For each kind of
-  mail): its box sets the kind's icon and shows it as the map draws it;
-  the button at the row's end opens its look, color, glow, pulse and
-  shadow, each shown in the preview as you point at it.
+- **A look and a color for each kind of mail** (Options > Minimap > When
+  it shows): New mail, Mail waiting here, Mail on other characters and
+  Nothing waiting. Your 2.0 settings carry over.
+- **Each kind of mail is a tile** (Options > Minimap > When it shows),
+  drawn as the map draws it. Its tick says whether it shows; untick it and
+  tick it again, and its look comes back. The key at its corner opens its
+  icon, look, color, glow, pulse and shadow, each shown on the tile as you
+  point at it.
 - **A kind can have an icon of its own** (Options > Minimap > a kind's
-  box): another style, your style with two figures or a snooze mark, or
+  key): another style, your style with two figures or a snooze mark, or
   art of its own, nudged into place. Every kind starts on Same as New
   mail.
 - **The icon fades from one kind of mail to the next** (Minimap icon)
@@ -113,7 +114,8 @@ and auctions counted the moment they happen.**
 - Also: the count is the mail waiting as a plain number, in a Count size
   of your choice; Pulse has levels; the expiring-mail marker never moves
   and is set from one row (Options > Minimap > Marker on the icon); the
-  Minimap tab reads in two groups, with all four kinds in its preview.
+  Minimap tab reads in two groups, When it shows and Icon, with Icon style
+  a row of its own.
 
 ### Auctions and Mail Memory
 
