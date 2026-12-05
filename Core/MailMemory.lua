@@ -5382,6 +5382,22 @@ end
 -- The Holds line's pieces, filled and joined once per hover.
 local tipHolds = {}
 
+-- s42. from, to (two clock texts, MM.ClockText) -> the range the "sales on
+-- the way" tooltip writes: one time where both are the same; else both,
+-- by MEMORY_WAY_SPAN, the first without the marker that follows its digits
+-- where the second ends in the very same one ("4:36 – 4:37 PM"). Told from
+-- the texts alone: a 24-hour clock has nothing after its digits, a marker
+-- written first (上午4:36) is not after them, and two different markers
+-- ("11:58 AM – 12:03 PM") stay; in each of those both times stay whole.
+function MM.WaySpan(from, to)
+  if from == to then return from end
+  local tail = from:match("%d(%D+)$")
+  if tail and tail:find("%S") and to:match("%d(%D+)$") == tail then
+    from = from:sub(1, #from - #tail)
+  end
+  return L("MEMORY_WAY_SPAN", from, to)
+end
+
 -- s39 f100. row[, owner] -> the tooltip of the line of sales on the way
 -- (Arrivals.WayLine): how many, then a line per item, in the order its
 -- first sale lands: the item, how many sales, and when their gold lands
@@ -5415,11 +5431,15 @@ do
       if firsts[a] ~= firsts[b] then return firsts[a] < firsts[b] end
       return a < b
     end)
+    -- s42 (his f122 N02 pick): one line per item, the item and its muted
+    -- count on the left, its times on the right, lined up; the tooltip as
+    -- wide as its widest line (Theme.TipWiden measures both halves).
     for i = 1, k do
       local item = names[i]
-      local from, to = MM.ClockText(firsts[item]), MM.ClockText(lasts[item])
-      local span = (from == to) and from or L("MEMORY_WAY_SPAN", from, to)
-      T.TipLine(item .. T.TipTone("muted", " \194\183 " .. ns.Plural("MEMORY_WAY_PART", counts[item]) .. "  ") .. span)
+      local left = item .. T.TipTone("muted", " \194\183 " .. ns.Plural("MEMORY_WAY_PART", counts[item]))
+      local span = MM.WaySpan(MM.ClockText(firsts[item]), MM.ClockText(lasts[item]))
+      GameTooltip:AddDoubleLine(left, span, 1, 1, 1, 1, 1, 1)
+      T.TipWiden(left, nil, span)
     end
     for i = k, 1, -1 do
       local item = names[i]
