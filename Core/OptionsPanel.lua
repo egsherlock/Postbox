@@ -934,6 +934,11 @@ do
     text:SetWidth(TEXT_W)
     text:SetJustifyH("LEFT")
     text:SetWordWrap(true)
+    -- Its lines from its top: a text cut to fewer lines (Insp.Cut) keeps
+    -- the height of the whole, and centered in it, as a font string stands
+    -- its lines unless told, the lines it keeps would start lower and end
+    -- under the box. From the top they end where the count says.
+    if text.SetJustifyV then text:SetJustifyV("TOP") end
     if text.SetSpacing then text:SetSpacing(2) end
     block.Title, block.Text = title, text
   end
@@ -1106,7 +1111,8 @@ do
     local lineH, gap = S.lineH or 12, S.lineGap or 2
     local titleH = math.ceil(block.Title:GetStringHeight() or 0)
     local avail = room - TEXT_TOP - titleH - TEXT_GAP - (extraH or 0) - TEXT_BOTTOM
-    d:SetMaxLines(math.max(1, math.floor((avail + gap) / (lineH + gap))))
+    -- A hair over, for a count that comes out whole.
+    d:SetMaxLines(math.max(1, math.floor((avail + gap) / (lineH + gap) + 0.0001)))
     block.cut = true
     Insp.CutMouse(block, entry)
     return room
@@ -1216,11 +1222,21 @@ do
     return h
   end
 
+  -- Ten lines of one letter, for the step between lines (Layout).
+  Insp.TEN = "A\nA\nA\nA\nA\nA\nA\nA\nA\nA"
+
   -- The height a text of the secondary role takes across the text zone.
   function Insp.TextHeight(text)
+    return math.ceil(Insp.RawHeight(text))
+  end
+
+  -- The same, as the client gives it, not rounded up (a line of a larger
+  -- font at some scales is not a whole number of units).
+  function Insp.RawHeight(text)
     local d = S.measure.Text
     d:SetText(text or "")
-    return math.ceil(d:GetStringHeight() or 0)
+    local h = d:GetStringHeight()
+    return type(h) == "number" and h or 0
   end
 end
 
@@ -12171,9 +12187,13 @@ local function Layout()
     -- to it, whole in a tooltip (Insp.Cut).
     local mailText, generalText = SAY_MIN, SAY_MIN
     -- One line of the secondary role, and the room between two, for a text
-    -- cut to the lines that fit (Insp.Cut).
-    local one = Insp.TextHeight("A")
-    S.lineH, S.lineGap = one, math.max(0, Insp.TextHeight("A\nA") - 2 * one)
+    -- cut to the lines that fit (Insp.Cut): as the client gives them, not
+    -- rounded up, and the room between read over ten lines. Rounded, a line
+    -- a fraction over a whole unit made the step from line to line up to
+    -- half a unit short, and a long cut text counted lines that ended in
+    -- its bottom margin.
+    local one = Insp.RawHeight("A")
+    S.lineH, S.lineGap = one, math.max(0, (Insp.RawHeight(Insp.TEN) - one) / 9 - one)
     local entries = S.entries
     for i = 1, #entries do
       local entry = entries[i]
