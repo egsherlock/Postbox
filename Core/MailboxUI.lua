@@ -4928,8 +4928,10 @@ local function UpdateCollectTabText()
   local mode = UI.GetTabIndicator()
   local dot
   local collect = ns.CollectTab
-  if UI._state.mailboxOpen and mode ~= "none" and collect and type(collect.InboxCounts) == "function" then
-    local toCollect = tonumber((collect.InboxCounts())) or 0
+  if UI._state.mailboxOpen and mode ~= "none" and collect and type(collect.AnyToCollect) == "function" then
+    -- Only whether anything is to collect (CT.AnyToCollect): the caption
+    -- carries no number, so it reads no further down the box than that.
+    local waiting = collect.AnyToCollect()
 
     local theme = ns.Theme
     -- The lightest possible "you've got mail": one dot, gone the moment
@@ -4937,7 +4939,7 @@ local function UpdateCollectTabText()
     -- fact. Orange when the server refused something (the same orange the row
     -- marker and the status line wear), otherwise the live accent -- under a
     -- host skin the user's own colour is the accent.
-    if toCollect > 0 and theme then
+    if waiting and theme then
       local r, g, b
       local mailApi = ns.MailService
       local stuck = (mailApi and type(mailApi.StuckCount) == "function"

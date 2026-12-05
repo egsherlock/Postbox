@@ -1647,6 +1647,33 @@ function CT.InboxCounts()
   return counts.toCollect, counts.done, counts.total, counts.server
 end
 
+-- Whether anything is still to collect: CT.InboxCounts' first answer above
+-- 0, for the Mail tab's caption, which asks nothing more. Counted already,
+-- that count says; otherwise the box is read from the top only as far as
+-- the first mail to collect, by the walk's own rule (neither on its way out
+-- nor finished), and nothing is recorded: the next refresh, or the next to
+-- ask for the counts, walks them as ever. That is the caption's whole cost
+-- on each inbox update a refresh does not answer in its frame, during a run
+-- three a take: a hundred mails read for one dot.
+-- The walk's one side effect is kept as it was: RV.Leaving, at the first
+-- mail it finds on its way out, asks for the one wake (RV.WakeAt) unless
+-- one is waiting, so past the first mail to collect the box is still read
+-- for that until a wake is waiting.
+function CT.AnyToCollect()
+  local pv = counts.pv
+  if pv then return (tonumber(pv.toCollect) or 0) > 0 end
+  if counts.known then return counts.toCollect > 0 end
+  local total = 0
+  if type(GetInboxNumItems) == "function" then total = GetInboxNumItems() end
+  total = tonumber(total) or 0
+  local found = false
+  for index = 1, total do
+    if found and RV.waking then return true end
+    if not RV.Leaving(index) and not found and not Mail().IsReadPersistent(index) then found = true end
+  end
+  return found
+end
+
 -- The inbox changed and no refresh has looked at it yet. Frozen: Core/MailboxUI.lua
 -- calls this from MAIL_INBOX_UPDATE and when a mail session ends.
 function CT.InvalidateCounts()
