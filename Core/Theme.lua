@@ -5003,6 +5003,9 @@ Theme.SlotQ = {
   -- ARTWORK 7), under a tile's warning triangle. The game's frame on a
   -- slot stands at ARTWORK 1 over the icon.
   EDGE_LAYER = "OVERLAY", EDGE_SUB = -1,
+  -- Every owner that wears the edge (weak keys), for a window put on a new
+  -- scale (Theme.QualityRefit).
+  owners = setmetatable({}, { __mode = "k" }),
   -- Art a row's icon wears that is not an item's, whatever item a record
   -- names: the unknown item's question mark, and the letter and coin the
   -- rows fall back to. Such an icon wears no border.
@@ -5109,6 +5112,48 @@ function Theme.QualityEdgeSize(owner, edge, scale)
   edge[4]:SetWidth(t)
 end
 
+-- owner, rect, scale -> `rect` (the icon or the slot the edge runs round)
+-- on a whole number of screen pixels each way: the size its layout gave it
+-- (kept as __pbQW / __pbQH, taken again whenever the layout sets another)
+-- to the nearest whole pixel, one at least. Its edges then all stand the
+-- same fraction of a pixel off the grid, and so do the strips' edges along
+-- them, which are whole pixels thick: however the client rounds an edge,
+-- icon and strips round the same way, as one box, and each side of the
+-- edge is the same number of pixels, on every row whatever its place. The
+-- icon moves by less than a pixel at each edge. A compare when nothing
+-- moved; nothing is allocated.
+function Theme.QualityFit(owner, rect, scale)
+  local w, h = rect:GetWidth(), rect:GetHeight()
+  if type(w) ~= "number" or type(h) ~= "number" or w <= 0 or h <= 0 then return end
+  local fw, fh = rect.__pbQFitW, rect.__pbQFitH
+  local ours = fw ~= nil and math.abs(w - fw) < 0.001 and math.abs(h - fh) < 0.001
+  if ours and rect.__pbQFitS == scale then return end
+  if not ours then rect.__pbQW, rect.__pbQH = w, h end
+  local px = Theme.OnePixel(owner)
+  local W = max(1, floor(rect.__pbQW / px + 0.5)) * px
+  local H = max(1, floor(rect.__pbQH / px + 0.5)) * px
+  rect.__pbQFitW, rect.__pbQFitH, rect.__pbQFitS = W, H, scale
+  if math.abs(W - w) > 0.0001 or math.abs(H - h) > 0.0001 then rect:SetSize(W, H) end
+end
+
+-- Every edged owner on the scale it draws at now: the strips' thickness and
+-- the box (Theme.QualityFit), where the scale moved. Called with the pixel
+-- glyphs' refit (Theme.RefitGlyphs: a window shown or put on a new scale,
+-- the UI scale or the screen changed), so a list painted before its window
+-- was rescaled does not keep the old scale's strips, a unit thick in the
+-- old pixels, until its next bind.
+function Theme.QualityRefit()
+  local Q = Theme.SlotQ
+  for owner in pairs(Q.owners) do
+    local edge, rect = owner.pbQEdge, owner.pbQRect
+    if edge and rect and owner.pbQ and owner.pbQLook ~= "frame" then
+      local scale = owner:GetEffectiveScale()
+      if scale ~= edge.scale then Theme.QualityEdgeSize(owner, edge, scale) end
+      Theme.QualityFit(owner, rect, scale)
+    end
+  end
+end
+
 -- owner, rect -> the edge's four strips, the owner's own textures, along
 -- the inside of `rect`'s sides (top, bottom, left, right), so they follow
 -- its size and place with no work per paint. Made once an owner, at its
@@ -5127,7 +5172,8 @@ function Theme.QualityEdgeMake(owner, rect)
   edge[3]:SetPoint("BOTTOMLEFT", rect, "BOTTOMLEFT", 0, 0)
   edge[4]:SetPoint("TOPRIGHT", rect, "TOPRIGHT", 0, 0)
   edge[4]:SetPoint("BOTTOMRIGHT", rect, "BOTTOMRIGHT", 0, 0)
-  owner.pbQEdge = edge
+  owner.pbQEdge, owner.pbQRect = edge, rect
+  Q.owners[owner] = true
   Theme.QualityEdgeSize(owner, edge, owner:GetEffectiveScale())
   return edge
 end
@@ -5169,6 +5215,8 @@ function Theme.QualityPaint(owner, rect, frameAt, onRow, quality, state)
   if q and edge and not framed then
     local scale = owner:GetEffectiveScale()
     if scale ~= edge.scale then Theme.QualityEdgeSize(owner, edge, scale) end
+    -- The box on whole pixels, again where its layout or scale moved it.
+    Theme.QualityFit(owner, rect, scale)
   end
   if q == old and owner.pbQState == state and owner.pbQLook == look then return end
   owner.pbQ, owner.pbQState, owner.pbQLook = q, state, look
@@ -5180,7 +5228,10 @@ function Theme.QualityPaint(owner, rect, frameAt, onRow, quality, state)
     frame:SetTexture(Q.FRAME)
     owner.pbQFrame = frame
   end
-  if q and not framed and not edge then edge = Theme.QualityEdgeMake(owner, rect) end
+  if q and not framed and not edge then
+    edge = Theme.QualityEdgeMake(owner, rect)
+    Theme.QualityFit(owner, rect, edge.scale)
+  end
   local c = q and ((framed and Q.BAG[q]) or (look == "light" and Q.ON_LIGHT[q]) or Q.NAME[q])
   local a = (state == 1 and Q.DIM_A) or (state == 2 and Q.GRAY_A) or 1
   local r, g, b
@@ -6281,6 +6332,8 @@ do
   -- Every pixel glyph measured against the scale it draws at now.
   function Theme.RefitGlyphs()
     for tex in pairs(PX.list) do PX.Fit(tex) end
+    -- And the rarity edges, on the same changes of scale.
+    Theme.QualityRefit()
   end
 
   function PX.Forget()
