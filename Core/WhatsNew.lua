@@ -543,11 +543,15 @@ end
 -- `forever`: on WoW Forever only (the Sender card's first or last name is
 -- Forever's alone, Core/Arrange.lua).
 PLACE.LINKS = {
-  WHATSNEW_210_MAIL_LINES = { [4] = { "mail", "OPT_ALL_TAKES_TITLE" } },
+  -- The one bag's two lines both lead to its button's switch.
+  WHATSNEW_210_MAIL_LINES = { [1] = { "mail", "OPT_BAG_BUTTON_TITLE" }, [2] = { "mail", "OPT_BAG_BUTTON_TITLE" },
+    [3] = { "mail", "OPT_ROW_MARKS_TITLE" }, [4] = { "mail", "OPT_ALL_TAKES_TITLE" },
+    [5] = { "general", "OPT_RUN_LINE_TITLE" } },
   -- For each kind of mail is a group: its first row, New mail.
   WHATSNEW_210_MINIMAP_LINES = { [1] = { "minimap", "OPT_MINIMAP_LOOK_NEW_TITLE" },
     [2] = { "minimap", "OPT_MINIMAP_LOOK_NONE_TITLE" } },
   WHATSNEW_210_AUCTIONS_LINES = { [3] = { "general", "OPT_ALERT_SALE_TITLE" } },
+  WHATSNEW_210_SENDING_LINES = { [2] = { "send", "OPT_RECIPIENT_PIN_TITLE" } },
   WHATSNEW_210_FOREVER_LINES = { [1] = { "arrange", "sender", forever = true } },
   WHATSNEW_200_NEW_LINES = { [6] = { "general" } },
   WHATSNEW_200_LOOKS_LINES = { [1] = { "window", "OPT_STYLE_TITLE" }, [2] = { "general", "OPT_CLASS_ICONS_TITLE" },
