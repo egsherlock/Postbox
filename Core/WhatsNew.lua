@@ -64,9 +64,11 @@ local ONCE = {}
 -- release's lines keep their order in every language: a link names its
 -- line by number. Made when the window is first built, not at load.
 --
--- A release may also carry a note, a line of its own under the title:
--- 1.60's asks for bug reports. That Postbox runs on Forever too is said
--- once, on retail's title bar (section 2d), not by a release.
+-- A release may also carry a note, a line of its own under the title
+-- (1.60's asked for bug reports). 1.60 was taken out early, with 2.1.0:
+-- the window holds two releases until the next makes three. That Postbox
+-- runs on Forever too is said once, on retail's title bar (section 2d),
+-- not by a release.
 --
 -- A group about one game only names the game and its lines,
 -- `{ game = "forever" or "retail", lines = key }`: its heading is that
@@ -80,8 +82,7 @@ local KEEP = 3
 
 local function Releases()
   return {
-    -- Each release's Forever news is a group like the others (1.60's says
-    -- Postbox runs there from that release on).
+    -- Each release's Forever news is a group like the others.
     { version = "2.1.0", groups = {
       { "WHATSNEW_210_MAIL", "WHATSNEW_210_MAIL_LINES" },
       { "WHATSNEW_210_MINIMAP", "WHATSNEW_210_MINIMAP_LINES" },
@@ -96,11 +97,6 @@ local function Releases()
       { "WHATSNEW_200_OPTIONS", "WHATSNEW_200_OPTIONS_LINES" },
       { "WHATSNEW_FIXED", "WHATSNEW_200_FIXED_LINES" },
       { game = "forever", lines = "WHATSNEW_200_FOREVER_LINES" },
-    } },
-    { version = "1.60.0", note = "WHATSNEW_160_BUGS", groups = {
-      { "WHATSNEW_160_MAIL", "WHATSNEW_160_MAIL_LINES" },
-      { "WHATSNEW_160_OPTIONS", "WHATSNEW_160_OPTIONS_LINES" },
-      { game = "forever", lines = "WHATSNEW_160_FOREVER_LINES" },
     } },
   }
 end
@@ -518,9 +514,11 @@ end
 -- A line ends with its place: where in Postbox the line's news is, in
 -- brackets, "(Options > Minimap > Nothing waiting).", or in Chinese
 -- "（…）。". The place is drawn without its brackets, after the line's
--- words and their own stop, in the quiet gray the bullets wear; a line
--- with no place is drawn as it is. Split once, when the window is built,
--- at the line's last bracket: the locale strings stay as they are.
+-- words and their own stop, in the line's own ink: only a link is set
+-- apart, never a place that is not one (Elliott, 2026-12-05: no gray
+-- places). A line with no place is drawn as it is. Split once,
+-- when the window is built, at the line's last bracket: the locale strings
+-- stay as they are.
 --
 -- A place that names a setting links to it (LINKS, by the locale key of
 -- its lines and the line's number in them; the place's words are never
@@ -536,21 +534,22 @@ end
 -- second line is still one link. The line's words carry their own ink in
 -- the string and the place takes the string's color, so the hover is a
 -- color set on the line, never its text set again. A client whose frames
--- take no hyperlinks draws every place in the gray, linking nothing.
+-- take no hyperlinks draws every place in the line's ink, linking nothing.
 -------------------------------------------------------------
 -- tab (an Options tab's key, or "arrange") and what on it: a row's title
 -- key, or for "arrange" a column's id (AR.COLUMNS); no second, the tab.
 -- `forever`: on WoW Forever only (the Sender card's first or last name is
 -- Forever's alone, Core/Arrange.lua).
+-- 2.1.0's lines name their feature first, so a place there stops at the
+-- tab (or its group) where the feature's name is the row's own title, and
+-- every place it has links.
 PLACE.LINKS = {
-  -- The one bag's two lines both lead to its button's switch.
-  WHATSNEW_210_MAIL_LINES = { [1] = { "mail", "OPT_BAG_BUTTON_TITLE" }, [2] = { "mail", "OPT_BAG_BUTTON_TITLE" },
-    [3] = { "mail", "OPT_ROW_MARKS_TITLE" }, [4] = { "mail", "OPT_ALL_TAKES_TITLE" },
-    [5] = { "general", "OPT_RUN_LINE_TITLE" } },
+  WHATSNEW_210_MAIL_LINES = { [1] = { "mail", "OPT_BAG_BUTTON_TITLE" }, [2] = { "mail", "OPT_ROW_MARKS_TITLE" },
+    [3] = { "mail", "OPT_ALL_TAKES_TITLE" }, [4] = { "general", "OPT_RUN_LINE_TITLE" } },
   -- When it shows is a group: its first tile, New mail.
   WHATSNEW_210_MINIMAP_LINES = { [1] = { "minimap", "OPT_MINIMAP_LOOK_NEW_TITLE" },
     [2] = { "minimap", "OPT_MINIMAP_LOOK_NONE_TITLE" } },
-  WHATSNEW_210_AUCTIONS_LINES = { [3] = { "general", "OPT_ALERT_SALE_TITLE" } },
+  WHATSNEW_210_AUCTIONS_LINES = { [2] = { "general", "OPT_ALERT_SALE_TITLE" } },
   WHATSNEW_210_SENDING_LINES = { [2] = { "send", "OPT_RECIPIENT_PIN_TITLE" } },
   WHATSNEW_210_FOREVER_LINES = { [1] = { "arrange", "sender", forever = true } },
   WHATSNEW_200_NEW_LINES = { [6] = { "general" } },
@@ -560,7 +559,6 @@ PLACE.LINKS = {
   WHATSNEW_200_OPTIONS_LINES = { [2] = { "send" }, [3] = { "general", "OPT_HISTORY_KEEP_TITLE" },
     [4] = { "minimap", "OPT_MINIMAP_LOOK_NEW_TITLE" }, [5] = { "general", "OPT_ALERT_SOUND_TITLE" } },
   WHATSNEW_200_FOREVER_LINES = { [1] = { "arrange", "sender", forever = true } },
-  WHATSNEW_160_OPTIONS_LINES = { [2] = { "general" } },
 }
 -- The brackets: Latin " (" and ").", and the full-width "（" and "）。".
 PLACE.OPEN, PLACE.CLOSE, PLACE.STOP = " (", ").", "."
@@ -657,7 +655,6 @@ end
 -- look as it is now (the headings', WIN.PaintHeadings).
 function PLACE.Paint(f)
   local T, P = ns.Theme, PLACE
-  local gray = T.InkHex("textSecondary") or "d1d1d1"
   local ink = T.InkHex("textPrimary") or "ffffff"
   -- The links' tones, once an open: on a light palette the rules' mark at
   -- rest and the headings' ink under the pointer; else the headings' ink
@@ -679,7 +676,8 @@ function PLACE.Paint(f)
         T.SetTextRGB(item.text, P.r, P.g, P.b, 1)
         item.text:SetText("|cff" .. ink .. item.words .. "|r" .. item.gap .. "|H" .. item.linkId .. "|h" .. place .. "|h")
       else
-        item.text:SetText(item.words .. item.gap .. "|cff" .. gray .. place .. "|r")
+        -- Not a link: the place in the line's own ink, as its words are.
+        item.text:SetText(item.words .. item.gap .. place)
       end
     end
   end
