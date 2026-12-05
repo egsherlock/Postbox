@@ -59,8 +59,9 @@ and auctions counted the moment they happen.**
   lists those mails without their items until you update again; nothing
   is lost.
 - Also: special bags count only for what fits them; "Kept free: 6 slots"
-  in the title bar; a slot count on All mail (Options > Mail tab); Gold
-  summary in chat can be unticked; Bar says can say Letters; Delete is
+  in the title bar; a slot count on All mail (Options > Mail tab); AH Sold
+  icon is a row in the options too (Options > Mail tab); Gold summary in
+  chat can be unticked; Bar says can say Letters; Delete is
   grayed where the game will not delete; collecting takes a third less
   work per mail.
 
@@ -95,8 +96,8 @@ and auctions counted the moment they happen.**
   where it used to cut.
 - **With nothing waiting it can stay on the map, small** (Nothing waiting:
   Small), and grows when mail comes.
-- **Ctrl-click quiets New mail until more mail comes** (Minimap icon).
-  Nothing is marked read.
+- **Ctrl-click quiets New mail until more mail comes** (Minimap icon):
+  the count on the icon goes with it. Nothing is marked read.
 - **The tooltip leads with In the mailbox** (Minimap icon), the number your
   mailbox will show, and On its way counts sales not in it yet.
 - **The count wears a + when mail came that Postbox could not count**
@@ -118,8 +119,12 @@ and auctions counted the moment they happen.**
 - **Auctions are counted as they happen** (Mail Memory): each one you win,
   sell, cancel or let run out is a row at once. A sale counts once its
   gold lands.
-- **A sale on its way says when its gold comes** (Mail Memory): an
-  hourglass and the time of day.
+- **A sale on its way says when its gold comes** (Mail Memory): the gold
+  coin, an hourglass and the time of day.
+- **A sold auction's gold coin wears a thin gold edge** (Mail Memory, Mail
+  tab and History), as an item's icon wears its quality color.
+- **Mail Memory's rows stand as the Mail tab's do** (Mail Memory): the same
+  height with a thin gap between them, so the window is a little taller.
 - **Sound on a sale** (Options > General > Alerts) plays when an auction
   sells; four cash-register sounds join the list.
 - **See the mail past the game's 100 away from a mailbox too** (Mail
@@ -212,7 +217,10 @@ and auctions counted the moment they happen.**
 - Also fixed: a caged battle pet is named in its tooltip; Last seen gives
   one age everywhere; Options > Window under ElvUI follows ElvUI's colors
   after you change them; in Mail Memory's list the read dot and the
-  hourglass stand clear of the left edge.
+  hourglass stand clear of the left edge; the sort mark and the
+  every-character figure sit centered and level in the search box (Mail
+  tab and Mail Memory); a long description in Options ends inside its
+  box.
 
 ### License
 

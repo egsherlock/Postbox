@@ -210,8 +210,10 @@ instead, or be deleted the moment Postbox empties it (**Done mail**,
 - **Senders wear their class color** when Postbox knows them (your alts,
   friends, guild), in your UI's own class colors.
 - **A sold auction wears the item that sold** in the Inbox, History and
-  Mail Memory, where Postbox can tell which it was; **AH Sold icon** on the
-  Item icon's card in Arrange brings back the gold coin.
+  Mail Memory, where Postbox can tell which it was; **AH Sold icon**
+  (Options > Mail tab, and on the Item icon's card in Arrange) brings back
+  the gold coin. The coin wears a thin gold edge, and a sale still on its
+  way always wears it.
 - **One tooltip format everywhere:** the subject and who sent it, then
   only what the row doesn't already show, and last what you can click,
   one gesture per line in smaller type. A letter you collected from also
@@ -462,7 +464,8 @@ icon steps aside.
   stay what every kind wears until you change that kind's; Reset this
   tab clears them all.
 - **Ctrl-click the icon** to quiet New mail until more mail comes: it
-  takes the next kind's look, nothing is marked read, and the tooltip
+  takes the next kind's look without its count, nothing is marked read,
+  and the tooltip
   says when you quieted it. It lasts through a reload, and ends when more
   mail comes or you open the mailbox; Ctrl-click again shows it as new.
 - **Expiring mail:** a small marker, red unless you pick another color, when
