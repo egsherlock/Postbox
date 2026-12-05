@@ -909,6 +909,10 @@ do
     OVER = { "CountTimeOver5Ms", "CountTimeOver10Ms", "CountTimeOver50Ms", "CountTimeOver100Ms" } }
   for i = 1, #BAGS do RUN.BAG_AT[BAGS[i]] = 13 + 3 * i end
 
+  -- The frame probe ("The frame probe", below): off unless /postbox perf
+  -- test armed it this session.
+  local PROBE = { on = false, live = false }
+
   local opens, count = {}, 0
   local firstDone = {}      -- which of FIRST_AT this session has already timed
   local lastInbox = nil     -- the inbox as last read at a mailbox
@@ -1173,6 +1177,8 @@ do
     Perf.cur = rec
     Perf.visit = rec
     if detail then WatchItems(true) end
+    -- The frame probe's idle sample of this visit, where it is armed.
+    if PROBE.on then PROBE.Idle() end
     rec.t0 = Clock()
     return rec.t0
   end
@@ -1205,6 +1211,7 @@ do
     if not (rec or run) then return end
     local ms = Since(mark)
     local at = KIND_AT[kind]
+    if PROBE.live then PROBE.fP = PROBE.fP + ms end
     if rec then
       if at then
         rec[at] = rec[at] + 1
@@ -1392,6 +1399,7 @@ do
     local rec = Perf.visit
     if not rec or rec.closing then return end
     rec.closing = true
+    if PROBE.live and (PROBE.phase == "wait" or PROBE.phase == "base") then PROBE.Halt() end
     rec[CLOSE_AT] = Clock()
     -- Read before the window's own end, in the same frame: the close's frame
     -- is counted by the next read, which is the next open's.
@@ -1496,6 +1504,7 @@ do
     if m == "off" then
       if Perf.cur then Perf.Settle("recording off") end
       if Perf.run then Perf.RunEnd("recording off") end
+      PROBE.Arm(false)
       Perf.visit = nil
       Perf.detail = false
       ns.Perf = nil
@@ -2029,6 +2038,7 @@ do
       end
     end
     Perf.run = rec
+    if PROBE.on then PROBE.RunBegin() end
   end
 
   -- One take of the run landed: items or gold (Core/CollectTab.lua, Run.Took).
@@ -2037,6 +2047,7 @@ do
     if not rec then return end
     rec.takes = rec.takes + 1
     if not rec.firstTake then rec.firstTake = Now() end
+    if PROBE.live then PROBE.Take() end
   end
 
   -- The run emptied a mail.
@@ -2051,6 +2062,8 @@ do
   function Perf.RunEnd(reason, emptied)
     local rec = Perf.run
     if not rec then return end
+    -- The probe's run ends first: nothing it held back stays held.
+    if PROBE.on then PROBE.RunEnd() end
     Perf.run = nil
     rec.endAt = Now()
     rec.ended = reason or "done"
@@ -2134,6 +2147,457 @@ do
     out[#out + 1] = "    " .. frames
   end
 
+  -----------------------------------------------------------
+  -- The frame probe
+  --
+  -- What the run's record above cannot say: how long each frame of a run
+  -- took against the same mailbox standing idle, in which frames the time
+  -- went, whose Lua it was, and what Postbox's own drawing during a run
+  -- costs. Armed for the session by /postbox perf test (never saved, off
+  -- after a /reload); unarmed, nothing below runs and no call site reads
+  -- more than one field.
+  --
+  --   * Idle: at each mailbox open it waits PROBE.SKIP seconds (the open's
+  --     own work), then samples every frame for PROBE.LEN seconds and stops.
+  --   * A run: every frame from its start to PROBE.TAIL seconds past its
+  --     end. Each frame's length is this probe's own clock from one
+  --     OnUpdate to the next, so what ran in that span is what the span
+  --     cost: a span is counted under an inbox update, a bag update or a
+  --     timed step of Postbox's if one fell in it, under "after" if the
+  --     span before held an update, and under "quiet" otherwise.
+  --   * The game's profiler, each frame: the last tick's time for the whole
+  --     game, all addons, Postbox and each loaded addon (LastTime), summed.
+  --     That gives milliseconds by addon over the run, which the profiler's
+  --     own counts of slow frames cannot.
+  --   * The modes: a run under /postbox perf test changes mode every
+  --     PROBE.EACH takes and goes round them, across as many runs as it
+  --     takes: as it is; the list not drawn again until the mode ends; the
+  --     Progress line not drawn; the minimap icon, the status words and the
+  --     tab's dot left as they are; all three. Only what is drawn waits:
+  --     every take, question and record goes as in any run (Mail Memory's
+  --     look included), and whatever a mode held back is drawn the moment
+  --     the mode or the run ends. /postbox perf test plain measures without
+  --     the modes.
+  --   * The rows: why a run's pass bound a row in full rather than leaving
+  --     it or letting it follow its mail (Core/CollectTab.lua, CT.SkipWhy).
+  --
+  -- Its OnUpdate is set only for those spans. A frame of it is a few sums
+  -- and one profiler read per loaded addon into tables made at arming:
+  -- nothing is allocated, and its own time is measured and reported (it is
+  -- Postbox's in the profiler's eyes).
+  -----------------------------------------------------------
+
+  PROBE.SKIP, PROBE.LEN, PROBE.TAIL, PROBE.EACH = 1.5, 2, 1, 4
+  -- A span's slots: frames, ms, the longest, how many over 16.7 and 33.3
+  -- ms, the profiler's ms for the game, all addons and Postbox, the probe's
+  -- own ms, and for a mode its takes and seconds.
+  PROBE.MODES = {
+    { name = "as it is" },
+    { name = "list not redrawn", still = true },
+    { name = "no Progress line", noline = true },
+    { name = "icon and words wait", quiet = true },
+    { name = "all three", still = true, noline = true, quiet = true },
+  }
+  PROBE.CLASSES = { "inbox update", "bag update", "Postbox step", "after an update", "quiet" }
+  -- The skip's inputs by slot (CollectTab, RV.SkipWorld), for the rows' line.
+  PROBE.WORLD = { "settings", "theme", "skin", "fonts", "grounds", "skin gen", "row look", "inks", "inks gen",
+    "inks mode", "metrics", "inset", "gap", "tight gap", "row height", "compact", "height", "list width",
+    "mark room", "sender column", "marks", "expiry marks", "coins", "scale", "measure gen", "layout", "column widths" }
+
+  function PROBE.Seg(t)
+    t = t or {}
+    for i = 1, 11 do t[i] = 0 end
+    return t
+  end
+
+  -- Every tally to nothing: at arming.
+  function PROBE.Clear()
+    local P = PROBE
+    P.base, P.tail = P.Seg(P.base), P.Seg(P.tail)
+    P.modes = P.modes or {}
+    for k = 1, #P.MODES do P.modes[k] = P.Seg(P.modes[k]) end
+    P.cls = P.cls or {}
+    for i = 1, 3 * #P.CLASSES do P.cls[i] = 0 end
+    P.why = P.why or {}
+    for key in pairs(P.why) do P.why[key] = nil end
+    P.paceN, P.paceP = P.paceN or {}, P.paceP or {}
+    for key in pairs(P.paceN) do P.paceN[key], P.paceP[key] = nil, nil end
+    P.mode, P.inMode, P.modeAt, P.runs, P.visits = 1, 0, 0, 0, 0
+    P.fU, P.fB, P.fP, P.wasEvent = 0, 0, 0, false
+    P.err = nil
+    -- The profiler's reads, proved once here so a frame need not: the three
+    -- calls, the metric, and each loaded addon that answers a number.
+    P.get, P.nNames = nil, 0
+    P.names, P.idle, P.busy = P.names or {}, P.idle or {}, P.busy or {}
+    local api = Profiler()
+    local id = MetricId("LastTime") or 3
+    if api and Metric(api.GetApplicationMetric, id) and Metric(api.GetOverallMetric, id)
+        and Metric(api.GetAddOnMetric, ADDON_NAME, id) then
+      P.get, P.app, P.all, P.id = api.GetAddOnMetric, api.GetApplicationMetric, api.GetOverallMetric, id
+      local n, info = RUN.AddOnList()
+      local C = type(C_AddOns) == "table" and C_AddOns or nil
+      local loaded = C and C.IsAddOnLoaded
+      local k = 0
+      for i = 1, (type(loaded) == "function") and n or 0 do
+        local ok, on = pcall(loaded, i)
+        local got, name = pcall(info, i)
+        if ok and on and got and type(name) == "string" and name ~= ADDON_NAME
+            and Metric(api.GetAddOnMetric, name, id) then
+          k = k + 1
+          P.names[k], P.idle[k], P.busy[k] = name, 0, 0
+        end
+      end
+      P.nNames = k
+    end
+  end
+
+  -- What a run's takes wait on (Core/MailService.lua): `kind` once more, and
+  -- for a command's wait the polls it took to be answered.
+  function Perf.Pace(kind, polls)
+    local P = PROBE
+    if P.phase ~= "run" then return end
+    local n = P.paceN
+    n[kind] = (n[kind] or 0) + 1
+    if polls then P.paceP[kind] = (P.paceP[kind] or 0) + polls end
+  end
+
+  function PROBE.OnEvent(_, event)
+    if event == "MAIL_INBOX_UPDATE" then PROBE.fU = PROBE.fU + 1 else PROBE.fB = PROBE.fB + 1 end
+  end
+
+  -- One frame. Protected by its caller: anything the client refuses here
+  -- ends the probe with the reason kept, rather than raising every frame.
+  function PROBE.Tick()
+    local P = PROBE
+    local now = Clock()
+    local dt = now - P.last
+    P.last = now
+    local ph, t = P.phase, Now()
+    local hadU, hadB, hadP = P.fU > 0, P.fB > 0, P.fP
+    P.fU, P.fB, P.fP = 0, 0, 0
+    if ph == "wait" then
+      if t - P.t0 >= P.SKIP then P.phase, P.t0 = "base", t end
+      return
+    end
+    -- Another addon moved the clock's origin, or the game stood still (a
+    -- loading screen): not a frame of this span.
+    if dt <= 0 or dt > 5000 then return end
+    local seg = (ph == "run" and P.modes[P.mode]) or (ph == "base" and P.base) or P.tail
+    seg[1], seg[2] = seg[1] + 1, seg[2] + dt
+    if dt > seg[3] then seg[3] = dt end
+    if dt > 16.7 then
+      seg[4] = seg[4] + 1
+      if dt > 33.3 then seg[5] = seg[5] + 1 end
+    end
+    local get = P.get
+    if get then
+      local id = P.id
+      seg[6], seg[7], seg[8] = seg[6] + P.app(id), seg[7] + P.all(id), seg[8] + get(ADDON_NAME, id)
+      local sums = (ph == "run" and P.busy) or (ph == "base" and P.idle) or nil
+      if sums then
+        local names = P.names
+        for i = 1, P.nNames do sums[i] = sums[i] + get(names[i], id) end
+      end
+    end
+    if ph == "run" then
+      local c = P.cls
+      local event = hadU or hadB
+      if hadU then c[1], c[2] = c[1] + 1, c[2] + dt end
+      if hadB then c[4], c[5] = c[4] + 1, c[5] + dt end
+      if hadP > 0 then c[7], c[8], c[9] = c[7] + 1, c[8] + dt, c[9] + hadP end
+      if not event then
+        if P.wasEvent then
+          c[10], c[11] = c[10] + 1, c[11] + dt
+        elseif hadP <= 0 then
+          c[13], c[14] = c[13] + 1, c[14] + dt
+        end
+      end
+      P.wasEvent = event
+    elseif (ph == "base" and t - P.t0 >= P.LEN) or (ph == "tail" and t - P.t0 >= P.TAIL) then
+      P.Halt()
+    end
+    seg[9] = seg[9] + (Clock() - now)
+  end
+
+  function PROBE.OnUpdate()
+    local ok, err = pcall(PROBE.Tick)
+    if not ok then
+      PROBE.err = tostring(err)
+      PROBE.Halt()
+    end
+  end
+
+  -- Sampling from now, in `phase`.
+  function PROBE.Start(phase)
+    local P = PROBE
+    if type(CreateFrame) ~= "function" then return end
+    if not P.frame then
+      P.frame = CreateFrame("Frame")
+      P.frame:SetScript("OnEvent", P.OnEvent)
+    end
+    P.phase, P.t0, P.last = phase, Now(), Clock()
+    P.fU, P.fB, P.fP, P.wasEvent = 0, 0, 0, false
+    if P.live then return end
+    P.live = true
+    local f = P.frame
+    f:RegisterEvent("MAIL_INBOX_UPDATE")
+    f:RegisterEvent("BAG_UPDATE")
+    f:RegisterEvent("BAG_UPDATE_DELAYED")
+    f:SetScript("OnUpdate", P.OnUpdate)
+  end
+
+  function PROBE.Halt()
+    local P = PROBE
+    if not P.live then return end
+    P.live, P.phase = false, nil
+    P.frame:SetScript("OnUpdate", nil)
+    P.frame:UnregisterAllEvents()
+  end
+
+  -- A mailbox opened (Perf.Open): its idle sample, unless a run is going.
+  function PROBE.Idle()
+    local P = PROBE
+    if P.phase == "run" then return end
+    P.visits = P.visits + 1
+    P.Start("wait")
+  end
+
+  -- What a mode holds back, into the one table the call sites read
+  -- (Perf.lean), and what the mode before held and this one does not, drawn
+  -- now. `k` nil: no mode, everything drawn.
+  function PROBE.Mode(k)
+    local P = PROBE
+    local L = P.lean
+    if not L then
+      L = { still = false, noline = false, quiet = false, list = false, icon = false, pass = false }
+      P.lean = L
+    end
+    local m = k and P.MODES[k] or nil
+    L.still, L.noline, L.quiet = (m and m.still) or false, (m and m.noline) or false, (m and m.quiet) or false
+    if L.list and not L.still then
+      local panel = L.list
+      L.list = false
+      local CT = ns.CollectTab
+      if CT and type(CT.RequestRefresh) == "function" then CT.RequestRefresh(panel) end
+    end
+    if not L.quiet then
+      if L.icon then
+        L.icon = false
+        local Icon = ns.MinimapButton
+        if Icon and type(Icon.MemoryChanged) == "function" then Icon.MemoryChanged() end
+      end
+      if L.pass then
+        L.pass = false
+        local UI = ns.MailboxUI
+        if UI and type(UI.LeanPass) == "function" then UI.LeanPass() end
+      end
+    end
+  end
+
+  -- The mode's seconds so far, counted and begun again.
+  function PROBE.Clocked()
+    local P = PROBE
+    local t = Now()
+    local seg = P.modes[P.mode]
+    seg[11] = seg[11] + (t - P.modeAt)
+    P.modeAt = t
+  end
+
+  function PROBE.RunBegin()
+    local P = PROBE
+    P.runs = P.runs + 1
+    P.Start("run")
+    P.modeAt = Now()
+    if not P.cycle then P.mode = 1 end
+    if P.cycle then
+      P.Mode(P.mode)
+      Perf.lean = P.lean
+    end
+    local CT = ns.CollectTab
+    if CT and type(CT.SkipWhy) == "function" then CT.SkipWhy(P.why) end
+  end
+
+  -- A take landed (Perf.RunTake): counted on the mode, and the next mode
+  -- once this one has had its takes.
+  function PROBE.Take()
+    local P = PROBE
+    if P.phase ~= "run" then return end
+    local seg = P.modes[P.mode]
+    seg[10] = seg[10] + 1
+    if not P.cycle then return end
+    P.inMode = P.inMode + 1
+    if P.inMode < P.EACH then return end
+    P.Clocked()
+    P.inMode = 0
+    P.mode = P.mode % #P.MODES + 1
+    P.Mode(P.mode)
+  end
+
+  function PROBE.RunEnd()
+    local P = PROBE
+    if P.phase ~= "run" then return end
+    P.Clocked()
+    Perf.lean = nil
+    if P.lean then P.Mode(nil) end
+    local CT = ns.CollectTab
+    if CT and type(CT.SkipWhy) == "function" then CT.SkipWhy(nil) end
+    P.Start("tail")
+  end
+
+  -- /postbox perf test [plain | off]: armed with the modes, without them,
+  -- or off. -> what it now is: "test", "plain" or "off".
+  function PROBE.Arm(how)
+    local P = PROBE
+    if not how or how == "off" then
+      if P.phase == "run" then P.RunEnd() end
+      P.Halt()
+      P.on = false
+      return "off"
+    end
+    if Perf.run then return P.on and (P.cycle and "test" or "plain") or "off" end
+    P.Halt()
+    P.Clear()
+    P.on, P.cycle = true, how ~= "plain"
+    return P.cycle and "test" or "plain"
+  end
+  ns.PerfProbe = PROBE.Arm
+
+  -- "262 frames, 11.8 ms each (over 16.7 ms: 31, over 33 ms: 3, longest 62)"
+  function PROBE.Said(seg)
+    return format("%d frames, %s ms each (over 16.7 ms: %d, over 33 ms: %d, longest %s)", seg[1],
+      Ms(seg[2] / seg[1]), seg[4], seg[5], Ms(seg[3]))
+  end
+
+  -- "game 11.6, addons 3.1, Postbox 0.9"
+  function PROBE.Billed(seg)
+    return format("game %s, addons %s, Postbox %s", Ms(seg[6] / seg[1]), Ms(seg[7] / seg[1]), Ms(seg[8] / seg[1]))
+  end
+
+  -- The probe's lines for the report, into `add`.
+  function PROBE.Lines(add)
+    local P = PROBE
+    if not (P.on or (P.base and (P.base[1] > 0 or P.runs > 0))) then return end
+    add(format("  Frame probe (%s; %d visit(s), %d run(s) since it was armed):",
+      P.on and (P.cycle and "armed, with the modes" or "armed, plain") or "off now", P.visits or 0, P.runs or 0))
+    if P.err then add("    stopped by an error: " .. P.err) end
+    local base = P.base
+    local idle = nil
+    if base[1] > 0 then
+      idle = base[2] / base[1]
+      local line = "    idle at the open mailbox: " .. P.Said(base)
+      if P.get then line = line .. " | the profiler, ms a frame: " .. P.Billed(base) end
+      add(line)
+    else
+      add("    idle at the open mailbox: not sampled (a run began within " .. Ms(P.SKIP) .. "s of the open, or no open since it was armed)")
+    end
+    -- The run's frames, every mode together.
+    local all = P.Seg(P.sum)
+    P.sum = all
+    for k = 1, #P.MODES do
+      local seg = P.modes[k]
+      for i = 1, 11 do
+        if i == 3 then
+          if seg[3] > all[3] then all[3] = seg[3] end
+        else
+          all[i] = all[i] + seg[i]
+        end
+      end
+    end
+    if all[1] == 0 then
+      add("    runs: none sampled yet")
+      return
+    end
+    local line = format("    in the runs: %d takes in %.1fs, %s", all[10], all[11], P.Said(all))
+    if idle then line = line .. format(" = %s ms a frame over idle, %d ms in all", Ms(all[2] / all[1] - idle),
+      floor(all[2] - idle * all[1] + 0.5)) end
+    add(line)
+    if P.get then
+      local said = "    the profiler in the runs, ms a frame: " .. P.Billed(all)
+      said = said .. format(" | in all: game %d ms, addons %d, Postbox %d, the probe's own reads %s",
+        floor(all[6] + 0.5), floor(all[7] + 0.5), floor(all[8] + 0.5), Ms(all[9]))
+      add(said)
+      -- Whether the game's figure is the whole frame: its sum beside the
+      -- clock's.
+      add(format("    (the game's figure is %d%% of the clock's frame time: near 100, it is the whole frame, the wait for the next one included)",
+        floor(100 * all[6] / all[2] + 0.5)))
+    end
+    -- Where the frames' time went, by what fell in them.
+    local c, parts = P.cls, {}
+    for i = 1, #P.CLASSES do
+      local n, ms = c[3 * i - 2], c[3 * i - 1]
+      if n > 0 then
+        local said = format("%s %dx %s ms", P.CLASSES[i], n, Ms(ms / n))
+        if i == 3 then said = said .. format(" (its steps %s)", Ms(c[9] / n)) end
+        parts[#parts + 1] = said
+      end
+    end
+    if #parts > 0 then add("    frames by what fell in them (a frame can be in several): " .. concat(parts, ", ")) end
+    local tail = P.tail
+    if tail[1] > 0 then add("    the second after each run: " .. P.Said(tail)) end
+    -- Each addon's ms over the runs, less what it took idle frame for
+    -- frame: the eight with the most.
+    if P.get and P.nNames > 0 then
+      local order = {}
+      local per = (base[1] > 0) and (all[1] / base[1]) or 0
+      for i = 1, P.nNames do order[i] = i end
+      local busy, was = P.busy, P.idle
+      table.sort(order, function(a, b) return busy[a] - was[a] * per > busy[b] - was[b] * per end)
+      local top = {}
+      for k = 1, math.min(8, #order) do
+        local i = order[k]
+        if busy[i] >= 0.5 then
+          top[#top + 1] = format("%s %d (idle %s)", P.names[i], floor(busy[i] + 0.5), Ms(was[i] * per))
+        end
+      end
+      if #top > 0 then
+        add(format("    addons' ms in the runs (beside what the same frames cost them idle), Postbox %d (idle %s): %s",
+          floor(all[8] + 0.5), Ms(base[1] > 0 and base[8] * per or 0), concat(top, ", ")))
+      end
+    end
+    -- The modes.
+    if P.cycle or P.modes[2][1] > 0 then
+      for k = 1, #P.MODES do
+        local seg = P.modes[k]
+        if seg[1] > 0 then
+          local said = format("    mode %d, %s: %d takes in %.1fs, %s", k, P.MODES[k].name, seg[10], seg[11], P.Said(seg))
+          if P.get then said = said .. " | " .. P.Billed(seg) end
+          add(said)
+        end
+      end
+    end
+    -- The pace: what the takes waited on.
+    local pn, pp = P.paceN, P.paceP
+    if next(pn) ~= nil then
+      local function polled(kind, said)
+        local k = pn[kind] or 0
+        if k == 0 then return said .. " 0" end
+        return format("%s %dx, answered after %s polls of 0.05s", said, k, Ms((pp[kind] or 0) / k))
+      end
+      add(format("    pace: %s a take | %s | %s | another command held the channel %dx (%s polls) | a frame given to the client's delete %dx | the 0.2s grace %dx | the header waited for %dx | the bags waited for %dx | a row's tooltip built again %dx",
+        all[10] > 0 and format("%.2fs", all[11] / all[10]) or "?", polled("fetch", "the read"), polled("take", "the take"),
+        pn.idle or 0, Ms((pp.idle or 0) / math.max(1, pn.idle or 0)), pn.yield or 0, pn.grace or 0, pn.settle or 0,
+        pn.bags or 0, pn.tip or 0))
+    end
+    -- The rows: why a pass bound in full.
+    local why = P.why
+    if next(why) ~= nil then
+      local function n(key) return why[key] or 0 end
+      local world = {}
+      for i = 1, #P.WORLD do
+        if why[i] then world[#world + 1] = format("%s x%d", P.WORLD[i], why[i]) end
+      end
+      local asked = {}
+      for key, v in pairs(why) do
+        if type(key) == "string" and key:sub(1, 1) == "@" then asked[#asked + 1] = format("%s x%d", key:sub(2), v) end
+      end
+      add(format("    rows bound in full: %d with a stale mark, %d their mail's header changed, %d its contents | passes with no skip %d | follow not tried: the row below stale %d, elsewhere %d, the pointer on it %d, another mail's %d",
+        n("stale"), n("head"), n("read"), n("noskip"), n("fnext"), n("fpos"), n("fptr"), n("fother")))
+      add(format("    the skip's mark moved: asked %d%s, a pass made directly %d, a refresh made directly %d, rebind %d, the list's inputs %d%s",
+        n("ask"), #asked > 0 and (" (" .. concat(asked, ", ") .. ")") or "", n("pass"), n("direct"), n("rebind"),
+        n("world"), #world > 0 and (" (" .. concat(world, ", ") .. ")") or ""))
+    end
+  end
+
   local HEADING = {
     off = "Performance (recording off):",
     on = "Performance (recording on):",
@@ -2175,10 +2639,16 @@ do
       if not built then runLines[#runLines + 1] = "  run #" .. n .. " unreadable" end
     end
     local function addRuns()
-      if #runLines == 0 then return end
+      if #runLines == 0 then
+        -- The frame probe's idle sample alone, where no run was recorded.
+        pcall(PROBE.Lines, add)
+        return
+      end
       add(format("  Last %d runs (Postbox's steps through the whole run, whatever the window; frames from the game's profiler, the run's end less its start):",
         math.min(RUN.count, RUN.KEEP)))
       for i = 1, #runLines do add(runLines[i]) end
+      local ok, err = pcall(PROBE.Lines, add)
+      if not ok then add("  Frame probe: unreadable (" .. tostring(err) .. ")") end
     end
 
     local readMs
@@ -3068,6 +3538,25 @@ local function SetPerfRecording(m)
   ns.Print(ns.L("PERF_REC_CHAT", ns.L[said[1]]) .. " " .. ns.L[said[2]])
 end
 
+-- /postbox perf test [plain | off]: the frame probe (section 5b, "The frame
+-- probe"), armed for this session with recording on. Said in chat, in plain
+-- English as the other tries are: nothing on screen changes until a run.
+local function PerfProbe(how)
+  local arm, set, get = ns.PerfProbe, ns.SetPerfRecording, ns.GetPerfRecording
+  if type(arm) ~= "function" or type(set) ~= "function" or type(get) ~= "function" then return end
+  if how ~= "off" and get() == "off" then set("on") end
+  local now = arm(how)
+  if now == "test" then
+    ns.Print("Frame probe armed with the modes, until a /reload. Open a mailbox, wait five seconds, then collect at least 40 mails (several runs count as one). The list, the Progress line and the minimap icon each stand still for four takes at a time: that is the test. Then /postbox debug and paste it. /postbox perf test off ends it.")
+  elseif now == "plain" then
+    ns.Print("Frame probe armed, measuring only, until a /reload. Open a mailbox, wait five seconds, collect, then /postbox debug and paste it. /postbox perf test off ends it.")
+  elseif how == "off" then
+    ns.Print("Frame probe off.")
+  else
+    ns.Print("Frame probe: not changed while a run is going.")
+  end
+end
+
 local COMMANDS = {
   [""]        = OpenOptions,
   options     = OpenOptions,
@@ -3094,6 +3583,10 @@ local COMMANDS = {
   ["perf on"] = function() SetPerfRecording("on") end,
   ["perf detail"] = function() SetPerfRecording("detail") end,
   ["perf detailed"] = function() SetPerfRecording("detail") end,
+  -- The frame probe (section 5b), for this session only; not in the help.
+  ["perf test"] = function() PerfProbe("test") end,
+  ["perf test plain"] = function() PerfProbe("plain") end,
+  ["perf test off"] = function() PerfProbe("off") end,
 }
 
 -- The minimap's addon compartment (Postbox.toc names these). The one way to

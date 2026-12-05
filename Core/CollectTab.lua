@@ -1705,12 +1705,46 @@ end
 -- (RV.SkipWorld). A row whose mark is not the current one is bound in full.
 RV.SKIP = { gen = 0 }
 
+-- The frame probe's count of why a run's pass bound a row in full
+-- (Postbox.lua, "The frame probe"): RV.SKIP.why is its table for the length
+-- of a probed run and nil at any other time, when each of these is one
+-- comparison. `key`: a word, or the slot of RV.SkipWorld's input that moved.
+function RV.Why(key)
+  local why = RV.SKIP.why
+  if why then why[key] = (why[key] or 0) + 1 end
+end
+
+function CT.SkipWhy(why) RV.SKIP.why = why end
+
+-- A refresh the run did not ask for moved the mark: counted, with the line
+-- that asked where the client can say it (two levels above RequestRefresh).
+function RV.WhyAsked()
+  RV.Why("ask")
+  if type(debugstack) ~= "function" then return end
+  local ok, stack = pcall(debugstack, 3, 1, 0)
+  if not ok or type(stack) ~= "string" then return end
+  local file, line = stack:match("([%w_]+%.lua)[^:%c]*:(%d+)")
+  if file then RV.Why("@" .. file .. ":" .. line) end
+end
+
 -- `fromRun`: true only where a collect run asks for the list after a take
 -- (RunStep, Run.OnCollected, MAIL_SUCCESS); its rows may then be left as they
 -- are where nothing they show has moved. Any other ask moves the mark.
 local function RequestRefresh(panel, fromRun)
   if not panel then return end
-  if not fromRun then RV.SKIP.gen = RV.SKIP.gen + 1 end
+  if not fromRun then
+    RV.SKIP.gen = RV.SKIP.gen + 1
+    if RV.SKIP.why then RV.WhyAsked() end
+  else
+    -- The frame probe's "list not redrawn" mode (Postbox.lua, "The frame
+    -- probe"): a run's ask is owed, and made when the mode ends. Perf.lean
+    -- is nil but during a probed run.
+    local lean = ns.Perf and ns.Perf.lean
+    if lean and lean.still then
+      lean.list = panel
+      return
+    end
+  end
   panel._dirty = true
   if panel._refreshQueued then return end
   panel._refreshQueued = true
@@ -10918,6 +10952,7 @@ end
 function RV.SkipPut(w, i, v)
   if w[i] == v then return true end
   w[i] = v
+  if RV.SKIP.why then RV.Why(i) end
   return false
 end
 
@@ -10972,15 +11007,20 @@ function RV.SkipWorld(panel, compact, height)
     if type(value) ~= "table" and copy[key] ~= value then
       copy[key] = value
       same = false
+      if RV.SKIP.why then RV.Why(27) end
     end
   end
   for key in pairs(copy) do
     if cols[key] == nil then
       copy[key] = nil
       same = false
+      if RV.SKIP.why then RV.Why(27) end
     end
   end
-  if not same then RV.SKIP.gen = RV.SKIP.gen + 1 end
+  if not same then
+    RV.SKIP.gen = RV.SKIP.gen + 1
+    if RV.SKIP.why then RV.Why("world") end
+  end
   return true
 end
 
@@ -11145,11 +11185,17 @@ function RV.Follow(panel, slot, row, index, position, skip)
   if RV.fanOpen or RV.Marks.lit then return row end
   local rows = panel._rows
   local nxt = rows[slot + 1]
-  if not (nxt and nxt._skGen == skip and nxt._skPos == position + 1) then return row end
+  if not (nxt and nxt._skGen == skip and nxt._skPos == position + 1) then
+    if nxt and RV.SKIP.why then RV.Why(nxt._skGen ~= skip and "fnext" or "fpos") end
+    return row
+  end
   local ptr = RV.ptr
   if ptr then
     local up = ptr.GetParent and ptr:GetParent()
-    if ptr == row or ptr == nxt or up == row or up == nxt then return row end
+    if ptr == row or ptr == nxt or up == row or up == nxt then
+      if RV.SKIP.why then RV.Why("fptr") end
+      return row
+    end
   end
   local _, _, sender, subject, money, cod, _, itemCount, wasRead = GetInboxHeaderInfo(index)
   if row._skGen == skip and row._skPos == position and row._skSender == sender and row._skSubject == subject
@@ -11158,6 +11204,7 @@ function RV.Follow(panel, slot, row, index, position, skip)
   end
   if not (nxt._skSender == sender and nxt._skSubject == subject and nxt._skMoney == money and nxt._skCod == cod
       and nxt._skItems == itemCount and nxt._skRead == wasRead) then
+    if RV.SKIP.why then RV.Why("fother") end
     return row
   end
   rows[slot], rows[slot + 1] = nxt, row
@@ -11213,6 +11260,8 @@ local function BindRow(panel, row, index, position, compact, done, skip, shade)
   if keyed then
     local moved = row._skMoved
     row._skMoved = nil
+    -- For the frame probe: whether the row's mark was this pass's.
+    local stale = row._skGen ~= skip
     local same = RV.SkipSame(panel, row, index, position, compact, showDelete, pkgIcon, letterIcon, sender,
       subject, money, cod, daysLeft, itemCount, wasRead, kind, hasCOD, stuckReason, skip, moved)
     -- Counted on the collect run being recorded (Postbox.lua, 5b): rows left
@@ -11222,6 +11271,7 @@ local function BindRow(panel, row, index, position, compact, done, skip, shade)
     if pr then
       if same == true then pr.skipped = pr.skipped + 1 end
       if moved then pr.followed = pr.followed + 1 end
+      if same ~= true and RV.SKIP.why then RV.Why(stale and "stale" or (same == "read" and "read" or "head")) end
     end
     if same == true then
       -- A row that followed its mail here (RV.Follow): what goes by the
@@ -13293,7 +13343,10 @@ local function UpdateVisibleRows(panel)
   -- pass if this one binds none.
   local skip = panel._skipPass
   panel._skipPass = nil
-  if not skip then RV.SKIP.gen = RV.SKIP.gen + 1 end
+  if not skip then
+    RV.SKIP.gen = RV.SKIP.gen + 1
+    if RV.SKIP.why then RV.Why("pass") end
+  end
   -- While the bag is drawn in the list's place (Core/BagView.lua) the list
   -- is out of sight and its rows are not bound: the bag binds them once as
   -- the list comes back (BV.Refresh, CT.RebindRows). Only the stride is
@@ -13404,6 +13457,7 @@ local function UpdateVisibleRows(panel)
         or (not compact and layout.shown.sender and RV.SenderLine(layout) == 2)) then
       skip = nil
     end
+    if not skip and RV.SKIP.why then RV.Why("noskip") end
     -- The mark this pass binds at, once what the rows stand on is looked at.
     if skip and RV.SkipWorld(panel, compact, height) then skip = RV.SKIP.gen end
   end
@@ -13716,7 +13770,10 @@ function CT.RefreshMailList(panel)
   -- row in full, and so does the next pass if this one is not made (RV.SKIP).
   local queued = panel._skipQueued
   panel._skipQueued = nil
-  if not queued then RV.SKIP.gen = RV.SKIP.gen + 1 end
+  if not queued then
+    RV.SKIP.gen = RV.SKIP.gen + 1
+    if RV.SKIP.why then RV.Why("direct") end
+  end
   if not panel.MailListChild then return end
   -- Refreshing a panel nobody can see is wasted work; the OnShow handler drains
   -- the flag.
@@ -19587,6 +19644,7 @@ end
 function CT.RebindRows(panel)
   -- Bound in full (RV.SKIP), and so is the next pass if this one is not made.
   RV.SKIP.gen = RV.SKIP.gen + 1
+  if RV.SKIP.why then RV.Why("rebind") end
   if panel and panel.MailListChild and panel:IsShown() then UpdateVisibleRows(panel) end
 end
 

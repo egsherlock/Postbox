@@ -1254,6 +1254,10 @@ function bagsCatch.After(since, fn)
     fn()
   end
   if bagsCatch.gen > since then return caughtUp() end
+  -- The frame probe's count of what a run's takes wait on (Postbox.lua, "The
+  -- frame probe"; Perf.Pace counts only during a probed run).
+  local pf = ns.Perf
+  if pf and pf.Pace then pf.Pace("bags") end
   bagsCatch.fn = caughtUp
   C_Timer.After(bagsCatch.DEADLINE, function()
     if bagsCatch.fn ~= caughtUp then return end
@@ -1606,6 +1610,8 @@ local WhenIdle
 
 -- WhenIdle's wait is over.
 local function IdleDone(timedOut)
+  local pf = ns.Perf
+  if pf and pf.Pace then pf.Pace("idle", wait.attempts) end
   local fn, onTimeout = idle.fn, idle.onTimeout
   idle.fn, idle.onTimeout = nil, nil
   if timedOut then
@@ -1629,6 +1635,8 @@ function WhenIdle(fn, onTimeout)
     -- One frame first, where the client's own delete may be about to take
     -- the channel (`yield` above); then as ever.
     if flight.yield and not flight.ahead and flight.leaving and flight.leaving() then
+      local pf = ns.Perf
+      if pf and pf.Pace then pf.Pace("yield") end
       flight.ahead = true
       idle.aheadFn, idle.aheadTimeout = fn, onTimeout
       C_Timer.After(0, IdleAhead)
@@ -4211,6 +4219,8 @@ local function PlanOnHandshake(timedOut)
   local p = plan
   if p.pending ~= "handshake" then return end
   p.pending = nil
+  local pf = ns.Perf
+  if pf and pf.Pace then pf.Pace("take", wait.attempts) end
   if timedOut then
     ErrorWatch.Close()
     bagsCatch.Drop(p.watched)
@@ -4231,6 +4241,7 @@ local function PlanOnHandshake(timedOut)
   -- server's error text, and the inbox update that would show the take did
   -- land -- so this grace both catches the reason and avoids calling a slow
   -- update a refusal.
+  if pf and pf.Pace then pf.Pace("grace") end
   p.pending = "grace"
   C_Timer.After(ERROR_WATCH_GRACE, PlanOnGrace)
 end
@@ -4806,6 +4817,8 @@ local function AfterHeaderSettles(index, fingerprint, fn, read)
     return fn()
   end
   EndSettle()
+  local pf = ns.Perf
+  if pf and pf.Pace then pf.Pace("settle") end
   settle.fn, settle.index, settle.fingerprint, settle.read = fn, index, fingerprint, read
   settle.gen = settle.gen + 1
   local gen = settle.gen
@@ -4885,6 +4898,8 @@ local function JobOnFetched(timedOut)
   local j = job
   if j.pending ~= "fetch" then return end
   j.pending = nil
+  local pf = ns.Perf
+  if pf and pf.Pace then pf.Pace("fetch", wait.attempts) end
   if timedOut then
     -- Attachment data never arrived. Taking blind would fire commands at a
     -- server that is still busy.

@@ -503,7 +503,15 @@ local function CaptureNow()
   if counted ~= liveCounted or waiting ~= liveWaiting then
     liveCounted, liveWaiting = counted, waiting
     local Icon = ns.MinimapButton
-    if Icon and Icon.MemoryChanged then Icon.MemoryChanged() end
+    -- The frame probe's "icon and words wait" mode (Postbox.lua, "The frame
+    -- probe"; Perf.lean is nil but during a probed run): the icon is told
+    -- when the mode ends. The look itself is taken as ever.
+    local lean = perf and perf.lean
+    if lean and lean.quiet then
+      lean.icon = true
+    elseif Icon and Icon.MemoryChanged then
+      Icon.MemoryChanged()
+    end
   end
   -- The mail remembered past the list, read against this look (3c).
   local remembered = MM.Remembered

@@ -3885,6 +3885,7 @@ do
     RL.pace, RL.at, RL.k = 0, GetTime(), 16
     RL.born, RL.t, RL.e, RL.warn, RL.lasting = 0, 0, 0, 0, false
     RL.phase = "run"
+    RL.muted = false
     RL.on, RL.alpha, RL.rw, RL.rampOn = nil, -1, -1, nil
     RL.Paint(1, 0)
     RL.Draw(0)
@@ -3903,6 +3904,22 @@ do
     if done > total then done = total end
     if done == RL.done and total == RL.total then return end
     local frac = done / total
+    -- The frame probe's "no Progress line" mode (Postbox.lua, "The frame
+    -- probe"; Perf.lean is nil but during a probed run): the line is told
+    -- where it is and not drawn, its OnUpdate off; out of the mode it is
+    -- drawn again from where the run then is.
+    local lean = ns.Perf and ns.Perf.lean
+    if lean and lean.noline then
+      if not RL.muted then
+        RL.muted = true
+        RL.Halt()
+        RL.alpha = 0
+        RL.frame:SetAlpha(0)
+      end
+      RL.done, RL.total, RL.target, RL.s, RL.v, RL.at = done, total, frac, frac, 0, GetTime()
+      return
+    end
+    if RL.muted then RL.muted, RL.alpha = false, -1 end
     if done > RL.done then
       -- The pace: seconds a step since the last one, smoothed.
       local now = GetTime()
@@ -5010,6 +5027,15 @@ local function InboxPass()
   if service and type(service.PruneStuck) == "function" then
     service.PruneStuck(UI._state.inboxSeen)
   end
+  -- The frame probe's "icon and words wait" mode (Postbox.lua, "The frame
+  -- probe"; Perf.lean is nil but during a probed run): the words and the
+  -- dot are owed, and written when the mode ends (UI.LeanPass).
+  local lean = perf and perf.lean
+  if lean and lean.quiet then
+    lean.pass = true
+    if perfAt then perf.End("summary", perfAt) end
+    return
+  end
   -- Safe unconditionally: this only recomputes the idle summary, which is the
   -- lowest-priority layer and can never displace a run's status.
   UI.UpdateStatusSummary()
@@ -5026,6 +5052,9 @@ local function QueueInboxPass()
   -- The flag is a latch; a pass that could not be scheduled runs now instead.
   if not ok then InboxPass() end
 end
+
+-- The pass the frame probe's quiet mode held back (InboxPass), once it ends.
+function UI.LeanPass() QueueInboxPass() end
 
 -- The domain's stuck registry let refusals go by itself (Core/MailService.lua:
 -- the character now holds fewer of what was refused, so the mail may come out).

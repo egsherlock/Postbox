@@ -4349,6 +4349,10 @@ function Theme.TipFollow(list)
   local owner = GameTooltip.GetOwner and GameTooltip:GetOwner()
   local row = owner and owner.__pbTipRow
   if not row or row:GetParent() ~= list then return end
+  -- Counted by the frame probe during a probed run (Postbox.lua, "The frame
+  -- probe"): a tooltip built again is every tooltip addon's work again.
+  local pf = ns.Perf
+  if pf and pf.Pace then pf.Pace("tip") end
   if owner:IsVisible() then
     -- Hidden first: an OnEnter that finds nothing to say returns before
     -- it begins a tooltip, and must leave none behind.
