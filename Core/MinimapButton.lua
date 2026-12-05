@@ -1391,15 +1391,17 @@ end
 -- The number the icon wears now: at full size only (none small). Small
 -- drawn full size (on EllesmereUI's button where their passes size the
 -- icon: EuiRestsSmall, `view.bigSmall`, set by its painter) has the room
--- and wears it too.
+-- and wears it too. None while New mail is quieted (Ctrl-click,
+-- view.quiet): the snoozed icon wears no number until more mail comes or
+-- it is shown as new again; the tooltip still counts.
 local function CountShown()
-  return (view.full or view.bigSmall) and view.count or 0
+  return (view.full or view.bigSmall) and not view.quiet and view.count or 0
 end
 
 -- Whether that number wears a "+" (view.more, Evaluate): where it is worn
--- at all. On MB, a chunk-level local fewer.
+-- at all, so never on the quieted icon. On MB, a chunk-level local fewer.
 function MB._CountMore()
-  return (view.full or view.bigSmall) and view.more == true or false
+  return (view.full or view.bigSmall) and not view.quiet and view.more == true or false
 end
 
 -- The grow (f88's Soft): with mail the small icon grows to full size in
@@ -3164,7 +3166,7 @@ MB.HOLD, MB.HOLD_CLOSE = 0.5, 5
 
 local function Reevaluate()
   local lit, shown, alert, count, look, row = view.lit, view.shown, view.alert, view.count, view.look, view.row
-  local more = view.more
+  local more, quiet = view.more, view.quiet
   Evaluate()
   local hold = MB._hold
   if lit and not view.lit and not hold.on and not hold.checked and view.holder and not MB.AtMailbox() then
@@ -3194,8 +3196,9 @@ local function Reevaluate()
     Kinds.fading = true
     MB.Refresh()
     Kinds.fading = false
-  elseif view.count ~= count or view.more ~= more then
-    -- The number, or its "+" coming or going (view.more).
+  elseif view.count ~= count or view.more ~= more or view.quiet ~= quiet then
+    -- The number, or its "+" coming or going (view.more), or the number
+    -- put away or back as New mail is quieted or shown again (CountShown).
     MB.PaintLog.Note("count", lit, shown, count, false)
     if view.holder then
       PaintCount(view.holder, view.anchor, view.side, CountShown(), MB._CountMore())
