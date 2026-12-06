@@ -7327,7 +7327,9 @@ function CT.UpdateTabCounts(panel)
   local container = panel and panel.ViewToggle
   if not container or not container.buttons then return end
 
-  local show = ShowTabCounts()
+  -- No count of a list the game has not answered for yet (RV.Cold): the
+  -- plate's name alone until it has.
+  local show = ShowTabCounts() and not panel._cold
   -- Asked for only when a caption will carry it: with the option off the walk
   -- this can trigger would be paid for a number nobody is shown.
   local toCollect, done, total, server
@@ -11733,6 +11735,29 @@ function RV.Unhold(panel)
   CT.RefreshMailList(panel)
 end
 
+-- A visit's list not come yet: from the mailbox's open until the visit's
+-- first MAIL_INBOX_UPDATE (MailboxUI, inboxSeen). Until then the game's
+-- list is either nothing (its request is out: a session's first visit) or
+-- the list it had at the last visit (the server holds back a list asked for
+-- again within its half minute). The last one is shown as it is, as the
+-- game itself shows it; nothing is said about a list that reads nothing.
+function RV.Early()
+  local UI = ns.MailboxUI
+  local st = UI and UI._state
+  return st ~= nil and st.mailboxOpen == true and not st.inboxSeen
+end
+
+-- The list reads nothing and the game has not answered for this visit:
+-- nothing in it is a fact about the box. The refresh records it
+-- (`panel._cold`) and the list's words, the Inbox plate's counts and the
+-- one bag's words wait for the answer. A box that is truly empty says so
+-- with the answer; a box whose list never comes keeps the title's "No list
+-- yet" (MailboxUI, InboxAsk). Test mail lists its samples regardless.
+function RV.Cold(panel, numItems, totalItems)
+  if numItems > 0 or totalItems > 0 or panel._preview then return false end
+  return RV.Early()
+end
+
 -- A wheel step down over the list while the bar waits (the list's scroll
 -- frame's OnMouseWheel, hooked once; nothing scrolls there then).
 -- And in the Island look, Done folded by a click in a list that scrolls: a
@@ -14108,6 +14133,9 @@ function CT.RefreshMailList(panel)
     numItems = tonumber(numItems) or 0
     totalItems = tonumber(totalItems) or numItems
   end
+  -- Nothing read before the visit's list has come (RV.Cold): no words and
+  -- no counts said of it.
+  panel._cold = RV.Cold(panel, numItems, totalItems)
 
   -- A selection names inbox indices, and a changed count means those indices
   -- name different mails now -- as does a pick whose index no longer holds
@@ -14474,6 +14502,9 @@ function CT.RefreshMailList(panel)
     emptyText = ns.MailMemory.SeenText(panel._avInfo and panel._avInfo.snapshot)
   elseif view == VIEW_HISTORY then
     emptyText = HV.SideText(panel, "empty")
+  elseif panel._cold then
+    -- The game has not answered for this visit yet (RV.Cold).
+    emptyText = ""
   elseif view == VIEW_DONE then
     emptyText = L()["EMPTY_LIST_DONE"]
   elseif #tail > 0 then
@@ -14486,7 +14517,7 @@ function CT.RefreshMailList(panel)
   -- the list's words stand where it would stand open. And over the gap
   -- above Done mail on the floor, or its island folded (RV.FloorWords,
   -- answered by the pass just made).
-  panel.Empty:SetShown(listed == 0 or (panel._dividerAt == 1 and (held or panel._floorWords == true)))
+  panel.Empty:SetShown(emptyText ~= "" and (listed == 0 or (panel._dividerAt == 1 and (held or panel._floorWords == true))))
   RV.PaintEmptyClear(panel, emptyFilter)
 
   UpdateBanner(panel, earned, spent)

@@ -1697,7 +1697,9 @@ function BV.Apply(panel)
   if none then
     area.Empty:SetText(listEmpty and (panel.Empty:GetText() or "") or L()["BAG_EMPTY"])
   end
-  area.Empty:SetShown(none)
+  -- Nothing said of a list the game has not answered for yet (CollectTab's
+  -- RV.Cold).
+  area.Empty:SetShown(none and not panel._cold)
   BV.LendClear(panel, listEmpty)
 end
 

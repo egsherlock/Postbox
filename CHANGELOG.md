@@ -152,6 +152,8 @@ and auctions counted the moment they happen.**
 - Mail tab: when the game has not sent a mailbox's list, the title bar
   says "No list yet" and Postbox asks again, so new mail shows without a
   /reload.
+- Mail tab: opening the mailbox no longer shows "Your mailbox is empty."
+  and "Inbox (0)" for a moment before your mail appears.
 - Your bags: using an item should no longer be blocked after a mailbox
   visit.
 - Minimap icon: it no longer blinks out, and other addons' map pins
