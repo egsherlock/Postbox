@@ -128,6 +128,9 @@ and auctions counted the moment they happen.**
 - Mail Memory and the minimap icon: after you log back in, your own
   mailbox's count wears a + while auctions you left running could have
   sold or run out, until your next visit, as other characters' do.
+- Mail Memory and the minimap icon: mail you send with Postbox to one of
+  your characters still counts in its mailbox once you log onto it, until
+  you open the mailbox there.
 - Send tab: a C.O.D. the game would refuse stops at Send with the reason;
   a stack the game will not attach no longer holds up the rest; a pinned
   name opens the next visit after a send.

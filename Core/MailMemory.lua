@@ -1136,7 +1136,7 @@ end
 --              a sale only once its gold has landed (MM.OnItsWay)
 --   onWay      the sales noted whose gold has not landed yet: in no count
 --   sent       the mail Postbox sent it from another character since
---              (MM.SentSince; never on the character being played)
+--              (MM.SentSince; not at a mailbox, whose look holds it)
 --   collect    the mail to collect: waiting + unlisted + pending
 --   count      the whole box: collect + finished
 --   box        the same as `count` (the name its list-heading readers use)
@@ -1223,9 +1223,9 @@ local function Status(realm, name, now, look, st)
   st.pending, st.onWay = look and 0 or noted, onWay
   -- And the mail Postbox sent it from another of the player's characters
   -- since its last visit (MM.SentSince), counted with the mail known to
-  -- be on its way. Never the character being played: its own box knows.
-  local myRealm, myName = Me()
-  if not (realm == myRealm and name == myName) and MM.SentSince then
+  -- be on its way: the character being played's too, until a visit lists
+  -- it (at a mailbox the look holds it).
+  if not look and MM.SentSince then
     st.sent = MM.SentSince(realm, name, st.seenAt, now)
     st.pending = st.pending + st.sent
   end
@@ -2895,6 +2895,32 @@ do
       end
     end
     return n
+  end
+
+  -- realm, name, sender, seenAt, now -> whether `sender` (a name as the
+  -- client's latest-senders line writes it: bare, or "Name-Realm") is one
+  -- of the player's characters whose mail to that box MM.SentSince counts:
+  -- that mail is counted, so the sender says no more than it. By the name
+  -- alone, the realm where the line gives one. Asked only where an arrival
+  -- is drawn for the character being played.
+  function MM.SentFrom(realm, name, sender, seenAt, now)
+    if type(sender) ~= "string" or sender == "" or HistoryKeep() <= 0 then return false end
+    local target = TargetFor(realm, name)
+    local parts = target and target.parts
+    if not parts then return false end
+    local bare, from = sender:match("^([^%-]+)%-(.+)$")
+    bare = bare or sender
+    local after, cutoff = tonumber(seenAt) or -1, (now or time()) - math.min(HistoryKeep(), MAIL_LIFE)
+    for p = 1, #parts do
+      local part = parts[p]
+      local e = part[#part]
+      local t = e and tonumber(e.t) or 0
+      if part.name == bare and t > after and t >= cutoff
+          and (not from or (part.realm:gsub("[%s%-]", "")) == (from:gsub("[%s%-]", ""))) then
+        return true
+      end
+    end
+    return false
   end
 
   -- entry, part (its sender), realm (of the box) -> the row a box lists
@@ -6712,6 +6738,13 @@ end
 -- snapshot holds.
 function Arrivals.Named(sender, snap, named)
   if named and ns.Helpers.IsAuctionHouse(sender) then return false end
+  -- One of the player's characters that Postbox sent this box mail from
+  -- since the visit: that mail is counted (MM.SentSince). Only the
+  -- character being played's arrivals are drawn.
+  if MM.SentFrom then
+    local realm, name = Me()
+    if MM.SentFrom(realm, name, sender, snap and snap.seenAt, time()) then return false end
+  end
   return not Arrivals.UnreadFrom(snap, sender)
 end
 
@@ -6839,10 +6872,11 @@ end
 -- s39 f100: from two sales on their way, those sales are one line at the
 -- top (Arrivals.WayLine), each leaving it for its own row as its gold
 -- lands; `apart` (a search) lists them as rows, so an item can be found.
-local function PendingRows(watch, arrived, from, snap, apart)
+local function PendingRows(watch, arrived, from, snap, apart, sent)
   local out = {}
   local pending = LivePending(watch)
-  local named = #pending > 0
+  -- `sent`: mail Postbox sent this box is counted too (MM.SentSince).
+  local named = #pending > 0 or sent == true
   local gen = MM.PostsGen and MM.PostsGen() or 0
   local line = (not apart) and Arrivals.WayLine(watch, pending, time()) or nil
   if line then out[1] = line end
@@ -8480,7 +8514,7 @@ do
       if snapshot then
         local arrived, from = ArrivedSince(snapshot)
         if arrived then
-          local named = LivePendingCount(WatchFor(realm, name, false), now) > 0
+          local named = LivePendingCount(WatchFor(realm, name, false), now) > 0 or (t.sent or 0) > 0
           t.more = Arrivals.Unnamed(true, from, snapshot, named) > 0
         end
       end
@@ -8835,8 +8869,10 @@ function MM.RowsFor(realm, name, opts)
   -- At a mailbox the live look already holds what arrived: rows for it
   -- would list those mails twice.
   local atBox = me and state and state.mailboxOpen
+  -- Mail sent it since, counted (MM.SentSince): an arrival it explains.
+  local sentMe = me and not atBox and MM.SentSince(realm, name, snapshot and snapshot.seenAt or nil, now) > 0
   local rows = atBox and {} or PendingRows(WatchFor(realm, name, false), arrived, from, snapshot,
-    (opts.query or "") ~= "")
+    (opts.query or "") ~= "", sentMe)
   -- The record after the arrivals: as the box has it, or sorted in
   -- Order.list on its way (the arrivals stay first either way).
   local mails = snapshot and snapshot.mails
@@ -8853,9 +8889,10 @@ function MM.RowsFor(realm, name, opts)
   -- The foot's "+N more": what the counts call unlisted (Unlisted), gone
   -- with them once the look is as old as mail lives.
   info.hidden = Unlisted(snapshot, now)
-  -- Another character's box: the mail sent it since its last visit, which
-  -- the box holds too (MM.SentSince), listed at the top below.
-  local sentN = me and 0 or MM.SentSince(realm, name, snapshot and snapshot.seenAt or nil, now)
+  -- The mail sent the box since its last visit, which the box holds too
+  -- (MM.SentSince), listed at the top below; the character being played's
+  -- as well, away from a mailbox (at one, the look lists it).
+  local sentN = atBox and 0 or MM.SentSince(realm, name, snapshot and snapshot.seenAt or nil, now)
   -- The box's count, and whether more came than it holds: the tally's, as
   -- every other place reads them (MM.Tally), not the rows drawn here. An
   -- auction noted is one each; a row that says only "arrived" is "and more".
@@ -10727,6 +10764,11 @@ function MM.MailboxSummary(most)
   local t = MM.Tally()
   local count, stuck, unlisted, noted, more = t.collect, t.stuck, t.unlisted, t.pending, t.more
   local finished = t.finished
+  -- The mail Postbox sent it since (the tally's `sent`, in `pending`): by
+  -- the character that sent it, not the auction house's.
+  local sent = tonumber(t.sent) or 0
+  noted = noted - sent
+  local myRealm, myName, seenAt = t.realm, t.name, t.seenAt
   local snap = live or StoredSnapshot()
   if not snap then return nil end
 
@@ -10767,6 +10809,21 @@ function MM.MailboxSummary(most)
     else
       groups[#groups + 1] = { name = L["MEMORY_FROM_AH"], count = noted }
     end
+  end
+  if sent > 0 and MM.SentRowsInto then
+    groups = groups or {}
+    local rows = {}
+    MM.SentRowsInto(rows, myRealm, myName, seenAt, time())
+    for i = 1, #rows do
+      local who = rows[i].sender or L["MEMORY_SENDER_UNKNOWN"]
+      local found
+      for j = 1, #groups do
+        if groups[j].name == who then found = groups[j] break end
+      end
+      if found then found.count = found.count + 1 else groups[#groups + 1] = { name = who, count = 1 } end
+    end
+  end
+  if noted > 0 or sent > 0 then
     table.sort(groups, function(a, b)
       if a.count ~= b.count then return a.count > b.count end
       return a.name < b.name
@@ -11423,9 +11480,11 @@ if bus then
         -- It landed some time since the last visit: dated from that visit,
         -- the earliest it could have, so a warning never comes late.
         -- Uncounted, unless the auction house's notices since the visit
-        -- can be what raised it: their mail is counted already.
+        -- or the mail Postbox sent it can be what raised it: their mail is
+        -- counted already.
         local realm, name = Me()
         local named = LivePendingCount(WatchFor(realm, name, false), time()) > 0
+          or MM.SentSince(realm, name, snap and snap.seenAt or nil, time()) > 0
         NoteArrival(realm, name, snap and snap.seenAt, not named)
       end
 
