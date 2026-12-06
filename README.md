@@ -503,10 +503,10 @@ icon steps aside.
   make it so; on EllesmereUI's button where their Mail Position puts it),
   on a soft, blurred ground, and under it, joined by a fine line, the same
   scene enlarged level with the rows that set it, with its count and
-  marker. **Play** (the key on the preview) shows each kind in turn, as
-  the map changes from one to the next; it changes nothing, and stops
-  when you click it again, choose a tile or leave the tab. The key beside
-  it shows or hides the expiry marker in the preview, to see the icon with
+  marker. **Play** (on the Preview line over the map) shows each kind in
+  turn, as the map changes from one to the next; it changes nothing, and
+  stops when you click it again, choose a tile or leave the tab. The key
+  before it shows or hides the expiry marker in the preview, to see the icon with
   and without it; it saves nothing. When more than one kind is true, the
   first tile decides; one that is unticked passes to the next, and the
   icon fades from one kind to the next. New setups start with New mail

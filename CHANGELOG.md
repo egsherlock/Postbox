@@ -72,8 +72,9 @@ and auctions counted the moment they happen.**
   Y side by side on one row.
 - **The preview** (Options > Minimap, beside the settings): your icon at
   its real size and place on a minimap shaped like yours, round or square,
-  with an enlarged view under it level with its settings. Play shows each
-  kind in turn; the key beside it shows or hides the expiry marker there.
+  with an enlarged view under it level with its settings. On its Preview
+  line, Play shows each kind in turn, and the key before it shows or hides
+  the expiry marker there.
 - **Expiry marker** (Options > Minimap): a heading of its own, with Shape
   as one list (Off, or the shape), and the marker shown enlarged in the
   preview as you choose.

@@ -40,10 +40,11 @@ local _, ns = ...
 -- same scene enlarged, level with the rows being set, both drawn as
 -- MinimapButton draws the icon (its count and marker as samples); then the
 -- kind's words. A choice pointed at in an open list shows there, and on its
--- tile, before it is picked, saving nothing. Play (a key on the stage)
--- shows each kind in turn as the map goes from one to the next, and the key
--- beside it shows or hides the expiry marker there; neither changes
--- anything, and Play stops at a touch.
+-- tile, before it is picked, saving nothing. Over it all a Preview line, as
+-- the Mail and Window tabs' drawings have, with two keys after the word:
+-- the expiry marker shown or hidden there, and Play, which shows each kind
+-- in turn as the map goes from one to the next; neither changes anything,
+-- and Play stops at a touch.
 --
 -- Every control writes what the control it replaced wrote (MinimapButton,
 -- sections 8 and 8b): Size, Dimmed and Glow are the look a kind had
@@ -71,7 +72,8 @@ local S, Rows, Ctx, Insp, Pages, State, Tip = I.S, I.Rows, I.Ctx, I.Insp, I.Page
 -- map's side and its middle in the scene (centred across), the box round
 -- the icon, the loupe's height and its inset from the scene's sides, the
 -- least hairline between them, the caption under the loupe, the keys,
--- their inset and gap, and Play's step (one Steady breath,
+-- their gap and the heading's gap before them (the Mail tab's, between
+-- Preview and Test mail), and Play's step (one Steady breath,
 -- MinimapButton's PULSE_SPEC). The world round the map: 4 maps across
 -- (Media/minimap-stage-world.tga, the map at its middle).
 -- The Offset rows (M23): each slider's part of the row, X and Y side by
@@ -83,7 +85,7 @@ local K = {
   CTX_TOP = 11,
   MAP_H = 150, MAP = 140, MAP_X = 109, MAP_Y = 78, WORLD_W = 560,
   FOCUS_PAD = 4, LOUPE_H = 104, LOUPE_IN = 8, LINK_MIN = 14, CAP_TOP = 5, FOOT = 4,
-  KEY = 22, KEY_IN = 4, KEY_GAP = 4, STEP = 3.2,
+  KEY = 22, KEY_GAP = 4, HEAD_GAP = 8, STEP = 3.2,
   HALF_W = 162, HALF_CONTROL = 118,
   -- The minimap's own average value, as the tiles stand on; the world
   -- round the map piece, darker, under the world's art.
@@ -1440,7 +1442,15 @@ end
 -- same at any window opacity and in every look; only its edge is the
 -- look's chrome.
 --
--- Play, the key at the loupe's bottom right, off at every open: each kind
+-- Over the scene, the Preview line: the word the Mail and Window tabs'
+-- drawings stand under (Ctx.PreviewCaption: OPT_DRAWING_PREVIEW, its muted
+-- caption, as tall as the house button and PREVIEW_GAP over the drawing),
+-- and after it, as Test mail stands after the word there, the two keys,
+-- the word and the keys centred as one. Nothing stands over the map or the
+-- loupe. The line's room is taken from the top of the stage; the loupe
+-- stays level with the rows where the map leaves it room.
+--
+-- Play, the key at the line's right end, off at every open: each kind
 -- in turn, New mail, Mail waiting here, Mail on other characters, Nothing
 -- waiting, STEP seconds each, moving from one to the next as the map does
 -- (MinimapButton's Motion). An unticked Mail waiting here or Mail on other
@@ -1451,7 +1461,7 @@ end
 -- animation group on a frame of the stage's (an Alpha of 1 to 1); its end
 -- shows the next kind and plays it again. Nothing else runs it.
 --
--- Beside it, the marker's key: the expiry marker shown on the preview's
+-- Before it, the marker's key: the expiry marker shown on the preview's
 -- icon or not, to see the icon with and without it. Shown at every open;
 -- it saves nothing, and is gray while Shape is Off. A marker choice pointed
 -- at shows on the icon whatever the key says.
@@ -1497,10 +1507,14 @@ end
 -- fitted on an open, a kind selected: Stage.Measure) and kept between.
 function Stage.Measure()
   local half = K.LOUPE_H / 2
+  -- The Preview line's room over the scene (the Mail tab's: the house
+  -- button's height or the caption's line, and PREVIEW_GAP under it).
+  local head = Ctx.PreviewRoom()
+  Stage.headH = head
   -- The list's page stands a unit into its edge; the stage CTX_TOP into
   -- the inspector's.
   local mid = 1 + Stage.RowsMid() - K.CTX_TOP
-  local top = math.max(K.MAP_H + K.LINK_MIN, math.floor(mid - half + 0.5))
+  local top = math.max(head + K.MAP_H + K.LINK_MIN, math.floor(mid - half + 0.5))
   local capH = math.ceil(Insp.TextHeight("A"))
   Stage.gTop, Stage.gH = top, top + K.LOUPE_H + K.CAP_TOP + capH + K.FOOT
 end
@@ -1587,13 +1601,12 @@ function Stage.Edge(owner, layer)
   return frame
 end
 
--- A key on the loupe: the house's button, its art on a holder.
-function Stage.Key(f, loupe, x)
+-- A key on the Preview line: the house's button, its art on a holder
+-- (placed by Stage.PlaceHead).
+function Stage.Key(head)
   local T = ns.Theme
-  local key = T.CreateButton(nil, f)
+  local key = T.CreateButton(nil, head)
   key:SetSize(K.KEY, K.KEY)
-  key:SetPoint("BOTTOMRIGHT", loupe, "BOTTOMRIGHT", -x, K.KEY_IN)
-  key:SetFrameLevel(loupe:GetFrameLevel() + 10)
   key:SetText("")
   if key.SetMotionScriptsWhileDisabled then key:SetMotionScriptsWhileDisabled(true) end
   return key, I.ArtHolder(key)
@@ -1605,10 +1618,20 @@ function Ctx.minimap(card)
   f:SetPoint("TOPLEFT", card, "TOPLEFT", I.CTX_X, -K.CTX_TOP)
   f:SetSize(I.CTX_W, K.MAP_H)
   Stage.frame = f
-  -- The scene: the map's middle at MAP_X, MAP_Y in it; the world's edges
-  -- darkened; the look's chrome round it.
+  -- The Preview line at the top, its word in the Mail tab's caption
+  -- (Ctx.PreviewCaption's), one line; its keys are made below.
+  local head = CreateFrame("Frame", nil, f)
+  head:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
+  head:SetSize(I.CTX_W, I.BUTTON_H)
+  local headCap = Ctx.Caption(head)
+  if headCap.SetMaxLines then headCap:SetMaxLines(1) end
+  headCap:SetWordWrap(false)
+  headCap:SetText(L["OPT_DRAWING_PREVIEW"])
+  Stage.head, Stage.headCap = head, headCap
+  -- The scene under it (Stage.Place sets its top): the map's middle at
+  -- MAP_X, MAP_Y in it; the world's edges darkened; the look's chrome
+  -- round it.
   local box = Stage.Box(f, I.CTX_W, K.MAP_H)
-  box:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
   box:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0)
   local scene = Stage.Scene(box)
   scene:SetPoint("CENTER", box, "TOPLEFT", K.MAP_X, -K.MAP_Y)
@@ -1658,8 +1681,8 @@ function Ctx.minimap(card)
     cap:SetShadowColor(0, 0, 0, 1)
   end
   Stage.cap = cap
-  -- Play: the key at the loupe's bottom right.
-  local key, art = Stage.Key(f, loupe, K.KEY_IN)
+  -- Play: the key at the Preview line's right end.
+  local key, art = Stage.Key(head)
   key:SetScript("OnClick", Stage.KeyClick)
   key:SetScript("OnEnter", Stage.KeyEnter)
   key:SetScript("OnLeave", Stage.KeyLeave)
@@ -1683,7 +1706,7 @@ function Ctx.minimap(card)
   Stage.playEntry.stage = "minimap"
   -- The marker's key, before Play: the player's marker in its color, or
   -- faint and struck through while the preview hides it.
-  local mark, markArt = Stage.Key(f, loupe, K.KEY_IN + K.KEY + K.KEY_GAP)
+  local mark, markArt = Stage.Key(head)
   mark:SetScript("OnClick", Stage.MarkClick)
   mark:SetScript("OnEnter", Stage.MarkEnter)
   mark:SetScript("OnLeave", Stage.KeyLeave)
@@ -1735,7 +1758,8 @@ end
 
 -- Where the icon stands on the scene's map, held inside the scene's room
 -- over the loupe: a place past it stands at its edge, on the line from the
--- map's middle (Anywhere on screen, far off the map).
+-- map's middle (Anywhere on screen, far off the map). `top`: the loupe's
+-- top under the scene's.
 function Stage.Point(size, top)
   local dx, dy = tonumber(Stage.wantX) or 0, tonumber(Stage.wantY) or 0
   local half = size / 2 + 2
@@ -1766,11 +1790,22 @@ function Stage.Place(size)
     Stage.Shape(Stage.mapScene, outline, height)
     Stage.Shape(Stage.loupeScene, outline, height)
   end
-  local dx, dy = Stage.Point(size, top)
+  -- The scene starts under the Preview line.
+  local head = Stage.headH or 0
+  local dx, dy = Stage.Point(size, top - head)
   local laid = Stage.top == top and Stage.h == h and Stage.size == size and Stage.dx == dx and Stage.dy == dy
+    and Stage.laidHead == head
   if laid then return end
   Stage.top, Stage.h, Stage.size, Stage.dx, Stage.dy = top, h, size, dx, dy
   f:SetHeight(h)
+  if Stage.laidHead ~= head then
+    Stage.laidHead = head
+    local box = Stage.map
+    box:ClearAllPoints()
+    box:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -head)
+    box:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0)
+    Stage.head:SetHeight(head - Ctx.PREVIEW_GAP)
+  end
   local loupe = Stage.loupe
   loupe:ClearAllPoints()
   loupe:SetPoint("TOPLEFT", f, "TOPLEFT", K.LOUPE_IN, -top)
@@ -1781,7 +1816,7 @@ function Stage.Place(size)
   Stage.cap:SetPoint("TOP", loupe, "BOTTOM", 0, -K.CAP_TOP)
   -- The icon on the map, its box, and the hairline straight down from the
   -- box to the loupe.
-  local x, y = K.MAP_X + dx, K.MAP_Y - dy
+  local x, y = K.MAP_X + dx, head + K.MAP_Y - dy
   local fig = Stage.mapScene.fig
   fig:ClearAllPoints()
   fig:SetPoint("CENTER", Stage.mapScene, "CENTER", dx, dy)
@@ -1807,6 +1842,27 @@ function Stage.Place(size)
   lscene:SetPoint("CENTER", loupe, "CENTER", -dx, -dy)
   lscene.fig:ClearAllPoints()
   lscene.fig:SetPoint("CENTER", lscene, "CENTER", dx, dy)
+end
+
+-- The Preview line laid as the Mail tab's is (Ctx.PaintPreviewCaption):
+-- the word, HEAD_GAP, the marker's key, KEY_GAP and Play, centred as one
+-- across the line; the word cut short only where it and the keys would not
+-- fit. Laid again only when the word's width moved (a font, a text size).
+function Stage.PlaceHead()
+  local cap, head = Stage.headCap, Stage.head
+  local keys = 2 * K.KEY + K.KEY_GAP
+  local capW = math.min(I.TextW(cap), I.CTX_W - K.HEAD_GAP - keys)
+  if Stage.headW == capW then return end
+  Stage.headW = capW
+  local x = math.floor((I.CTX_W - capW - K.HEAD_GAP - keys) / 2 + 0.5)
+  cap:ClearAllPoints()
+  cap:SetPoint("LEFT", head, "LEFT", x, 0)
+  cap:SetWidth(math.max(1, capW))
+  x = x + capW + K.HEAD_GAP
+  Stage.mark:ClearAllPoints()
+  Stage.mark:SetPoint("LEFT", head, "LEFT", x, 0)
+  Stage.key:ClearAllPoints()
+  Stage.key:SetPoint("LEFT", head, "LEFT", x + K.KEY + K.KEY_GAP, 0)
 end
 
 -- The stage again as it stands, without motion (a slider's `after`).
@@ -1845,6 +1901,7 @@ function Stage.Paint(move)
   if size <= 0 then size = 20 end
   if not (Stage.hover or Stage.playing) then Stage.Locate(size) end
   Stage.Place(size)
+  Stage.PlaceHead()
   local kind = Stage.playing and KINDS[Stage.at] or S.mmKind or "new"
   local o = Stage.Reading()
   local still = not (on and f:IsVisible())
