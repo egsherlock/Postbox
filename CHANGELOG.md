@@ -134,6 +134,8 @@ and auctions counted the moment they happen.**
 - Mail Memory and the minimap icon: mail that arrives in the hour after
   an auction you bought or sold now puts a + on the count, as any other
   mail Postbox cannot name does.
+- Mail Memory and the minimap icon: when you are outbid, the count wears
+  a + for the mail that brings your bid back, until your next visit.
 - Send tab: a C.O.D. the game would refuse stops at Send with the reason;
   a stack the game will not attach no longer holds up the rest; a pinned
   name opens the next visit after a send.

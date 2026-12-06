@@ -11467,6 +11467,15 @@ if bus then
     elseif notification == E.AuctionWon then
       MM.PendingLog.Note("won notice", false, true)
       A.Won(item, auctionID)
+    elseif E.AuctionOutbid and notification == E.AuctionOutbid then
+      -- Outbid: the bid comes back by mail, which no note stands for, so
+      -- the count says "and more" (uncountedAt) until the next visit.
+      MM.PendingLog.Note("outbid notice", false, true)
+      if MemoryEnabled() then
+        local realm, name = Me()
+        NoteArrival(realm, name, nil, true)
+        if MM.Refresh then MM.Refresh() end
+      end
     end
   end)
   registered.commodityWon = bus.Register("AUCTION_HOUSE_SHOW_COMMODITY_WON_NOTIFICATION", function(_, item, quantity)
