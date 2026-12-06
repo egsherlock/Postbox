@@ -328,7 +328,8 @@ Most mail, Name or Last played.
   sells, cancels or lets run out is a row in its box at once, with its
   item and, where the game gives it, its price, and counts as one mail
   until the next mailbox visit lists the mail itself (a sale counts once
-  its gold lands, an hour later). A sold auction's
+  its gold lands, an hour later; a stack that sells in parts is one row
+  and one mail, with a + on the count). A sold auction's
   row says the gold its mail will hold (the price less the cut, plus your
   deposit), with the price asked in its tooltip.
 - **Sales on the way:** until its gold lands, a sale reads "On its way"

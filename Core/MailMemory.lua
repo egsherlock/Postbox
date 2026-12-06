@@ -987,15 +987,18 @@ end
 -- stay bounded (2g, `pendingMore`: how many, and when the newest of them
 -- came), so the count is every auction noted, however many. Second: the
 -- sales of those still on their way, which the first leaves out.
+-- Third: whether a sale noted is one of several parts (2g, `f`): how many
+-- mails its gold comes in is not known, so the count is "N+" (Status).
 local function LivePendingCount(watch, now)
   local pending = watch and type(watch.pending) == "table" and watch.pending or nil
-  if not pending then return 0, 0 end
+  if not pending then return 0, 0, false end
   local cutoff = now - MAIL_LIFE
-  local count, onWay = 0, 0
+  local count, onWay, parts = 0, 0, false
   for i = 1, #pending do
     local e = pending[i]
     if (tonumber(e.t) or 0) > cutoff then
       if MM.OnItsWay(e, now) then onWay = onWay + 1 else count = count + 1 end
+      if e.f then parts = true end
     end
   end
   local more = tonumber(watch.pendingMore)
@@ -1011,7 +1014,7 @@ local function LivePendingCount(watch, now)
       count = count + more
     end
   end
-  return count, onWay
+  return count, onWay, parts
 end
 
 -- Mail the server holds past what it listed at the last look: `total`, the
@@ -1245,7 +1248,7 @@ local function Status(realm, name, now, look, st)
   -- once, there.
   -- (A sale on its way is on its way at a mailbox too: the look holds
   -- only what has landed.)
-  local noted, onWay = LivePendingCount(watch, now)
+  local noted, onWay, parts = LivePendingCount(watch, now)
   st.pending, st.onWay = look and 0 or noted, onWay
   -- And the mail Postbox sent it from another of the player's characters
   -- since its last visit (MM.SentSince), counted with the mail known to
@@ -1286,6 +1289,8 @@ local function Status(realm, name, now, look, st)
   -- s42: the mail past the list counted no more, as it may have expired
   -- (Unlisted): "N+" for what may still be there.
   if unlistedGone then st.uncounted = true end
+  -- A sale noted in parts (2g): its gold may come in more mails than one.
+  if parts and not look then st.uncounted = true end
   st.warn = (st.soon ~= nil) or (st.unseenDays ~= nil)
   st.more = st.uncounted
   return st
@@ -3995,6 +4000,16 @@ do
     return true
   end
 
+  -- Whether a sale's note and a sale's signal are one item's by what both
+  -- name (the ids, else the bare names); with nothing to compare, not.
+  local function SameSoldItem(e, itemID, name)
+    local id = tonumber(e.i)
+    if itemID and id then return itemID == id end
+    local item = A.Name(e)
+    if name and item then return Bare(name) == Bare(item) end
+    return false
+  end
+
   -- What a signal knows, onto an entry that lacks it.
   local function Fill(e, src, auctionID, itemID, name, qty, money, link, deposit, rate)
     local grew = false
@@ -4060,6 +4075,25 @@ do
       -- Said already: what this signal adds is shown, and nothing counted.
       if Fill(found, src, auctionID, itemID, name, qty, money, link, deposit, rate) and MM.Refresh then MM.Refresh() end
       return found, false
+    end
+    -- s42: a commodity sells part by part, a notice a part, and how its
+    -- parts' gold is sent (one mail or several) is not known. A part of an
+    -- auction whose sale is noted and still on its way (its id, or for a
+    -- commodity's sale its item) joins that note: one mail counted, `f`
+    -- the parts, `ft` the newest one's time, and the count says "N+" while
+    -- the note stands (LivePendingCount's third value).
+    if kind == "sold" then
+      for i = #pending, 1, -1 do
+        local e = pending[i]
+        if e.k == "sold" and MM.OnItsWay(e, now) and ((auctionID and e.a == auctionID)
+            or (tonumber(e.each) and not (auctionID and e.a) and SameSoldItem(e, itemID, name))) then
+          e.f, e.ft = (tonumber(e.f) or 1) + 1, now
+          Fill(e, src, auctionID, itemID, name, nil, nil, link, nil, nil)
+          CharactersChanged()
+          if MM.Refresh then MM.Refresh() end
+          return e, false
+        end
+      end
     end
     local entry = { k = kind, t = now, s = 0 }
     Fill(entry, src, auctionID, itemID, name, qty, money, link, deposit, rate)
@@ -11378,6 +11412,12 @@ function MM.SaleLandsNow(now)
       if e.k == "sold" then
         local d = (tonumber(e.t) or 0) + lands - now
         if d <= quiet and d >= -quiet then return true end
+        -- A sale in parts: its newest part's gold too (2g, `ft`).
+        local ft = tonumber(e.ft)
+        if ft then
+          d = ft + lands - now
+          if d <= quiet and d >= -quiet then return true end
+        end
       end
     end
   end
