@@ -342,7 +342,9 @@ Most mail, Name or Last played.
   its gold lands, an hour later; a stack that sells in parts is one row
   and one mail, with a + on the count). A sold auction's
   row says the gold its mail will hold (the price less the cut, plus your
-  deposit), with the price asked in its tooltip.
+  deposit), with the price asked in its tooltip. An auction posted on
+  another computer or before Postbox gets its price from the auction
+  house's list of your auctions, where it can only sell for its buyout.
 - **Sales on the way:** until its gold lands, a sale reads "On its way"
   in gray, with an hourglass and the time of day the gold arrives; its
   tooltip says when it sold and the price each where Postbox knows it.

@@ -3962,7 +3962,9 @@ end
 -- auction id (the item, how many, the price asked; for an item's, its own
 -- deposit `d` and, on Forever, its house `h`), so a sale, an expiry or
 -- a cancel can say what the game's signal does not. At most UP_MAX, each
--- dropped when its auction ends or UP_KEEP after it was posted.
+-- dropped when its auction ends or UP_KEEP after it was posted. (s42 ah2:
+-- `o`, a note the auction house's own list made for an auction posted
+-- elsewhere, MM.Owned's Price.)
 -------------------------------------------------------------
 MM.Auctions = {}
 do
@@ -5119,6 +5121,11 @@ end
 -- pass at most; the rest are known only to end within AUCTION_LONGEST.
 -- Never a count: an end says "and more", never "one more", so no mail is
 -- counted twice whatever the notices did.
+--
+-- s42 ah2: and of the auctions kept, one whose post this client never
+-- heard gets 2g's note of it (`up`) from the list, with the one price it
+-- can sell for where there is one (Certain, Price), so its sale's row says
+-- its price by 2g's own path. At most ENDS such notes; never one a post made.
 -------------------------------------------------------------
 MM.Owned = { SLACK = 120 }
 do
@@ -5132,6 +5139,9 @@ do
   -- without (a commodity's), by item.
   local kE, kI = {}, {}
   local heardID, heardItem = {}, {}
+  -- s42 ah2: the price each auction read can only sell for, and its item,
+  -- by auction id (Price): made once, emptied each pass.
+  local price, itemOf = {}, {}
   local queued, on, lastAt = false, false, -GAP
 
   local function Num(v)
@@ -5192,6 +5202,57 @@ do
     watch.endsMore = cut
   end
 
+  -- s42 ah2: info (a running auction of the list) -> the one price it can
+  -- sell for, or nil: an item's auction (the list gives a commodity's no
+  -- link, and its price is each), one of it, with a buyout and no bid to
+  -- win it by (the list gives a bid amount wherever bidding is open, the
+  -- game's own Auctions tab draws it so). As 2e keeps a post's asking price.
+  local function Certain(info)
+    if type(info.itemLink) ~= "string" or Num(info.quantity) ~= 1 then return nil end
+    -- (A secret one, never compared: no price.)
+    local bid = info.bidAmount
+    if type(issecretvalue) == "function" and issecretvalue(bid) then return nil end
+    if bid ~= nil then return nil end
+    local buyout = Num(info.buyoutAmount)
+    return (buyout and buyout > 0) and buyout or nil
+  end
+
+  -- watch, n, now: the auctions the pass kept (kI's first n) whose post this
+  -- client never heard (no note of 2g's `up`: posted on another computer,
+  -- before Postbox or with it off) get one from the list, their item, end
+  -- and certain price, so their sale's row says its price by 2g's own path
+  -- (A.Sold). Marked `o`; those of the last pass no longer kept are let go
+  -- first, so the list adds ENDS notes at most. A note a post made is never
+  -- touched.
+  local function Price(watch, n, now)
+    local up = watch.up
+    if type(up) == "table" then
+      for id, note in pairs(up) do
+        if type(note) == "table" and note.o then
+          local kept = false
+          for j = 1, n do
+            if kI[j] == id then
+              kept = true
+              break
+            end
+          end
+          if not kept then up[id] = nil end
+        end
+      end
+    end
+    for j = 1, n do
+      local id = kI[j]
+      local m = price[id]
+      if m and not (type(up) == "table" and up[id]) then
+        if type(up) ~= "table" then
+          up = {}
+          watch.up = up
+        end
+        up[id] = { i = itemOf[id], t = now, e = kE[j], m = m, o = 1 }
+      end
+    end
+  end
+
   -- The list, read: one pass, at most READ auctions.
   local function Pass()
     if not MemoryEnabled() then return end
@@ -5234,6 +5295,7 @@ do
     local band = type(house.GetTimeLeftBandInfo) == "function" and house.GetTimeLeftBandInfo or nil
     local read, k, cut, latest = n, 0, nil, nil
     if read > READ then read, full = READ, false end
+    for id in pairs(price) do price[id], itemOf[id] = nil, nil end
     for i = 1, read do
       local info = house.GetOwnedAuctionInfo(i)
       if type(info) == "table" then
@@ -5247,8 +5309,8 @@ do
         end
         if left then
           local id = Num(info.auctionID) or 0
-          local heard = false
-          if Num(info.status) == SOLD then
+          local heard, sold = false, Num(info.status) == SOLD
+          if sold then
             local key = info.itemKey
             local itemID = type(key) == "table" and Num(key.itemID) or nil
             heard = heardID[id] or (itemID ~= nil and heardItem[itemID]) or false
@@ -5259,6 +5321,15 @@ do
             local out
             k, out = Keep(k, e, id)
             if out and (not cut or out < cut) then cut = out end
+            -- s42 ah2: a running auction kept so far: its one price, for
+            -- Price (one pushed out later is only never asked).
+            if out ~= e and not sold and id > 0 then
+              local m = Certain(info)
+              if m then
+                local key = info.itemKey
+                price[id], itemOf[id] = m, type(key) == "table" and Num(key.itemID) or nil
+              end
+            end
           end
         end
       end
@@ -5270,6 +5341,7 @@ do
       if not latest or most > latest then latest = most end
     end
     Write(watch, k, cut)
+    Price(watch, k, now)
     if latest then
       local untilAt = tonumber(watch.auctionsUntil)
       watch.auctionsUntil = (full or not untilAt or latest > untilAt) and latest or untilAt

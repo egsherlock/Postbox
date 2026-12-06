@@ -175,6 +175,9 @@ and auctions counted the moment they happen.**
 - Mail Memory and the minimap icon: a bid of yours that ended while you
   were away (won, or outbid) counts as one mail once the auction house
   next shows your bids without it.
+- Mail Memory: an auction you posted on another computer, before Postbox
+  or with it off now shows its price on its sale's row, once the auction
+  house has shown it in your auctions with a buyout and no bidding.
 - Mail Memory and the minimap icon: in a mailbox holding more than the
   game's 100, the mail past the 100 stops counting once the listed mail
   starts to expire, and the count wears a + for what may still be there.
