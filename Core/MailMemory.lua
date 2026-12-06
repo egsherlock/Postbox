@@ -739,6 +739,12 @@ end
 --   auctionEnd     s42: the soonest real end of the auctions posted since
 --                  the last visit: what Uncounted reads where it is kept.
 --                  Cleared by the next visit.
+--   ends,          s42 ah: the soonest ends of this character's auctions,
+--   endsMore       end and auction id in turn (`ends`), at most ENDS of
+--                  them, from the auction house's own list (MM.Owned) and
+--                  every post heard; `endsMore` the soonest end past those
+--                  kept. A notice of an auction takes its end away; what
+--                  Uncounted reads in auctionEnd's place where it is kept.
 --   uncountedAt    the last time mail arrived that no notice named: the
 --                  unread flag up at login, an arrival or expiry event with
 --                  no auction house notice to go with it, a purchase, mail
@@ -1115,6 +1121,22 @@ local function Uncounted(watch, seenAt, now)
   -- AFTER the visit: one carried over a visit (auctionAt is then the
   -- visit, _SettleWatch) may have sold and been collected already; the
   -- first posted after it is kept apart then (auctionAfter).
+  -- s42 ah: where the auctions' own ends are kept (`ends`, MM.Owned: the
+  -- auction house's list of them, and every post heard), by those: an end
+  -- after the visit that has passed, with no notice of that auction heard
+  -- (a notice takes its end away), sent mail nothing named. A little
+  -- slack, so a notice a few seconds late is never read as unheard.
+  local kept = watch.ends
+  if type(kept) == "table" then
+    local seen, by = tonumber(seenAt) or 0, now - MM.Owned.SLACK
+    for j = 1, #kept, 2 do
+      local e = kept[j]
+      if e > by then break end
+      if e > seen and now - e < MAIL_LIFE then return true end
+    end
+    local more = tonumber(watch.endsMore)
+    return (more and more > seen and more <= by and now - more < MAIL_LIFE) and true or false
+  end
   -- s42: by the soonest real end of those (`auctionEnd`, the length each
   -- was listed for), where it was kept; else, as a build before kept it,
   -- the longest any listing runs.
@@ -4060,6 +4082,9 @@ do
     local now = time()
     if auctionID and auctionID <= 0 then auctionID = nil end
     if qty and qty <= 1 then qty = nil end
+    -- s42 ah: this character's auction ended where it was heard: its end
+    -- says nothing unheard any more (MM.Owned, Uncounted).
+    if auctionID and kind ~= "bought" then MM.Owned.Heard(watch, auctionID) end
     local found
     if auctionID then
       for i = #pending, 1, -1 do
@@ -5011,6 +5036,272 @@ do
     local watch = WatchFor(realm, name, false)
     local known = watch and watch.unlisted
     return type(known) == "table" and known[1] ~= nil and known or nil
+  end
+end
+
+-------------------------------------------------------------
+-- 2h. The auction house's own list of this character's auctions (s42 ah)
+--
+-- Whenever the game has the list of this character's auctions (the
+-- auction house's own Auctions tab asks for it, auction addons ask on
+-- their own tabs or at open; OWNED_AUCTIONS_UPDATED says it came), it is
+-- read once, the next frame: each auction's time left, and for a sold one
+-- the time until its gold comes. Listened to only while the auction house
+-- is open, and at most once each GAP seconds; nothing is asked for,
+-- nothing of the auction house's is touched or hooked, and the list is
+-- read through C_AuctionHouse alone. The same on Retail and on WoW
+-- Forever (one API on both).
+--
+-- Kept, in the watch (2b): `ends`, the ENDS soonest moments mail comes
+-- from them -- a running auction's end, a sale's gold no notice of this
+-- client named -- each with its auction's id, sorted; `endsMore`, the
+-- soonest past those kept. Posts heard add their own end (Add). A notice
+-- of an auction takes its end away (Heard), so only an end nobody heard
+-- says "and more" (Uncounted). And the latest of them, `auctionsUntil`
+-- (MM.NoteLeft, MM.EndedAway), now covering auctions posted before
+-- Postbox, on another computer or with it off. Bounded: READ auctions a
+-- pass at most; the rest are known only to end within AUCTION_LONGEST.
+-- Never a count: an end says "and more", never "one more", so no mail is
+-- counted twice whatever the notices did.
+-------------------------------------------------------------
+MM.Owned = { SLACK = 120 }
+do
+  local O = MM.Owned
+  -- READ: a list past it is read in part (the game's own tables for each
+  -- auction are about 1 KB of garbage); GAP: seconds between two passes,
+  -- however often the list comes (a cancel at the Auctions tab asks again).
+  local ENDS, READ, GAP = 16, 200, 10
+  -- The pass's own tables, made once: the soonest ends found and their
+  -- auctions' ids, sorted; the sales heard, by auction id and, for one
+  -- without (a commodity's), by item.
+  local kE, kI = {}, {}
+  local heardID, heardItem = {}, {}
+  local queued, on, lastAt = false, false, -GAP
+
+  local function Num(v)
+    if type(issecretvalue) == "function" and issecretvalue(v) then return nil end
+    return tonumber(v)
+  end
+
+  -- An end (and its auction's id) into kE/kI, holding n, sorted, ENDS at
+  -- most: -> the new n, and the end that is not kept (this one, or the
+  -- latest kept, pushed out), or nil.
+  local function Keep(n, e, id)
+    local out
+    if n >= ENDS then
+      if e >= kE[n] then return n, e end
+      out, n = kE[n], n - 1
+    end
+    local j = n
+    while j > 0 and kE[j] > e do
+      kE[j + 1], kI[j + 1] = kE[j], kI[j]
+      j = j - 1
+    end
+    kE[j + 1], kI[j + 1] = e, id
+    return n + 1, out
+  end
+
+  -- Before the ends are written again: one already past since the visit,
+  -- that no notice took away, sent mail nothing named, as Uncounted read
+  -- it; kept as such (uncountedAt) until the next visit. (And auctionEnd,
+  -- a build before's, where no ends were kept yet.)
+  local function Spend(watch, now, seen)
+    local by, last = now - O.SLACK, nil
+    local ends = watch.ends
+    if type(ends) == "table" then
+      for j = 1, #ends, 2 do
+        local e = ends[j]
+        if e > by then break end
+        if e > seen then last = e end
+      end
+    else
+      local e = tonumber(watch.auctionEnd)
+      if e and e > seen and e <= by then last = e end
+    end
+    local more = tonumber(watch.endsMore)
+    if more and more > seen and more <= by and (not last or more > last) then last = more end
+    if last and now - last < MAIL_LIFE and (tonumber(watch.uncountedAt) or 0) < last then watch.uncountedAt = last end
+  end
+
+  -- kE/kI's first n, and the soonest end not kept, as the watch's.
+  local function Write(watch, n, cut)
+    local ends = watch.ends
+    if type(ends) ~= "table" then
+      ends = {}
+      watch.ends = ends
+    end
+    local m = #ends
+    for j = 1, n do ends[2 * j - 1], ends[2 * j] = kE[j], kI[j] end
+    for j = m, 2 * n + 1, -1 do ends[j] = nil end
+    watch.endsMore = cut
+  end
+
+  -- The list, read: one pass, at most READ auctions.
+  local function Pass()
+    if not MemoryEnabled() then return end
+    local house = C_AuctionHouse
+    if type(house) ~= "table" or type(house.GetNumOwnedAuctions) ~= "function"
+        or type(house.GetOwnedAuctionInfo) ~= "function" then return end
+    local n = Num(house.GetNumOwnedAuctions())
+    if not n or n < 0 then return end
+    local realm, who = Me()
+    local watch = WatchFor(realm, who, n > 0)
+    if not watch then return end
+    local full = true
+    if type(house.HasFullOwnedAuctionResults) == "function" then
+      local all = house.HasFullOwnedAuctionResults()
+      full = not (type(issecretvalue) == "function" and issecretvalue(all)) and all == true
+    end
+    local now = time()
+    local snap = SnapshotFor(realm, who)
+    local seen = snap and tonumber(snap.seenAt) or 0
+    Spend(watch, now, seen)
+    -- The sales this client heard whose gold is still on its way (or came
+    -- in the last minutes, a row the list may still hold): their notes
+    -- count it when it lands.
+    for id in pairs(heardID) do heardID[id] = nil end
+    for id in pairs(heardItem) do heardItem[id] = nil end
+    local pending = type(watch.pending) == "table" and watch.pending or nil
+    for i = 1, pending and #pending or 0 do
+      local e = pending[i]
+      if e.k == "sold" and (tonumber(e.t) or 0) + MM.SALE_LANDS + 600 > now then
+        local id = tonumber(e.a)
+        if id then
+          heardID[id] = true
+        elseif tonumber(e.i) then
+          heardItem[tonumber(e.i)] = true
+        end
+      end
+    end
+    local E = type(Enum) == "table" and Enum.AuctionStatus or nil
+    local SOLD = E and E.Sold or 1
+    local band = type(house.GetTimeLeftBandInfo) == "function" and house.GetTimeLeftBandInfo or nil
+    local read, k, cut, latest = n, 0, nil, nil
+    if read > READ then read, full = READ, false end
+    for i = 1, read do
+      local info = house.GetOwnedAuctionInfo(i)
+      if type(info) == "table" then
+        local left = Num(info.timeLeftSeconds)
+        if not left and band then
+          local which = Num(info.timeLeft)
+          if which then
+            local _, most = band(which)
+            left = Num(most)
+          end
+        end
+        if left then
+          local id = Num(info.auctionID) or 0
+          local heard = false
+          if Num(info.status) == SOLD then
+            local key = info.itemKey
+            local itemID = type(key) == "table" and Num(key.itemID) or nil
+            heard = heardID[id] or (itemID ~= nil and heardItem[itemID]) or false
+          end
+          if not heard then
+            local e = now + (left > 0 and left or 0)
+            if not latest or e > latest then latest = e end
+            local out
+            k, out = Keep(k, e, id)
+            if out and (not cut or out < cut) then cut = out end
+          end
+        end
+      end
+    end
+    if not full then
+      -- What was not read ends within the longest listing.
+      local most = now + AUCTION_LONGEST
+      if not cut or most < cut then cut = most end
+      if not latest or most > latest then latest = most end
+    end
+    Write(watch, k, cut)
+    if latest then
+      local untilAt = tonumber(watch.auctionsUntil)
+      watch.auctionsUntil = (full or not untilAt or latest > untilAt) and latest or untilAt
+      if not watch.auctionAt then watch.auctionAt = now end
+    elseif tonumber(watch.auctionsUntil) and watch.auctionsUntil > now then
+      -- Nothing runs any more, and no sale's gold is on its way unheard.
+      watch.auctionsUntil = now
+    end
+    CharactersChanged()
+  end
+
+  -- Read only while the auction house is open: a list read after it
+  -- closed could be the game's emptied one.
+  local function Run()
+    queued = false
+    if not on then return end
+    lastAt = GetTime()
+    pcall(Pass)
+  end
+
+  -- OWNED_AUCTIONS_UPDATED: read once, the next frame, however often it
+  -- comes in one; and then at most once each GAP seconds, the list as it
+  -- stands by then (one one-shot timer).
+  local function Updated()
+    if queued then return end
+    queued = true
+    local wait = lastAt + GAP - GetTime()
+    C_Timer.After(wait > 0 and wait or 0, Run)
+  end
+
+  -- AUCTION_HOUSE_SHOW / AUCTION_HOUSE_CLOSED: listened to only between.
+  function O.Open()
+    if on or not MemoryEnabled() or not ns.Events then return end
+    on = ns.Events.Register("OWNED_AUCTIONS_UPDATED", Updated) and true or false
+    registered.ownedList = on
+  end
+
+  function O.Close()
+    if not on then return end
+    on = false
+    ns.Events.Unregister("OWNED_AUCTIONS_UPDATED", Updated)
+  end
+
+  -- watch, auctionID: a notice of that auction was heard (2g's Note).
+  function O.Heard(watch, auctionID)
+    local ends = watch and watch.ends
+    if type(ends) ~= "table" then return end
+    local n = #ends
+    for j = 2, n, 2 do
+      if ends[j] == auctionID then
+        for m = j - 1, n - 2 do ends[m] = ends[m + 2] end
+        ends[n], ends[n - 1] = nil, nil
+        return
+      end
+    end
+  end
+
+  -- watch, e, auctionID, now: a post heard (AUCTION_HOUSE_AUCTION_CREATED),
+  -- its end into the ends kept, sorted, ENDS at most.
+  function O.Add(watch, e, auctionID, now)
+    local realm, who = Me()
+    local snap = SnapshotFor(realm, who)
+    local seen = snap and tonumber(snap.seenAt) or 0
+    Spend(watch, now, seen)
+    local id = tonumber(auctionID) or 0
+    local k, cut, out = 0, tonumber(watch.endsMore), nil
+    if cut and cut <= now then cut = nil end
+    local ends = watch.ends
+    if type(ends) == "table" then
+      for j = 1, #ends, 2 do
+        if ends[j] > now and ends[j + 1] ~= id then
+          k, out = Keep(k, ends[j], ends[j + 1])
+          if out and (not cut or out < cut) then cut = out end
+        end
+      end
+    elseif type(watch.up) == "table" then
+      -- The first kept: the running posts' own ends, by auction (2g's `up`).
+      for upID, note in pairs(watch.up) do
+        local t = type(note) == "table" and tonumber(note.e) or nil
+        if t and t > now and upID ~= id then
+          k, out = Keep(k, t, upID)
+          if out and (not cut or out < cut) then cut = out end
+        end
+      end
+    end
+    k, out = Keep(k, e, id)
+    if out and (not cut or out < cut) then cut = out end
+    Write(watch, k, cut)
   end
 end
 
@@ -11615,7 +11906,12 @@ if bus then
   -- item when it does not. An expiry while online is that mail arriving.
   -- The auction house opened: what is put up for auction is noted from
   -- here on (2e).
-  registered.auctionShow = bus.Register("AUCTION_HOUSE_SHOW", function() pcall(MM.WatchPosts) end)
+  -- And the auction house's own list of this character's auctions is read
+  -- whenever the game has it, while the auction house is open (MM.Owned).
+  registered.auctionShow = bus.Register("AUCTION_HOUSE_SHOW", function()
+    pcall(MM.WatchPosts)
+    pcall(MM.Owned.Open)
+  end)
   registered.auctionPosted = bus.Register("AUCTION_HOUSE_AUCTION_CREATED", function(_, auctionID)
     -- Its item, for a sold auction's row (2e), whether or not Mail Memory is
     -- on, and the deposit that was waiting for it (2f).
@@ -11646,6 +11942,9 @@ if bus then
     -- And the soonest end of those posted since the last visit (Uncounted).
     local first = tonumber(watch.auctionEnd)
     if not first or ends < first then watch.auctionEnd = ends end
+    -- s42 ah: and among the ends kept by auction (MM.Owned), which a
+    -- notice of that auction takes away.
+    pcall(MM.Owned.Add, watch, ends, auctionID, now)
     CharactersChanged()
   end)
   -- A post the game asks the player about first: its deposit waits for the
@@ -11657,6 +11956,7 @@ if bus then
   registered.auctionClosed = bus.Register("AUCTION_HOUSE_CLOSED", function()
     MM.PostsClosed()
     MM.Auctions.PostsClosed()
+    MM.Owned.Close()
   end)
   -- An auction ran out, or was canceled: its item comes back by mail, one
   -- mail an auction, noted as it happens (2g). The game names the auction

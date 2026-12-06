@@ -104,6 +104,11 @@ and auctions counted the moment they happen.**
   sells; four cash-register sounds join the list.
 - **Expired mail looks gone** (Mail Memory and other characters' boxes)
   and no longer asks you to log in for it.
+- **The auction house's own list helps the count** (Mail Memory and the
+  minimap icon's count): whenever it shows your auctions (its Auctions
+  tab, or an auction addon's), Postbox notes when each one ends, also
+  ones posted before Postbox or on another computer, so a + comes when one
+  ends while you are away.
 
 ### Tooltips
 
