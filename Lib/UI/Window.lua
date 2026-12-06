@@ -163,6 +163,16 @@ function Helpers.KeepOnScreen(frame)
   return true
 end
 
+-- The theme's seated glyphs (the search bar's marks) on the screen pixels
+-- their cells stand on now: a window let go after a drag or a resize, or
+-- shown and kept on the screen, may have moved them by a fraction of a
+-- pixel (Theme.SeatGlyph). The theme is read at call time: Lib loads
+-- before Core/Theme.lua.
+function Helpers.ReseatGlyphs()
+  local T = ns.Theme
+  if T and type(T.ReseatGlyphs) == "function" then T.ReseatGlyphs() end
+end
+
 -- Records the frame's centre as an integer offset from the screen centre.
 -- Both centres are nil before the first layout pass; bail rather than write
 -- garbage.
@@ -495,6 +505,7 @@ function Helpers.ApplyWindowPersistence(frame, store, opts)
     -- StartMoving can leave a non-corner anchor; re-pin so the next resize
     -- starts from a clean single corner.
     Helpers.PinFrameTopLeft(self)
+    Helpers.ReseatGlyphs()
   end)
 
   frame:HookScript("OnSizeChanged", Queue)
@@ -505,6 +516,7 @@ function Helpers.ApplyWindowPersistence(frame, store, opts)
   frame:HookScript("OnShow", function(self)
     Helpers.PinFrameTopLeft(self)
     Helpers.KeepOnScreen(self)
+    Helpers.ReseatGlyphs()
   end)
 
   frame:HookScript("OnHide", function(self)
@@ -616,6 +628,7 @@ function Helpers.CreateResizeButton(frame, onStop, onStart, dragMinHeightFn, onR
     if not sizing then return end
     sizing = false
     if type(onStop) == "function" then onStop(frame) end
+    Helpers.ReseatGlyphs()
   end
 
   -- A right-click resets on its release over the grip, as a click lands:

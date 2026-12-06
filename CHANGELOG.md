@@ -192,6 +192,9 @@ and auctions counted the moment they happen.**
   and the closed Done button sits in the middle of the bottom row.
 - Mail tab: the rows no longer shift sideways when Done mail is folded or
   opened.
+- Mail tab and Mail Memory: the icons at the search box's end (the
+  character figure, Sort and filter, the one bag) sit centered in their
+  buttons at any UI scale, not only at EllesmereUI's.
 - Also fixed: Where I leave it opens the game's windows at the left of the
   screen; canceled and expired auctions leave no "AH Canceled" or "AH
   Expired" row behind; Delete on an opened mail names what it still

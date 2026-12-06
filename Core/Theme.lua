@@ -6338,6 +6338,9 @@ do
     for box in pairs(PX.boxes) do PX.FitBox(box) end
     -- And the rarity edges, on the same changes of scale.
     Theme.QualityRefit()
+    -- The seated glyphs on the pixels their cells stand on now (a window
+    -- shown where it was not before; Theme.SeatGlyph).
+    Theme.ReseatGlyphs()
   end
 
   -- Theme.PixelBox(region, w, h): `region` (a button of the game's art the
@@ -6473,14 +6476,63 @@ do
   --     goes under the mark and before it: it sits high (as the figure's
   --     head beside the sort mark's top was judged in the game) and to the
   --     right.
+  --   * The cell is taken where it stands on the screen (PX.Rect: its own
+  --     rect, a frame of Postbox's own), not only where its middle would be
+  --     on a scale of whole pixels a unit. Where a unit is not a whole
+  --     number of pixels (the game's own UI scale, 1.2 pixels a unit on a
+  --     1440-line screen, where EllesmereUI's is exactly one), a cell's
+  --     edges and middle fall between pixels, wherever the window stands.
+  --     A look draws the cell's edges on the pixels nearest them, so the
+  --     glyph is centred between those two drawn edges, and its own edges
+  --     are put on whole screen pixels by the seat, the one rounding, the
+  --     tie up and right as above: nothing is left between two pixels for
+  --     the client to round a second time (seen in the game, 2026-12-06,
+  --     at 1.2 pixels a unit: the sort mark and the pouch two pixels nearer
+  --     the top of the bar than its foot, the pouch two nearer the rim than
+  --     the divider, where the room allowed them even). Where the cell's
+  --     edges are on whole pixels already (EllesmereUI's scale, a window on
+  --     the grid) this is the rule above, pixel for pixel. Where the cell
+  --     has no rect yet (not laid out) its middle is taken to be on the
+  --     grid, as before, and it is seated again on the next of the moments
+  --     below.
   -- Seated again whenever the art or the scale moves (Theme.SetGlyphArt,
-  -- PX.Fit through `__pbFitted`), and set only when the place moved.
-  -- Nothing is allocated. `cell` is given once; nil re-seats.
+  -- PX.Fit through `__pbFitted`), when a window of Postbox's own is shown
+  -- (Theme.RefitGlyphs), let go after a drag or a resize (Lib/UI/Window's
+  -- Helpers, through Theme.ReseatGlyphs) and when a search box's cells are
+  -- taken in or out (its search.SetJoined), and set only when the place
+  -- moved. (A search box stands by its right end, where its cells are, so
+  -- a box sized by its row does not move them.) Never per frame, and never
+  -- on a list refresh or a collect run. Nothing is allocated. `cell` is
+  -- given once; nil re-seats.
+  -- seats: every glyph seated so far (weak keys), for Theme.ReseatGlyphs.
+  PX.seats = setmetatable({}, { __mode = "k" })
+
+  -- A number from a frame of Postbox's own, or nil where it is not a plain
+  -- number (not laid out; a secret value, never compared or computed with).
+  function PX.Num(v)
+    if type(issecretvalue) == "function" and issecretvalue(v) then return nil end
+    if type(v) ~= "number" or v ~= v then return nil end
+    return v
+  end
+
+  -- `region`'s rect in screen pixels from the screen's bottom left: left,
+  -- right, bottom, top; nil where it has none yet.
+  function PX.Rect(region)
+    if type(region.GetRect) ~= "function" or type(region.GetEffectiveScale) ~= "function" then return nil end
+    local l, b, w, h = region:GetRect()
+    l, b, w, h = PX.Num(l), PX.Num(b), PX.Num(w), PX.Num(h)
+    local s = PX.Num(region:GetEffectiveScale())
+    if not (l and b and w and h and s) or s <= 0 then return nil end
+    local k = s * PX.Screen() / 768
+    return l * k, (l + w) * k, b * k, (b + h) * k
+  end
+
   function Theme.SeatGlyph(tex, cell)
     if not tex then return end
     if cell then
       tex.__pbSeat = cell
       tex.__pbFitted = Theme.SeatGlyph
+      PX.seats[tex] = true
     end
     cell = tex.__pbSeat
     if not cell then return end
@@ -6497,19 +6549,52 @@ do
       -- texture's middle (right and down).
       local l, t = floor(ink[1] * m) * k, floor(ink[2] * m) * k
       local r, b = ceil(ink[3] * m) * k, ceil(ink[4] * m) * k
-      -- Its true place in pixels right and up of the cell's middle (the
-      -- look's inner-box lean with it; `downPx`, whole screen pixels the
-      -- glyph stands under that place, the figures'), to the nearest whole
-      -- pixel, a tie up and right; then PX.Put's quarter pixel taken back.
-      local x = floor(dx * p - ((l + r) / 2 - g.w * n / 2) + 0.5)
-      local y = floor((t + b) / 2 - g.h * n / 2 - (g.downPx or 0) + 0.5)
-      dx = (x - PX.BIAS) / p
-      dy = (y + PX.BIAS) / p
+      local w, h = g.w * n, g.h * n
+      local L, R, B, T = PX.Rect(cell)
+      -- Up and down, a cell smaller than the row it stands in (the search
+      -- box's 14-unit figure button) is seated by the row's edges, the
+      -- ones drawn (`__pbSeatRow`, the box): so the figure and the marks
+      -- beside it round the same way, their feet on one row.
+      local rowB, rowT = B, T
+      local row = cell.__pbSeatRow
+      if L and row then
+        local _, _, b2, t2 = PX.Rect(row)
+        if b2 then rowB, rowT = b2, t2 end
+      end
+      if L then
+        -- The glyph's left edge and top on whole screen pixels: its ink's
+        -- middle on the middle of the cell's edges as drawn (each on its
+        -- nearest pixel), the look's inner-box lean with it, `downPx`
+        -- under it, to the nearest whole pixel, a tie up and right. Then
+        -- the anchor from the cell's true middle, and PX.Put's quarter
+        -- pixel taken back.
+        local x = floor((floor(L + 0.5) + floor(R + 0.5)) / 2 + dx * p - (l + r) / 2 + 0.5)
+        local y = floor((floor(rowB + 0.5) + floor(rowT + 0.5)) / 2 + (t + b) / 2 - (g.downPx or 0) + 0.5)
+        dx = (x + w / 2 - (L + R) / 2 - PX.BIAS) / p
+        dy = (y - h / 2 - (B + T) / 2 + PX.BIAS) / p
+      else
+        -- Its true place in pixels right and up of the cell's middle (the
+        -- look's inner-box lean with it; `downPx`, whole screen pixels the
+        -- glyph stands under that place, the figures'), to the nearest
+        -- whole pixel, a tie up and right; then PX.Put's quarter pixel
+        -- taken back.
+        local x = floor(dx * p - ((l + r) / 2 - w / 2) + 0.5)
+        local y = floor((t + b) / 2 - h / 2 - (g.downPx or 0) + 0.5)
+        dx = (x - PX.BIAS) / p
+        dy = (y + PX.BIAS) / p
+      end
     end
     if tex.__pbSeatX == dx and tex.__pbSeatY == dy and tex.__pbSeatOn == cell then return end
     tex.__pbSeatX, tex.__pbSeatY, tex.__pbSeatOn = dx, dy, cell
     tex:ClearAllPoints()
     tex:SetPoint("CENTER", cell, "CENTER", dx, dy)
+  end
+
+  -- Every seated glyph seated again where its cell stands now (a window
+  -- shown, let go after a drag or a resize, a search box's cells moved):
+  -- a handful of glyphs, each set only where its place moved.
+  function Theme.ReseatGlyphs()
+    for tex in pairs(PX.seats) do Theme.SeatGlyph(tex) end
   end
 
   -- A glyph in the accent's icon tone (Theme.GetAccentTone "icon"), kept
@@ -7266,7 +7351,9 @@ function Theme.CreateSearchBox(parent, width, height, placeholderText, opts)
   all:SetPoint("RIGHT", wrap, "RIGHT", -SEARCH_TOGGLE_IN, 0)
   all.icon = Theme.Glyph(all, "people", nil, "ARTWORK") or all:CreateTexture(nil, "ARTWORK")
   -- Its ink in the middle of the button, on the bar's middle line, as the
-  -- sort's and the pouch's are in their cells (Theme.SeatGlyph).
+  -- sort's and the pouch's are in their cells (Theme.SeatGlyph): up and
+  -- down by the box's own edges, as theirs are.
+  all.__pbSeatRow = wrap
   Theme.SeatGlyph(all.icon, all)
   local function Tip(self)
     if not opts.toggleTip then return end
@@ -7356,6 +7443,8 @@ function Theme.CreateSearchBox(parent, width, height, placeholderText, opts)
     search.endW = on and (max(0, (cell:GetWidth() or 0) - 1) + (search.endExtra or 0)) or 0
     search.Place(search.toggled)
     if on then search.PaintJoin() end
+    -- A cell in or out moves the cells beside it (Theme.SeatGlyph).
+    Theme.ReseatGlyphs()
   end
 
   function search.PaintJoin()
