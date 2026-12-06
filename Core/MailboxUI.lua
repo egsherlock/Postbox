@@ -195,9 +195,8 @@ local OPTION_DEFAULTS = {
   -- under the list close up and the window's floor comes down with them
   -- (CollectTab, CT.MinPanelHeight). The arrange mode hides and shows it too.
   showTotals      = true,
-  -- (allMailSlots, 2.1's switch for the slot count on the All mail button,
-  -- is read as "Slots needed" by UI.GetAllMailFigure while no choice of
-  -- what the button shows is saved.)
+  -- (The free bag slots on the All mail button have an accessor pair of
+  -- their own, UI.GetAllMailRoom, which reads the earlier saved forms.)
   -- (keepRecipient, "leave the recipient in the To: box after a send",
   -- became "After sending, keep", which the Send tab's pins replaced:
   -- neither is read now.)
@@ -312,7 +311,7 @@ local function ForgetSettings()
   memo.barLook, memo.barCount = nil, nil
   memo.history, memo.age, memo.large = nil, nil, nil
   memo.grid, memo.gridText = nil, nil
-  memo.figure = nil
+  memo.bagRoom = nil
 end
 
 -- The root is read off the global the store is bound to (Postbox.lua), not
@@ -1884,35 +1883,38 @@ function UI.SetKeepFreeSlots(n)
   if profile then profile.keepFreeSlots = (n > 0) and n or nil end
 end
 
--- What the All mail button says at its right end (Options > Mail tab, "All
--- mail button shows"; CollectTab, RV.SLOTS): "off" (the default, nothing),
--- "need" (the bag slots its click needs at most), "room" (the bag room:
--- free slots, how many a click fits, the kept ones) or "both". Stored only
--- when it is not "off". A profile from before the choice that had the slot
--- count switched on (allMailSlots) reads as "need" until a choice is saved,
--- and saving one lets the old switch go. Asked on every list refresh, so
--- answered from the settings memo.
-function UI.GetAllMailFigure()
+-- The free bag slots on the All mail button, at its right end (Options >
+-- Mail tab, under the list; the All mail card while arranging; CollectTab,
+-- RV.SLOTS): off, the default, or on. Stored only while on
+-- (profile.allMailRoom). The one place the earlier saved forms are read:
+-- a profile whose button showed something (allMailFigure "need", "room" or
+-- "both", or the slot count's tick allMailSlots before it) reads as on
+-- until the tick is set, and setting it lets them go. Asked on every list
+-- refresh, so answered from the settings memo.
+function UI.GetAllMailRoom()
   local memo = Settings()
-  local known = memo.figure
-  if known then return known end
-  local store = ns.Store
-  local stored = store and store.Get and store.Get("profile.allMailFigure")
-  local mode = "off"
-  if stored == "need" or stored == "room" or stored == "both" then
-    mode = stored
-  elseif stored == nil and store and store.Get and store.Get("profile.allMailSlots") == true then
-    mode = "need"
+  local known = memo.bagRoom
+  if known ~= nil then return known end
+  local get = ns.Store and ns.Store.Get
+  local on = false
+  if get then
+    local stored = get("profile.allMailRoom")
+    if stored ~= nil then
+      on = stored == true
+    else
+      local old = get("profile.allMailFigure")
+      on = old == "need" or old == "room" or old == "both"
+        or (old == nil and get("profile.allMailSlots") == true)
+    end
   end
-  memo.figure = mode
-  return mode
+  memo.bagRoom = on
+  return on
 end
-function UI.SetAllMailFigure(mode)
-  if mode ~= "need" and mode ~= "room" and mode ~= "both" then mode = "off" end
+function UI.SetAllMailRoom(on)
   local profile = ns.Store and ns.Store.EnsurePath and ns.Store.EnsurePath("profile")
   if not profile then return end
-  profile.allMailFigure = (mode ~= "off") and mode or nil
-  profile.allMailSlots = nil
+  profile.allMailRoom = on and true or nil
+  profile.allMailFigure, profile.allMailSlots = nil, nil
   ForgetSettings()
 end
 
@@ -6934,7 +6936,7 @@ function UI.DiagnoseOptions()
   Named("historyCap", UI.GetHistoryCap(), "1000")
   Named("characterOrder", UI.GetCharacterOrder(), "warnings")
   Named("keepFree", UI.GetKeepFreeSlots(), "0")
-  Named("allMailFigure", UI.GetAllMailFigure(), "off")
+  Named("allMailRoom", UI.GetAllMailRoom() and "on" or "off", "off")
   -- All mail takes: the kinds as stored, "all" for every mail.
   do
     local takes = UI.GetAllMailTakes()

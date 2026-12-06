@@ -6701,27 +6701,6 @@ end
 -- Its answers' tooltip (RadioEnter).
 AR.SOLD_TIP = { "OPT_SOLD_ICON_TITLE", "OPT_SOLD_ICON_DESC" }
 
--- The All mail block's own choice (FillBlock): what its button says at its
--- right end, Nothing, Slots needed, Bag room or Both (MailboxUI's
--- GetAllMailFigure; CollectTab, RV.SLOTS). The same choice as the options'
--- Mail tab row, which sets it alike. The list is made once.
-function AR.AllFigure()
-  local ui = UI()
-  if not (AR.host and ui and ui.GetAllMailFigure and ui.SetAllMailFigure) then return nil end
-  local list = AR._figure
-  if not list then
-    list = {
-      { id = "off",  name = L()["OPT_ALL_FIGURE_NONE"] },
-      { id = "need", name = L()["OPT_ALL_FIGURE_NEED"] },
-      { id = "room", name = L()["OPT_ALL_FIGURE_ROOM"] },
-      { id = "both", name = L()["OPT_ALL_FIGURE_BOTH"] },
-    }
-    AR._figure = list
-  end
-  return list, ui.GetAllMailFigure(), AR.SetAllFigure
-end
-AR.FIGURE_TIP = { "OPT_ALL_FIGURE_TITLE", "OPT_ALL_FIGURE_DESC" }
-
 -------------------------------------------------------------
 -- 8c. The list-wide settings the cards carry
 --
@@ -6803,17 +6782,6 @@ do
     PanelFollows()
   end
 
-  -- All mail's figure: the Mail tab's buttons counted and laid again, and
-  -- the options panel's row with it.
-  function AR.SetAllFigure(id)
-    local ui = UI()
-    if not (ui and ui.SetAllMailFigure) then return end
-    ui.SetAllMailFigure(id)
-    if ui.RefreshCollectCategoryButtons then ui.RefreshCollectCategoryButtons() end
-    PanelFollows()
-  end
-
-  AR.SELF_PLACED[AR.SetAllFigure] = true
   AR.SELF_PLACED[AR.SetAttachHover] = true
   AR.SELF_PLACED[AR.SetQualityName] = true
   AR.SELF_PLACED[AR.SetSoldIcon] = true
@@ -6921,6 +6889,20 @@ do
         local ui = UI()
         if ui and ui.SetOption then ui.SetOption("expiryMarks", on) end
         AR.RowsChanged(true)
+      end },
+    -- The free bag slots on All mail, on the All mail block's card
+    -- (FillBlock): the same switch as the Options row, named shorter, the
+    -- card being All mail's own. The Mail tab's buttons are counted and
+    -- laid again.
+    { card = "all", title = "ARRANGE_ALL_FIGURE_TITLE", desc = "OPT_ALL_FIGURE_DESC",
+      get = function()
+        local ui = UI()
+        return ui and ui.GetAllMailRoom and ui.GetAllMailRoom() and true or false
+      end,
+      set = function(on)
+        local ui = UI()
+        if ui and ui.SetAllMailRoom then ui.SetAllMailRoom(on) end
+        if ui and ui.RefreshCollectCategoryButtons then ui.RefreshCollectCategoryButtons() end
       end },
   }
   -- World of Warcraft: Forever's goods carry no quality mark: the badge's
@@ -7198,22 +7180,10 @@ local function FillBlock(host, id, y)
   if link then y = PutAction(link, y - P.ROW_WRAP) end
   local note = host.BlockNote and host.BlockNote(id)
   if note then y = PutNote(note, y) end
-  -- The block's own switches, where the view has them; All mail's is what
-  -- its button says at its right end (AR.AllFigure), its answers saying
-  -- what the choice is on hover.
+  -- The block's own switches (All mail's: the free bag slots on its
+  -- button), where the view has them.
   local toggles = host.BlockToggles and host.BlockToggles(id)
-  local figs, figNow, setFig = nil, nil, nil
-  if toggles == "all" then figs, figNow, setFig = AR.AllFigure() end
-  if figs then
-    insp.set = setFig
-    y = PutKicker(L()["COL_SHOW"], y)
-    for i = 1, #figs do
-      y = PutRadio(i, figs[i], figs[i].id == figNow, true, y)
-      insp.Radios[i].tip = AR.FIGURE_TIP
-    end
-  elseif toggles then
-    y = AR.PutToggles(y, true, toggles)
-  end
+  if toggles then y = AR.PutToggles(y, true, toggles) end
   y = PutKicker(L()["ARRANGE_UNDER_LIST"], y)
   local order, n = host.StackOrder(), 0
   for i = 1, #order do

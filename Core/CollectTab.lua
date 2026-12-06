@@ -18221,17 +18221,17 @@ function RV.GridButton(panel, id)
   return button
 end
 
--- All mail's figure: what its button says at its right end, as the player
--- chose (MailboxUI.GetAllMailFigure: Options > Mail tab, "All mail button
--- shows", and the All mail card while arranging). Nothing, the default.
--- Slots needed, "94 slots": RV.RoomCount's number, the walk All mail's
--- tooltip says "Up to N items" from, so the two never differ: each
--- attachment of what the click would take, a slot it needs at most (no
--- C.O.D., nothing stuck or waiting for bag room, nothing the game has not
--- listed; the picks under a selection, the rows shown under a search).
--- Bag room: that number against the general bag slots free (MailService,
--- FreeBagSlots: six counts, the reagent bag and special bags apart, as the
--- tooltip's first line) and the slots Keep bag slots free keeps:
+-- All mail's figure: the free bag slots, at its button's right end, while
+-- the player has them shown (MailboxUI.GetAllMailRoom: Options > Mail tab,
+-- under the list, and the All mail card while arranging). Off, the default.
+-- The count it weighs is RV.RoomCount's, the walk All mail's tooltip says
+-- "Up to N items" from, so the two never differ: each attachment of what
+-- the click would take, a slot it needs at most (no C.O.D., nothing stuck
+-- or waiting for bag room, nothing the game has not listed; the picks
+-- under a selection, the rows shown under a search). Against it the
+-- general bag slots free (MailService, FreeBagSlots: six counts, the
+-- reagent bag and special bags apart, as the tooltip's first line) and the
+-- slots Keep bag slots free keeps:
 --   no free slot: "bags full", in the warning ink;
 --   all of it fits above the kept slots: "66 free", and "· 4 kept" after
 --   it while slots are kept;
@@ -18239,23 +18239,22 @@ end
 --   while the bags themselves are short (more items than free slots),
 --   never for the kept slots alone, which are the player's own choice;
 --   fewer free than kept: "fits 0 · 3 kept" (kept: at most what is free).
--- Both: "94 slots · " before it.
 -- Drawn as the Send button's Ctrl+Enter is (SendTab, ST.BuildSendHint): a
 -- step under the caption in the game's tiny face, the numbers in the
 -- lighter grey and the words in the quieter one. Where the caption leaves
--- no room for it whole, "· 4 kept" goes (with Both, "94 slots" before it),
--- then the whole figure: the caption comes first.
+-- no room for it whole, "· 4 kept" goes, then the whole figure: the
+-- caption comes first.
 -- What it costs: counted once per change of the list or the picks
--- (CT.RefreshCategoryButtons), never while it shows Nothing; laid on every
+-- (CT.RefreshCategoryButtons), never while it is off; laid on every
 -- layout from that count. While anything is at work on the mail
 -- (Mail.AtWork: a collect run, between its takes too; a take, the gold, a
 -- return or delete pass; a command out; a send) nothing is read, counted
 -- or drawn for it: it stands as it was, owed, and is counted once the work
 -- is over (the next refresh, or the bags' next signal). Between changes of
 -- the list, the bags' own changes come by the game's BAG_UPDATE_DELAYED,
--- listened to only while the figure says bag room and the Mail tab's list
--- is on screen (RV.FigListen), and let go at the first signal that finds
--- work going on: one read of the six counts, and a repaint only where the
+-- listened to only while the figure is on and the Mail tab's list is on
+-- screen (RV.FigListen), and let go at the first signal that finds work
+-- going on: one read of the six counts, and a repaint only where the
 -- number moved. No timer, nothing per frame.
 do
   -- The look, in one place: at the button's right end as the Ctrl+Enter
@@ -18273,9 +18272,9 @@ do
     warn = "warning", sep = " \194\183 ",
   }
 
-  function RV.FigureMode()
+  function RV.FigureOn()
     local UI = ns.MailboxUI
-    return UI and type(UI.GetAllMailFigure) == "function" and UI.GetAllMailFigure() or "off"
+    return UI and type(UI.GetAllMailRoom) == "function" and UI.GetAllMailRoom()
   end
 
   -- Whether anything is at work on the mail (Mail.AtWork), the run first.
@@ -18286,11 +18285,10 @@ do
   end
 
   -- panel -> nothing. The count the next layouts draw, or nil while the
-  -- figure shows Nothing (nothing is walked or read then); while work goes
-  -- on, nothing, and the figure owed.
+  -- figure is off (nothing is walked or read then); while work goes on,
+  -- nothing, and the figure owed.
   function RV.CountAllSlots(panel)
-    local mode = RV.FigureMode()
-    if mode == "off" then
+    if not RV.FigureOn() then
       panel._allSlots, panel._figOwed = nil, nil
       if RV.figOn then RV.FigListen(panel, false) end
       return
@@ -18304,23 +18302,17 @@ do
       panel._allSlots = nil
       return
     end
-    panel._allMode = mode
     panel._allSlots = (RV.RoomCount(panel, false))
-    if mode == "need" then
-      panel._allFree = nil
-      if RV.figOn then RV.FigListen(panel, false) end
-      return
-    end
     panel._allFree = (Mail().FreeBagSlots())
     panel._allKeep = RV.KeepFreeSlots()
     RV.FigListen(panel, panel.Grid ~= nil and panel.Grid:IsVisible() and true or false)
   end
 
-  -- The bags' signal, while the figure says bag room and the Mail tab's
-  -- list is on screen: registered here, and let go when the figure is
-  -- Nothing or Slots needed, the list leaves the screen (the grid's
-  -- OnHide: another tab or view, the window closed with the mailbox), or
-  -- a signal finds work going on. One frame, made on first use.
+  -- The bags' signal, while the figure is on and the Mail tab's list is on
+  -- screen: registered here, and let go when the figure is turned off, the
+  -- list leaves the screen (the grid's OnHide: another tab or view, the
+  -- window closed with the mailbox), or a signal finds work going on. One
+  -- frame, made on first use.
   function RV.FigListen(panel, on)
     if on then
       local f = RV.figFrame
@@ -18365,13 +18357,11 @@ do
   end
 
   -- The grid shown again (the Mail tab, its list view, the window): the
-  -- signal heard again while the figure says bag room, and the bags read
-  -- now, as a signal reads them. Hidden: let go.
+  -- signal heard again while the figure is on, and the bags read now, as a
+  -- signal reads them. Hidden: let go.
   function RV.FigShown(grid)
     local panel = grid._figPanel
-    if not panel then return end
-    local mode = RV.FigureMode()
-    if mode ~= "room" and mode ~= "both" then return end
+    if not panel or not RV.FigureOn() then return end
     RV.FigListen(panel, true)
     RV.FigBags()
   end
@@ -18380,15 +18370,14 @@ do
   end
 
   -- The figure's texts, made on first use, each a part in its own ink:
-  -- 1-2 the slots ("94", " slots"), 3 the mark between, 4-6 the room
-  -- ("fits ", "36", ""), 7 the mark, 8-10 the kept ("", "4", " kept").
-  -- fig.top: the highest made, so Slots needed walks its two alone.
-  local function Part(button, fig, i)
+  -- 1-3 the room ("fits ", "36", ""), 4 the mark between, 5-7 the kept
+  -- ("", "4", " kept"). fig.top: the highest made.
+  local function Part(holder, fig, i)
     local fs = fig[i]
     if fs then return fs end
     local T, S = Th(), RV.SLOTS
     local face = _G[S.font]
-    fs = T.CreateText(button, "secondary")
+    fs = T.CreateText(holder, "secondary")
     if face then fs:SetFontObject(T.HostFont(face)) end
     fs:SetJustifyH("LEFT")
     fs:SetWordWrap(false)
@@ -18406,8 +18395,8 @@ do
   end
 
   -- Part i says `text` in `token`, the colour set only when it moves.
-  local function Say(button, fig, i, text, token)
-    local fs = Part(button, fig, i)
+  local function Say(holder, fig, i, text, token)
+    local fs = Part(holder, fig, i)
     if fs._tok ~= token then
       fs._tok = token
       Th().SetColor(fs, token, "button")
@@ -18418,50 +18407,36 @@ do
   -- Parts a, a+1, a+2: the words around a number, as the language puts
   -- them ("fits 36", "36 free"), the number in `numTok`; words with no
   -- number whole in `wordTok`.
-  local function SayNumber(button, fig, a, words, numTok, wordTok)
+  local function SayNumber(holder, fig, a, words, numTok, wordTok)
     local pre, num, post = words:match("^(.-)(%d+)(.*)$")
     if not num then pre, num, post = words, "", "" end
-    Say(button, fig, a, pre, wordTok)
-    Say(button, fig, a + 1, num, numTok)
-    Say(button, fig, a + 2, post, wordTok)
+    Say(holder, fig, a, pre, wordTok)
+    Say(holder, fig, a + 1, num, numTok)
+    Say(holder, fig, a + 2, post, wordTok)
   end
 
   -- The words, written only when what they say moves: `n` items, `free`
-  -- slots (nil: no bag room), `keep` kept. Sets which parts there are:
-  -- fig.s (the slots), fig.r (the room), fig.k (the kept).
-  local function Words(button, fig, mode, n, free, keep)
+  -- slots, `keep` kept. Sets whether the kept part is there (fig.k).
+  local function Words(holder, fig, n, free, keep)
     local T, S = Th(), RV.SLOTS
     local on = T._Grounds and T._Grounds.on
     local numTok, wordTok = on and S.num or S.numBare, on and S.word or S.wordBare
-    fig.s = (mode == "need" or mode == "both") and n > 0
-    if fig.s then
-      -- Every language puts the number first ("94 slots", "94 Plätze");
-      -- one that did not would show its words whole, in the word's ink.
-      local words = ns.Plural("COUNT_SLOTS", n)
-      local num, rest = words:match("^(%d+)(.*)$")
-      if not num then num, rest = "", words end
-      Say(button, fig, 1, num, numTok)
-      Say(button, fig, 2, rest, wordTok)
-    end
-    fig.r = mode ~= "need" and free ~= nil
     fig.k = false
-    if not fig.r then return end
-    Say(button, fig, 3, S.sep, wordTok)
-    Say(button, fig, 7, S.sep, wordTok)
+    Say(holder, fig, 4, S.sep, wordTok)
     if free <= 0 then
-      SayNumber(button, fig, 4, L()["MAIL_FIG_FULL"], S.warn, S.warn)
+      SayNumber(holder, fig, 1, L()["MAIL_FIG_FULL"], S.warn, S.warn)
       return
     end
     local kept = math.min(keep, free)
     local room = free - kept
     if n <= room then
-      SayNumber(button, fig, 4, L()("MAIL_FIG_FREE", free), numTok, wordTok)
+      SayNumber(holder, fig, 1, L()("MAIL_FIG_FREE", free), numTok, wordTok)
     else
-      SayNumber(button, fig, 4, L()("MAIL_FIG_FITS", room), n > free and S.warn or numTok, wordTok)
+      SayNumber(holder, fig, 1, L()("MAIL_FIG_FITS", room), n > free and S.warn or numTok, wordTok)
     end
     if kept > 0 then
       fig.k = true
-      SayNumber(button, fig, 8, L()("MAIL_FIG_KEPT", kept), numTok, wordTok)
+      SayNumber(holder, fig, 5, L()("MAIL_FIG_KEPT", kept), numTok, wordTok)
     end
   end
 
@@ -18476,54 +18451,31 @@ do
     return sum
   end
 
-  -- panel, button (All mail's) -> nothing. The figure drawn, or put away.
-  -- The words are written only when a number in them moves; one comparison
-  -- while it shows Nothing, and none at all while it is owed.
-  function RV.PlaceAllSlots(panel, button)
-    if panel._figOwed then return end
-    local fig, n = button._slotFig, panel._allSlots
-    if not n or not button:IsEnabled() then
-      if fig then Hide(fig) end
-      return
-    end
-    local mode, free, keep = panel._allMode, panel._allFree, panel._allKeep or 0
-    if mode == "need" then free = nil end
-    if not ((mode ~= "room" and n > 0) or free ~= nil) then
-      if fig then Hide(fig) end
-      return
-    end
+  -- holder (a button), its caption `cap`, `n` items against `free` slots,
+  -- `keep` kept -> nothing. The figure drawn at the holder's right end, or
+  -- put away where the caption leaves it no room. The words are written
+  -- only when a number in them moves.
+  function RV.DrawFigure(holder, cap, n, free, keep)
+    local fig = holder._slotFig
     if not fig then
       fig = { w = {}, top = 0 }
-      button._slotFig = fig
+      holder._slotFig = fig
     end
     local S = RV.SLOTS
-    if fig.n ~= n or fig.free ~= free or fig.keep ~= keep or fig.mode ~= mode then
-      fig.n, fig.free, fig.keep, fig.mode = n, free, keep, mode
-      Words(button, fig, mode, n, free, keep)
+    if fig.n ~= n or fig.free ~= free or fig.keep ~= keep then
+      fig.n, fig.free, fig.keep = n, free, keep
+      Words(holder, fig, n, free, keep)
     end
     -- Each part's width, kept on the figure (fig.w), read once a layout.
-    local w, r = fig.w, fig.r
-    local s, k = fig.s, fig.k
-    local wS = s and Width(fig, 1, 2) or 0
-    local wR = r and Width(fig, 4, 6) or 0
-    local wK = k and Width(fig, 8, 10) or 0
-    local wSep = r and Width(fig, 3, 3) or 0
-    if r then w[7] = wSep end
-    local width = wS + wR + wK
-    if s and r then width = width + wSep end
-    if k then width = width + wSep end
+    local w, k = fig.w, fig.k
+    local width = Width(fig, 1, 3)
+    local wK = k and (Width(fig, 4, 4) + Width(fig, 5, 7)) or 0
     -- Either side of the centred caption: room for it, its inset and the
-    -- gap. Too long, the kept part goes (with Both, the slots first), then
-    -- the whole figure.
-    local bw = button:GetWidth() or 0
-    local cap = button:GetFontString()
+    -- gap. Too long, the kept part goes, then the whole figure.
+    local bw = holder:GetWidth() or 0
     local half = (bw - (cap and cap:GetStringWidth() or 0)) / 2
-    if s and r and width + S.pad + S.gap > half then
-      s, width = false, width - wS - wSep
-    end
-    if k and width + S.pad + S.gap > half then
-      k, width = false, width - wSep - wK
-    end
+    if k and width + wK + S.pad + S.gap > half then k = false end
+    if k then width = width + wK end
     if width + S.pad + S.gap > half then
       Hide(fig)
       return
@@ -18532,14 +18484,9 @@ do
     for i = 1, fig.top do
       local fs = fig[i]
       if fs then
-        local shown
-        if i <= 2 then shown = s
-        elseif i == 3 then shown = s and r
-        elseif i <= 6 then shown = r
-        else shown = k end
-        if shown and w[i] > 0 then
+        if (i <= 3 or k) and w[i] and w[i] > 0 then
           fs:ClearAllPoints()
-          fs:SetPoint("LEFT", button, "LEFT", x, S.y)
+          fs:SetPoint("LEFT", holder, "LEFT", x, S.y)
           x = x + w[i]
           fs:Show()
         else
@@ -18547,6 +18494,19 @@ do
         end
       end
     end
+  end
+
+  -- panel, button (All mail's) -> nothing. The figure drawn, or put away;
+  -- one comparison while it is off, and none at all while it is owed.
+  function RV.PlaceAllSlots(panel, button)
+    if panel._figOwed then return end
+    local n = panel._allSlots
+    if not n or panel._allFree == nil or not button:IsEnabled() then
+      local fig = button._slotFig
+      if fig then Hide(fig) end
+      return
+    end
+    RV.DrawFigure(button, button:GetFontString(), n, panel._allFree, panel._allKeep or 0)
   end
 end
 

@@ -8332,20 +8332,14 @@ function Pages.mail(col)
   })
   Shown(blocks.pair[1].entry, "grid")
   Shown(blocks.pair[2].entry, "band")
-  -- What the All mail button says at its right end (CollectTab, RV.SLOTS):
-  -- the same choice as the All mail card's while arranging, which follows
-  -- it. One row, as the switch it replaced was.
-  Rows.Dropdown(col, {
+  -- The free bag slots at the All mail button's right end (CollectTab,
+  -- RV.SLOTS): the same switch as the All mail card's while arranging,
+  -- which follows it.
+  Rows.Check(col, {
     title = L["OPT_ALL_FIGURE_TITLE"], text = L["OPT_ALL_FIGURE_DESC"],
-    items = {
-      { id = "off", name = L["OPT_ALL_FIGURE_NONE"] },
-      { id = "need", name = L["OPT_ALL_FIGURE_NEED"] },
-      { id = "room", name = L["OPT_ALL_FIGURE_ROOM"] },
-      { id = "both", name = L["OPT_ALL_FIGURE_BOTH"] },
-    },
-    get = function() return ns.MailboxUI.GetAllMailFigure and ns.MailboxUI.GetAllMailFigure() or "off" end,
-    set = function(id)
-      if ns.MailboxUI.SetAllMailFigure then ns.MailboxUI.SetAllMailFigure(id) end
+    get = function() return ns.MailboxUI.GetAllMailRoom and ns.MailboxUI.GetAllMailRoom() or false end,
+    set = function(on)
+      if ns.MailboxUI.SetAllMailRoom then ns.MailboxUI.SetAllMailRoom(on) end
       if ns.MailboxUI.RefreshCollectCategoryButtons then ns.MailboxUI.RefreshCollectCategoryButtons() end
       ArrangeFollows()
     end,
@@ -8401,9 +8395,9 @@ function Pages.mail(col)
     get = function() return ns.MailboxUI.GetKeepFreeSlots and ns.MailboxUI.GetKeepFreeSlots() or 0 end,
     set = function(id)
       if ns.MailboxUI.SetKeepFreeSlots then ns.MailboxUI.SetKeepFreeSlots(id) end
-      -- All mail's figure says the kept slots while it shows bag room.
-      local figure = ns.MailboxUI.GetAllMailFigure and ns.MailboxUI.GetAllMailFigure()
-      if (figure == "room" or figure == "both") and ns.MailboxUI.RefreshCollectCategoryButtons then
+      -- All mail's figure says the kept slots while it is shown.
+      local shown = ns.MailboxUI.GetAllMailRoom and ns.MailboxUI.GetAllMailRoom()
+      if shown and ns.MailboxUI.RefreshCollectCategoryButtons then
         ns.MailboxUI.RefreshCollectCategoryButtons()
       end
     end,
