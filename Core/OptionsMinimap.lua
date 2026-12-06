@@ -817,7 +817,8 @@ end
 
 -- One row of two sliders, X and Y, side by side at its right: the row's
 -- name (`title`) and words, and a cell for each slider, its letter before
--- it, both saying the row's words (Rows.Slider's, at half its track).
+-- it, both saying the row's words and lighting the row's wash (Rows.Slider's,
+-- at half its track).
 -- `sx`, `sy`: each slider's min, max, get, set, after. -> the row, the two
 -- cells.
 function Section.Offset(block, title, text, sx, sy)
@@ -830,8 +831,12 @@ function Section.Offset(block, title, text, sx, sy)
     cell:SetPoint("TOPRIGHT", row, "TOPRIGHT", -(2 - i) * K.HALF_W, 0)
     cell:SetSize(K.HALF_W, I.ROW_H)
     Rows.Cell(block, cell, K.HALF_W, i == 1 and "X" or "Y", text)
-    -- The row's own words, wherever on it the pointer rests.
+    -- The row's own words, wherever on it the pointer rests, and the
+    -- row's wash: the whole row lights as one, on its name, a letter or a
+    -- slider alike (Rows.Hover shows a cell's Wash; the half's own stays
+    -- hidden, unused).
     cell.entry = row.entry
+    cell.Wash = row.Wash
     cell.findSkip = true
     Rows.AddSlider(cell, spec, K.HALF_CONTROL)
     cells[i] = cell
