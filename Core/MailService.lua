@@ -6222,14 +6222,22 @@ end
 -- throttle, nil when this client has no CheckInbox; with "later", second,
 -- the seconds until the waiting retry sends it (MailboxUI's InboxAsk times
 -- its own look at the answer from then).
+--
+-- `arrival`: true when the request is for mail that has just arrived
+-- (MailboxUI, InboxAsk.Arrived), asked only while nothing is at work on
+-- the mail (Mail.AtWork). A retry only an arrival wants is let go if
+-- something is at work by the time it is due: a collect run asks again as
+-- it ends, and nothing else's commands are crossed by a CheckInbox of
+-- ours. Any other request joining it makes it that request's, as before.
 -------------------------------------------------------------
 
 -- scheduled: one retry is waiting. visit: whom it is for (nil: anyone, as
 -- a run's is; a run's request makes a waiting retry anyone's). due: the
--- GetTime() it runs at, read only while scheduled.
-local refresh = { scheduled = false, visit = nil, due = 0 }
+-- GetTime() it runs at, read only while scheduled. arrival: only an
+-- arrival wants it (see above).
+local refresh = { scheduled = false, visit = nil, due = 0, arrival = false }
 
-function Mail.RequestInboxRefresh(visit)
+function Mail.RequestInboxRefresh(visit, arrival)
   if type(CheckInbox) ~= "function" then return nil end
 
   if type(C_Mail) ~= "table" or type(C_Mail.CanCheckInbox) ~= "function" then
@@ -6247,15 +6255,17 @@ function Mail.RequestInboxRefresh(visit)
   -- otherwise stack a timer per attempt.
   if refresh.scheduled then
     if refresh.visit ~= nil then refresh.visit = visit end
+    if not arrival then refresh.arrival = false end
     return "later", math.max(0, refresh.due - GetTime())
   end
-  refresh.scheduled, refresh.visit = true, visit
+  refresh.scheduled, refresh.visit, refresh.arrival = true, visit, arrival == true
   local delay = (tonumber(secondsUntilNext) or 30) + 0.5
   refresh.due = GetTime() + delay
   C_Timer.After(delay, function()
-    local forVisit = refresh.visit
-    refresh.scheduled, refresh.visit = false, nil
+    local forVisit, forArrival = refresh.visit, refresh.arrival
+    refresh.scheduled, refresh.visit, refresh.arrival = false, nil, false
     if type(CheckInbox) ~= "function" or not MailboxOpen() then return end
+    if forArrival and Mail.AtWork() then return end
     if forVisit ~= nil then
       local UI = ns.MailboxUI
       local state = UI and UI._state
@@ -6264,4 +6274,23 @@ function Mail.RequestInboxRefresh(visit)
     CheckInbox()
   end)
   return "later", delay
+end
+
+-- What is at work on the mail right now, as a word, or nil when nothing
+-- is: "run", a collect run (the Mail tab's, between its takes too);
+-- "channel", any sequence of Postbox's holding the mail channel (a single
+-- take, the gold, a sweep, a return or delete pass, Delete all done);
+-- "command", a command out with the server whoever sent it (the client's
+-- own flag, so another addon's take counts); "send", a send of Postbox's
+-- (a mail with the server, a pass moving queued items into the slots, a
+-- run of mails between two sends). An arrival asks for nothing while any
+-- of these stands (MailboxUI, InboxAsk.Arrived). Calls only; nothing made.
+function Mail.AtWork()
+  local CT = ns.CollectTab
+  if CT and type(CT.IsRunning) == "function" and CT.IsRunning() then return "run" end
+  if channelOwner then return "channel" end
+  if CommandPending() then return "command" end
+  local ST = ns.SendTab
+  if ST and type(ST.IsSending) == "function" and ST.IsSending() then return "send" end
+  return nil
 end

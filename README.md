@@ -184,6 +184,12 @@ instead, or be deleted the moment Postbox empties it (**Done mail**,
 - **If the game has not sent the mailbox's list** a few seconds after it
   opens, Postbox asks again and the title bar says "No list yet" until it
   comes.
+- **Mail that arrives while the window is open** is listed without closing
+  and opening the mailbox: when the game says new mail has come, Postbox
+  asks for the list once, within the half minute the game allows between
+  asks. It waits while mail is being collected or sent (a collect asks
+  again as it ends), while rows are picked, and in History or another
+  character's box until you are back on your own list.
 - **An opened mail's Delete is grayed** where the game will not delete the
   mail for what it still holds, with the reason in its tooltip; a delete
   the game turns down leaves the mail open and says so.

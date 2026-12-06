@@ -7543,6 +7543,8 @@ function AV.Show(panel, who)
   if panel.MailListScroll then panel.MailListScroll:SetVerticalScroll(0) end
   AV.Paint(panel)
   CT.RefreshMailList(panel)
+  -- This box's own list again: mail that arrived meanwhile is asked for.
+  if who == nil then CT.ArrivalBack() end
 end
 
 -- Back to this character's own box. Whether there was anywhere to come back
@@ -7554,6 +7556,30 @@ function AV.Leave(panel)
   panel._searchAll = false
   AV.Show(panel, nil)
   return true
+end
+
+-- Mail arrived while the window is open (MailboxUI, InboxAsk.Arrived):
+-- what of the tab keeps the list from being asked for now, as a word, or
+-- nil. "view": History, another character's box or every box's matches
+-- are on screen, where the inbox's list is not; the ask waits for the way
+-- back to this box (CT.ArrivalBack). "selection": rows are picked, and a
+-- change in the box's count lets every pick go (RV.SelectionHolds); a
+-- collect of them asks as its run ends. "samples": Test mail stands in
+-- the list's place. Fields and calls only; nothing made.
+function CT.ArrivalWaits(panel)
+  if not panel then return nil end
+  if panel.viewMode == VIEW_HISTORY or AV.Active(panel) then return "view" end
+  if SelectionCount(panel) > 0 then return "selection" end
+  if panel._preview then return "samples" end
+  return nil
+end
+
+-- Back on this box's own list from History or another box: an arrival
+-- that waited for it is asked for now (MailboxUI, UI.ArrivalOwed, which
+-- does nothing when none waits).
+function CT.ArrivalBack()
+  local UI = ns.MailboxUI
+  if UI and type(UI.ArrivalOwed) == "function" then UI.ArrivalOwed() end
 end
 
 -- A right-click on the picker: back to this character's own box -- the
@@ -19645,6 +19671,8 @@ function SetViewMode(panel, id)
   PaintViewToggle(panel)
   CT.RefreshMailList(panel)
   if perfAt then perf.Done(id == VIEW_HISTORY and "history" or "view", perfAt) end
+  -- Out of History: mail that arrived meanwhile is asked for.
+  if crossed and id ~= VIEW_HISTORY then CT.ArrivalBack() end
 end
 
 -- The top row -- the view switch, the other box's name, the hint, the

@@ -6366,6 +6366,110 @@ function InboxAsk.Late()
   UI.UpdateStatusSummary()
 end
 
+-- Mail that arrives while the window is open. The game lists the inbox as
+-- the server last sent it, and the server sends it again only when asked
+-- (CheckInbox), so a mail landing at an open mailbox is not listed until
+-- something asks. UPDATE_PENDING_MAIL is the client's word that its
+-- new-mail state changed; when it comes with HasNewMail() true, with the
+-- window open on this visit's list and nothing at work on the mail, the
+-- inbox is asked for once, through MailService.RequestInboxRefresh: the
+-- server's throttle and its one waiting retry are that path's, and an
+-- arrival inside the throttle joins the retry already waiting. No timer,
+-- no repeat of its own.
+--   Not asked: the window closed or hidden, the visit's first list not yet
+--   come (the open's own request brings it), anything at work
+--   (Mail.AtWork: a collect run, which asks again as it ends; a take, a
+--   sweep, a return or delete pass; a command out with the server; a
+--   send), Test mail, and HasNewMail() false or unreadable (the event also
+--   comes when mail is read, and away from an arrival).
+--   Nothing new since the last arrival's ask this visit: the same three
+--   latest senders, the same total in the box, and HasNewMail() not seen
+--   false in between. A CheckInbox and its answer change none of these --
+--   they read no mail and bring none -- so an event the answer itself
+--   might raise asks nothing, and the path cannot feed itself: every ask
+--   after the visit's first needs mail come, read, taken or gone.
+--   On the Send tab it asks: the Mail tab's dot says there that mail is
+--   waiting, and the list is right the moment the tab is back. With
+--   History, another box or a selection on the Mail tab (CT.ArrivalWaits)
+--   it waits: History and another box until the way back to this box's
+--   list (UI.ArrivalOwed); a selection, which the new count would let go,
+--   until a collect of it asks as its run ends.
+-- `arr`: the visit of the last ask (nil: none yet), what was read then
+-- (total, a, b, c) and whether HasNewMail() has been read false since
+-- (unread). `owed`: the visit an arrival waits in (nil: none).
+InboxAsk.arr = { visit = nil, total = 0, a = nil, b = nil, c = nil, unread = false }
+InboxAsk.owed = nil
+
+-- -> HasNewMail() (true, false, or nil when unreadable) and the three
+-- latest senders, read the one protected, secret-checked way Mail Memory
+-- reads them (MM.ReadMailFlags).
+function InboxAsk.Flags()
+  local memory = ns.MailMemory
+  if memory and type(memory.ReadMailFlags) == "function" then
+    local hasNew, a, b, c = memory.ReadMailFlags()
+    return hasNew, a, b, c
+  end
+  if type(HasNewMail) ~= "function" then return nil end
+  local ok, flag = pcall(HasNewMail)
+  if not ok or (type(issecretvalue) == "function" and issecretvalue(flag)) then return nil end
+  return flag and true or false
+end
+
+-- The ask itself, once every rule has said yes.
+function InboxAsk.Ask(state, service, total, a, b, c)
+  local arr = InboxAsk.arr
+  InboxAsk.owed = nil
+  arr.visit, arr.total, arr.a, arr.b, arr.c, arr.unread = state.visit, total, a, b, c, false
+  service.RequestInboxRefresh(nil, true)
+end
+
+-- -> the service, when the window is open on a live visit's list and
+-- nothing is at work on the mail; else nil.
+function InboxAsk.Free(state)
+  if not (state.mailboxOpen and state.visible and state.inboxSeen) then return nil end
+  local service = ns.MailService
+  if not service or type(service.AtWork) ~= "function" then return nil end
+  if service.AtWork() or service.Held() then return nil end
+  return service
+end
+
+function InboxAsk.Arrived()
+  local state = UI._state
+  local service = InboxAsk.Free(state)
+  if not service or type(GetInboxNumItems) ~= "function" then return end
+  local arr = InboxAsk.arr
+  local hasNew, a, b, c = InboxAsk.Flags()
+  if hasNew ~= true then
+    if hasNew == false and arr.visit == state.visit then arr.unread = true end
+    return
+  end
+  local total = tonumber((select(2, GetInboxNumItems()))) or 0
+  if arr.visit == state.visit and not arr.unread and total == arr.total
+      and a == arr.a and b == arr.b and c == arr.c then
+    return
+  end
+  local collect = ns.CollectTab
+  local waits = collect and type(collect.ArrivalWaits) == "function" and collect.ArrivalWaits(CollectPanel())
+  if waits then
+    if waits == "view" then InboxAsk.owed = state.visit end
+    return
+  end
+  InboxAsk.Ask(state, service, total, a, b, c)
+end
+
+-- The Mail tab back on this box's own list (CT.ArrivalBack): an arrival
+-- that waited for it this visit is asked for, if nothing else keeps it.
+function UI.ArrivalOwed()
+  local state = UI._state
+  if InboxAsk.owed == nil or InboxAsk.owed ~= state.visit then return end
+  local service = InboxAsk.Free(state)
+  if not service or type(GetInboxNumItems) ~= "function" then return end
+  local collect = ns.CollectTab
+  if collect and type(collect.ArrivalWaits) == "function" and collect.ArrivalWaits(CollectPanel()) then return end
+  local _, a, b, c = InboxAsk.Flags()
+  InboxAsk.Ask(state, service, tonumber((select(2, GetInboxNumItems()))) or 0, a, b, c)
+end
+
 -- A mailbox opened. Three different triggers report it -- MAIL_SHOW, the
 -- interaction manager's show event for the mail interaction, and the native
 -- frame being shown -- and they fire in different orders, and more than one of
@@ -7037,6 +7141,11 @@ function UI.Initialize()
 
     if perfAt then perf.End("sync", perfAt) end
   end)
+
+  -- Mail arriving while the window is open: the list is asked for once
+  -- (InboxAsk.Arrived, section 7). Mail Memory and the minimap icon hear
+  -- the same event for their own ends.
+  bus.Register("UPDATE_PENDING_MAIL", InboxAsk.Arrived)
 
   bus.Register("MAIL_SUCCESS", function()
     -- Until the domain publishes a run observable the collect screen still
