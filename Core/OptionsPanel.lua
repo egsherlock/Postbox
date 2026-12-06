@@ -8625,6 +8625,8 @@ function Pages.send(col)
   })
   -- Ctrl+Enter in the draft's fields, named in the client's own words for
   -- the keys, as the Send button's hint names them (SendTab, 8b).
+  -- Its name made with the keys, so search's words for it are its own
+  -- (Find's RowLines), not by the name (Find's WORDS).
   local keys = (ns.SendTab and ns.SendTab.SendKeys) and ns.SendTab.SendKeys() or "Ctrl+Enter"
   Rows.Check(col, {
     title = L("OPT_CTRL_ENTER_TITLE", keys), text = L("OPT_CTRL_ENTER_DESC", keys),
@@ -8633,7 +8635,7 @@ function Pages.send(col)
       ns.MailboxUI.SetOption("ctrlEnterSends", on)
       if ns.SendTab and ns.SendTab.RefreshSendHint then ns.SendTab.RefreshSendHint() end
     end,
-  })
+  }).findAlso = L["OPT_FIND_WORDS_SHORTCUT"]
   Rows.Check(col, {
     title = L["OPT_ATTACH_MAIL_TITLE"], text = L["OPT_ATTACH_MAIL_DESC"],
     get = function() return ns.MailboxUI.GetOption("attachFromMail") end,
@@ -9489,8 +9491,11 @@ end
 -- offers them in and the ones hidden from Mail Memory's lists.
 function Pages.general(col)
   Rows.Group(col, L["OPT_MEMORY_HISTORY_HEADING"])
+  -- Its words titled with the row's own name; the window it feeds, Mail
+  -- Memory, is named in them, and search finds the row by it too (Find's
+  -- WORDS).
   local memory = Rows.Check(col, {
-    title = L["OPT_MEMORY_SWITCH"], entryTitle = L["OPT_MEMORY_TITLE"],
+    title = L["OPT_MEMORY_SWITCH"],
     text = L["OPT_MEMORY_DESC"],
     get = function() return ns.MailboxUI.GetOption("mailMemory") end,
     set = function(on)
@@ -10343,7 +10348,8 @@ end
 --
 -- What it finds: every row the tabs built, as built -- a row this client or
 -- this look does not offer was never built or stands hidden, and is not
--- listed -- by its name and its group's; a dropdown's choices by their names too, listed as the row
+-- listed -- by its name and its group's, and by the everyday words players
+-- type for it (WORDS: hide, move, skin); a dropdown's choices by their names too, listed as the row
 -- with the choice beside its name; Test mail's switch on the Preview's
 -- heading; and what lives only on Arrange's cards (Core/Arrange.lua): each
 -- column of the mail rows with its own choices and its card's switches,
@@ -10461,6 +10467,68 @@ do
     return format(L["OPT_FIND_CHOICE"], name, choice)
   end
 
+  -- The everyday words a setting is looked for by that its name does not
+  -- hold ("hide", "move", "skin", "autocomplete"), in the client's
+  -- language: a row's name key -> the keys of its words (OPT_FIND_WORDS_*),
+  -- added to its line's hay, so they find it after the names that begin
+  -- with what was typed. Never the tooltips: a word there finds by
+  -- accident. Arrange's switches by their own title keys (ColumnLines).
+  -- Read the first time the index is made, by name (WordsFor); a row whose
+  -- name is made with an argument carries its words itself (findAlso).
+  local WORDS = {
+    OPT_MEMORY_SWITCH = { "OPT_MEMORY_TITLE" },
+    OPT_WARN_TITLE = { "OPT_FIND_WORDS_EXPIRY", "OPT_FIND_WORDS_COD" },
+    OPT_MINIMAP_GROUP_EXPIRY = { "OPT_FIND_WORDS_EXPIRY" },
+    OPT_ALERT_SOUND_TITLE = { "OPT_FIND_WORDS_SOUND" },
+    OPT_ALERT_SALE_TITLE = { "OPT_FIND_WORDS_SOUND" },
+    OPT_ALERT_FLASH_TITLE = { "OPT_FIND_WORDS_NOTIFY" },
+    HIDDEN_TITLE = { "OPT_FIND_WORDS_HIDE" },
+    OPT_STYLE_TITLE = { "OPT_FIND_WORDS_STYLE" },
+    GRID_TOGGLE_TITLE = { "OPT_FIND_WORDS_DOCK" },
+    OPT_BG_OPACITY_TITLE = { "OPT_FIND_WORDS_OPACITY" },
+    OPT_ARRANGE_ROW = { "OPT_FIND_WORDS_ARRANGE" },
+    OPT_ROW_LAYOUT_TITLE = { "OPT_FIND_WORDS_COMPACT" },
+    OPT_LARGER_ROWS_TITLE = { "OPT_FIND_WORDS_COMPACT" },
+    OPT_TOTALS_TITLE = { "OPT_FIND_WORDS_MONEY", "OPT_FIND_WORDS_COD" },
+    OPT_ROW_MARKS_TITLE = { "OPT_FIND_WORDS_SHORTCUT" },
+    OPT_REMEMBER_SORT_TITLE = { "OPT_FIND_WORDS_SORT" },
+    OPT_ALL_TAKES_TITLE = { "OPT_FIND_WORDS_TAKES" },
+    OPT_RUN_MONEY_CHAT_TITLE = { "OPT_FIND_WORDS_MONEY" },
+    RM_OPT_BUTTON = { "OPT_FIND_WORDS_RECIPIENTS" },
+    OPT_OFFER_ALTS = { "OPT_FIND_WORDS_OFFER" },
+    OPT_OFFER_GUILD = { "OPT_FIND_WORDS_OFFER" },
+    OPT_OFFER_FRIENDS = { "OPT_FIND_WORDS_OFFER" },
+    OPT_OFFER_RECENT = { "OPT_FIND_WORDS_OFFER" },
+    OPT_OFFER_GROUPED = { "OPT_FIND_WORDS_OFFER" },
+    OPT_OFFER_GAME = { "OPT_FIND_WORDS_OFFER", "OPT_FIND_WORDS_GAME" },
+    OPT_MINIMAP_COUNT_TITLE = { "OPT_FIND_WORDS_BADGE" },
+    OPT_MINIMAP_POS_TITLE = { "OPT_FIND_WORDS_MOVE" },
+    OPT_MINIMAP_LOCK_TITLE = { "OPT_FIND_WORDS_MOVE" },
+    -- On Arrange's cards (ColumnLines).
+    OPT_EXPIRY_MARKS_TITLE = { "OPT_FIND_WORDS_EXPIRY" },
+    OPT_QUALITY_ICON_TITLE = { "OPT_FIND_WORDS_RARITY" },
+    OPT_QUALITY_NAME_TITLE = { "OPT_FIND_WORDS_RARITY" },
+  }
+  local wordsByName
+
+  -- A key's words, folded and joined, made once.
+  local function WordsOf(key)
+    local keys = WORDS[key]
+    if not keys then return nil end
+    local s = ""
+    for i = 1, #keys do s = s .. "\001" .. Fold(L[keys[i]]) end
+    return s
+  end
+
+  -- A row's name -> what WordsOf answers for its key, or nil.
+  local function WordsFor(name)
+    if not wordsByName then
+      wordsByName = {}
+      for key in pairs(WORDS) do wordsByName[L[key]] = WordsOf(key) end
+    end
+    return wordsByName[name]
+  end
+
   -- What lives only on Arrange's cards: each column of the mail rows, its
   -- own choices and its card's switches, Quality by the name, Row size and
   -- the blocks under the list. Read from Arrange's own tables, as it lists
@@ -10502,11 +10570,18 @@ do
     end
     for k = 1, #(AR.TOGGLES or {}) do
       local t = AR.TOGGLES[k]
-      if t.card == id then Put(L[t.title], where).toggle = k end
+      if t.card == id then
+        local line = Put(L[t.title], where)
+        line.toggle = k
+        -- The everyday words for it (WORDS), after its name.
+        local words = WordsOf(t.title)
+        if words then line.hay = line.hay .. words end
+      end
     end
     if spec.fixed and not ns.IsForever and UI.GetQualityName and UI.SetQualityName then
       local name = L["OPT_QUALITY_NAME_TITLE"]
       local q = Put(name, where)
+      q.hay = q.hay .. WordsOf("OPT_QUALITY_NAME_TITLE")
       q.span = {}
       for _, pair in ipairs({ { "before", "OPT_QUALITY_NAME_BEFORE" }, { "after", "OPT_QUALITY_NAME_AFTER" }, { "off", "OPT_QUALITY_OFF" } }) do
         local c = PutChoice(name, { id = pair[1], name = L[pair[2]] }, q)
@@ -10591,6 +10666,9 @@ do
     -- A word the row answers to without showing it (Options > Minimap's
     -- tiles: Hidden, which their tick sets).
     if cell.findAlso then hay = hay .. "\001" .. Fold(cell.findAlso) end
+    -- The everyday words players type for it (WORDS).
+    local words = WordsFor(name)
+    if words then hay = hay .. words end
     local row = Add(lines, name, where, hay, { cell = cell, tab = key })
     -- A row whose box opens a card rather than a list (the marker's) is
     -- found by the card's controls, below, not by the box's values.

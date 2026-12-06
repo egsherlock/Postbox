@@ -103,6 +103,8 @@ and auctions counted the moment they happen.**
 - **Items wear their quality color**, as in your bags.
 - **What's new takes you to the settings it names** (Options > What's
   new?): a place in gold opens Options on that row.
+- **Search the options by everyday words** (Options, the search in the
+  title bar): hide, move, skin, autocomplete or money finds the setting.
 - **Blizzard look**: the close button sits inside the title bar, and the
   Progress line no longer runs into it.
 - Also: menus unroll as they open; with ElvUI and EllesmereUI both on, the
