@@ -314,10 +314,21 @@ local Kinds = {
                      name = "OPT_MINIMAP_ART_PILLARPAIR", box = { l = 2 / 64, r = 2 / 64, t = 6 / 64, b = 6 / 64 } },
     sackpair     = { texture = MEDIA .. "minimap-sackpair.tga", kinds = { alts = true },
                      name = "OPT_MINIMAP_ART_SACKPAIR", box = { l = 2 / 64, r = 2 / 64, t = 7 / 64, b = 7 / 64 } },
+    -- The four after them (.dev/design/minimap-icons-s42/keepers2), made
+    -- and fitted as the three; boxes measured by the same rule.
+    letterpair   = { texture = MEDIA .. "minimap-letterpair.tga", kinds = { alts = true },
+                     name = "OPT_MINIMAP_ART_LETTERPAIR", box = { l = 2 / 64, r = 2 / 64, t = 8 / 64, b = 8 / 64 } },
+    sealedpair   = { texture = MEDIA .. "minimap-sealedpair.tga", kinds = { alts = true },
+                     name = "OPT_MINIMAP_ART_SEALEDPAIR", box = { l = 2 / 64, r = 2 / 64, t = 3 / 64, b = 3 / 64 } },
+    parcelpair   = { texture = MEDIA .. "minimap-parcelpair.tga", kinds = { alts = true },
+                     name = "OPT_MINIMAP_ART_PARCELPAIR", box = { l = 2 / 64, r = 2 / 64, t = 12 / 64, b = 12 / 64 } },
+    opentwo      = { texture = MEDIA .. "minimap-opentwo.tga", kinds = { alts = true },
+                     name = "OPT_MINIMAP_ART_OPENTWO", box = { l = 3 / 64, r = 3 / 64, t = 2 / 64, b = 2 / 64 } },
   },
   -- (Flag down and Flat letter, Nothing waiting's own arts until 2.1's
   -- Options > Minimap rework, are styles now, offered to every kind: ICONS.)
-  ART_ORDER = { "group", "groupletter", "letterforyou", "pillarpair", "sackpair" },
+  ART_ORDER = { "group", "groupletter", "letterforyou", "pillarpair", "sackpair", "letterpair", "sealedpair",
+    "parcelpair", "opentwo" },
 }
 
 -- Each art's one color, the swatch Default icon wears in Options >
@@ -343,10 +354,13 @@ do
     ["minimap-letter.tga"] = { 0.99, 0.92, 0.70 },
     ["minimap-letterclean.tga"] = { 1.00, 0.92, 0.68 },
     ["minimap-letterforyou.tga"] = { 0.91, 0.80, 0.60 },
+    ["minimap-letterpair.tga"] = { 0.98, 0.91, 0.71 },
     ["minimap-mailbag.tga"] = { 0.82, 0.57, 0.19 },
     ["minimap-open.tga"] = { 0.83, 0.70, 0.44 },
+    ["minimap-opentwo.tga"] = { 0.82, 0.69, 0.45 },
     ["minimap-parcel.tga"] = { 0.67, 0.34, 0.05 },
     ["minimap-parcelclean.tga"] = { 0.89, 0.57, 0.14 },
+    ["minimap-parcelpair.tga"] = { 0.57, 0.30, 0.08 },
     ["minimap-pillar.tga"] = { 0.95, 0.18, 0.00 },
     ["minimap-pillarclean.tga"] = { 0.96, 0.17, 0.03 },
     ["minimap-pillarpair.tga"] = { 0.91, 0.19, 0.04 },
@@ -356,6 +370,7 @@ do
     ["minimap-scroll.tga"] = { 1.00, 0.95, 0.68 },
     ["minimap-seal.tga"] = { 0.94, 0.09, 0.00 },
     ["minimap-sealed.tga"] = { 1.00, 0.93, 0.70 },
+    ["minimap-sealedpair.tga"] = { 0.98, 0.91, 0.71 },
     ["minimap-stamped.tga"] = { 1.00, 0.97, 0.69 },
     ["minimap-stampedclean.tga"] = { 0.97, 0.82, 0.55 },
     ["minimap-stone.tga"] = { 0.59, 0.53, 0.42 },

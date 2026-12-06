@@ -468,8 +468,9 @@ icon steps aside.
   every kind; New mail is the one selected when the options open. First
   its **Icon**: New mail's is **Icon style**, which the others wear while
   they are **Same as New mail**; another kind can take an icon of its own
-  (**Its own icon**: Group, Group letter, Letter for you, Two pillar boxes
-  and Two mail sacks, for other characters) or any
+  (**Its own icon**: Group, Group letter, Letter for you, Two pillar boxes,
+  Two mail sacks, Two letters, Two sealed letters, Two parcels and Open
+  with two letters, for other characters) or any
   style. Every list names the styles from A to Z, with Flat letter,
   Minimal letter and Blizzard last. Nothing waiting has a **Snooze mark**
   tick beside its Icon: a small zZ on whatever icon it wears (not on the
