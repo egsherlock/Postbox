@@ -174,6 +174,9 @@ and auctions counted the moment they happen.**
 - Mail Memory and the minimap icon: for an auction posted on a character
   you then left, the + comes when the auction really ends, by the length
   you listed it for, not two days after you posted it.
+- Mail Memory and the minimap icon: when the auction house says it holds
+  back the mail for a purchase or a canceled auction a while, that mail
+  counts when it arrives, not before.
 - Send tab: a C.O.D. the game would refuse stops at Send with the reason;
   a stack the game will not attach no longer holds up the rest; a pinned
   name opens the next visit after a send.

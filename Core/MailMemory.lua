@@ -856,6 +856,11 @@ do
         if (tonumber(e.t) or 0) < at - NOTICE_PAIR then break end
         if e.k ~= "sold" then return true end
       end
+      -- s42 ah F11: a purchase or cancel whose mail lands about now.
+      for i = #pending, 1, -1 do
+        local lt = tonumber(pending[i].lt)
+        if lt and lt >= at - NOTICE_PAIR and lt <= at + NOTICE_PAIR then return true end
+      end
     end
     return MM.SaleLandsNow(at)
   end
@@ -899,6 +904,16 @@ function MM.OnItsWay(e, now)
   local soonest = MM._landNext
   if not soonest or lands < soonest then MM._landNext = lands end
   return true
+end
+
+-- s42 ah F11. e, now -> whether a purchase or a cancel noted has not landed
+-- yet: the auction house can announce a delivery delay for them
+-- (AUCTION_HOUSE_ITEM_DELIVERY_DELAY_UPDATE, A.Delay), and its note then
+-- keeps when its mail lands (`lt`). Until then it is no mail of the box:
+-- in no count and no list. Nil `lt`, the normal case: false at once.
+function MM.Waits(e, now)
+  local lt = e.lt
+  return lt ~= nil and e.k ~= "sold" and (tonumber(lt) or 0) > now
 end
 
 -- s39 f100. t -> the time of day t falls at, as the game's own clock writes
@@ -986,7 +1001,8 @@ local function LivePending(watch, now, landed)
   now = now or time()
   local cutoff = now - MAIL_LIFE
   for i = 1, #pending do
-    if (tonumber(pending[i].t) or 0) > cutoff and not (landed and MM.OnItsWay(pending[i], now)) then
+    if (tonumber(pending[i].t) or 0) > cutoff and not (landed and MM.OnItsWay(pending[i], now))
+        and (pending[i].lt == nil or not MM.Waits(pending[i], now)) then
       out[#out + 1] = pending[i]
     end
   end
@@ -1007,7 +1023,7 @@ local function LivePendingCount(watch, now)
   local count, onWay, parts = 0, 0, false
   for i = 1, #pending do
     local e = pending[i]
-    if (tonumber(e.t) or 0) > cutoff then
+    if (tonumber(e.t) or 0) > cutoff and (e.lt == nil or not MM.Waits(e, now)) then
       if MM.OnItsWay(e, now) then onWay = onWay + 1 else count = count + 1 end
       if e.f then parts = true end
     end
@@ -3968,6 +3984,19 @@ do
     return v
   end
 
+  -- s42 ah F11: the delivery delays the auction house announces for a
+  -- purchase's and a cancel's mail (AUCTION_HOUSE_ITEM_DELIVERY_DELAY_UPDATE),
+  -- in seconds; 0, the normal case, where it said none or never spoke.
+  -- Only a delay up to a sale's hour is believed: anything else is read as
+  -- none, and the note counts at once, as before.
+  A.delay = { bought = 0, canceled = 0 }
+  function A.Delay(bought, canceled)
+    local d = A.delay
+    bought, canceled = Num(bought), Num(canceled)
+    d.bought = (bought and bought > 0 and bought <= MM.SALE_LANDS) and bought or 0
+    d.canceled = (canceled and canceled > 0 and canceled <= MM.SALE_LANDS) and canceled or 0
+  end
+
   local function Has(sources, src)
     return math.floor((tonumber(sources) or 0) / src) % 2 == 1
   end
@@ -4152,13 +4181,18 @@ do
         watch.pendingMoreWayAt = math.max(tonumber(watch.pendingMoreWayAt) or 0, tonumber(gone.t) or 0)
       end
     end
+    -- s42 ah F11: a purchase's or a cancel's mail the auction house said
+    -- it holds back a while (A.Delay) lands then (MM.Waits).
+    local wait = (kind == "bought" or kind == "canceled") and A.delay[kind] or 0
+    if wait > 0 then entry.lt = now + wait end
     pending[#pending + 1] = entry
     CharactersChanged()
     NoteArrival(realm, who)
     -- A sale is new mail when its gold lands (MM.OnItsWay, Arrived), not at
-    -- its notice; every other outcome's mail comes at once.
+    -- its notice; every other outcome's mail comes at once, or when its
+    -- delay is over (Arrived).
     local snap = StoredSnapshot()
-    if snap and kind ~= "sold" then snap.newSince = true end
+    if snap and kind ~= "sold" and not entry.lt then snap.newSince = true end
     if MM.Refresh then MM.Refresh() end
     return entry, true
   end
@@ -4970,7 +5004,8 @@ do
       for i = 1, n do
         local e = pending[i]
         local t = tonumber(e.t) or 0
-        if t > seenAt then
+        -- (s42 ah F11: or whose mail lands after the look, `lt`.)
+        if t > seenAt or (tonumber(e.lt) or 0) > seenAt then
           write = write + 1
           pending[write] = e
         elseif onWay and e.k == "sold" and t > landsAfter then
@@ -8969,7 +9004,7 @@ local function Arrived(snapshot)
       local now, seenAt = time(), tonumber(snapshot.seenAt) or 0
       for i = #pending, 1, -1 do
         local e = pending[i]
-        local lands = e.k == "sold" and (tonumber(e.t) or 0) + MM.SALE_LANDS or nil
+        local lands = e.k == "sold" and (tonumber(e.t) or 0) + MM.SALE_LANDS or tonumber(e.lt)
         if lands and lands <= now and lands > seenAt then
           arrived = true
           break
@@ -11594,7 +11629,7 @@ do
     for i = 1, pending and #pending or 0 do
       local e = pending[i]
       local k = KINDS[e.k]
-      if k and (tonumber(e.t) or 0) > cutoff and not MM.OnItsWay(e, now) then v[6 + k] = v[6 + k] + 1 end
+      if k and (tonumber(e.t) or 0) > cutoff and not MM.OnItsWay(e, now) and not MM.Waits(e, now) then v[6 + k] = v[6 + k] + 1 end
     end
   end
 
@@ -12012,6 +12047,11 @@ if bus then
   end)
   registered.commodityWon = bus.Register("AUCTION_HOUSE_SHOW_COMMODITY_WON_NOTIFICATION", function(_, item, quantity)
     MM.Auctions.Won(item, nil, quantity)
+  end)
+  -- s42 ah F11: a delay the auction house announces for a purchase's and a
+  -- cancel's mail (A.Delay, MM.Waits).
+  registered.deliveryDelay = bus.Register("AUCTION_HOUSE_ITEM_DELIVERY_DELAY_UPDATE", function(_, bought, canceled)
+    MM.Auctions.Delay(bought, canceled)
   end)
   registered.login = bus.Register("PLAYER_ENTERING_WORLD", function(_, isInitialLogin)
     loginAt = time()
