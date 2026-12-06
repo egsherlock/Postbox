@@ -125,6 +125,9 @@ and auctions counted the moment they happen.**
   (Questie's among them) no longer cover it.
 - Mail Memory and the minimap icon: mail taken before a /reload or logout
   is no longer counted again.
+- Mail Memory and the minimap icon: after you log back in, your own
+  mailbox's count wears a + while auctions you left running could have
+  sold or run out, until your next visit, as other characters' do.
 - Send tab: a C.O.D. the game would refuse stops at Send with the reason;
   a stack the game will not attach no longer holds up the rest; a pinned
   name opens the next visit after a send.

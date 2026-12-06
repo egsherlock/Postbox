@@ -1234,12 +1234,14 @@ local function Status(realm, name, now, look, st)
   st.box = st.count
   if watch then
     st.uncounted = Uncounted(watch, st.seenAt, now)
-    -- s41 f113 P01: another character left with auctions still running, whose
-    -- endings this client can no longer hear (MM.EndedAway): "N+" too, on a
+    -- s41 f113 P01: a character left with auctions still running, whose
+    -- endings this client could not hear (MM.EndedAway): "N+" too, on a
     -- count above 0 only. With nothing counted it would read "new", and no
-    -- mail is known to have come; the count of 0 stays as it is.
-    if not st.uncounted and st.collect > 0 and not (realm == myRealm and name == myName)
-        and MM.EndedAway(watch, st.seenAt, now) then
+    -- mail is known to have come; the count of 0 stays as it is. The
+    -- character being played too: what ended while it was logged out was
+    -- heard by no one, and the time it was left stands until its next
+    -- visit, across the login. (At a mailbox the look holds it.)
+    if not st.uncounted and not look and st.collect > 0 and MM.EndedAway(watch, st.seenAt, now) then
       st.uncounted = true
     end
     local since = watch.newAt

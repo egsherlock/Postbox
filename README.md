@@ -530,7 +530,8 @@ icon steps aside.
   **Last seen**. Then each of your other
   characters with mail waiting, how long ago its mailbox was seen ("Last
   seen 3h ago") and how much; "28+" while auctions you left it with could
-  have sold or run out since, until its next mailbox visit. Click for Mail Memory,
+  have sold or run out since, until its next mailbox visit (your own
+  mailbox too, once you log back in). Click for Mail Memory,
   right-click for the options.
 - Under EllesmereUI's minimap it restyles *their* mail button in place, and
   EllesmereUI keeps its size, place and its own Hide Mail setting.
