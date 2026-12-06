@@ -2080,6 +2080,8 @@ function RV.Acting(widget)
   -- Sample mail in the list's place (Test mail, CT.SetSamples): nothing
   -- bound before it came on acts on the inbox either.
   if panel and panel._preview then return nil, false end
+  -- A row the bar's motion has just brought under the pointer (RV.ShutArm).
+  if widget.__listRow and panel and panel._shut then return nil, false end
   if not RV.Current(panel, widget._gen) then return nil, true end
   return LiveIndex(widget), false
 end
@@ -8036,6 +8038,8 @@ local function BuildRow(panel)
   local row = CreateFrame("Button", nil, panel.MailListChild)
   row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
   row.panel = panel
+  -- One of the list's rows (RV.Acting: RV.ShutArm's hold).
+  row.__listRow = true
 
   -- The read/unread mark: a flat dot in the theme's two colours. A dot, not
   -- a square, and one pixel smaller than the space it is given -- the row
@@ -11766,6 +11770,62 @@ function RV.Cold(panel, numItems, totalItems)
   return RV.Early()
 end
 
+-- What the bar's motion brings under the pointer (s42). A click on the
+-- island, the bar or the copy at the foot, or a wheel step that lets the
+-- island go, moves the list: the bar opens or folds, its letters ride up or
+-- sink, the list glides. The row that comes up under the pointer takes no
+-- click until the motion has landed and a press has begun after it (and at
+-- least RV.SHUT.CALM after the click that moved it, the marks' own calm):
+-- a second click of a quick double, or a press made while things move,
+-- opens, takes, returns and deletes nothing. A list let go before the
+-- visit's list has come (RV.Early) is the game's remembered list: its rows
+-- stay so until the list has come, and a press after that.
+-- `panel._shut`: armed (RV.ShutArm) by RV.RideMark and RV.GoToBar; read by
+-- RV.Acting for the list's rows and by Delete all done; let go by a press
+-- (GLOBAL_MOUSE_DOWN, registered only while armed) or the list hidden.
+RV.SHUT = { CALM = 0.4 }
+
+function RV.ShutArm(panel)
+  panel._shut, panel._shutAt = true, GetTime()
+  local w = panel.ShutWatch
+  if not w then
+    w = CreateFrame("Frame", nil, panel)
+    w.panel = panel
+    w:SetScript("OnEvent", RV.ShutPress)
+    panel.ShutWatch = w
+  end
+  if not w.__on then
+    w.__on = true
+    w:RegisterEvent("GLOBAL_MOUSE_DOWN")
+  end
+end
+
+function RV.ShutOff(panel)
+  panel._shut = nil
+  local w = panel.ShutWatch
+  if w and w.__on then
+    w.__on = nil
+    w:UnregisterEvent("GLOBAL_MOUSE_DOWN")
+  end
+end
+
+-- Whether the bar or the list is still moving (Core/DividerNotch.lua's
+-- springs, the ride, the glide), the pointer's own hover eases aside.
+function RV.BarMoving(panel)
+  if panel._rideFrom or panel._padRide or panel._glideTo then return true end
+  local to = panel._barTo
+  return to ~= nil and (panel._barE ~= to or (panel._barYO or 0) ~= 0)
+end
+
+-- A press while armed: it lets the rows go when it begins after all of
+-- that; a press before keeps them (its click is the one held back).
+function RV.ShutPress(w)
+  local panel = w.panel
+  if not panel._shut then return RV.ShutOff(panel) end
+  if GetTime() - (panel._shutAt or 0) < RV.SHUT.CALM or RV.BarMoving(panel) or RV.Early() then return end
+  RV.ShutOff(panel)
+end
+
 -- A wheel step down over the list while the bar waits (the list's scroll
 -- frame's OnMouseWheel, hooked once; nothing scrolls there then).
 -- And in the Island look, Done folded by a click in a list that scrolls: a
@@ -13204,6 +13264,8 @@ end
 -- pass of the list each frame as a drag of the scroll bar is).
 function RV.GoToBar(panel)
   if RV.Arranging(panel) then return end
+  -- The glide brings other rows under the pointer (RV.ShutArm).
+  RV.ShutArm(panel)
   if RV.Folded(panel) then
     RV.RideMark(panel, false)
     RV.SetFolded(false, panel)
@@ -13353,6 +13415,8 @@ end
 -- ride lands (`_sinking`). An Island look's fold in a scrolled list flies
 -- the bar to the foot instead (DN.Update's flight).
 function RV.RideMark(panel, folding)
+  -- Whatever comes up under the pointer now takes no click yet (RV.ShutArm).
+  RV.ShutArm(panel)
   panel._rideFrom, panel._padRideTo = nil, nil
   if not folding then panel._sinking = nil end
   local scroll = panel.MailListScroll
@@ -14924,6 +14988,10 @@ end
 local function DeleteAllDone(panel)
   -- The list holds samples while the arrange mode previews them.
   if panel._preview then return end
+  -- Nor while the bar's motion holds the rows (RV.ShutArm): the bar's own
+  -- Delete all, opened a moment ago or on the list remembered from the
+  -- last visit.
+  if panel._shut then return end
   if not MailboxOpen() then
     StatusMailboxClosed()
     return
@@ -21706,6 +21774,8 @@ function CT.Build(parent)
     -- The bar's next drawing, the list shown again, stands as the list
     -- then is (Core/DividerNotch.lua, DN.Forget).
     if ns.DividerNotch then ns.DividerNotch.Forget(self) end
+    -- And its rows take clicks again (RV.ShutArm).
+    if self._shut then RV.ShutOff(self) end
   end)
 
   return panel
