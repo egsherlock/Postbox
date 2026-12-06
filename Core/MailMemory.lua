@@ -902,10 +902,25 @@ MM.SALE_LANDS = 3600
 -- The soonest landing the last count read saw, or false (MM.NextLanding).
 MM._landNext = false
 
+-- s42 R03. e (a sale noted, 2g) -> when its gold lands: where the auction
+-- house's own list of this character's auctions showed the sale, the time
+-- it gave (`gl`, MM.Owned's O.Lands: believed only from the sale itself to
+-- SALE_LANDS after its notice, never later), else the notice's time and
+-- SALE_LANDS. The one place every reading of a sale's landing asks.
+function MM.SaleLands(e)
+  return e.gl or (tonumber(e.t) or 0) + MM.SALE_LANDS
+end
+-- row -> the same for a row of Mail Memory's (Arrivals.Row, WayLine:
+-- `lands`), or one that keeps only its notice's time (`at`).
+function MM.RowLands(row)
+  return tonumber(row.lands) or (tonumber(row.at) or 0) + MM.SALE_LANDS
+end
+
 -- e, now -> whether a noted auction is a sale whose gold has not landed yet.
 function MM.OnItsWay(e, now)
   if e.k ~= "sold" then return false end
-  local lands = (tonumber(e.t) or 0) + MM.SALE_LANDS
+  -- (MM.SaleLands, written out: every count reads it, for each sale noted.)
+  local lands = e.gl or (tonumber(e.t) or 0) + MM.SALE_LANDS
   if lands <= now then return false end
   local soonest = MM._landNext
   if not soonest or lands < soonest then MM._landNext = lands end
@@ -974,7 +989,7 @@ function MM.LandsLater(t, now)
 end
 
 -- s40 L01. watch, now -> when the first sale noted there that is still on
--- its way lands (its note's time + SALE_LANDS): the time the box's sales
+-- its way lands (MM.SaleLands): the time the box's sales
 -- line shows (Arrivals.WayLine's `at`), counted from one sale too. Sales let
 -- go past the cap (`pendingMoreWayAt`, the newest of them) answer only where
 -- no noted one is on its way. nil when none is. Reads only; makes nothing.
@@ -986,16 +1001,17 @@ function MM.FirstLanding(watch, now)
     for i = 1, #pending do
       local e = pending[i]
       if MM.OnItsWay(e, now) then
-        local t = tonumber(e.t) or 0
-        if not first or t < first then first = t end
+        -- (s42 R03: its own landing, MM.SaleLands.)
+        local lands = MM.SaleLands(e)
+        if not first or lands < first then first = lands end
       end
     end
   end
   if not first then
     local way, at = tonumber(watch.pendingMoreWay), tonumber(watch.pendingMoreWayAt)
-    if way and way > 0 and at and MM.LandsLater(at, now) then first = at end
+    if way and way > 0 and at and MM.LandsLater(at, now) then first = at + MM.SALE_LANDS end
   end
-  return first and first + MM.SALE_LANDS or nil
+  return first
 end
 
 -- The notifications' rows still describing mail that exists: an auction's
@@ -3934,6 +3950,9 @@ end
 --         its mail will hold (A.Net)
 --   a     the auction's id, where the game gave one
 --   s     which signals have said it (SRC, added up)
+--   gl    s42 R03: a sale's, when its gold lands, as the auction house's own
+--         list of this character's auctions gave it (MM.Owned's O.Lands,
+--         MM.SaleLands); unset, its notice's time and SALE_LANDS
 --
 -- Heard, never asked for: the game's own events, and post-hooks
 -- (hooksecurefunc) on the calls that place a bid, buy a commodity, cancel
@@ -4164,7 +4183,9 @@ do
         local e = pending[i]
         if e.k == "sold" and MM.OnItsWay(e, now) and ((auctionID and e.a == auctionID)
             or (tonumber(e.each) and not (auctionID and e.a) and SameSoldItem(e, itemID, name))) then
-          e.f, e.ft = (tonumber(e.f) or 1) + 1, now
+          -- (s42 R03: in parts, its gold's time is the notices' hour again,
+          -- O.Lands: still on its way, so still in no count.)
+          e.f, e.ft, e.gl = (tonumber(e.f) or 1) + 1, now, nil
           Fill(e, src, auctionID, itemID, name, nil, nil, link, nil, nil)
           CharactersChanged()
           if MM.Refresh then MM.Refresh() end
@@ -4963,7 +4984,10 @@ do
   --     from its notice) stays as it is, on its way, unless a sale's mail of
   --     that item the visit listed or took answers for it (the older notes
   --     answered first; a house that sends sooner): it becomes mail when it
-  --     lands, and the next visit lists it.
+  --     lands, and the next visit lists it. (s42 R03: its landing the
+  --     auction house's list gave, MM.SaleLands, where it gave one: never
+  --     later than the hour, so a sale landed by the look by it is in the
+  --     look, and is let go as every mail there is.)
   function A.Settle(watch, snapshot, now)
     local seenAt = snapshot and tonumber(snapshot.seenAt) or now
     local pending = type(watch.pending) == "table" and watch.pending or nil
@@ -4977,7 +5001,7 @@ do
     if pending then
       for i = 1, #pending do
         local t = tonumber(pending[i].t) or 0
-        if pending[i].k == "sold" and t <= seenAt and t > landsAfter then
+        if pending[i].k == "sold" and t <= seenAt and t > landsAfter and (pending[i].gl or t + MM.SALE_LANDS) > seenAt then
           onWay = true
           break
         end
@@ -5032,7 +5056,7 @@ do
         if t > seenAt or (tonumber(e.lt) or 0) > seenAt then
           write = write + 1
           pending[write] = e
-        elseif onWay and e.k == "sold" and t > landsAfter then
+        elseif onWay and e.k == "sold" and t > landsAfter and (e.gl or t + MM.SALE_LANDS) > seenAt then
           -- On its way at the look, and no mail the visit had is it.
           if not Listed(e) then
             write = write + 1
@@ -5221,6 +5245,32 @@ do
     return (buyout and buyout > 0) and buyout or nil
   end
 
+  -- s42 R03. e (a sale this client heard, 2g, by its auction's id), info
+  -- (that auction's Sold row in the list), now: the time left the list
+  -- gives a sold auction, most likely the time until its gold comes (the
+  -- game's own Auctions tab draws it in the normal color there; nothing
+  -- says so outright), kept on the note as when the gold lands (`gl`,
+  -- MM.SaleLands). Believed only where it can mean that: an item's auction
+  -- (a link: a commodity sells in parts, and one time cannot speak for each
+  -- part's gold), a sale in one part (no `f`), the seconds themselves (not
+  -- a band's), 0 to SALE_LANDS of them, landing no sooner than the sale was
+  -- heard and no later than the notice's hour (SLACK for the clocks; held to
+  -- the hour). A landing already passed is kept. Anything else leaves the
+  -- note as it was: the notice's hour. Only the time moves: the note is
+  -- one mail either way (Status), counted once its gold has landed.
+  function O.Lands(e, info, now)
+    if e.f or type(info.itemLink) ~= "string" then return end
+    local gl = tonumber(e.gl)
+    if gl and gl <= now then return end
+    local secs = Num(info.timeLeftSeconds)
+    if not secs or secs < 0 or secs > MM.SALE_LANDS then return end
+    local t = tonumber(e.t) or 0
+    local at, hour = now + secs, t + MM.SALE_LANDS
+    if at < t or at > hour + O.SLACK then return end
+    if at > hour then at = hour end
+    e.gl = at
+  end
+
   -- watch, n, now: the auctions the pass kept (kI's first n) whose post this
   -- client never heard (no note of 2g's `up`: posted on another computer,
   -- before Postbox or with it off) get one from the list, their item, end
@@ -5283,12 +5333,15 @@ do
     for id in pairs(heardID) do heardID[id] = nil end
     for id in pairs(heardItem) do heardItem[id] = nil end
     local pending = type(watch.pending) == "table" and watch.pending or nil
+    -- (By the notice's own hour, whatever the list said of its gold, O.Lands:
+    -- a row the list still holds is never taken for a sale nobody heard.)
     for i = 1, pending and #pending or 0 do
       local e = pending[i]
       if e.k == "sold" and (tonumber(e.t) or 0) + MM.SALE_LANDS + 600 > now then
         local id = tonumber(e.a)
         if id then
-          heardID[id] = true
+          -- s42 R03: the note itself, for its gold's time (O.Lands).
+          heardID[id] = e
         elseif tonumber(e.i) then
           heardItem[tonumber(e.i)] = true
         end
@@ -5318,6 +5371,8 @@ do
             local key = info.itemKey
             local itemID = type(key) == "table" and Num(key.itemID) or nil
             heard = heardID[id] or (itemID ~= nil and heardItem[itemID]) or false
+            -- s42 R03: a sale heard by its id: when its gold lands.
+            if type(heard) == "table" then O.Lands(heard, info, now) end
           end
           if not heard then
             local e = now + (left > 0 and left or 0)
@@ -6221,7 +6276,7 @@ function MM.TakeHint(row, tile, dress)
   end
   -- s39 f100: a sale's gold can be taken once it lands.
   if mail and mail.onWay and not tile then
-    return L("MEMORY_WAY_HINT", MM.ClockText((tonumber(mail.at) or 0) + MM.SALE_LANDS))
+    return L("MEMORY_WAY_HINT", MM.ClockText(MM.RowLands(mail)))
   end
   -- A mail holding nothing (a plain letter, or one already emptied) has
   -- nothing to collect: no hint. A sale noted before its mail (`pending`)
@@ -6316,7 +6371,7 @@ do
     for i = 1, #list do
       local e = list[i]
       local item = (A and A.Name(e)) or e.item or L["MEMORY_NEW_UNOPENED"]
-      local lands = (tonumber(e.t) or 0) + MM.SALE_LANDS
+      local lands = MM.SaleLands(e)
       if not counts[item] then
         k = k + 1
         names[k], counts[item], firsts[item], lasts[item] = item, 0, lands, lands
@@ -6455,7 +6510,7 @@ function MM.RowTip(row, owner)
   if onWay then
     local at = tonumber(mail.at) or 0
     T.TipFact(L["MEMORY_WAY_SOLD"], MM.ClockText(at))
-    T.TipFact(L["MEMORY_WAY_ARRIVES"], L("MEMORY_WAY_ABOUT", MM.ClockText(at + MM.SALE_LANDS)))
+    T.TipFact(L["MEMORY_WAY_ARRIVES"], L("MEMORY_WAY_ABOUT", MM.ClockText(MM.RowLands(mail))))
   end
 
   -- A sale noted before its mail, whose row says the gold the mail will
@@ -6894,7 +6949,7 @@ local function RowTexts(mail, now, fs)
       if mail.onWay then
         -- s39 f100: the time of day its gold comes (MM.ClockText), the
         -- first to come for the line of sales on the way.
-        texts[at] = T.Colorize("textSecondary", MM.ClockText((tonumber(mail.at) or 0) + MM.SALE_LANDS), T.ROW)
+        texts[at] = T.Colorize("textSecondary", MM.ClockText(MM.RowLands(mail)), T.ROW)
       else
         texts[at] = T.Colorize("positive", L["MEMORY_NEW_ROW"], T.ROW)
       end
@@ -7620,7 +7675,8 @@ function Arrivals.Row(p, gen)
   if not row then
     row = { pending = true, auction = true, sender = "", subject = "", read = false, stuck = false,
       kind = false, icon = false, count = false, items = 0, money = 0, cod = 0, paid = false, asked = false,
-      net = false, deposit = false, cut = false, link = false, id = false, at = false, onWay = false, each = false }
+      net = false, deposit = false, cut = false, link = false, id = false, at = false, onWay = false, each = false,
+      lands = false }
     Arrivals.rowOf[p] = row
   end
   -- s39 f100: a commodity's price each, from its posting (A.Sold).
@@ -7630,6 +7686,9 @@ function Arrivals.Row(p, gen)
   -- s33 mmcount: a sale whose gold has not landed (MM.OnItsWay) says so
   -- where its time left would stand, and is in no count.
   row.onWay = MM.OnItsWay(p, time())
+  -- s42 R03: a sale's, when its gold lands (MM.SaleLands), the time its
+  -- row and tooltip say.
+  row.lands = p.k == "sold" and MM.SaleLands(p) or false
   local A = MM.Auctions
   local item = A and A.Name(p) or p.item
   local n = tonumber(p.n)
@@ -7689,13 +7748,16 @@ end
 Arrivals.lineOf = setmetatable({}, { __mode = "k" })
 function Arrivals.WayLine(watch, pending, now)
   if not watch then return nil end
-  local n, first = 0, nil
+  -- (s42 R03: and the first to land, MM.SaleLands: the time it shows.)
+  local n, first, lands = 0, nil, nil
   for i = 1, #pending do
     local e = pending[i]
     if MM.OnItsWay(e, now) then
       n = n + 1
       local t = tonumber(e.t) or 0
       if not first or t < first then first = t end
+      local l = MM.SaleLands(e)
+      if not lands or l < lands then lands = l end
     end
   end
   if n < 2 then return nil end
@@ -7704,7 +7766,7 @@ function Arrivals.WayLine(watch, pending, now)
     line = { pending = true, auction = true, wayLine = true, onWay = true, kind = "sold", sender = "",
       subject = "", read = false, stuck = false, icon = "Interface\\Icons\\INV_Misc_Coin_01", count = false,
       items = 0, money = 0, cod = 0, paid = false, asked = false, net = false, deposit = false, cut = false,
-      link = false, id = false, at = false, n = 0, ways = {}, list = {} }
+      link = false, id = false, at = false, n = 0, ways = {}, list = {}, lands = false }
     Arrivals.lineOf[watch] = line
   end
   local ways, list = line.ways, line.list
@@ -7717,7 +7779,7 @@ function Arrivals.WayLine(watch, pending, now)
       list[#list + 1] = e
     end
   end
-  line.at = first
+  line.at, line.lands = first, lands
   if line.n ~= n then
     line.n = n
     line.subject = ns.Plural("MEMORY_WAY_PART", n)
@@ -9331,7 +9393,7 @@ local function Arrived(snapshot)
       local now, seenAt = time(), tonumber(snapshot.seenAt) or 0
       for i = #pending, 1, -1 do
         local e = pending[i]
-        local lands = e.k == "sold" and (tonumber(e.t) or 0) + MM.SALE_LANDS or tonumber(e.lt)
+        local lands = e.k == "sold" and (e.gl or (tonumber(e.t) or 0) + MM.SALE_LANDS) or tonumber(e.lt)
         if lands and lands <= now and lands > seenAt then
           arrived = true
           break
@@ -9480,7 +9542,7 @@ end
 --   * a new sender in the latest-senders line (one that changes as a
 --     noted sale's gold lands is taken in instead: that mail was heard);
 --   * an auction house note after the quiet: an expiry, a cancel, a win or
---     a purchase at once, a sale once its gold lands (MM.SALE_LANDS), so
+--     a purchase at once, a sale once its gold lands (MM.SaleLands), so
 --     a sale heard before the quiet lands quietly and one heard after it
 --     wakes it (the icon's one landing timer is armed while quiet:
 --     MinimapButton's Evaluate);
@@ -9536,7 +9598,7 @@ do
         local e = pending[i]
         local t = tonumber(e.t) or 0
         if t <= at then break end
-        if e.k ~= "sold" or t + MM.SALE_LANDS <= now then return nil end
+        if e.k ~= "sold" or MM.SaleLands(e) <= now then return nil end
       end
     end
     local more = tonumber(watch.pendingMoreAt)
@@ -12156,6 +12218,14 @@ function MM.SaleLandsNow(now)
       if e.k == "sold" then
         local d = (tonumber(e.t) or 0) + lands - now
         if d <= quiet and d >= -quiet then return true end
+        -- s42 R03: or at the time the auction house's list gave its gold
+        -- (MM.SaleLands); the notice's hour still answers too, so a list
+        -- that meant something else never makes its gold unexplained.
+        local gl = tonumber(e.gl)
+        if gl then
+          d = gl - now
+          if d <= quiet and d >= -quiet then return true end
+        end
         -- A sale in parts: its newest part's gold too (2g, `ft`).
         local ft = tonumber(e.ft)
         if ft then

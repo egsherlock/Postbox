@@ -120,6 +120,10 @@ and auctions counted the moment they happen.**
   count, its tooltip and Mail Memory): when unread mail Postbox remembers
   was opened on another computer, or with Postbox off, your own mailbox
   reads 249? and says "Some mail was opened since." until your next visit.
+- **A sale's gold time from the auction house** (Mail Memory's On its way,
+  and the minimap icon's count): once the auction house's own list of your
+  auctions has shown an item you sold, the time its gold arrives comes from
+  there, not an hour after the sale, and the count goes up then.
 
 ### Tooltips
 
