@@ -9,7 +9,7 @@
 <li style="display:block;flex:1;min-width:230px"><strong><span style="color:#ffd100">Never lose expiring mail</span></strong><span style="display:none">: </span><span style="display:block">The game deletes auction mail that runs out, gold and all. Postbox warns you at login and on the minimap while there's still time, and shows whether a mail about to run out goes back to its sender or is deleted.</span></li>
 <li style="display:block;flex:1;min-width:230px"><strong><span style="color:#ffd100">Faster sending</span></strong><span style="display:none">: </span><span style="display:block">Names complete as you type, from the lists you choose. Right-click attaches; Alt-right-click attaches every stack.</span></li>
 <li style="display:block;flex:1;min-width:230px"><strong><span style="color:#ffd100">Your look, your layout</span></strong><span style="display:none">: </span><span style="display:block">Matches EllesmereUI or ElvUI, wears the game's own look, letter paper and all, or its own Dark or Light style. Drag any column or button.</span></li>
-<li style="display:block;flex:1;min-width:230px"><strong><span style="color:#ffd100">A minimap icon</span></strong><span style="display:none">: </span><span style="display:block">A count of what's waiting and an expiry marker, in two dozen styles.</span></li>
+<li style="display:block;flex:1;min-width:230px"><strong><span style="color:#ffd100">A minimap icon</span></strong><span style="display:none">: </span><span style="display:block">A count of the mail in your mailboxes and an expiry marker, in two dozen styles.</span></li>
 <li style="display:block;flex:1;min-width:230px"><strong><span style="color:#ffd100">Safe with your gold</span></strong><span style="display:none">: </span><span style="display:block">C.O.D. is never paid without asking, and full bags stop a run cleanly.</span></li>
 </ul>
 <p>&nbsp;</p>
@@ -51,7 +51,7 @@
 <p style="text-align:center"><img src="https://raw.githubusercontent.com/egsherlock/Postbox/main/docs/screenshots/arrange.gif" width="704" alt="Dragging a column to a new place"></p>
 <p>&nbsp;</p>
 <h2 style="text-align:center">A minimap icon that tells you more</h2>
-<p style="text-align:center">A count of what's waiting and a marker when mail is about to expire, in two dozen styles. Give new mail, mail waiting, your other characters' mail and nothing waiting each a look, a color and, if you like, an icon of its own; with nothing waiting it can wait small, and grows when mail comes. Alt-click it to quiet new mail until more comes, with nothing marked read. Off until you turn it on.</p>
+<p style="text-align:center">A count of the mail in your mailboxes and a marker when mail is about to expire, in two dozen styles. Give new mail, mail waiting, your other characters' mail and nothing waiting each a size, a color, a glow and, if you like, an icon of its own; with nothing waiting it can wait small, and grows when mail comes. Alt-click it to quiet new mail until more comes, with nothing marked read. Off until you turn it on.</p>
 <p style="text-align:center">New mail can flash it and play a sound you choose, and a sold auction can play a sound of its own.</p>
 <p style="text-align:center"><img src="https://raw.githubusercontent.com/egsherlock/Postbox/main/docs/screenshots/icons.gif" width="730" alt="Pointing at minimap icon options while the panel beside them previews each one"></p>
 <p>&nbsp;</p>

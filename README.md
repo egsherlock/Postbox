@@ -24,7 +24,7 @@
 | **Arrange** | Drag, hide and set up every column and button right in the window; each list keeps its own layout. |
 | **Mail Memory** | Every character's last-seen mailbox, from anywhere, searchable across characters, with warnings before mail is lost. |
 | **Send tab** | Names complete as you type, a line says what a send will do, gold always asks first, every stack of an item, a kind of material or your unbound gear attaches at once, and more than twelve items go out in one press. |
-| **Minimap icon** | Optional: two dozen hand-painted styles, a size, color and glow for each kind of mail, a count of what's waiting, and a marker for mail about to expire. |
+| **Minimap icon** | Optional: two dozen hand-painted styles, a size, color and glow for each kind of mail, a count of the mail in your mailboxes, and a marker for mail about to expire. |
 | **Looks** | Follows EllesmereUI or ElvUI; on the game's own UI, wears the Blizzard look (the default: the game's frames, buttons and letter paper) or the Postbox style in Dark or Light. |
 | **Options** | Five tabs, General first with every character's mail and your last 7 days at a glance, a search that finds any setting, and a panel that explains and previews whatever you point at. |
 | **WoW Forever** | The same download: full names, Forever's mail rules, slow sends waited for, and Blizzard's mailbox for controller players. |

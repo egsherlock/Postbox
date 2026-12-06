@@ -29,9 +29,9 @@ and auctions counted the moment they happen.**
   room. Collecting also does a third less work per mail.
 - **See the mail past the game's 100** (Mail tab, foot of the list), and
   in Mail Memory too.
-- **New mail shows while the mailbox is open** (Mail tab): mail that
-  arrives as you stand there is listed within about half a minute, with
-  no need to close and open the mailbox again.
+- **New mail shows while the mailbox is open** (Mail tab): when the game
+  says mail has arrived, the list picks it up on its own, with no need
+  to close and open the mailbox again.
 - **History takes about a third less memory** (Mail tab > History). Back
   on 2.0.0, its older mails show without their items; nothing is lost.
 
