@@ -6047,8 +6047,8 @@ Theme.AtlasSets = {
 --     units: the Mail tab's answer to a click where nothing can be taken
 --     (BagView's BV.NoTake), white over a one-bag tile (16) or a row's icon
 --     (12). Fitted by icons-r13's rules at each size.
---   people, people-on  one figure, 14 units, and one with another behind
---     it, 16: the search box's every-character toggle (Theme.CreateSearchBox),
+--   people, people-on  one figure, 12 units, and one with another behind
+--     it, 14: the search box's every-character toggle (Theme.CreateSearchBox),
 --     the pair while it is on. The two share a centre; Theme.SetGlyphArt
 --     sizes the texture for each.
 --   history-16, reset-16  History's clock and the reset arrow at 16 (the
@@ -6060,7 +6060,7 @@ Theme.AtlasSets = {
 --   undo; MIT, Media/LICENSE-Octicons.txt), each scaled to the size of the
 --   Phosphor drawing it replaced on the same centre (Octicons fill their box
 --   edge to edge), so they sit with the rest. Every other 16-unit master
---   here, the people figure's 14 and groups' and recipients' 30s are drawn
+--   here, the people figures' 12 and 14, groups' and recipients' 30s are drawn
 --   from Phosphor Icons' bold set (MIT, Media/LICENSE-Phosphor.txt), but the
 --   magnifier, which is Postbox's own. All are fitted to the pixel grid.
 --   Their masters and self-test: .dev/design/icons-r13/gen_icons_r13.py.
@@ -6130,12 +6130,15 @@ do
     sort = { file = MEDIA .. "glyph-sort.tga", w = 9, h = 6, l = 0.03125, r = 0.59375, t = 0.0625, b = 0.8125 },
     -- The search box's figures, seated by their ink (`ink1` / `ink2`,
     -- Theme.SeatGlyph) on the marks' middle line, and `downPx` 1: a screen
-    -- pixel under it, both figures (his word from the game, 2026-12-05:
-    -- centred, they read a pixel high beside the sort mark and the pouch).
-    people = { file = MEDIA .. "glyph-people-14.tga", w = 14, h = 14, l = 0.0625, r = 0.9375, t = 0.0625, b = 0.9375, px = true,
-      ink1 = { 1, 2, 13, 13 }, ink2 = { 1, 1.5, 13, 13 }, downPx = 1 },
-    ["people-on"] = { file = MEDIA .. "glyph-people-on-16.tga", w = 16, h = 16, l = 0.03125, r = 0.53125, t = 0.03125, b = 0.53125, px = true,
-      ink1 = { 0, 3, 16, 13 }, ink2 = { 0, 2.5, 16, 13 }, downPx = 1 },
+    -- pixel under it, both figures (seen in the game, 2026-12-05: centred,
+    -- they read a pixel high beside the sort mark and the pouch). A size
+    -- step under the marks (12 and 14, 2026-12-06), so with that pixel both
+    -- figures' feet stand on the sort mark's foot row, at one pixel a unit
+    -- and at two, the two figures 9 pixels tall at one (19 and 18 at two).
+    people = { file = MEDIA .. "glyph-people-12.tga", w = 12, h = 12, l = 0.0625, r = 0.8125, t = 0.0625, b = 0.8125, px = true,
+      ink1 = { 2, 1, 11, 10 }, ink2 = { 1.5, 1, 11.5, 10.5 }, downPx = 1 },
+    ["people-on"] = { file = MEDIA .. "glyph-people-on-14.tga", w = 14, h = 14, l = 0.0625, r = 0.9375, t = 0.0625, b = 0.9375, px = true,
+      ink1 = { 0, 3, 14, 12 }, ink2 = { 0, 3, 14, 12 }, downPx = 1 },
     chevron = { file = MEDIA .. "glyph-chevron.tga", w = 10, h = 14, l = 0.03125, r = 0.65625, t = 0.03125, b = 0.90625 },
     reset = { file = MEDIA .. "glyph-reset.tga", w = 12, h = 12, l = 0.03125, r = 0.78125, t = 0.03125, b = 0.78125 },
     ["reset-16"] = { file = MEDIA .. "glyph-reset-16.tga", w = 16, h = 16, l = 0.03125, r = 0.53125, t = 0.03125, b = 0.53125, px = true },
@@ -6244,10 +6247,8 @@ do
   --     SetPoint on the texture does this itself, so its callers anchor it
   --     as any other texture. Asked for at another size, a glyph of the
   --     family is drawn as any other (the arrange mode's six-unit peg eye).
-  -- TIE: Theme.SeatGlyph's lean, in screen pixels, for a glyph whose true
-  -- place is half way between two.
   -- boxes: Theme.PixelBox's regions (weak keys).
-  local PX = { list = setmetatable({}, { __mode = "k" }), BIAS = 0.25, TIE = 1 / 64,
+  local PX = { list = setmetatable({}, { __mode = "k" }), BIAS = 0.25,
     boxes = setmetatable({}, { __mode = "k" }) }
 
   -- The screen's height in pixels, read once and again after the client
@@ -6457,13 +6458,21 @@ do
   --     a field's outer end, whose rim is wider than the divider at its
   --     left: the look names that as `cell.__pbInDX`, units the inner box's
   --     middle stands right of the cell's (Skin_Blizzard's PaintSeg).
-  --   * The glyph goes to the pixel nearest that place: PX.Put's quarter
-  --     pixel right and down is taken back here (it leans every glyph a
-  --     quarter pixel, and a cell's edges round to their nearest pixel).
+  --   * The glyph stands a whole number of screen pixels from the cell's
+  --     middle, the whole number nearest that place, and PX.Put's quarter
+  --     pixel right and down is taken back exactly. The seat decides the
+  --     pixel itself: the client draws a glyph where it is put (its texel
+  --     snapping bias is 0, Theme.Glyph), so a glyph left between two
+  --     pixels for the client to round is drawn between them, every row of
+  --     its art blended half into the next (seen in the game, 2026-12-06:
+  --     every mark of the search bar half a pixel low and soft, its bars a
+  --     grey row over a white one). On a cell whose middle is on the pixel
+  --     grid, as a field's 24-unit cells are at one pixel a unit, the glyph
+  --     is on whole pixels, texel for texel.
   --     Where the room left over is an odd number of pixels, the odd pixel
   --     goes under the mark and before it: it sits high (as the figure's
   --     head beside the sort mark's top was judged in the game) and to the
-  --     right, by PX.TIE.
+  --     right.
   -- Seated again whenever the art or the scale moves (Theme.SetGlyphArt,
   -- PX.Fit through `__pbFitted`), and set only when the place moved.
   -- Nothing is allocated. `cell` is given once; nil re-seats.
@@ -6488,13 +6497,14 @@ do
       -- texture's middle (right and down).
       local l, t = floor(ink[1] * m) * k, floor(ink[2] * m) * k
       local r, b = ceil(ink[3] * m) * k, ceil(ink[4] * m) * k
-      -- PX.Put's quarter pixel taken back, so the glyph lands on the pixel
-      -- nearest its true place, and a sixty-fourth of one given, so a tie
-      -- goes up and right.
-      dx = dx - ((l + r) / 2 - g.w * n / 2 + PX.BIAS - PX.TIE) / p
-      -- `downPx`: whole screen pixels the glyph stands under that place
-      -- (the figures'), the same pixels at every scale.
-      dy = ((t + b) / 2 - g.h * n / 2 + PX.BIAS + PX.TIE - (g.downPx or 0)) / p
+      -- Its true place in pixels right and up of the cell's middle (the
+      -- look's inner-box lean with it; `downPx`, whole screen pixels the
+      -- glyph stands under that place, the figures'), to the nearest whole
+      -- pixel, a tie up and right; then PX.Put's quarter pixel taken back.
+      local x = floor(dx * p - ((l + r) / 2 - g.w * n / 2) + 0.5)
+      local y = floor((t + b) / 2 - g.h * n / 2 - (g.downPx or 0) + 0.5)
+      dx = (x - PX.BIAS) / p
+      dy = (y + PX.BIAS) / p
     end
     if tex.__pbSeatX == dx and tex.__pbSeatY == dy and tex.__pbSeatOn == cell then return end
     tex.__pbSeatX, tex.__pbSeatY, tex.__pbSeatOn = dx, dy, cell
@@ -7247,14 +7257,14 @@ function Theme.CreateSearchBox(parent, width, height, placeholderText, opts)
   -- one with another behind it in the accent while it is on -- where the
   -- picker beside the box wears one character's crest. The figures are the
   -- people pair's masters at their own sizes, centred on the 14-unit
-  -- button: the one figure at 14, the pair at 16 (a unit past it each way);
-  -- the button is the hit area. It stands SEARCH_TOGGLE_IN from its cell's
+  -- button: the one figure at 12, the pair at 14 (a size step under the
+  -- marks beside them); the button is the hit area. It stands SEARCH_TOGGLE_IN from its cell's
   -- right end. White art, so the tint below is the whole colour, with
   -- nothing to desaturate.
   local all = CreateFrame("Button", nil, wrap)
   all:SetSize(14, 14)
   all:SetPoint("RIGHT", wrap, "RIGHT", -SEARCH_TOGGLE_IN, 0)
-  all.icon = Theme.Glyph(all, "people", 14, "ARTWORK") or all:CreateTexture(nil, "ARTWORK")
+  all.icon = Theme.Glyph(all, "people", nil, "ARTWORK") or all:CreateTexture(nil, "ARTWORK")
   -- Its ink in the middle of the button, on the bar's middle line, as the
   -- sort's and the pouch's are in their cells (Theme.SeatGlyph).
   Theme.SeatGlyph(all.icon, all)

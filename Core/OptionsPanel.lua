@@ -6850,11 +6850,11 @@ do
     head:SetScript("OnLeave", HeadLeave)
 
     -- The switch, at the line's right: the search boxes' toggle, a 14-unit
-    -- button, its figures centred on it (LinkPaint).
+    -- button, its figures centred on it at their own sizes (LinkPaint).
     local link = CreateFrame("Button", nil, head)
     link:SetFrameLevel(level + 3)
     link:SetSize(Week.SWITCH_W, Week.SWITCH_W)
-    link.icon = T.Glyph(link, "people", Week.SWITCH_W, "ARTWORK") or link:CreateTexture(nil, "ARTWORK")
+    link.icon = T.Glyph(link, "people", nil, "ARTWORK") or link:CreateTexture(nil, "ARTWORK")
     link.icon:SetPoint("CENTER")
     link.entry = S.weekEntry
     link:SetScript("OnEnter", LinkEnter)
