@@ -18,12 +18,14 @@ local _, ns = ...
 -- name under it, at its top left a tick that says whether the kind shows
 -- (cleared, it is Hidden and keeps the look it had: MinimapButton's
 -- SetShown; New mail always shows, its tick gray). A click on a tile's
--- picture or name selects that kind (ringed, its name underlined): one is
+-- picture or name selects that kind (ringed, its name in white): one is
 -- always selected, New mail at each open of the panel, and which is never
 -- saved. Under the tiles the selected kind's own rows, the same rows in
 -- the same places for every kind, so nothing moves on a switch: its icon
 -- (New mail's is Icon style, the icon every kind set to Same as New mail
--- wears), Look, Color, Glow color, Pulse, Shadow, Nudge X and Nudge Y; a
+-- wears), Look, Color, Glow color, Pulse, Shadow, Nudge X and Nudge Y,
+-- their closed lists saying their words alone (the stage shows the
+-- picture; Color and Glow color keep their color's square); a
 -- row the kind cannot use is gray and says why. Then Icon: Count on icon,
 -- Count size, and Size, Position and Lock on Postbox's own button or
 -- EllesmereUI's line on theirs. Last, Expiry marker: Shape (Off, or the
@@ -59,7 +61,7 @@ local S, Rows, Ctx, Insp, Pages, State, Tip = I.S, I.Rows, I.Ctx, I.Insp, I.Page
 -- The numbers. The tiles (M16): four across the row's room, 91 x 54 and
 -- four apart, the icon at 26, the tick two in from the tile's corner; the
 -- row 4 over them, the name 5 under them and 6 under the name; the chosen
--- tile's ring and its name's mark. The stage (M21): the map piece's
+-- tile's ring. The stage (M21): the map piece's
 -- height, the map's side and its middle in the piece, how far out on the
 -- rim the icon stands (Postbox's own button's place at 45 degrees), the
 -- box round the icon and the loupe's height, the least hairline between
@@ -67,7 +69,7 @@ local S, Rows, Ctx, Insp, Pages, State, Tip = I.S, I.Rows, I.Ctx, I.Insp, I.Page
 -- step (one Steady breath, MinimapButton's PULSE_SPEC).
 local K = {
   TILE_W = 91, TILE_H = 54, TILE_GAP = 4, TILE_ICON = 26, TILE_INSET = 2,
-  TILE_TOP = 4, CAP_GAP = 5, CAP_FOOT = 6, RING = 2, MARK_GAP = 2, MARK_H = 2,
+  TILE_TOP = 4, CAP_GAP = 5, CAP_FOOT = 6, RING = 2,
   FACE_MARK = 40,
   CTX_TOP = 11,
   MAP_H = 150, MAP = 140, MAP_X = 90, MAP_Y = 78, RIM = 51,
@@ -98,23 +100,39 @@ local NAMES = {
   pulse = { off = "OPT_MINIMAP_PULSE_OFF", gentle = "OPT_MINIMAP_PULSE_GENTLE", steady = "OPT_MINIMAP_PULSE_STEADY",
     strong = "OPT_MINIMAP_PULSE_STRONG" },
   shape = { dot = "OPT_MINIMAP_MARKER_DOT", ring = "OPT_MINIMAP_MARKER_RING", square = "OPT_MINIMAP_MARKER_SQUARE",
-    bar = "OPT_MINIMAP_MARKER_BAR", exclamation = "OPT_MINIMAP_MARKER_EXCLAMATION",
-    triangle = "OPT_MINIMAP_MARKER_TRIANGLE" },
+    diamond = "OPT_MINIMAP_MARKER_DIAMOND", bar = "OPT_MINIMAP_MARKER_BAR", x = "OPT_MINIMAP_MARKER_X",
+    exclamation = "OPT_MINIMAP_MARKER_EXCLAMATION", triangle = "OPT_MINIMAP_MARKER_TRIANGLE" },
   anchor = { TOPLEFT = "OPT_MINIMAP_ANCHOR_TL", TOP = "OPT_MINIMAP_ANCHOR_T", TOPRIGHT = "OPT_MINIMAP_ANCHOR_TR",
     LEFT = "OPT_MINIMAP_ANCHOR_L", CENTER = "OPT_MINIMAP_ANCHOR_C", RIGHT = "OPT_MINIMAP_ANCHOR_R",
     BOTTOMLEFT = "OPT_MINIMAP_ANCHOR_BL", BOTTOM = "OPT_MINIMAP_ANCHOR_B", BOTTOMRIGHT = "OPT_MINIMAP_ANCHOR_BR" },
   -- The styles, as the Icon style list named them: each "clean" restyle
   -- the original's name and the clean suffix, the sealed family one name
-  -- numbered (Sealed letter 3 a key of its own).
+  -- numbered (Sealed letter 3 a key of its own); Flag down and Flat letter
+  -- by the names they had as Nothing waiting's own icons.
   style = { letter = "OPT_MINIMAP_ICON_LETTER", sealed = "OPT_MINIMAP_ICON_SEALED",
     stamped = "OPT_MINIMAP_ICON_STAMPED", stampedclean = "OPT_MINIMAP_ICON_STAMPED_B",
     weathered = "OPT_MINIMAP_ICON_WEATHERED", bundle = "OPT_MINIMAP_ICON_BUNDLE", open = "OPT_MINIMAP_ICON_OPEN",
     scroll = "OPT_MINIMAP_ICON_SCROLL", seal = "OPT_MINIMAP_ICON_SEAL", parcel = "OPT_MINIMAP_ICON_PARCEL",
     mailbag = "OPT_MINIMAP_ICON_MAILBAG", satchel = "OPT_MINIMAP_ICON_SATCHEL", quill = "OPT_MINIMAP_ICON_QUILL",
     pillar = "OPT_MINIMAP_ICON_PILLAR", stone = "OPT_MINIMAP_ICON_STONE", wood = "OPT_MINIMAP_ICON_WOOD",
-    gold = "OPT_MINIMAP_ICON_GOLD", blizzard = "OPT_MINIMAP_ICON_BLIZZARD", postbox = "OPT_MINIMAP_ICON_POSTBOX" },
+    gold = "OPT_MINIMAP_ICON_GOLD", blizzard = "OPT_MINIMAP_ICON_BLIZZARD", postbox = "OPT_MINIMAP_ICON_POSTBOX",
+    flagdown = "OPT_MINIMAP_ART_FLAGDOWN", flatletter = "OPT_MINIMAP_ART_FLATLETTER" },
   clean = { letterclean = "letter", bundleclean = "bundle", parcelclean = "parcel", pillarclean = "pillar",
     stoneclean = "stone", woodclean = "wood", goldclean = "gold" },
+  -- The styles every list puts last, in this order, under the others by
+  -- name: the two flat ones, then the game's own.
+  last = { flatletter = 1, postbox = 2, blizzard = 3 },
+  -- Letters a sort reads as their plain one (the French crests' É), so a
+  -- name sorts where its language puts it (Kinds.SortKey).
+  fold = { ["\195\160"] = "a", ["\195\161"] = "a", ["\195\162"] = "a", ["\195\164"] = "a",
+    ["\195\128"] = "a", ["\195\129"] = "a", ["\195\130"] = "a", ["\195\132"] = "a",
+    ["\195\167"] = "c", ["\195\135"] = "c", ["\195\168"] = "e", ["\195\169"] = "e", ["\195\170"] = "e",
+    ["\195\171"] = "e", ["\195\136"] = "e", ["\195\137"] = "e", ["\195\138"] = "e", ["\195\139"] = "e",
+    ["\195\173"] = "i", ["\195\174"] = "i", ["\195\175"] = "i", ["\195\141"] = "i", ["\195\142"] = "i",
+    ["\195\143"] = "i", ["\195\179"] = "o", ["\195\180"] = "o", ["\195\182"] = "o", ["\195\147"] = "o",
+    ["\195\148"] = "o", ["\195\150"] = "o", ["\195\186"] = "u", ["\195\187"] = "u", ["\195\188"] = "u",
+    ["\195\185"] = "u", ["\195\154"] = "u", ["\195\155"] = "u", ["\195\156"] = "u", ["\195\153"] = "u",
+    ["\195\177"] = "n", ["\195\145"] = "n", ["\195\159"] = "ss" },
 }
 
 -- The sections of this file, declared together so each reaches the others.
@@ -215,16 +233,6 @@ function Draw.Figure(holder, glow, shadow)
   return set
 end
 
--- Hidden: an empty square in the quiet chrome.
-function Draw.Hidden(holder, inset)
-  local box = CreateFrame("Frame", nil, holder)
-  box:SetPoint("TOPLEFT", holder, "TOPLEFT", inset, -inset)
-  box:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", -inset, inset)
-  Draw.Chrome(Draw.Ring(box, 1, "ARTWORK", 0), 0.45)
-  box:Hide()
-  return box
-end
-
 function Draw.Untip(b)
   if GameTooltip:IsOwned(b) then GameTooltip:Hide() end
 end
@@ -240,15 +248,17 @@ end
 -- house checkbox says whether the kind shows (MB.SetShown); New mail's is
 -- ticked and gray, its tooltip saying why. A click anywhere else on the
 -- tile or its name selects the kind (Kinds.Select): its tile ringed in the
--- accent, its name underlined, its rows under the tiles. A kind the panel
+-- accent, its name in white, its rows under the tiles. A kind the panel
 -- cannot know (Mail Memory off) is gray with its tick; with the icon off
 -- all four are, and still.
 --
 -- A kind's icon is the first of its rows: ONE list per kind, each choice
 -- with its picture, in groups with quiet headings -- Same as New mail
--- first, then With your icon, Its own icon and the styles
--- (MB.KindIconChoices) -- a choice this host cannot draw listed faint, its
--- tooltip saying why, never left out.
+-- first, then With your icon, Its own icon (Mail on other characters') and
+-- the styles (MB.KindIconChoices), the styles by name with Flat letter,
+-- Minimal letter and Blizzard last (Kinds.SortStyles) -- a choice this host
+-- cannot draw listed faint, its tooltip saying why, never left out. Closed,
+-- the list says its choice's words alone: the stage shows its picture.
 -------------------------------------------------------------
 
 -- The art the lists' items carry: one table, so the select knows they have
@@ -313,32 +323,60 @@ function Kinds.MakeItems(kind)
     ids[e.form][e.id or "same"] = id
     byId[id] = item
   end
+  Kinds.SortStyles(items)
   return items, ids, byId
 end
 
--- The owner's drawing of an item's art (Dropdown's paintArt): on the box,
--- the kind's icon as the map draws it, Hidden an empty square; in the
--- list, each choice's own picture (MB.PaintChoice). Its textures made on
--- the holder the first time.
-function Kinds.PaintArt(holder, item, size, onToggle)
+-- A style's place in its list: by its name as the player's language says
+-- it (its accented letters read plain, case aside), but Flat letter,
+-- Minimal letter and Blizzard last, in that order (NAMES.last).
+function Kinds.SortKey(item)
+  local key = item.sortKey
+  if not key then
+    key = string.lower((string.gsub(item.name or "", "\195[\128-\191]", NAMES.fold)))
+    item.sortKey = key
+  end
+  return key
+end
+
+function Kinds.Before(a, b)
+  local ra, rb = NAMES.last[a.entry.id] or 0, NAMES.last[b.entry.id] or 0
+  if ra ~= rb then return ra < rb end
+  local ka, kb = Kinds.SortKey(a), Kinds.SortKey(b)
+  if ka ~= kb then return ka < kb end
+  return a.entry.id < b.entry.id
+end
+
+-- The styles of a list (its last run of items, MB.KindIconChoices' "style"
+-- group) put in that order, once, as the list is made.
+function Kinds.SortStyles(items)
+  local first
+  for i = 1, #items do
+    local e = items[i].entry
+    if e and e.group == "style" then
+      first = i
+      break
+    end
+  end
+  if not first then return end
+  local run = {}
+  for i = first, #items do run[#run + 1] = items[i] end
+  table.sort(run, Kinds.Before)
+  for i = 1, #run do items[first + i - 1] = run[i] end
+end
+
+-- The owner's drawing of an item's art in the list (Dropdown's paintArt;
+-- the closed box shows none, Dropdown's listArt): each choice's own
+-- picture (MB.PaintChoice). Its textures made on the holder the first time.
+function Kinds.PaintArt(holder, item, size)
   local Icon = MB()
   if not (Icon and item) then return end
   local set = holder.pbSet
   if not set then
-    -- On a frame inside the holder: the box's square clips its child
-    -- frames, never its own textures, and the glow reaches 2.2 times the
-    -- icon's side.
-    local inner = Draw.Inner(holder)
-    set = Draw.Figure(inner, onToggle, false)
-    if onToggle then set.none = Draw.Hidden(inner, 3) end
+    set = Draw.Figure(Draw.Inner(holder), false, false)
     holder.pbSet = set
   end
-  if onToggle then
-    local shown = Icon.PaintKind(set, item.kind, size)
-    set.none:SetShown(not shown)
-  else
-    Icon.PaintChoice(set, item.entry, size)
-  end
+  Icon.PaintChoice(set, item.entry, size)
 end
 
 -- As the list opens: each choice this host cannot draw now set aside
@@ -468,13 +506,6 @@ function Kinds.Tiles(block, rows)
     if name.SetJustifyV then name:SetJustifyV("TOP") end
     name:SetWordWrap(true)
     cell.fitSelf = Kinds.FitName
-    -- The selected kind's name, underlined.
-    local mark = cell:CreateTexture(nil, "ARTWORK")
-    mark:SetTexture(I.WHITE)
-    mark:SetHeight(K.MARK_H)
-    mark:SetPoint("TOP", name, "BOTTOM", 0, -K.MARK_GAP)
-    mark:Hide()
-    cell.mark = mark
     -- The tick, the house checkbox (the skins dress it).
     local cb = CreateFrame("CheckButton", nil, cell, "UICheckButtonTemplate")
     cb:SetSize(I.CHECK_H, I.CHECK_H)
@@ -611,8 +642,10 @@ function Kinds.PaintAll()
   for i = 1, #KINDS do Kinds.PaintTile(KINDS[i]) end
 end
 
--- The selected kind's ring and its name's mark, in the accent (gray with
--- the switch off); the others' off.
+-- The selected kind's ring in the accent (gray with the switch off), its
+-- name in plain white (the palette's brightest ink) while it is live; the
+-- others' ring off and their names in the ink their row gives them
+-- (Rows.SetEnabled: the label's, or gray while the kind is).
 function Kinds.PaintSelected()
   local Icon = MB()
   local off = not (Icon and Icon.GetEnabled())
@@ -622,12 +655,13 @@ function Kinds.PaintSelected()
     local cell = Kinds.rows[kind]
     if cell then
       local chosen = kind == S.mmKind
+      local live = Kinds.Live(kind)
       Draw.Shown(cell.ring, chosen)
-      cell.mark:SetShown(chosen)
-      if chosen then
-        Draw.Accent(cell.ring, off)
-        T.FillColor(cell.mark, off and "textDisabled" or "accent")
-        cell.mark:SetWidth(math.max(1, math.min(I.TextW(cell.Name), K.TILE_W + K.TILE_GAP)))
+      if chosen then Draw.Accent(cell.ring, off) end
+      if chosen and live then
+        T.SetGrey(cell.Name, 1)
+      else
+        T.SetColor(cell.Name, live and Rows.LabelInk() or "textDisabled")
       end
     end
   end
@@ -681,7 +715,9 @@ end
 -- style: the icon every kind on Same as New mail or With your icon wears),
 -- Look (its looks but Hidden, which is its tile's tick; a Hidden kind's
 -- list marks the look its tick brings back, and picking one ticks it),
--- Color (Own colors drawn as the art, each other a square), Glow color and
+-- Color (Own colors drawn as the art, each other a square), those three
+-- pictured in their open lists only (closed, each says its choice's words,
+-- Color with its square: the stage shows the picture), Glow color and
 -- Pulse (gray but for the Glowing look), Shadow, and Nudge X and Nudge Y
 -- (gray where the icon cannot move: EllesmereUI's button, New mail, or a
 -- kind without an icon of its own). Each is a row the panel knows (Rows),
@@ -703,7 +739,8 @@ function Section.Own(row, set, what)
   return row
 end
 
--- The picture a Look item carries: the kind's icon in that look.
+-- The picture a Look item carries in the list: the kind's icon in that
+-- look.
 function Section.PaintLook(holder, item, size)
   local Icon = MB()
   if not (Icon and item) then return end
@@ -715,7 +752,7 @@ function Section.PaintLook(holder, item, size)
   Icon.PaintKind(set, item.kind, size, item.id)
 end
 
--- Own colors' picture: the kind's icon as painted.
+-- Own colors' picture in the list: the kind's icon as painted.
 function Section.PaintOwn(holder, item, size)
   local Icon = MB()
   if not (Icon and item) then return end
@@ -755,7 +792,7 @@ function Section.Build(block, kind)
   Section.Dropdown(block, set, "icon",
     L[kind == "new" and "OPT_MINIMAP_ICON_TITLE" or "OPT_MINIMAP_GROUP_ICON"],
     L[kind == "new" and "OPT_MINIMAP_ICON_DESC" or "OPT_MINIMAP_KINDICON_DESC"], {
-      items = items, artLeft = true, paintArt = Kinds.PaintArt, beforeOpen = Kinds.BeforeOpen,
+      items = items, listArt = true, paintArt = Kinds.PaintArt, beforeOpen = Kinds.BeforeOpen,
       onItemEnter = Section.ItemEnter, onItemLeave = Section.ItemLeave, maxListHeight = 16 * 20 + 8,
       get = function() return Kinds.IconId(kind) end,
       set = function(id)
@@ -776,7 +813,7 @@ function Section.Build(block, kind)
     end
   end
   Section.Dropdown(block, set, "look", L["OPT_MINIMAP_LOOK_TITLE"], L[WORDS[kind][2]], {
-    items = looks, artLeft = true, paintArt = Section.PaintLook,
+    items = looks, listArt = true, paintArt = Section.PaintLook,
     onItemEnter = Section.ItemEnter, onItemLeave = Section.ItemLeave,
     get = function() return MB().GetShownLook(kind) end,
     set = function(id)
@@ -794,7 +831,7 @@ function Section.Build(block, kind)
     end
   end
   Section.Dropdown(block, set, "color", L["OPT_MINIMAP_COLOR_TITLE"], L("OPT_MINIMAP_COLOR_DESC", kindName), {
-    items = colors, artLeft = true, paintArt = Section.PaintOwn,
+    items = colors, listArt = true, paintArt = Section.PaintOwn,
     onItemEnter = Section.ItemEnter, onItemLeave = Section.ItemLeave,
     swatchFor = function(id)
       local Mod = MB()

@@ -4364,10 +4364,12 @@ do
       defaultId    = ok and current or nil,
       swatchFor    = spec.swatchFor,
       artLeft      = spec.artLeft,
+      listArt      = spec.listArt,
       onList       = ListShown,
       maxListHeight = spec.maxListHeight,
-      -- Options > Minimap's kinds: pictures of their own, choices set aside
-      -- for now with a tooltip saying why (Core/OptionsMinimap.lua).
+      -- Options > Minimap's kinds: pictures of their own (in the list only,
+      -- listArt), choices set aside for now with a tooltip saying why
+      -- (Core/OptionsMinimap.lua).
       paintArt     = spec.paintArt,
       beforeOpen   = spec.beforeOpen,
       onEnter      = spec.onItemEnter,

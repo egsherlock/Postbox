@@ -777,13 +777,19 @@ end
 -- square in its art's place, `holder`, painted on every open; the toggle's
 -- (onToggle true, clipped to its square) whenever its value is painted.
 -- The owner makes its textures on the holder the first time and reuses
--- them. opts.beforeOpen(): asked as each open begins, before its rows are
+-- them. opts.listArt: the items' art is the list's alone; the toggle
+-- shows its value's words (and its colour square, with opts.swatchFor),
+-- no art, and its caption keeps no room for any (the options' Minimap
+-- kinds, whose preview shows the picture). opts.beforeOpen(): asked as
+-- each open begins, before its rows are
 -- painted (where the owner sets an item aside for now: item.off).
 -- opts.onEnter(row, item), opts.onLeave(row, item): a choice's row pointed
 -- at and left, a faint one too (the options' tooltip saying why it is).
 function Dropdown.Create(parent, opts)
   opts = type(opts) == "table" and opts or {}
   local paintArt = type(opts.paintArt) == "function" and opts.paintArt or nil
+  -- The toggle wears no item's art (opts.listArt).
+  local toggleArt = not opts.listArt
   local beforeOpen = type(opts.beforeOpen) == "function" and opts.beforeOpen or nil
   local swatchFor = type(opts.swatchFor) == "function" and opts.swatchFor or nil
   local sample = type(opts.sample) == "table" and opts.sample or nil
@@ -901,12 +907,12 @@ function Dropdown.Create(parent, opts)
   -- the square's gap at both ends, as a colour list's box does for its
   -- square: every value, art or none (a { blank = true } item), centred on
   -- the one line.
-  local artLeft = opts.artLeft and true or false
+  local artLeft = toggleArt and opts.artLeft and true or false
   local function Inset()
     local n = CAPTION_GUTTER
     if swatchFor then n = math.max(n, SWATCH_X + SWATCH_SIZE + SWATCH_GAP) end
     for i = 1, #items do
-      if type(items[i].icon) == "table" then
+      if toggleArt and type(items[i].icon) == "table" then
         if artLeft then
           n = math.max(n, SWATCH_X + artSize + SWATCH_GAP)
         else
@@ -986,7 +992,7 @@ function Dropdown.Create(parent, opts)
     art:SetAlpha(on and 1 or 0.5)
   end
   local function PaintArt()
-    local spec = ArtOf(container._selectedId)
+    local spec = toggleArt and ArtOf(container._selectedId) or nil
     if not spec then
       if art then art:Hide() end
       return

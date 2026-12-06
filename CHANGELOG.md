@@ -56,6 +56,14 @@ and auctions counted the moment they happen.**
 - **Expiry marker** (Options > Minimap): a heading of its own, with Shape
   as one list (Off, or the shape), and the marker shown enlarged in the
   preview as you choose.
+- **Diamond and X** (Options > Minimap > Expiry marker > Shape): two more
+  shapes for the marker.
+- **Icon lists** (Options > Minimap, each kind's Icon): every style from
+  A to Z, Flag down among them, with Flat letter, Minimal letter and
+  Blizzard last.
+- **A new setup's icon** (Options > Minimap): other characters' mail shows
+  the Group figures, nothing waiting shows your icon with a snooze mark,
+  and the expiry marker is a "!". Settings you already have stay.
 - **Nothing waiting** (Options > Minimap): on Small, the icon stays on the
   map, small, and grows when mail comes.
 - **Ctrl-click the minimap icon** to quiet New mail until more comes.

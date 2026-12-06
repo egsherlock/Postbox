@@ -85,15 +85,17 @@ local DEFAULTS = {
   -- The number on the icon: "off", "me" (this character's box) or "all"
   -- (every character's, the hidden ones aside).
   count    = "off",
-  -- The expiring-mail marker: its shape ("dot", "ring", "square", "bar",
-  -- "exclamation", "triangle"), its colour ("red", "gold", "accent",
+  -- The expiring-mail marker: its shape ("dot", "ring", "square",
+  -- "diamond", "bar", "x", "exclamation", "triangle"; seeded, so a profile
+  -- holds the shape it was made with: Exclamation since 2.1, Dot before),
+  -- its colour ("red", "gold", "accent",
   -- "class", "white" or "custom", the colour in `markerHex`), the spot on
   -- the icon it is anchored to (Anchor: a corner or the middle of a side,
   -- "TOPRIGHT" .. "BOTTOM"; the key kept its old name, from when only three
   -- corners were offered), and how far it is moved from there, in whole
   -- screen pixels (Offset X and Offset Y, -20 to 20; +x right, +y up).
   -- Section 1b.
-  marker       = "dot",
+  marker       = "exclamation",
   markerColor  = "red",
   markerCorner = "TOPRIGHT",
   markerX      = 0,
@@ -189,6 +191,12 @@ local ICONS = {
   stoneclean   = { texture = MEDIA .. "minimap-stoneclean.tga" },
   woodclean    = { texture = MEDIA .. "minimap-woodclean.tga" },
   goldclean    = { texture = MEDIA .. "minimap-goldclean.tga" },
+  -- By the artist of round 4 (.dev/design/minimap-icons-s41/ship), as the
+  -- kinds' arts below, in the shipped set's format: until 2.1's Options >
+  -- Minimap rework, Nothing waiting's own arts ("art:flagdown",
+  -- "art:flatletter", read as these: Kinds.VALUE).
+  flagdown     = { texture = MEDIA .. "minimap-flagdown.tga" },
+  flatletter   = { texture = MEDIA .. "minimap-flatletter.tga" },
 }
 
 -- Where each style's art is: its visible box inside the rect it is drawn in,
@@ -233,6 +241,8 @@ do
     stoneclean   = { l = 2 / 64, r = 2 / 64, t = 3 / 64, b = 3 / 64 },
     woodclean    = { l = 2 / 64, r = 2 / 64, t = 3 / 64, b = 3 / 64 },
     goldclean    = { l = 2 / 64, r = 2 / 64, t = 3 / 64, b = 3 / 64 },
+    flagdown     = { l = 6 / 64, r = 6 / 64, t = 2 / 64, b = 2 / 64 },
+    flatletter   = { l = 2 / 64, r = 2 / 64, t = 10 / 64, b = 10 / 64 },
   }
   -- END GENERATED art boxes
   local NONE = { l = 0, r = 0, t = 0, b = 0 }
@@ -264,7 +274,9 @@ end
 -- layer of art (OVERLAYS: "With your icon"), or an art that stands in the
 -- style's place while that kind shows (ARTS: "Its own icon"). Both
 -- registries are data: an art is one entry, and with both empty a player
--- sees the styles alone.
+-- sees the styles alone. Mail on other characters and Nothing waiting start
+-- on one of their own (Kinds.KEY's `fresh`): the Group art, and your icon
+-- With a snooze mark.
 --
 --   OVERLAYS  file    the layer, drawn at the icon's full size and centre
 --             front   in front of the style's art (else behind it)
@@ -294,12 +306,10 @@ local Kinds = {
                     box = { l = 2 / 64, r = 2 / 64, t = 9 / 64, b = 9 / 64 } },
     groupletter = { texture = MEDIA .. "minimap-groupletter.tga", kinds = { alts = true },
                     name = "OPT_MINIMAP_ART_GROUPLETTER", box = { l = 2 / 64, r = 2 / 64, t = 8 / 64, b = 8 / 64 } },
-    flagdown    = { texture = MEDIA .. "minimap-flagdown.tga", kinds = { none = true },
-                    name = "OPT_MINIMAP_ART_FLAGDOWN", box = { l = 6 / 64, r = 6 / 64, t = 2 / 64, b = 2 / 64 } },
-    flatletter  = { texture = MEDIA .. "minimap-flatletter.tga", kinds = { none = true },
-                    name = "OPT_MINIMAP_ART_FLATLETTER", box = { l = 2 / 64, r = 2 / 64, t = 10 / 64, b = 10 / 64 } },
   },
-  ART_ORDER = { "group", "groupletter", "flagdown", "flatletter" },
+  -- (Flag down and Flat letter, Nothing waiting's own arts until 2.1's
+  -- Options > Minimap rework, are styles now, offered to every kind: ICONS.)
+  ART_ORDER = { "group", "groupletter" },
 }
 
 -- A stored id as the style it is drawn in. One retired style has a nearest
@@ -465,7 +475,7 @@ local Looks = {
     here = { key = "lookHere", ids = { "glow", "lit", "dim", "small", "hide" }, fresh = "lit",
              color = "colorHere", hex = "colorHereHex", paint = "own", shown = "shownHere" },
     alts = { key = "lookAlts", ids = { "dim", "small", "hide" },                 fresh = "dim",
-             color = "colorAlts", hex = "colorAltsHex", paint = "blue", shown = "shownAlts" },
+             color = "colorAlts", hex = "colorAltsHex", paint = "own", shown = "shownAlts" },
     none = { key = "lookNone", ids = { "dim", "small", "hide" },                 fresh = "small",
              color = "colorNone", hex = "colorNoneHex", paint = "gray", shown = "shownNone" },
   },
@@ -588,11 +598,12 @@ local function MarkerOn(prefs)
 end
 
 -- Shape (`marker`): the marker's shape, on the icon or where the icon
--- sits -- Dot (the default, and the only one before), Ring, Square, Bar,
--- Exclamation or Triangle, which turns to fit its anchor. Drawn by
--- PaintMark (below).
-local MARKER_SHAPES = { dot = true, ring = true, square = true, bar = true, exclamation = true, triangle = true }
-MB.MARKER_SHAPES = { "dot", "ring", "square", "bar", "exclamation", "triangle" }
+-- sits -- Dot (the only one before, and the default until 2.1), Ring,
+-- Square, Diamond, Bar, X, Exclamation (the default since) or Triangle,
+-- which turns to fit its anchor. Drawn by PaintMark (below).
+local MARKER_SHAPES = { dot = true, ring = true, square = true, diamond = true, bar = true, x = true,
+  exclamation = true, triangle = true }
+MB.MARKER_SHAPES = { "dot", "ring", "square", "diamond", "bar", "x", "exclamation", "triangle" }
 
 -- Anchor (`markerCorner`, the name it had when only three corners were
 -- offered): the spot on the icon the marker is anchored to, one of the
@@ -777,9 +788,10 @@ MB.MarkerRGB = MarkerRGB
 -- looks read it: Looks.Carried) reads Own colors under Glowing or Lit and
 -- Gray under Dimmed, Small and Hidden, the way 2.1's looks drew them before
 -- there was a Color, so nobody's icon changes on the update; a new profile
--- reads each row's `paint`: Own colors for New mail and Mail waiting here,
--- Blue for Mail on other characters, Gray for Nothing waiting. A Custom
--- with no color saved reads as unset. Reads write nothing.
+-- reads each row's `paint`: Own colors for New mail, Mail waiting here and
+-- Mail on other characters (whose own icon, the Group art, tells it apart;
+-- Blue until 2.1's Options > Minimap rework), Gray for Nothing waiting. A
+-- Custom with no color saved reads as unset. Reads write nothing.
 -------------------------------------------------------------
 Looks.COLORS = { own = true, gray = true, blue = true, green = true, purple = true, gold = true, class = true,
   custom = true }
@@ -834,11 +846,19 @@ end
 -- changes and a version that knows none of these keys reads the profile
 -- as it always did.
 --
---   iconHere, iconAlts, iconNone   the kind's icon: unset "Same as New
---       mail" (the style, `icon`, which is New mail's); a style's id; "over:"
+--   iconHere, iconAlts, iconNone   the kind's icon: "same" (Same as New
+--       mail: the style, `icon`, which is New mail's); a style's id; "over:"
 --       and an OVERLAYS id (the style with that layer); "art:" and an ARTS
---       id (that art in the style's place). One a kind may not wear, or
---       that is no longer registered, reads as the style.
+--       id (that art in the style's place). Unset, the kind's `fresh` icon
+--       (Mail on other characters "art:group", Nothing waiting
+--       "over:snooze"; Mail waiting here none, so Same as New mail); but a
+--       profile carried from 2.0 (When to show saved, as the looks read it:
+--       Looks.Carried) reads Same as New mail unset, the one icon 2.0 drew,
+--       so nobody's icon changes on the update. Same as New mail is saved
+--       as "same" only where unset would read another. One a kind may not
+--       wear, or that is no longer registered, reads as the style;
+--       "art:flagdown" and "art:flatletter", saved for Nothing waiting
+--       before those two were styles, read as the styles.
 --   nudgeHereX/Y, nudgeAltsX/Y, nudgeNoneX/Y   whole units, NUDGE_MIN..MAX:
 --       the art moved inside the button (its marker and count with it),
 --       only while the kind has an icon of its own.
@@ -857,8 +877,8 @@ Kinds.KEY = {
   new  = { glow = "glowColorNew", hex = "glowHexNew", pulse = "pulseNew", shadow = "shadowNew" },
   here = { icon = "iconHere", nx = "nudgeHereX", ny = "nudgeHereY", glow = "glowColorHere", hex = "glowHexHere",
            pulse = "pulseHere", shadow = "shadowHere" },
-  alts = { icon = "iconAlts", nx = "nudgeAltsX", ny = "nudgeAltsY", shadow = "shadowAlts" },
-  none = { icon = "iconNone", nx = "nudgeNoneX", ny = "nudgeNoneY", shadow = "shadowNone" },
+  alts = { icon = "iconAlts", nx = "nudgeAltsX", ny = "nudgeAltsY", shadow = "shadowAlts", fresh = "art:group" },
+  none = { icon = "iconNone", nx = "nudgeNoneX", ny = "nudgeNoneY", shadow = "shadowNone", fresh = "over:snooze" },
 }
 -- Every value a kind's icon can be saved as, read by a lookup: a paint
 -- parses no string.
@@ -873,6 +893,11 @@ for id, art in pairs(Kinds.ARTS) do
   art.id = id
   Kinds.VALUE["art:" .. id] = { form = "art", id = id, spec = art }
 end
+-- Nothing waiting's two arts that became styles, read as the styles there
+-- (`only`), as nothing else could save them.
+for _, id in ipairs({ "flagdown", "flatletter" }) do
+  Kinds.VALUE["art:" .. id] = { form = "style", id = id, spec = ICONS[id], only = { none = true } }
+end
 
 -- A nudge as saved: whole, held to the range; no number reads 0.
 function Kinds.Whole(v)
@@ -882,12 +907,16 @@ function Kinds.Whole(v)
   return math.max(Kinds.NUDGE_MIN, math.min(Kinds.NUDGE_MAX, v))
 end
 
--- prefs, kind -> the saved value read (Kinds.VALUE's entry), or nil for
--- "Same as New mail".
+-- prefs, kind -> the value read (Kinds.VALUE's entry: the one saved, or
+-- unset the kind's `fresh` one), or nil for "Same as New mail".
 function Kinds.Value(prefs, kind)
   local key = Kinds.KEY[kind]
-  local v = key and key.icon and Kinds.VALUE[prefs[key.icon]]
+  if not (key and key.icon) then return nil end
+  local saved = prefs[key.icon]
+  if saved == nil and key.fresh and not Looks.SHOW[prefs.show] then saved = key.fresh end
+  local v = Kinds.VALUE[saved]
   if not v then return nil end
+  if v.only and not v.only[kind] then return nil end
   local entry = v.ov or (v.form == "art" and v.spec)
   if entry and not entry.kinds[kind] then return nil end
   return v
@@ -1669,6 +1698,14 @@ end
 --                as wide as a disc reads heavier.
 --   Bar          a third of d tall (rounded, at least 2) and half as wide
 --                again as d (at least twice its height).
+--   Diamond      a square turned a quarter, W across each way: W the odd
+--                number of pixels nearest 1.3 d (at least 5), so its points
+--                are whole pixels. From Media/minimap-diamond.tga, drawn as
+--                the Triangle is, for the same sizes (Cut, below).
+--   X            its two diagonals in a square W across (W as the
+--                Diamond's), each a band a little under a third of W wide,
+--                cut flush with the square, its crossing a whole pixel. From
+--                Media/minimap-x.tga, drawn the same way.
 --   Exclamation  "!", 1.3 d tall (at least 5): a stem and a square point
 --                a fifth of that wide (at least 1), an eighth of it apart
 --                (at least 1), each with its own edge, which meet in a gap
@@ -1783,6 +1820,36 @@ function Tri.Coords(tex, d, edge, corner)
   tex:SetTexCoord(l, t, l, b, r, t, r, b)
 end
 
+-- The Diamond and the X: their side from `d`, and where each size's cells
+-- are on their files (1024 x 128 each), worked out once here as the
+-- generator lays them out: two bands of 64 rows -- the shapes, then their
+-- edges -- each a row of cells, d = 4 .. 21 from the left, each one
+-- transparent texel and then its shape at 2 texels a pixel, one texel down.
+-- The side W is the odd number nearest 1.3 d, at least 5 (2 floor(13 d /
+-- 20) + 1, in whole numbers): 7 at a 20 px icon.
+local Cut = { W = 1024, H = 128, BAND = 64, x = { {}, {} },
+  FILE = { diamond = MEDIA .. "minimap-diamond.tga", x = MEDIA .. "minimap-x.tga" } }
+do
+  local function Side(d) return math.max(5, 2 * math.floor((13 * d) / 20) + 1) end
+  Cut.Side = Side
+  local at1, at2 = 0, 0
+  for d = DOT_MIN, DOT_CELL_MAX do
+    local w = Side(d)
+    Cut.x[1][d], Cut.x[2][d] = at1, at2
+    at1, at2 = at1 + 2 * w + 1, at2 + 2 * (w + 2) + 1
+  end
+end
+
+-- The cell for `d` (past 21 the 21, drawn larger), its edge's if `edge`.
+-- Both shapes are their own mirror, so no turn is needed at any anchor.
+function Cut.Coords(tex, d, edge)
+  if d > DOT_CELL_MAX then d = DOT_CELL_MAX end
+  local band, w = 1, Cut.Side(d)
+  if edge then band, w = 2, w + 2 end
+  local x0, y0 = Cut.x[band][d], (band - 1) * Cut.BAND
+  tex:SetTexCoord((x0 + 1) / Cut.W, (x0 + 1 + 2 * w) / Cut.W, (y0 + 1) / Cut.H, (y0 + 1 + 2 * w) / Cut.H)
+end
+
 local function NewDisc(holder, sublevel)
   local tex = holder:CreateTexture(nil, "OVERLAY", nil, sublevel)
   tex:SetTexture(DOT_FILE)
@@ -1807,6 +1874,9 @@ local function MarkGeometry(shape, d, corner)
     local w = math.max(1, math.floor(h / 5 + 0.5))
     local gap = math.max(1, math.floor(h / 8 + 0.5))
     return w, h, h - gap - w, gap
+  elseif shape == "diamond" or shape == "x" then
+    local w = Cut.Side(d)
+    return w, w
   elseif shape == "triangle" then
     local ax, ay = ANCHOR_X[corner] or 1, ANCHOR_Y[corner] or 1
     if ax ~= 0 and ay ~= 0 then
@@ -1880,7 +1950,7 @@ end
 function MB.MarkSpill(shape, corner, size, px, spec)
   local ay = ANCHOR_Y[corner]
   if not ay or ay == 0 or not px or px <= 0 then return 0 end
-  if not MARKER_SHAPES[shape] then shape = "dot" end
+  if not MARKER_SHAPES[shape] then shape = DEFAULTS.marker end
   local d = math.max(DOT_MIN, math.floor(size / px / 4 + 0.5))
   local w, h = MarkGeometry(shape, d, corner)
   local iw = size / px
@@ -1891,9 +1961,9 @@ function MB.MarkSpill(shape, corner, size, px, spec)
 end
 
 -- holder: the frame the marker is drawn on; anchor: the icon texture; size:
--- the icon's side; shape and corner: Shape and Anchor (nil: the Dot, top
--- right); ox, oy: Offset X and Offset Y, in screen pixels (nil: none);
--- color: a Color choice (nil: the one chosen); box:
+-- the icon's side; shape and corner: Shape and Anchor (nil: the default
+-- shape, Exclamation, top right); ox, oy: Offset X and Offset Y, in screen
+-- pixels (nil: none); color: a Color choice (nil: the one chosen); box:
 -- the art's visible box in the icon's rect, the style's `spec.box` (nil:
 -- the rect itself). The rect is the icon texture's as drawn (its width and
 -- height: the stock envelope is wider than tall). Built once (the
@@ -1918,7 +1988,7 @@ local function PaintMark(holder, anchor, size, on, shape, corner, ox, oy, color,
     end
     return
   end
-  if not MARKER_SHAPES[shape] then shape = "dot" end
+  if not MARKER_SHAPES[shape] then shape = DEFAULTS.marker end
   if not ANCHOR_X[corner] then corner = "TOPRIGHT" end
   ox, oy = MarkerOffset(ox), MarkerOffset(oy)
   local edge = holder.__pbMarkEdge
@@ -1943,7 +2013,7 @@ local function PaintMark(holder, anchor, size, on, shape, corner, ox, oy, color,
   if dot.__pbShape ~= shape then
     dot.__pbShape = shape
     local file = (shape == "dot" and DOT_FILE) or (shape == "ring" and RING_FILE)
-      or (shape == "triangle" and TRI_FILE) or TILE_FILE
+      or (shape == "triangle" and TRI_FILE) or Cut.FILE[shape] or TILE_FILE
     dot:SetTexture(file)
     edge:SetTexture(file)
     if file == TILE_FILE then
@@ -1982,6 +2052,9 @@ local function PaintMark(holder, anchor, size, on, shape, corner, ox, oy, color,
     elseif shape == "triangle" then
       Tri.Coords(dot, d, false, corner)
       Tri.Coords(edge, d, true, corner)
+    elseif shape == "diamond" or shape == "x" then
+      Cut.Coords(dot, d, false)
+      Cut.Coords(edge, d, true)
     end
     edge:ClearAllPoints()
     if bang then
@@ -4406,7 +4479,9 @@ end
 --   MB.SetKindIcon(kind, form, id)
 --       saves it and repaints at once. New mail takes "style" only (it is
 --       MB.SetIcon). A form or id the kind may not wear is refused. "same"
---       clears the kind's own icon (and so its nudge stops applying).
+--       gives up the kind's own icon (and so its nudge stops applying):
+--       cleared, or saved as "same" where unset reads the kind's `fresh`
+--       icon (section 1d).
 --   MB.HasOwnIcon(kind) -> bool       not "Same as New mail" (Nudge shows).
 --   MB.KindIconChoices(kind) -> list
 --       the pictured list, in groups: "same" (one entry), "over", "art",
@@ -4459,9 +4534,11 @@ end
 -------------------------------------------------------------
 MB.NUDGE_MIN, MB.NUDGE_MAX = Kinds.NUDGE_MIN, Kinds.NUDGE_MAX
 MB.CROSSFADE = Motion.CROSS
+-- (The options list them by name, in the player's language: OptionsMinimap's
+-- Kinds.MakeItems.)
 MB.ICON_ORDER = { "letter", "letterclean", "sealed", "stamped", "stampedclean", "weathered", "bundle", "bundleclean",
   "open", "scroll", "seal", "parcel", "parcelclean", "mailbag", "satchel", "quill", "pillar", "pillarclean", "stone",
-  "stoneclean", "wood", "woodclean", "gold", "goldclean", "blizzard", "postbox" }
+  "stoneclean", "wood", "woodclean", "gold", "goldclean", "flagdown", "flatletter", "blizzard", "postbox" }
 
 function MB.GetKindIcon(kind)
   if not Looks.ROWS[kind] then return nil end
@@ -4485,7 +4562,9 @@ function MB.SetKindIcon(kind, form, id)
   if not (key and key.icon) then return end
   local value
   if form == "same" then
-    value = nil
+    -- Unset reads the kind's own `fresh` icon where it has one (but on a
+    -- profile carried from 2.0): there Same as New mail is saved as such.
+    value = (key.fresh and not Looks.SHOW[Settings().show]) and "same" or nil
   elseif form == "style" and ICONS[id] then
     value = id
   elseif form == "over" and Kinds.OVERLAYS[id] and Kinds.OVERLAYS[id].kinds[kind] then
