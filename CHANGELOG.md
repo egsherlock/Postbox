@@ -146,6 +146,9 @@ and auctions counted the moment they happen.**
 - Mail Memory and the minimap icon: a stack that sells in parts is one
   sale on its way, and the count wears a + until the next visit, as the
   game may send its gold in one mail or several.
+- Mail Memory and the minimap icon: for an auction posted on a character
+  you then left, the + comes when the auction really ends, by the length
+  you listed it for, not two days after you posted it.
 - Send tab: a C.O.D. the game would refuse stops at Send with the reason;
   a stack the game will not attach no longer holds up the rest; a pinned
   name opens the next visit after a send.

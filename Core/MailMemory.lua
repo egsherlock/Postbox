@@ -730,10 +730,15 @@ end
 --                  mail from another character.
 --   auctionAt /    an auction was posted, and its mail -- the gold, or the
 --   auctionsUntil  item back -- has had no visit to land in yet. Until is the
---                  latest such auction could end (48h, the longest listing).
+--                  latest such auction could end: the latest real end (s42:
+--                  its post's time and the length it was listed for), or
+--                  48h on, the longest listing, where the post went unheard.
 --   auctionAfter   the first auction posted after the last visit, while
 --                  auctionAt is carried over that visit (_SettleWatch): what
 --                  Uncounted reads then. Cleared by the next visit.
+--   auctionEnd     s42: the soonest real end of the auctions posted since
+--                  the last visit: what Uncounted reads where it is kept.
+--                  Cleared by the next visit.
 --   uncountedAt    the last time mail arrived that no notice named: the
 --                  unread flag up at login, an arrival or expiry event with
 --                  no auction house notice to go with it, a purchase, mail
@@ -1062,7 +1067,7 @@ function MM._SettleWatch(realm, name, now, snapshot)
     watch.pending, watch.pendingMore, watch.pendingMoreAt = nil, nil, nil
     watch.pendingMoreWay, watch.pendingMoreWayAt = nil, nil
   end
-  watch.uncountedAt, watch.auctionAfter = nil, nil
+  watch.uncountedAt, watch.auctionAfter, watch.auctionEnd = nil, nil, nil
   -- What came while it was left is in this visit's record (MM.EndedAway).
   watch.leftAt = nil
   if watch.auctionsUntil and watch.auctionsUntil > now then
@@ -1110,6 +1115,11 @@ local function Uncounted(watch, seenAt, now)
   -- AFTER the visit: one carried over a visit (auctionAt is then the
   -- visit, _SettleWatch) may have sold and been collected already; the
   -- first posted after it is kept apart then (auctionAfter).
+  -- s42: by the soonest real end of those (`auctionEnd`, the length each
+  -- was listed for), where it was kept; else, as a build before kept it,
+  -- the longest any listing runs.
+  local ends = tonumber(watch.auctionEnd)
+  if ends then return (now >= ends and now - ends < MAIL_LIFE) and true or false end
   local seen = tonumber(seenAt) or 0
   local posted = tonumber(watch.auctionAt)
   if posted ~= nil and posted <= seen then posted = tonumber(watch.auctionAfter) end
@@ -4279,17 +4289,36 @@ do
   -- made: parallel arrays, reused. `left`: the auctions a post still has to
   -- make (an item posted five times is five auctions of one).
   local POSTS, POST_AGE = 8, 30
-  -- `d`, `h`: an item's own deposit and house (A.Posted), or false.
-  local posts = { n = 0, i = {}, q = {}, m = {}, u = {}, left = {}, t = {}, d = {}, h = {} }
+  -- `d`, `h`: an item's own deposit and house (A.Posted), or false. `e`:
+  -- how long the post was listed for, in seconds (A.Listed).
+  local posts = { n = 0, i = {}, q = {}, m = {}, u = {}, left = {}, t = {}, d = {}, h = {}, e = {} }
 
   local function PostDrop(k)
     local p = posts
     for j = k, p.n - 1 do
       p.i[j], p.q[j], p.m[j], p.u[j], p.left[j], p.t[j] = p.i[j + 1], p.q[j + 1], p.m[j + 1], p.u[j + 1], p.left[j + 1], p.t[j + 1]
-      p.d[j], p.h[j] = p.d[j + 1], p.h[j + 1]
+      p.d[j], p.h[j], p.e[j] = p.d[j + 1], p.h[j + 1], p.e[j + 1]
     end
     p.n = p.n - 1
   end
+
+  -- s42: a post's duration (the index PostItem and PostCommodity take, 1 to
+  -- 3) -> how long it is listed, in seconds, as the client's own sell frame
+  -- names it (AUCTION_DURATION_ONE/TWO/THREE: "12 Hours", "24 Hours", "48
+  -- Hours" on Retail, "2 Hours", "8 Hours", "24 Hours" on Forever; the hours
+  -- are the number in the client's own words, in any language). Where the
+  -- client does not say, the longest any listing runs (AUCTION_LONGEST).
+  local DURATION_NAMES = { "AUCTION_DURATION_ONE", "AUCTION_DURATION_TWO", "AUCTION_DURATION_THREE" }
+  function A.Listed(duration)
+    local key = DURATION_NAMES[tonumber(duration) or 0]
+    local text = key and _G[key]
+    local hours = type(text) == "string" and tonumber((text:match("(%d+)"))) or nil
+    if hours and hours >= 1 and hours * 3600 <= AUCTION_LONGEST then return hours * 3600 end
+    return AUCTION_LONGEST
+  end
+  -- The end of the auction A.Created last noted (its post's time + A.Listed),
+  -- for the event's own handler (section 5); false where it noted none.
+  A.lastEnd = false
 
   -- The auction house's cut of a sale, in per cent: 5 on Retail, at every
   -- house. On Forever, 5 at the Alliance and Horde houses and 15 at the
@@ -4360,10 +4389,11 @@ do
       house = A.House()
     end
     local p, now = posts, Now()
+    local listed = A.Listed(duration)
     -- The same post again (its confirm): it waits from now.
     for k = p.n, 1, -1 do
       if p.i[k] == itemID and p.q[k] == each and p.m[k] == asked and p.u[k] == unit and p.left[k] == left then
-        p.t[k] = now
+        p.t[k], p.e[k] = now, listed
         if deposit then p.d[k] = deposit end
         if house then p.h[k] = house end
         return
@@ -4373,7 +4403,7 @@ do
     local k = p.n + 1
     p.n = k
     p.i[k], p.q[k], p.m[k], p.u[k], p.left[k], p.t[k] = itemID, each, asked, unit, left, now
-    p.d[k], p.h[k] = deposit, house
+    p.d[k], p.h[k], p.e[k] = deposit, house, listed
   end
 
   function A.PostsClosed() posts.n = 0 end
@@ -4396,6 +4426,7 @@ do
   -- gave one, as its mail will name it (a Forever suffix is in the link and
   -- not in the id's name), else the id's.
   function A.Created(auctionID, itemID, link)
+    A.lastEnd = false
     auctionID, itemID = Num(auctionID), Num(itemID)
     local p, now = posts, Now()
     local k = 1
@@ -4426,6 +4457,10 @@ do
     end
     if count >= UP_MAX and oldest then up[oldest] = nil end
     local note = { i = p.i[at], t = stamp }
+    -- s42: when it ends, by the length it was listed for.
+    local ends = stamp + (p.e[at] or AUCTION_LONGEST)
+    note.e = ends
+    A.lastEnd = ends
     if p.q[at] > 1 then note.n = p.q[at] end
     if p.m[at] then note.m = p.m[at] end
     if p.u[at] then note.u = p.u[at] end
@@ -11603,7 +11638,14 @@ if bus then
       if seen and carried <= seen and now > seen then watch.auctionAfter = now end
     end
     watch.auctionAt = carried or now
-    watch.auctionsUntil = math.max(watch.auctionsUntil or 0, now + AUCTION_LONGEST)
+    -- s42: its real end, by the length it was listed for (MM.Auctions.
+    -- Listed, the post heard by its hook), else the longest any runs.
+    local ends = tonumber(MM.Auctions.lastEnd) or (now + AUCTION_LONGEST)
+    MM.Auctions.lastEnd = false
+    watch.auctionsUntil = math.max(watch.auctionsUntil or 0, ends)
+    -- And the soonest end of those posted since the last visit (Uncounted).
+    local first = tonumber(watch.auctionEnd)
+    if not first or ends < first then watch.auctionEnd = ends end
     CharactersChanged()
   end)
   -- A post the game asks the player about first: its deposit waits for the
