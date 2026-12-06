@@ -51,7 +51,7 @@
 <p style="text-align:center"><img src="https://raw.githubusercontent.com/egsherlock/Postbox/main/docs/screenshots/arrange.gif" width="704" alt="Dragging a column to a new place"></p>
 <p>&nbsp;</p>
 <h2 style="text-align:center">A minimap icon that tells you more</h2>
-<p style="text-align:center">A count of what's waiting and a marker when mail is about to expire, in two dozen styles. Give new mail, mail waiting, your other characters' mail and nothing waiting each a look, a color and, if you like, an icon of its own; with nothing waiting it can wait small, and grows when mail comes. Ctrl-click it to quiet new mail until more comes, with nothing marked read. Off until you turn it on.</p>
+<p style="text-align:center">A count of what's waiting and a marker when mail is about to expire, in two dozen styles. Give new mail, mail waiting, your other characters' mail and nothing waiting each a look, a color and, if you like, an icon of its own; with nothing waiting it can wait small, and grows when mail comes. Alt-click it to quiet new mail until more comes, with nothing marked read. Off until you turn it on.</p>
 <p style="text-align:center">New mail can flash it and play a sound you choose, and a sold auction can play a sound of its own.</p>
 <p style="text-align:center"><img src="https://raw.githubusercontent.com/egsherlock/Postbox/main/docs/screenshots/icons.gif" width="730" alt="Pointing at minimap icon options while the panel beside them previews each one"></p>
 <p>&nbsp;</p>

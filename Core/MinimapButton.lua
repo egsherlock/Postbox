@@ -2572,8 +2572,10 @@ local function EnsureEuiOverlay(btn)
       if Panel and type(Panel.Toggle) == "function" then Panel.Toggle(_G.Minimap or self, "minimap") end
       return
     end
-    -- Ctrl-click: quiet New mail, or show it as new again (MB.QuietClick).
-    if IsControlKeyDown() then
+    -- Alt-click: quiet New mail, or show it as new again (MB.QuietClick).
+    -- (Ctrl-click locks Postbox's own icon; theirs has no lock, so there it
+    -- is a plain click, as Alt-click was before.)
+    if IsAltKeyDown() then
       if MB.QuietClick() and GameTooltip:IsOwned(self) then ShowTooltip(self, true) end
       return
     end
@@ -3354,9 +3356,10 @@ function MB.AtMailbox()
   return (st and st.mailboxOpen) and true or false
 end
 
--- `quiet`: 1 while New mail shows (Ctrl-click quiets it), 2 while it is
--- quieted (Ctrl-click shows it as new again), else 0: the Ctrl line only
--- while it would act, after Shift's, as the house table orders them.
+-- `quiet`: 1 while New mail shows (Alt-click quiets it), 2 while it is
+-- quieted (Alt-click shows it as new again), else 0: the Alt line only
+-- while it would act. Shift's, Ctrl's (the lock), then Alt's, as the house
+-- table orders them.
 function MB.GestureLines(memory, hostMode, locked, atBox, quiet)
   if hostMode then locked = false end
   quiet = (memory and not atBox and quiet) or 0
@@ -3368,10 +3371,10 @@ function MB.GestureLines(memory, hostMode, locked, atBox, quiet)
     lines[#lines + 1] = L["MINIMAP_TIP_OPTIONS"]
     -- Moving and locking are Postbox's to offer only on Postbox's own icon.
     if not hostMode and not locked then lines[#lines + 1] = L["MINIMAP_TIP_MOVE"] end
-    if quiet > 0 then lines[#lines + 1] = L[quiet == 2 and "MINIMAP_TIP_UNQUIET" or "MINIMAP_TIP_QUIET"] end
     if not hostMode then
       lines[#lines + 1] = L[locked and "MINIMAP_TIP_UNLOCK" or "MINIMAP_TIP_LOCK"]
     end
+    if quiet > 0 then lines[#lines + 1] = L[quiet == 2 and "MINIMAP_TIP_UNQUIET" or "MINIMAP_TIP_QUIET"] end
     MB._gestureLines[k] = lines
   end
   return lines
@@ -4049,11 +4052,12 @@ local function Build()
   end)
   button:SetScript("OnClick", function(self, mouseButton)
     if IsShiftKeyDown() then return end -- shift is the drag modifier
-    -- Alt-click toggles the position lock in place -- the same setting the
+    -- Ctrl-click toggles the position lock in place -- the same setting the
     -- options panel's checkbox owns, which is refreshed immediately so the
     -- two can never disagree. The tooltip re-renders so the line under the
-    -- cursor tells the new truth.
-    if IsAltKeyDown() then
+    -- cursor tells the new truth. (Alt-click until 2.1: Alt is Postbox's
+    -- key for doing something to mail, and a lock is set once.)
+    if IsControlKeyDown() then
       if mouseButton == "LeftButton" then
         MB.SetLocked(not MB.GetLocked())
         local Panel = ns.OptionsPanel
@@ -4064,9 +4068,9 @@ local function Build()
       end
       return
     end
-    -- Ctrl-click: quiet New mail, or show it as new again (MB.QuietClick);
-    -- Ctrl-right-click is still the options.
-    if mouseButton == "LeftButton" and IsControlKeyDown() then
+    -- Alt-click: quiet New mail, or show it as new again (MB.QuietClick);
+    -- Alt-right-click is still the options.
+    if mouseButton == "LeftButton" and IsAltKeyDown() then
       if MB.QuietClick() and GameTooltip:IsOwned(self) then ShowTooltip(self) end
       return
     end

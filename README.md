@@ -497,11 +497,11 @@ icon steps aside.
   icon off the map it stays off. Glow color, Pulse and Shadow you set
   before a kind had its own stay what every kind wears until you change
   that kind's; Reset this tab clears them all.
-- **Ctrl-click the icon** to quiet New mail until more mail comes: it
+- **Alt-click the icon** to quiet New mail until more mail comes: it
   takes the next kind's look without its count, nothing is marked read,
   and the tooltip
   says when you quieted it. It lasts through a reload, and ends when more
-  mail comes or you open the mailbox; Ctrl-click again shows it as new.
+  mail comes or you open the mailbox; Alt-click again shows it as new.
 - **Expiring mail:** a small marker, red unless you pick another color, when
   mail on any character is about to be deleted or sent back. Under
   **Expiry marker** (Options > Minimap): **Shape** (Off, or dot, ring,
@@ -530,7 +530,7 @@ icon steps aside.
   on icon, the marker) is grayed out while it is off, and the marker also
   while Warn about expiring mail is Off.
 - Two dozen hand-painted styles from 16 to 40 px, on the minimap's rim or
-  anywhere on screen (Shift-drag; Alt-click locks it).
+  anywhere on screen (Shift-drag; Ctrl-click locks it).
 - **Its tooltip** shows your own mailbox first: **In the mailbox**, the
   number your mailbox will show, then **Waiting** with its senders, **Not
   listed by the game yet** for the part of it past the 100 mails the game
