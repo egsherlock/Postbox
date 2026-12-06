@@ -74,7 +74,8 @@ and auctions counted the moment they happen.**
 - **Count on icon** (Options > Minimap): a plain number, in a size of your
   choice, with a + where there may be more than it could count (242+). It
   counts everything in the mailbox, Done mail included, the same number
-  Mail Memory shows, on any icon but a Small one.
+  Mail Memory and the tooltip's lines for your other characters show, on
+  any icon but a Small one.
 
 ### Auctions and Mail Memory
 
