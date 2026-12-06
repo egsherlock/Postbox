@@ -306,10 +306,18 @@ local Kinds = {
                     box = { l = 2 / 64, r = 2 / 64, t = 9 / 64, b = 9 / 64 } },
     groupletter = { texture = MEDIA .. "minimap-groupletter.tga", kinds = { alts = true },
                     name = "OPT_MINIMAP_ART_GROUPLETTER", box = { l = 2 / 64, r = 2 / 64, t = 8 / 64, b = 8 / 64 } },
+    -- Session 42's three (.dev/design/minimap-icons-s42/ship), in the same
+    -- format; boxes measured by the same rule.
+    letterforyou = { texture = MEDIA .. "minimap-letterforyou.tga", kinds = { alts = true },
+                     name = "OPT_MINIMAP_ART_LETTERFORYOU", box = { l = 3 / 64, r = 3 / 64, t = 2 / 64, b = 2 / 64 } },
+    pillarpair   = { texture = MEDIA .. "minimap-pillarpair.tga", kinds = { alts = true },
+                     name = "OPT_MINIMAP_ART_PILLARPAIR", box = { l = 2 / 64, r = 2 / 64, t = 6 / 64, b = 6 / 64 } },
+    sackpair     = { texture = MEDIA .. "minimap-sackpair.tga", kinds = { alts = true },
+                     name = "OPT_MINIMAP_ART_SACKPAIR", box = { l = 2 / 64, r = 2 / 64, t = 7 / 64, b = 7 / 64 } },
   },
   -- (Flag down and Flat letter, Nothing waiting's own arts until 2.1's
   -- Options > Minimap rework, are styles now, offered to every kind: ICONS.)
-  ART_ORDER = { "group", "groupletter" },
+  ART_ORDER = { "group", "groupletter", "letterforyou", "pillarpair", "sackpair" },
 }
 
 -- Each art's one color, the swatch Default icon wears in Options >
@@ -334,13 +342,16 @@ do
     ["minimap-groupletter.tga"] = { 0.34, 0.45, 0.53 },
     ["minimap-letter.tga"] = { 0.99, 0.92, 0.70 },
     ["minimap-letterclean.tga"] = { 1.00, 0.92, 0.68 },
+    ["minimap-letterforyou.tga"] = { 0.91, 0.80, 0.60 },
     ["minimap-mailbag.tga"] = { 0.82, 0.57, 0.19 },
     ["minimap-open.tga"] = { 0.83, 0.70, 0.44 },
     ["minimap-parcel.tga"] = { 0.67, 0.34, 0.05 },
     ["minimap-parcelclean.tga"] = { 0.89, 0.57, 0.14 },
     ["minimap-pillar.tga"] = { 0.95, 0.18, 0.00 },
     ["minimap-pillarclean.tga"] = { 0.96, 0.17, 0.03 },
+    ["minimap-pillarpair.tga"] = { 0.91, 0.19, 0.04 },
     ["minimap-quill.tga"] = { 0.99, 0.92, 0.58 },
+    ["minimap-sackpair.tga"] = { 0.79, 0.58, 0.16 },
     ["minimap-satchel.tga"] = { 0.56, 0.31, 0.05 },
     ["minimap-scroll.tga"] = { 1.00, 0.95, 0.68 },
     ["minimap-seal.tga"] = { 0.94, 0.09, 0.00 },

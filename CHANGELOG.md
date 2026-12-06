@@ -73,6 +73,9 @@ and auctions counted the moment they happen.**
 - **Icon lists** (Options > Minimap, each kind's Icon): pictures only:
   Same as New mail, the kind's own icons, then every style from A to Z,
   Flag down among them, with Flat letter, Minimal letter and Blizzard last.
+- **Three more icons for other characters' mail** (Options > Minimap >
+  Mail on other characters > Icon): Letter for you, Two pillar boxes and
+  Two mail sacks, beside Group and Group letter.
 - **A new setup's icon** (Options > Minimap): other characters' mail shows
   the Group icon, nothing waiting shows your icon with its snooze mark,
   and the expiry marker is a "!". Settings you already have stay.
