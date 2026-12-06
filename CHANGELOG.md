@@ -62,6 +62,8 @@ and auctions counted the moment they happen.**
 - **Size, Dimmed and Glow** (Options > Minimap, each kind's rows): full
   size or small, a Dimmed tick beside Color, and a glow in the color you
   pick or none. Mail waiting here can mix them any way.
+- **Pulse** (Options > Minimap, each kind's rows): Off, Gentle, Medium or
+  Strong. Off keeps the glow on and still.
 - **Default icon** (Options > Minimap > Color): the icon in its own
   painted colors, shown in the list as one color like the others.
 - **Snooze mark** (Options > Minimap > Nothing waiting, beside Icon): a

@@ -530,7 +530,7 @@ icon steps aside.
   smaller to fit, the same size for every number with as many digits) in
   a **Count size** of Small, Normal or Large. A kind's **Glow** is gold,
   your accent, your class color, white or any color you pick, and its
-  **Pulse** Off, Gentle, Steady or Strong, each kind its own. **Flash on new mail** (Options > General) swells a halo in the
+  **Pulse** Off (the glow on and still), Gentle, Medium or Strong, each kind its own. **Flash on new mail** (Options > General) swells a halo in the
   glow's color when mail arrives.
 - **The Minimap tab** reads in three groups (When it shows: the four
   tiles and the selected kind's rows; Icon: Count on icon, Count size,
