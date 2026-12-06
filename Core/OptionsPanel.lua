@@ -7419,7 +7419,7 @@ end
 -- for both (until it is on, the icon shows New mail's look while the
 -- game's own icon would, else Nothing waiting's); Count on icon while Mail
 -- Memory is off, which it is made from; Count size while there is no
--- count. New mail and Nothing waiting never grey. Marker on the icon greys
+-- count. New mail and Nothing waiting never grey. Expiry marker greys
 -- with Warn about and Mail Memory (State.Warnings); what its card holds
 -- greys there, saying why, while there is no marker to wear it
 -- (Core/OptionsMinimap.lua, Pages.MinimapState, which also paints the
@@ -7449,7 +7449,7 @@ end
 -- Memory, which the warnings are made from, is off, each saying what turns
 -- it on. General's Chat line at login, beside Flash on new mail and so
 -- outside Warn about's block: Mail Memory's reason first, as the block
--- would say it. The Minimap tab's Marker on the icon, in the icon's block
+-- would say it. The Minimap tab's Expiry marker, in the icon's block
 -- (off, the block has it grey, saying to turn the icon on).
 function State.Warnings()
   local UI, Icon = ns.MailboxUI, ns.MinimapButton
@@ -9460,7 +9460,7 @@ end
 -- loaded after this file, through Panel.Inner (the end of this file).
 
 -- The way to the marker (General's Minimap marker row, its button,
--- Pages.Alerts): the Minimap tab, and the marker's row (Marker on the icon,
+-- Pages.Alerts): the Minimap tab, and the marker's row (Expiry marker,
 -- under Icon) marked as the options search marks what it found
 -- (Find.Mark), on a grey row too.
 function Pages.OpenMarker()
@@ -9645,7 +9645,7 @@ function Pages.Alerts(col)
   local tab = L["OPT_MINIMAP_HEADING"]
   local group = L["OPT_MINIMAP_GROUP_EXPIRY"]
   Rows.Button(col, {
-    title = L["OPT_MINIMAP_EXPIRY_TITLE"], text = string.format(L["OPT_MARKER_OPEN_DESC"], tab, group),
+    title = group, text = string.format(L["OPT_MARKER_OPEN_DESC"], tab, group),
     caption = L["OPT_MARKER_OPEN"], glyph = "expiry-back", glyphAfter = true, mirror = true, minWidth = DD_W,
     onClick = Pages.OpenMarker,
   })
@@ -9702,7 +9702,7 @@ end
 -- counts only beside another (a custom colour's hex beside its choice). A
 -- table's entries are judged one by one: the minimap icon's settings share
 -- one table, and its alert sound and its flash are General's rows, the
--- icon's own, its marker's on/off (Marker on the icon) and the marker's look
+-- icon's own, its marker's on/off (Expiry marker) and the marker's look
 -- the Minimap tab's.
 --
 -- A look's own values are named for it: pb (the Postbox style, and the

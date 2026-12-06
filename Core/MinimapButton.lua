@@ -103,7 +103,7 @@ local DEFAULTS = {
   -- What the glow, its pulse and the arrival halo wear: "gold", "accent",
   -- "class", "white" or "custom", the colour in `glowHex` (section 1b).
   glowColor    = "gold",
-  -- Marker on the icon (`expiry`, section 1b) is deliberately not seeded
+  -- Expiry marker (`expiry`, section 1b) is deliberately not seeded
   -- here: an unset one is read from the checkbox it replaced, which a
   -- seeded default would hide.
 }
@@ -425,7 +425,7 @@ end
 --           warning and character list already use (under three days left,
 --           or mail known to be on its way unopened for over three weeks),
 --           this character included and the hidden ones left out, as its
---           warnings leave them -- and Marker on the icon is on. It keeps
+--           warnings leave them -- and Expiry marker is on. It keeps
 --           the icon at least Dimmed, full size, so the marker stands where
 --           its Anchor and Offset put it, and lights nothing: color always
 --           means this character's mail, and the marker says why.
@@ -571,7 +571,7 @@ local function CountMode(prefs)
   return COUNT_MODES[mode] and mode or DEFAULTS.count
 end
 
--- Marker on the icon (`expiry`, under Expiring mail): whether the marker
+-- Expiry marker (`expiry`, under Expiring mail): whether the marker
 -- (the dot, or the shape Shape chose) goes on the icon while mail on some
 -- character is close to being lost; on it keeps the icon at least Dimmed.
 -- Saved as Minimap marker saved it before 2.1: "off" is off, "icon" (With
@@ -4199,7 +4199,7 @@ function MB.SetCountSize(mode)
   Refresh()
 end
 
--- Marker on the icon (section 1b, MarkerOn). Stored as nothing while the
+-- Expiry marker (section 1b, MarkerOn). Stored as nothing while the
 -- old checkbox would read the same, so a profile carries across without a
 -- write and Reset to defaults gives on.
 function MB.GetMarkerOn() return MarkerOn() end

@@ -349,7 +349,7 @@ Most mail, Name or Last played.
   **Deleted or sent back**, or **Off** (mail last seen
   before 1.60 counts as possibly deleted, to be safe). They come as a
   line in chat at login (**Chat line at login**) and as the minimap icon's
-  marker (**Marker on the icon**, on the Minimap tab); the minimap
+  marker (**Expiry marker**, on the Minimap tab); the minimap
   tooltip names them too.
 - **Mail in your mailboxes,** a card across the top of the options'
   General tab, lists each character's box as it was last seen (mail, gold,
