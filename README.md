@@ -24,7 +24,7 @@
 | **Arrange** | Drag, hide and set up every column and button right in the window; each list keeps its own layout. |
 | **Mail Memory** | Every character's last-seen mailbox, from anywhere, searchable across characters, with warnings before mail is lost. |
 | **Send tab** | Names complete as you type, a line says what a send will do, gold always asks first, every stack of an item, a kind of material or your unbound gear attaches at once, and more than twelve items go out in one press. |
-| **Minimap icon** | Optional: two dozen hand-painted styles, a look and a color for each kind of mail, a count of what's waiting, and a marker for mail about to expire. |
+| **Minimap icon** | Optional: two dozen hand-painted styles, a size, color and glow for each kind of mail, a count of what's waiting, and a marker for mail about to expire. |
 | **Looks** | Follows EllesmereUI or ElvUI; on the game's own UI, wears the Blizzard look (the default: the game's frames, buttons and letter paper) or the Postbox style in Dark or Light. |
 | **Options** | Five tabs, General first with every character's mail and your last 7 days at a glance, a search that finds any setting, and a panel that explains and previews whatever you point at. |
 | **WoW Forever** | The same download: full names, Forever's mail rules, slow sends waited for, and Blizzard's mailbox for controller players. |
@@ -457,39 +457,46 @@ icon steps aside.
   **Click a tile** (its picture or its name) and that kind's settings are
   the rows right under the tiles, the same rows in the same places for
   every kind; New mail is the one selected when the options open. First
-  its icon: New mail's is **Icon style**, which the others wear while
-  they are **Same as New mail**; another kind can take your style with a
-  layer of art (**With your icon**: two figures for other characters, a
-  snooze mark for nothing waiting), an art of its own (**Its own icon**:
-  Group and Group letter, for other characters) or any style. Every list
-  names the styles from A to Z, with Flat letter, Minimal letter and
-  Blizzard last. A layer of art cannot go on the game's own envelope or
-  inside EllesmereUI's ring: it is listed grayed there, saying why. Then
-  its **Look** (Glowing, Lit, Dimmed or Small; Glowing and Lit only for
-  this character's mail), its **Color** (Own colors, Gray, Blue, Green,
-  Purple, Gold, Class color or Custom), its **Glow color** and **Pulse**
-  (for the Glowing look), its **Shadow**, and **Nudge X** and **Nudge Y**
-  to move an icon of its own a unit at a time (not on EllesmereUI's
-  button, which places the icon). A row a kind cannot use is grayed and
-  says why. A closed list says its choice in words (Color and Glow color
-  with its color); open, each choice has its picture. Point at one and the
-  preview and its tile show it before you pick it.
-- **The preview**, beside the settings: the selected kind's icon on a
-  piece of minimap at its real size and, joined to it, enlarged level
-  with the rows that set it, with its count and marker. **Play** (the key
-  on the preview) shows each kind in turn, as the map changes from one to
-  the next; it changes nothing, and stops when you click it again,
-  choose a tile or leave the tab. When more than one kind is true, the first tile
-  decides; one that is unticked passes to the next, and the icon fades
-  from one kind to the next. New setups start with New mail Glowing, Mail
-  waiting here Lit, Mail on other characters as the Group figures,
-  Dimmed, in their own colors, and Nothing waiting as your icon with a
-  snooze mark, Small and gray: with nothing waiting the icon waits small
-  on the map and grows when mail comes. Settings
-  from 2.0 carry over, and where 2.0 kept the icon off the map it stays
-  off. Glow color, Pulse and Shadow you set before a kind had its own
-  stay what every kind wears until you change that kind's; Reset this
-  tab clears them all.
+  its **Icon**: New mail's is **Icon style**, which the others wear while
+  they are **Same as New mail**; another kind can take an icon of its own
+  (**Its own icon**: Group and Group letter, for other characters) or any
+  style. Every list names the styles from A to Z, with Flat letter,
+  Minimal letter and Blizzard last. Nothing waiting has a **Snooze mark**
+  tick beside its Icon: a small zZ on whatever icon it wears (not on the
+  game's own envelope or inside EllesmereUI's ring, where it grays and
+  says why). Then its **Size** (Full size or Small), its **Color**
+  (Default icon, the art in its own colors, or Gray, Blue, Green, Purple,
+  Gold, Class color or Custom) with a **Dimmed** tick beside it, its
+  **Glow** (Off, or the color it glows in) and **Pulse**, its **Shadow**,
+  and its **Offset**, X and Y on one row, to move an icon of its own a
+  unit at a time (not on EllesmereUI's button, which places the icon).
+  New mail is always full size and bright; Mail on other characters and
+  Nothing waiting are always dimmed and never glow; Mail waiting here can
+  mix them freely. A row a kind cannot use is grayed and says why. A
+  closed list says its choice in words (Color and Glow with its color);
+  open, the Icon list shows each choice's picture. Point at a choice and
+  the preview and its tile show it before you pick it.
+- **The preview**, beside the settings: the selected kind's icon at its
+  real size and where it really stands on a minimap shaped like yours
+  (round on the game's own UI, square or 4:3 where ElvUI or EllesmereUI
+  make it so; on EllesmereUI's button where their Mail Position puts it),
+  on a soft, blurred ground, and under it, joined by a fine line, the same
+  scene enlarged level with the rows that set it, with its count and
+  marker. **Play** (the key on the preview) shows each kind in turn, as
+  the map changes from one to the next; it changes nothing, and stops
+  when you click it again, choose a tile or leave the tab. The key beside
+  it shows or hides the expiry marker in the preview, to see the icon with
+  and without it; it saves nothing. When more than one kind is true, the
+  first tile decides; one that is unticked passes to the next, and the
+  icon fades from one kind to the next. New setups start with New mail
+  glowing, Mail waiting here full size and bright, Mail on other
+  characters as the Group icon, dimmed, in its Default icon colors, and
+  Nothing waiting as your icon with its snooze mark, small, dimmed and
+  gray: with nothing waiting the icon waits small on the map and grows
+  when mail comes. Settings from 2.0 carry over, and where 2.0 kept the
+  icon off the map it stays off. Glow color, Pulse and Shadow you set
+  before a kind had its own stay what every kind wears until you change
+  that kind's; Reset this tab clears them all.
 - **Ctrl-click the icon** to quiet New mail until more mail comes: it
   takes the next kind's look without its count, nothing is marked read,
   and the tooltip
@@ -501,19 +508,18 @@ icon steps aside.
   square, diamond, bar, X, "!" or a triangle that fits its spot, which
   turns it on; a new setup starts on "!"),
   its **Color**, its **Anchor** (any corner, side or the center of the
-  icon) and **Offset X** and **Offset Y**, a pixel at a time; the preview
+  icon) and its **Offset**, X and Y, a pixel at a time; the preview
   shows it enlarged as you choose. **Warn about expiring mail**
   (Options > General) says which mail counts. While it shows, the icon is
-  at least Dimmed and full size, so the marker never moves.
+  on the map at full size, so the marker never moves.
 - **Count on icon** (all the mail in the mailbox, Done mail included, the
   number Mail Memory shows; this character or all; on any kind whenever
   there is mail, but never on a Small icon; always the plain number,
   with a + when mail came that Postbox could not count, a long one drawn
   smaller to fit, the same size for every number with as many digits) in
-  a **Count size** of Small, Normal or Large. The glow of the Glowing look has its **Pulse**
-  (Off, Gentle, Steady or Strong) and a **Glow color** of gold, your
-  accent, your class color, white or any color you pick, each kind its
-  own. **Flash on new mail** (Options > General) swells a halo in the
+  a **Count size** of Small, Normal or Large. A kind's **Glow** is gold,
+  your accent, your class color, white or any color you pick, and its
+  **Pulse** Off, Gentle, Steady or Strong, each kind its own. **Flash on new mail** (Options > General) swells a halo in the
   glow's color when mail arrives.
 - **The Minimap tab** reads in three groups (When it shows: the four
   tiles and the selected kind's rows; Icon: Count on icon, Count size,

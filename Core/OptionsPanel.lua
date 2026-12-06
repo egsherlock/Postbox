@@ -4532,6 +4532,9 @@ do
     Rows.Cell(col, row, ROW_W, spec.title, spec.text)
     return AddSlider(row, spec, DD_W)
   end
+  -- For a cell built by a page of its own (Options > Minimap's Offset rows,
+  -- two sliders on one row), `width` its control's.
+  Rows.AddSlider = AddSlider
 
   -- The chevron on a button that opens a window: chrome at rest, lit while
   -- pointed at, as the General tiles' is. It stands CHEVRON_R in from the

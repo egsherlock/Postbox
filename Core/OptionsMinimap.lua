@@ -6,10 +6,10 @@ local _, ns = ...
 -- The Minimap tab (Pages.minimap), built in this file of its own on the
 -- options panel's sections (Core/OptionsPanel.lua hands them over as
 -- Panel.Inner; that file stays clear of the 200 locals a chunk may hold).
--- The drawing it was built from is the f126 and f127 batches' M17 to M21:
--- the settings under the tiles, Icon picked per kind, every choice a
--- dropdown, a checkbox or a slider, and a preview on a piece of minimap
--- with a loupe, with Play.
+-- The drawing it was built from is the f126 and f127 batches' M17 to M21
+-- and f129's M22 to M24: the settings under the tiles, Icon picked per
+-- kind, every choice a dropdown, a checkbox or a slider, and a preview of
+-- the icon on a piece of minimap with a loupe under it, with Play.
 --
 -- Top to bottom: the switch; When it shows, the four kinds of mail side
 -- by side as tiles -- New mail, Mail waiting here, Mail on other
@@ -23,26 +23,32 @@ local _, ns = ...
 -- saved. Under the tiles the selected kind's own rows, the same rows in
 -- the same places for every kind, so nothing moves on a switch: its icon
 -- (New mail's is Icon style, the icon every kind set to Same as New mail
--- wears), Look, Color, Glow color, Pulse, Shadow, Nudge X and Nudge Y,
--- their closed lists saying their words alone (the stage shows the
--- picture; Color and Glow color keep their color's square); a
--- row the kind cannot use is gray and says why. Then Icon: Count on icon,
--- Count size, and Size, Position and Lock on Postbox's own button or
--- EllesmereUI's line on theirs. Last, Expiry marker: Shape (Off, or the
--- shape that turns it on), Color, Anchor, Offset X and Offset Y.
+-- wears; Nothing waiting's has its Snooze mark tick beside the box), Size,
+-- Color with its Dimmed tick beside the box, Glow, Pulse, Shadow and
+-- Offset (X and Y on one row), their closed lists saying their words alone
+-- (the stage shows the picture; Color and Glow keep their color's square,
+-- as every color list of the options does); a row the kind cannot use is
+-- gray and says why. Then Icon: Count on icon, Count size, and Size,
+-- Position and Lock on Postbox's own button or EllesmereUI's line on
+-- theirs. Last, Expiry marker: Shape (Off, or the shape that turns it on),
+-- Color, Anchor and Offset.
 --
--- Beside them the stage (Stage): a piece of minimap with the selected
--- kind's icon at its true size on the rim and, joined to it by a
--- hairline, a loupe with the same icon enlarged, level with the rows being
--- set, both drawn as MinimapButton draws the icon (its count and marker as
--- samples); then the kind's words. A choice pointed at in an open list
--- shows there, and on its tile, before it is picked, saving nothing. Play
--- (a key on the stage) shows each kind in turn as the map goes from one to
--- the next; it changes nothing and stops at a touch.
+-- Beside them the stage (Stage): one scene on a soft, blurred ground --
+-- a minimap, round or square as the player's is, with the selected kind's
+-- icon at its true size where it stands on the player's map, and under it,
+-- joined to the icon's box by a hairline over the map, a loupe with the
+-- same scene enlarged, level with the rows being set, both drawn as
+-- MinimapButton draws the icon (its count and marker as samples); then the
+-- kind's words. A choice pointed at in an open list shows there, and on its
+-- tile, before it is picked, saving nothing. Play (a key on the stage)
+-- shows each kind in turn as the map goes from one to the next, and the key
+-- beside it shows or hides the expiry marker there; neither changes
+-- anything, and Play stops at a touch.
 --
 -- Every control writes what the control it replaced wrote (MinimapButton,
--- sections 8 and 8b). A kind's own Glow color, Pulse and Shadow fall back
--- to the shared ones until set (MinimapButton 1d). Reset this tab clears
+-- sections 8 and 8b): Size, Dimmed and Glow are the look a kind had
+-- (MinimapButton 1b, Looks.Parts). A kind's own Glow color, Pulse and
+-- Shadow fall back to the shared ones until set (MinimapButton 1d). Reset this tab clears
 -- every one, the kinds' own and the shared, as it clears every other
 -- setting of the tab.
 --
@@ -61,25 +67,34 @@ local S, Rows, Ctx, Insp, Pages, State, Tip = I.S, I.Rows, I.Ctx, I.Insp, I.Page
 -- The numbers. The tiles (M16): four across the row's room, 91 x 54 and
 -- four apart, the icon at 26, the tick two in from the tile's corner; the
 -- row 4 over them, the name 5 under them and 6 under the name; the chosen
--- tile's ring. The stage (M21): the map piece's
--- height, the map's side and its middle in the piece, how far out on the
--- rim the icon stands (Postbox's own button's place at 45 degrees), the
--- box round the icon and the loupe's height, the least hairline between
--- them, the caption under the loupe, the key and its inset, and Play's
--- step (one Steady breath, MinimapButton's PULSE_SPEC).
+-- tile's ring. The stage (M22): the map's room at the scene's top, the
+-- map's side and its middle in the scene (centred across), the box round
+-- the icon, the loupe's height and its inset from the scene's sides, the
+-- least hairline between them, the caption under the loupe, the keys,
+-- their inset and gap, and Play's step (one Steady breath,
+-- MinimapButton's PULSE_SPEC). The world round the map: 4 maps across
+-- (Media/minimap-stage-world.tga, the map at its middle).
+-- The Offset rows (M23): each slider's part of the row, X and Y side by
+-- side at its right.
 local K = {
   TILE_W = 91, TILE_H = 54, TILE_GAP = 4, TILE_ICON = 26, TILE_INSET = 2,
   TILE_TOP = 4, CAP_GAP = 5, CAP_FOOT = 6, RING = 2,
-  FACE_MARK = 40,
+  FACE_MARK = 40, KEY_MARK = 13,
   CTX_TOP = 11,
-  MAP_H = 150, MAP = 140, MAP_X = 90, MAP_Y = 78, RIM = 51,
-  FOCUS_PAD = 4, LOUPE_H = 104, LINK_MIN = 14, CAP_TOP = 4, FOOT = 4,
-  KEY = 22, KEY_IN = 4, STEP = 3.2,
+  MAP_H = 150, MAP = 140, MAP_X = 109, MAP_Y = 78, WORLD_W = 560,
+  FOCUS_PAD = 4, LOUPE_H = 104, LOUPE_IN = 8, LINK_MIN = 14, CAP_TOP = 5, FOOT = 4,
+  KEY = 22, KEY_IN = 4, KEY_GAP = 4, STEP = 3.2,
+  HALF_W = 162, HALF_CONTROL = 118,
   -- The minimap's own average value, as the tiles stand on; the world
-  -- round the map piece, darker.
+  -- round the map piece, darker, under the world's art.
   GROUND = { 0.40, 0.41, 0.38 },
   WORLD = { 0.13, 0.14, 0.12 },
+  -- The caption's ink on the scene's own ground, live and gray.
+  CAP_INK = { 0.89, 0.89, 0.89 }, CAP_OFF = { 0.50, 0.50, 0.50 },
   MAP_FILE = "Interface\\AddOns\\Postbox\\Media\\minimap-stage.tga",
+  SQUARE_FILE = "Interface\\AddOns\\Postbox\\Media\\minimap-stage-square.tga",
+  WORLD_FILE = "Interface\\AddOns\\Postbox\\Media\\minimap-stage-world.tga",
+  VIGNETTE_FILE = "Interface\\AddOns\\Postbox\\Media\\minimap-stage-vignette.tga",
 }
 
 local KINDS = { "new", "here", "alts", "none" }
@@ -91,9 +106,8 @@ local WORDS = {
 }
 -- The names the tab already has, by id.
 local NAMES = {
-  look = { glow = "OPT_MINIMAP_LOOK_GLOW", lit = "OPT_MINIMAP_LOOK_LIT", dim = "OPT_MINIMAP_LOOK_DIM",
-    small = "OPT_MINIMAP_LOOK_SMALL", hide = "OPT_MINIMAP_LOOK_HIDE" },
-  color = { own = "OPT_MINIMAP_COLOR_OWN", gray = "OPT_MINIMAP_COLOR_GRAY", blue = "OPT_MINIMAP_COLOR_BLUE",
+  size = { full = "OPT_MINIMAP_SIZE_FULL", small = "OPT_MINIMAP_LOOK_SMALL" },
+  color = { off = "OPT_ALERT_OFF", own = "OPT_MINIMAP_COLOR_OWN", gray = "OPT_MINIMAP_COLOR_GRAY", blue = "OPT_MINIMAP_COLOR_BLUE",
     green = "OPT_MINIMAP_COLOR_GREEN", purple = "OPT_MINIMAP_COLOR_PURPLE", gold = "OPT_MINIMAP_GLOWCOLOR_GOLD",
     class = "OPT_COLOR_CLASS", custom = "OPT_MINIMAP_GLOWCOLOR_CUSTOM", red = "OPT_MINIMAP_MARKERCOLOR_RED",
     accent = "OPT_MINIMAP_GLOWCOLOR_ACCENT", white = "OPT_MINIMAP_GLOWCOLOR_WHITE" },
@@ -254,8 +268,8 @@ end
 --
 -- A kind's icon is the first of its rows: ONE list per kind, each choice
 -- with its picture, in groups with quiet headings -- Same as New mail
--- first, then With your icon, Its own icon (Mail on other characters') and
--- the styles (MB.KindIconChoices), the styles by name with Flat letter,
+-- first, then Its own icon (Mail on other characters') and the styles
+-- (MB.KindIconChoices), the styles by name with Flat letter,
 -- Minimal letter and Blizzard last (Kinds.SortStyles) -- a choice this host
 -- cannot draw listed faint, its tooltip saying why, never left out. Closed,
 -- the list says its choice's words alone: the stage shows its picture.
@@ -301,13 +315,13 @@ end
 function Kinds.MakeItems(kind)
   local Icon = MB()
   local choices = Icon and Icon.KindIconChoices and Icon.KindIconChoices(kind) or {}
-  local items, ids, byId = {}, { same = {}, style = {}, over = {}, art = {} }, {}
+  local items, ids, byId = {}, { same = {}, style = {}, art = {} }, {}
   local last
   for i = 1, #choices do
     local e = choices[i]
     if e.group ~= last then
       last = e.group
-      local head = (e.group == "over" and "OPT_MINIMAP_ICON_WITH") or (e.group == "art" and "OPT_MINIMAP_ICON_OWN")
+      local head = (e.group == "art" and "OPT_MINIMAP_ICON_OWN")
         or (e.group == "style" and kind ~= "new" and "OPT_MINIMAP_ICON_TITLE") or nil
       if head then items[#items + 1] = { heading = true, name = L[head] } end
     end
@@ -419,6 +433,26 @@ function Kinds.Gets(kind)
   end
   local gets = {
     function() local Icon = MB() return Icon and Icon.GetLook(kind) end,
+    -- Its look's parts, and the keys a mix of them is saved in (Mail
+    -- waiting here's), the snooze mark's (Nothing waiting's) and its icon's,
+    -- read as saved so a reset finds each, one that reads as the default
+    -- too (Two figures behind, now the Group icon).
+    function()
+      local Icon = MB()
+      local s, d, g = Icon.GetKindParts(kind)
+      return tostring(s) .. tostring(d) .. tostring(g)
+    end,
+    function()
+      local store = ns.Store
+      local p = store and store.Get and store.Get("profile.minimap")
+      if type(p) ~= "table" then return nil end
+      if kind == "here" then
+        return tostring(p.sizeHere) .. tostring(p.dimHere) .. tostring(p.glowHere) .. tostring(p.iconHere)
+      end
+      if kind == "alts" then return tostring(p.iconAlts) end
+      if kind == "none" then return tostring(p.snoozeNone) .. tostring(p.iconNone) end
+      return false
+    end,
     function() local Icon = MB() return Icon and Icon.GetColor(kind) end,
     function()
       local Icon = MB()
@@ -621,11 +655,8 @@ function Kinds.PaintTile(kind)
   local set = tile.set
   -- Its pulse plays only while the tab shows it.
   set.still = not (on and Kinds.page and Kinds.page.frame:IsVisible())
-  local shown = Icon.PaintKind(set, kind, K.TILE_ICON, hover and Kinds.hlook or nil, hover and Kinds.hcolor or nil)
+  local shown = Icon.PaintKind(set, kind, K.TILE_ICON, hover and Kinds.ho or nil)
   if shown then
-    if hover and Kinds.hglow and set.glow:IsShown() then
-      set.glow:SetVertexColor(Icon.KindGlowRGB(kind, Kinds.hglow))
-    end
     if not on then
       set.icon:SetDesaturated(true)
       local layers = set.kinds
@@ -676,11 +707,12 @@ function Kinds.Stop()
   end
 end
 
--- A choice pointed at: its kind's tile shows `look`, `color` or the glow
--- in `glow` before it is chosen; nil puts the tile back as it is.
-function Kinds.Hover(kind, look, color, glow)
+-- A choice pointed at: its kind's tile shows it (`o`, the stage's: its
+-- size, glow or color) before it is chosen; nil puts the tile back as it
+-- is.
+function Kinds.Hover(kind, o)
   local was = Kinds.hk
-  Kinds.hk, Kinds.hlook, Kinds.hcolor, Kinds.hglow = kind, look, color, glow
+  Kinds.hk, Kinds.ho = kind, o
   if was and was ~= kind then Kinds.PaintTile(was) end
   if kind then Kinds.PaintTile(kind) end
 end
@@ -703,7 +735,10 @@ end
 -- the kind selected at its next open.
 function Kinds.PanelHid()
   Stage.StopPlay()
-  if not S.aside and S.mmKind ~= "new" then Kinds.Select("new") end
+  if S.aside then return end
+  -- The marker shows in the preview again at the next open (its key).
+  Stage.markHidden = false
+  if S.mmKind ~= "new" then Kinds.Select("new") end
 end
 
 -------------------------------------------------------------
@@ -711,19 +746,23 @@ end
 --
 -- Built once per kind, the four sets one under the other, only the
 -- selected kind's shown (the page stacked again on a switch): every set
--- the same eight rows, so nothing moves. Its icon (New mail's named Icon
--- style: the icon every kind on Same as New mail or With your icon wears),
--- Look (its looks but Hidden, which is its tile's tick; a Hidden kind's
--- list marks the look its tick brings back, and picking one ticks it),
--- Color (Own colors drawn as the art, each other a square), those three
--- pictured in their open lists only (closed, each says its choice's words,
--- Color with its square: the stage shows the picture), Glow color and
--- Pulse (gray but for the Glowing look), Shadow, and Nudge X and Nudge Y
--- (gray where the icon cannot move: EllesmereUI's button, New mail, or a
--- kind without an icon of its own). Each is a row the panel knows (Rows),
--- so it greys, says its words and is reset as every other; none is in Find
--- a setting as a row (its tile lists them, Section.FindLines). Pointed at,
--- a choice in an open list shows on the tile and the stage before it is
+-- the same seven rows, so nothing moves. Its icon (New mail's named Icon
+-- style: the icon every kind on Same as New mail wears; Nothing waiting's
+-- with its Snooze mark tick beside the box, the one setting only that
+-- kind's rows carry), Size (Full size or Small), Color (Default icon, the
+-- art as painted, or a color; each with its square, as every color list of
+-- the options has it) with its Dimmed tick beside the box, Glow (Off or its
+-- color) and Pulse, Shadow, and Offset, X and Y on one row (gray where the
+-- icon cannot move: EllesmereUI's button, New mail, or a kind without an
+-- icon of its own). Size, Dimmed and Glow are the kind's look
+-- (MinimapButton 1b: a look saved before reads the same in them); a part a
+-- kind cannot change is gray and says why: New mail is always full size
+-- and bright, Mail on other characters and Nothing waiting always dimmed
+-- and never glow. Closed, the Icon and Size lists say their words alone
+-- (the stage shows the picture). Each is a row the panel knows (Rows), so
+-- it greys, says its words and is reset as every other; none is in Find a
+-- setting as a row (its tile lists them, Section.FindLines). Pointed at, a
+-- choice in an open list shows on the tile and the stage before it is
 -- picked; nothing is saved until the click.
 -------------------------------------------------------------
 Section.sets = {}
@@ -739,31 +778,6 @@ function Section.Own(row, set, what)
   return row
 end
 
--- The picture a Look item carries in the list: the kind's icon in that
--- look.
-function Section.PaintLook(holder, item, size)
-  local Icon = MB()
-  if not (Icon and item) then return end
-  local set = holder.pbSet
-  if not set then
-    set = Draw.Figure(Draw.Inner(holder), false, false)
-    holder.pbSet = set
-  end
-  Icon.PaintKind(set, item.kind, size, item.id)
-end
-
--- Own colors' picture in the list: the kind's icon as painted.
-function Section.PaintOwn(holder, item, size)
-  local Icon = MB()
-  if not (Icon and item) then return end
-  local set = holder.pbSet
-  if not set then
-    set = Draw.Figure(Draw.Inner(holder), false, false)
-    holder.pbSet = set
-  end
-  Icon.PaintKind(set, item.kind, size, "lit", "own")
-end
-
 -- A dropdown row of the section, `width` the panel's.
 function Section.Dropdown(block, set, what, title, text, spec)
   local row = Rows.New(block, I.ROW_H)
@@ -776,6 +790,56 @@ end
 -- A list of the section opening or closing: closed, nothing pointed at.
 function Section.ListShown(cell, open)
   if not open then Section.Unhover() end
+end
+
+-- A tick of its own beside a row's box (the house's Rows.Side): `whys`,
+-- the reasons it may be gray for, each said as a row's is (Rows.Why).
+function Section.Side(block, row, title, text, get, set, whys)
+  local side = Rows.Side(row, { title = title, text = text, get = get, set = set, after = Section.After, col = block })
+  local entry = side.entry
+  entry.why = entry.why or {}
+  for i = 1, #whys do
+    entry.why[whys[i]] = Rows.WhyText(entry.onText, whys[i])
+  end
+  entry.offText = entry.why[whys[1]]
+  Rows.WhyKeep(entry)
+  return side
+end
+
+-- The tick live or gray, its words saying `why`.
+function Section.SideState(row, on, why)
+  local side = row and row.side
+  if not side then return end
+  local entry = side.entry
+  if not on and why and entry.why[why] then entry.offText = entry.why[why] end
+  Rows.SideEnable(row, on)
+end
+
+-- One row of two sliders, X and Y, side by side at its right: the row's
+-- name (`title`) and words, and a cell for each slider, its letter before
+-- it, both saying the row's words (Rows.Slider's, at half its track).
+-- `sx`, `sy`: each slider's min, max, get, set, after. -> the row, the two
+-- cells.
+function Section.Offset(block, title, text, sx, sy)
+  local row = Rows.New(block, I.ROW_H)
+  Rows.Cell(block, row, I.ROW_W, title, text)
+  local cells = {}
+  for i = 1, 2 do
+    local spec = (i == 1) and sx or sy
+    local cell = CreateFrame("Frame", nil, row)
+    cell:SetPoint("TOPRIGHT", row, "TOPRIGHT", -(2 - i) * K.HALF_W, 0)
+    cell:SetSize(K.HALF_W, I.ROW_H)
+    Rows.Cell(block, cell, K.HALF_W, i == 1 and "X" or "Y", text)
+    -- The row's own words, wherever on it the pointer rests.
+    cell.entry = row.entry
+    cell.findSkip = true
+    Rows.AddSlider(cell, spec, K.HALF_CONTROL)
+    cells[i] = cell
+  end
+  row.halves = cells
+  -- The row's name keeps clear of the X (Rows.Fit).
+  row.controlW = 2 * K.HALF_W - I.NAME_X - I.CONTROL_R
+  return row, cells[1], cells[2]
 end
 
 function Section.Build(block, kind)
@@ -805,37 +869,43 @@ function Section.Build(block, kind)
       end,
     })
   set.icon.items = items
-  -- Look: its looks as pictures, Hidden left to the tile's tick.
-  local looks = {}
-  for _, id in ipairs((Icon and Icon.LookChoices(kind)) or {}) do
-    if id ~= "hide" then
-      looks[#looks + 1] = { id = id, name = L[NAMES.look[id]], icon = Kinds.PIC, kind = kind, what = "look" }
-    end
+  -- Nothing waiting's snooze mark: a tick beside its icon's box, on
+  -- whatever icon it wears.
+  if kind == "none" then
+    Section.Side(block, set.icon, L["OPT_MINIMAP_SNOOZE_TITLE"], L["OPT_MINIMAP_SNOOZE_DESC"],
+      function() return MB().GetSnooze(kind) end,
+      function(on) MB().SetSnooze(kind, on) end,
+      { "OPT_MINIMAP_WHY_SWITCH", "OPT_MINIMAP_WHY_ENVELOPE", "OPT_MINIMAP_WHY_RING" })
   end
-  Section.Dropdown(block, set, "look", L["OPT_MINIMAP_LOOK_TITLE"], L[WORDS[kind][2]], {
-    items = looks, listArt = true, paintArt = Section.PaintLook,
-    onItemEnter = Section.ItemEnter, onItemLeave = Section.ItemLeave,
-    get = function() return MB().GetShownLook(kind) end,
+  -- Size: Full size or Small, its words alone (the stage shows it).
+  local sizes = {}
+  for _, id in ipairs({ "full", "small" }) do
+    sizes[#sizes + 1] = { id = id, name = L[NAMES.size[id]], kind = kind, what = "size" }
+  end
+  Section.Dropdown(block, set, "size", L["OPT_MINIMAP_SIZEKIND_TITLE"], L[WORDS[kind][2]], {
+    items = sizes, onItemEnter = Section.ItemEnter, onItemLeave = Section.ItemLeave,
+    get = function()
+      local small = MB().GetKindParts(kind)
+      return small and "small" or "full"
+    end,
     set = function(id)
-      MB().SetLook(kind, id)
+      MB().SetKindSize(kind, id)
       Section.After()
     end,
   })
-  -- Color: Own colors as the art, the rest as squares; Custom only where
-  -- the client has the picker.
+  -- Color: each choice with its square, Default icon's the one color of
+  -- the art it wears (MB.ColorRGB); Custom only where the client has the
+  -- picker. Dimmed: a tick beside its box.
   local colors = {}
   for _, id in ipairs((Icon and Icon.COLORS) or {}) do
     if id ~= "custom" or picker then
-      colors[#colors + 1] = { id = id, name = L[NAMES.color[id]], icon = (id == "own") and Kinds.PIC or nil,
-        kind = kind, what = "color" }
+      colors[#colors + 1] = { id = id, name = L[NAMES.color[id]], kind = kind, what = "color" }
     end
   end
   Section.Dropdown(block, set, "color", L["OPT_MINIMAP_COLOR_TITLE"], L("OPT_MINIMAP_COLOR_DESC", kindName), {
-    items = colors, listArt = true, paintArt = Section.PaintOwn,
-    onItemEnter = Section.ItemEnter, onItemLeave = Section.ItemLeave,
+    items = colors, onItemEnter = Section.ItemEnter, onItemLeave = Section.ItemLeave,
     swatchFor = function(id)
       local Mod = MB()
-      if id == "own" then return nil end
       if id == "custom" then return Mod.GetColorCustom(kind) end
       return Mod.ColorRGB(kind, id)
     end,
@@ -851,18 +921,26 @@ function Section.Build(block, kind)
       Section.After()
     end,
   })
-  -- Glow color and Pulse: the Glowing look's (New mail's and Mail waiting
-  -- here's own; the shared ones shown on the kinds that cannot glow).
-  local glows = {}
+  Section.Side(block, set.color, L["OPT_MINIMAP_LOOK_DIM"], L["OPT_MINIMAP_DIM_DESC"],
+    function()
+      local _, dim = MB().GetKindParts(kind)
+      return dim
+    end,
+    function(on) MB().SetKindDim(kind, on) end,
+    { "OPT_MINIMAP_WHY_SWITCH", "OPT_MINIMAP_WHY_FULL_NEW", "OPT_MINIMAP_WHY_BRIGHT", "OPT_MINIMAP_WHY_MEMORY_SHOW" })
+  -- Glow: Off, or the color it glows in (New mail's and Mail waiting
+  -- here's own; Off on the kinds that cannot glow). Pulse: its breath.
+  local glows = { { id = "off", name = L[NAMES.color.off], kind = kind, what = "glow" } }
   for _, id in ipairs((Icon and Icon.GLOW_COLORS) or {}) do
     if id ~= "custom" or picker then
       glows[#glows + 1] = { id = id, name = L[NAMES.color[id]], kind = kind, what = "glow" }
     end
   end
-  Section.Dropdown(block, set, "glow", L["OPT_MINIMAP_GLOWCOLOR_TITLE"], L["OPT_MINIMAP_GLOWCOLOR_DESC"], {
+  Section.Dropdown(block, set, "glow", L["OPT_MINIMAP_GLOW_TITLE"], L["OPT_MINIMAP_GLOW_DESC"], {
     items = glows, onItemEnter = Section.ItemEnter, onItemLeave = Section.ItemLeave,
     swatchFor = function(id)
       local Mod = MB()
+      if id == "off" then return nil end
       if id == "custom" then
         if Mod.KindCanGlow(kind) then return Mod.GetKindGlowCustom(kind) end
         return Mod.GetGlowCustom()
@@ -871,14 +949,20 @@ function Section.Build(block, kind)
     end,
     get = function()
       local Mod = MB()
+      local _, _, glow = Mod.GetKindParts(kind)
+      if not (glow and Mod.KindCanGlow(kind)) then return "off" end
       return Mod.GetKindGlowColor(kind) or Mod.GetGlowColor()
     end,
     set = function(id)
       local Mod = MB()
-      if id == "custom" then
+      if id == "off" then
+        Mod.SetKindGlow(kind, false)
+      elseif id == "custom" then
+        Mod.SetKindGlow(kind, true)
         Section.pickKind = kind
         if not Mod.PickKindGlowColor(kind, Section.Picked) then Section.After() return end
       else
+        Mod.SetKindGlow(kind, true)
         Mod.SetKindGlowColor(kind, id)
       end
       Section.After()
@@ -906,10 +990,10 @@ function Section.Build(block, kind)
     set = function(on) MB().SetKindShadow(kind, on) end,
     after = Section.After,
   }), set, "shadow")
-  -- Nudge X and Nudge Y: whole units, from the module's range.
+  -- Offset: X and Y on one row, whole units, from the module's range.
   local lo, hi = (Icon and Icon.NUDGE_MIN) or -4, (Icon and Icon.NUDGE_MAX) or 4
-  Section.Own(Rows.Slider(block, {
-    title = L["OPT_MINIMAP_NUDGEX_TITLE"], text = L["OPT_MINIMAP_NUDGE_DESC"], min = lo, max = hi,
+  local offset, ox, oy = Section.Offset(block, L["OPT_MINIMAP_OFFSET_TITLE"], L["OPT_MINIMAP_NUDGE_DESC"], {
+    min = lo, max = hi,
     get = function() return (MB().GetNudge(kind)) end,
     set = function(v)
       local Mod = MB()
@@ -917,9 +1001,8 @@ function Section.Build(block, kind)
       Mod.SetNudge(kind, v, y)
     end,
     after = Section.After,
-  }), set, "nudgeX")
-  Section.Own(Rows.Slider(block, {
-    title = L["OPT_MINIMAP_NUDGEY_TITLE"], text = L["OPT_MINIMAP_NUDGE_DESC"], min = lo, max = hi,
+  }, {
+    min = lo, max = hi,
     get = function()
       local _, y = MB().GetNudge(kind)
       return y
@@ -930,16 +1013,21 @@ function Section.Build(block, kind)
       Mod.SetNudge(kind, x, v)
     end,
     after = Section.After,
-  }), set, "nudgeY")
+  })
+  Section.Own(offset, set, "offset")
+  Section.Own(ox, set, "offsetX")
+  Section.Own(oy, set, "offsetY")
   -- What each row may say while it is gray (Rows.Why).
   for i = 1, #set.rows do
     local row = set.rows[i]
     if kind == "here" or kind == "alts" then Rows.Why(row, "OPT_MINIMAP_WHY_MEMORY_SHOW") end
   end
+  Rows.Why(set.size, "OPT_MINIMAP_WHY_FULL_NEW")
   Rows.Why(set.color, "OPT_MINIMAP_WHY_HIDDEN_COLOR")
-  Rows.Why(set.glow, "OPT_MINIMAP_WHY_GLOW")
+  Rows.Why(set.glow, "OPT_MINIMAP_WHY_BRIGHT")
   Rows.Why(set.pulse, "OPT_MINIMAP_WHY_GLOW")
-  for _, row in ipairs({ set.nudgeX, set.nudgeY }) do
+  Rows.Why(set.pulse, "OPT_MINIMAP_WHY_BRIGHT")
+  for _, row in ipairs({ offset, ox, oy }) do
     Rows.Why(row, "OPT_MINIMAP_EUI_SHORT")
     Rows.Why(row, kind == "new" and "OPT_MINIMAP_WHY_NUDGE_NEW" or "OPT_MINIMAP_WHY_NUDGE_OWN")
   end
@@ -982,29 +1070,44 @@ function Section.PaintAll()
         local ok, on = pcall(row.get)
         row.control:SetChecked(ok and on and true or false)
       end
+      if row.side then Rows.PaintSide(row) end
     end
   end
 end
 
 -- Each row live or gray, saying why (State.MinimapRows; with the switch
--- off the block has them gray already).
+-- off the block has them gray already, and the ticks beside the boxes go
+-- gray with it).
 function Section.State()
   local Icon = MB()
-  if not (Icon and Icon.GetEnabled()) then return end
+  if not (Icon and Icon.GetEnabled()) then
+    for _, set in pairs(Section.sets) do
+      Section.SideState(set.icon, false, "OPT_MINIMAP_WHY_SWITCH")
+      Section.SideState(set.color, false, "OPT_MINIMAP_WHY_SWITCH")
+    end
+    return
+  end
   local memory = ns.MailboxUI.GetOption("mailMemory") and true or false
   local _, hostWhy = Icon.CanNudge("here")
   for kind, set in pairs(Section.sets) do
     if (kind == "here" or kind == "alts") and not memory then
       for i = 1, #set.rows do Rows.SetEnabled(set.rows[i], false, "OPT_MINIMAP_WHY_MEMORY_SHOW") end
+      Section.SideState(set.color, false, "OPT_MINIMAP_WHY_MEMORY_SHOW")
     else
-      local look = Icon.GetLook(kind)
-      local glowing = Icon.KindCanGlow(kind) and look == "glow"
+      local _, _, glow = Icon.GetKindParts(kind)
+      local canGlow = Icon.KindCanGlow(kind)
+      local bright = kind == "new" and "OPT_MINIMAP_WHY_FULL_NEW" or "OPT_MINIMAP_WHY_BRIGHT"
       Rows.SetEnabled(set.icon, true)
-      Rows.SetEnabled(set.look, true)
-      Rows.SetEnabled(set.color, look ~= "hide", "OPT_MINIMAP_WHY_HIDDEN_COLOR")
-      Rows.SetEnabled(set.glow, glowing, "OPT_MINIMAP_WHY_GLOW")
-      Rows.SetEnabled(set.pulse, glowing, "OPT_MINIMAP_WHY_GLOW")
+      Rows.SetEnabled(set.size, Icon.CanSize(kind), "OPT_MINIMAP_WHY_FULL_NEW")
+      Rows.SetEnabled(set.color, Icon.GetShown(kind), "OPT_MINIMAP_WHY_HIDDEN_COLOR")
+      Section.SideState(set.color, Icon.CanDim(kind), bright)
+      Rows.SetEnabled(set.glow, canGlow, "OPT_MINIMAP_WHY_BRIGHT")
+      Rows.SetEnabled(set.pulse, canGlow and glow, canGlow and "OPT_MINIMAP_WHY_GLOW" or "OPT_MINIMAP_WHY_BRIGHT")
       Rows.SetEnabled(set.shadow, true)
+      if set.icon.side then
+        local ok, why = Icon.CanSnooze(kind)
+        Section.SideState(set.icon, ok, why)
+      end
       local can, why
       if kind == "new" then
         can, why = false, hostWhy or "OPT_MINIMAP_WHY_NUDGE_NEW"
@@ -1013,8 +1116,9 @@ function Section.State()
         if can and not Icon.HasOwnIcon(kind) then can, why = false, "OPT_MINIMAP_WHY_NUDGE_OWN" end
         if not can and not why then why = "OPT_MINIMAP_WHY_NUDGE_OWN" end
       end
-      Rows.SetEnabled(set.nudgeX, can, why)
-      Rows.SetEnabled(set.nudgeY, can, why)
+      Rows.SetEnabled(set.offset, can, why)
+      Rows.SetEnabled(set.offsetX, can, why)
+      Rows.SetEnabled(set.offsetY, can, why)
     end
   end
 end
@@ -1032,22 +1136,27 @@ function Section.Picked()
 end
 
 -- What a choice pointed at in an open list shows on the stage (Stage.o)
--- and on its tile: the look, color, glow, pulse or icon it would give.
+-- and on its tile: the size, color, glow, pulse or icon it would give.
+function Section.Clear(o)
+  o.size, o.dim, o.glowOn, o.color, o.glow, o.pulse, o.entry, o.mark = nil, nil, nil, nil, nil, nil, nil, nil
+end
+
 function Section.ItemEnter(listRow, item)
   if not item then return end
   if item.what == "icon" then Kinds.ItemEnter(listRow, item) end
   if item.off or item.heading then return end
   Stage.StopPlay()
   local o = Stage.o
-  o.look, o.color, o.glow, o.pulse, o.entry, o.mark = nil, nil, nil, nil, nil, nil
+  Section.Clear(o)
   local what = item.what
-  if what == "look" then o.look = item.id
+  if what == "size" then o.size = item.id
   elseif what == "color" then o.color = item.id
-  elseif what == "glow" then o.glow = item.id
+  elseif what == "glow" then
+    if item.id == "off" then o.glowOn = false else o.glowOn, o.glow = true, item.id end
   elseif what == "pulse" then o.pulse = item.id
   elseif what == "icon" then o.entry = item.entry end
   Stage.hover = true
-  Kinds.Hover(item.kind, o.look, o.color, o.glow)
+  Kinds.Hover(item.kind, o)
   Stage.Paint()
 end
 
@@ -1060,17 +1169,16 @@ end
 function Section.Unhover()
   if not Stage.hover then return end
   Stage.hover = false
-  local o = Stage.o
-  o.look, o.color, o.glow, o.pulse, o.entry, o.mark = nil, nil, nil, nil, nil, nil
+  Section.Clear(Stage.o)
   Kinds.Hover(nil)
   Stage.Paint()
 end
 
--- The lines Find a setting lists for a kind (its tile's): its icons and
--- its looks as the tile's own choices ("Mail on other characters: Group",
--- "Nothing waiting: Small"; Hidden is the tick, the tile's own line), then
--- Color, Glow color and Pulse with their choices, Shadow and Nudge X and
--- Y, each the row a pick marks with the kind selected.
+-- The lines Find a setting lists for a kind (its tile's): its icons as the
+-- tile's own choices ("Mail on other characters: Group"; Hidden is the
+-- tick, the tile's own line) and Snooze mark, then Size, Color and Dimmed,
+-- Glow and Pulse with their choices, Shadow and Offset, each the row a
+-- pick marks with the kind selected; only what the kind can set.
 function Section.FindLines(kind)
   local Icon = MB()
   if not Icon then return nil end
@@ -1087,27 +1195,24 @@ function Section.FindLines(kind)
     end
   end
   lines[#lines + 1] = icons
-  local looks = { choicesOnly = true, choices = {} }
-  for _, id in ipairs(Icon.LookChoices(kind) or {}) do
-    if id ~= "hide" then
-      looks.choices[#looks.choices + 1] = { name = L[NAMES.look[id]], kind = kind, row = "look" }
-    end
-  end
-  lines[#lines + 1] = looks
+  if kind == "none" then lines[#lines + 1] = { name = L["OPT_MINIMAP_SNOOZE_TITLE"], kind = kind, row = "icon" } end
   local function Group(titleKey, row, ids, names)
     local g = { name = L[titleKey], kind = kind, row = row, choices = {} }
     for _, id in ipairs(ids) do g.choices[#g.choices + 1] = { name = L[names[id]], kind = kind, row = row } end
     lines[#lines + 1] = g
   end
+  if Icon.CanSize(kind) then Group("OPT_MINIMAP_SIZEKIND_TITLE", "size", { "full", "small" }, NAMES.size) end
   Group("OPT_MINIMAP_COLOR_TITLE", "color", Icon.COLORS, NAMES.color)
+  if Icon.CanDim(kind) then lines[#lines + 1] = { name = L["OPT_MINIMAP_LOOK_DIM"], kind = kind, row = "color" } end
   if Icon.KindCanGlow(kind) then
-    Group("OPT_MINIMAP_GLOWCOLOR_TITLE", "glow", Icon.GLOW_COLORS, NAMES.color)
+    local ids = { "off" }
+    for i = 1, #Icon.GLOW_COLORS do ids[#ids + 1] = Icon.GLOW_COLORS[i] end
+    Group("OPT_MINIMAP_GLOW_TITLE", "glow", ids, NAMES.color)
     Group("OPT_MINIMAP_PULSE_TITLE", "pulse", Icon.PULSES, NAMES.pulse)
   end
   lines[#lines + 1] = { name = L["OPT_MINIMAP_SHADOW_TITLE"], kind = kind, row = "shadow" }
   if kind ~= "new" then
-    lines[#lines + 1] = { name = L["OPT_MINIMAP_NUDGEX_TITLE"], kind = kind, row = "nudgeX" }
-    lines[#lines + 1] = { name = L["OPT_MINIMAP_NUDGEY_TITLE"], kind = kind, row = "nudgeY" }
+    lines[#lines + 1] = { name = L["OPT_MINIMAP_OFFSET_TITLE"], kind = kind, row = "offset" }
   end
   return lines
 end
@@ -1126,8 +1231,8 @@ end
 --
 -- One marker for the whole icon, whatever kind shows: Shape (Off, or the
 -- shape that turns it on; each item its shape in its color, drawn by
--- MinimapButton's own marker), Color, Anchor, Offset X and Offset Y, each
--- writing what its control in the old card wrote. Shape greys with Warn
+-- MinimapButton's own marker), Color, Anchor and Offset (X and Y on one
+-- row, as a kind's), each writing what its control in the old card wrote. Shape greys with Warn
 -- about and Mail Memory (State.Warnings); the others too, and while the
 -- marker is off. A choice pointed at shows on the stage's icon, the loupe's
 -- enlarged, before it is picked.
@@ -1243,20 +1348,19 @@ function Expiry.Build(block, rows)
     end,
   })
   local lo, hi = (Icon and Icon.MARKER_OFFSET_MIN) or -20, (Icon and Icon.MARKER_OFFSET_MAX) or 20
-  local ox = Rows.Slider(block, {
-    title = L["OPT_MINIMAP_OFFSETX_TITLE"], text = L["OPT_MINIMAP_OFFSETX_DESC"], min = lo, max = hi,
+  local offset, ox, oy = Section.Offset(block, L["OPT_MINIMAP_OFFSET_TITLE"], L["OPT_MINIMAP_OFFSET_DESC"], {
+    min = lo, max = hi,
     get = function() return MB().GetMarkerX() end,
     set = function(v) MB().SetMarkerX(v) end,
     after = Stage.Repaint,
-  })
-  local oy = Rows.Slider(block, {
-    title = L["OPT_MINIMAP_OFFSETY_TITLE"], text = L["OPT_MINIMAP_OFFSETY_DESC"], min = lo, max = hi,
+  }, {
+    min = lo, max = hi,
     get = function() return MB().GetMarkerY() end,
     set = function(v) MB().SetMarkerY(v) end,
     after = Stage.Repaint,
   })
-  ox.entry.stage, oy.entry.stage = "minimap", "minimap"
-  Expiry.rows = { color, anchor, ox, oy }
+  offset.entry.stage = "minimap"
+  Expiry.rows = { color, anchor, offset, ox, oy }
   for i = 1, #Expiry.rows do
     local row = Expiry.rows[i]
     Rows.Why(row, "OPT_MINIMAP_WHY_WARN")
@@ -1287,7 +1391,7 @@ function Expiry.ItemEnter(_, item)
   if not item then return end
   Stage.StopPlay()
   local o, m = Stage.o, Stage.mo
-  o.look, o.color, o.glow, o.pulse, o.entry = nil, nil, nil, nil, nil
+  Section.Clear(o)
   m.on, m.shape, m.color, m.corner = nil, nil, nil, nil
   if item.what == "shape" then
     if item.id == "off" then m.on = false else m.on, m.shape = true, item.id end
@@ -1302,21 +1406,30 @@ function Expiry.ItemEnter(_, item)
 end
 
 -------------------------------------------------------------
--- Stage: the selected kind on a piece of minimap, and in a loupe
+-- Stage: the selected kind on a minimap, and in a loupe
 --
--- At the inspector's top, its full width: a piece of a minimap (Postbox's
--- own drawing, Media/minimap-stage.tga: no zone and no frame of any UI's),
--- the map MAP units across, a minimap's own size, with the selected kind's
--- icon at its true size where Postbox's own button stands on the rim, at
--- 45 degrees up and right, in a hairline box. Under it, joined to that box
--- by a hairline, the loupe: the same piece of map and the same icon at
--- three times its size (2.4 for an icon over 24 units; always a whole
--- number of units), its middle level with the kind's Look and Color rows,
--- so the icon being set stands by the rows that set it; under the loupe,
--- the kind's name. Both icons are MinimapButton's own drawing of the kind
--- (MB.PaintStage): its look, color, glow and pulse, shadow, nudge, the
--- count's sample where Count on icon is on, and the marker while it is on.
--- The kind's words stand under it all (Ctx.Height reserves the stage).
+-- At the inspector's top, its full width, one scene (Postbox's own
+-- drawing: no zone and no frame of any UI's), clipped to its frame, on a
+-- soft, blurred ground (Media/minimap-stage-world.tga: the map's own ground,
+-- four maps across, blurred) darkened to its edges: a minimap MAP units
+-- across, a minimap's own size, round or square as the player's is
+-- (MB.StageShape: ElvUI's or EllesmereUI's square or 4:3 map, else round,
+-- as the game's own), centred across the scene, with a soft shadow under
+-- it; on it the selected kind's icon at its true size where it stands on
+-- the player's map (MB.StagePoint: Postbox's own button by its Position,
+-- EllesmereUI's where their Mail Position puts it), in a light hairline
+-- box. Under the map, joined to that box by a light hairline over the map,
+-- the loupe: the same scene at three times its size (2.4 for an icon over
+-- 24 units; always a whole number of units), the map's art fine enough
+-- that its edge stays smooth there, its middle level with the kind's Size
+-- and Color rows, so the icon being set stands by the rows that set it;
+-- under the loupe, the kind's name. Both icons are MinimapButton's own
+-- drawing of the kind (MB.PaintStage): its look, color, glow and pulse,
+-- shadow, nudge, the count's sample where Count on icon is on, and the
+-- marker while it is on. The kind's words stand under it all (Ctx.Height
+-- reserves the stage). The scene paints its own ground, so it reads the
+-- same at any window opacity and in every look; only its edge is the
+-- look's chrome.
 --
 -- Play, the key at the loupe's bottom right, off at every open: each kind
 -- in turn, New mail, Mail waiting here, Mail on other characters, Nothing
@@ -1328,20 +1441,30 @@ end
 -- pointed at, the switch, the tab or the window going. Its clock is one
 -- animation group on a frame of the stage's (an Alpha of 1 to 1); its end
 -- shows the next kind and plays it again. Nothing else runs it.
+--
+-- Beside it, the marker's key: the expiry marker shown on the preview's
+-- icon or not, to see the icon with and without it. Shown at every open;
+-- it saves nothing, and is gray while Shape is Off. A marker choice pointed
+-- at shows on the icon whatever the key says.
 -------------------------------------------------------------
 Stage.o = {}
 Stage.mo = {}
+-- The stage's own reading while the marker is hidden by its key: what is
+-- pointed at, and no marker.
+Stage.q = {}
+Stage.NOMARK = { on = false }
 Stage.hover = false
 Stage.playing = false
+Stage.markHidden = false
 Stage.at = 1
 
--- The middle of the selected kind's Look and Color rows, from the list's
+-- The middle of the selected kind's Size and Color rows, from the list's
 -- top: the page's own stacking (its items' heights), never a frame's
 -- place read back.
 function Stage.RowsMid()
   local col = Kinds.page
   local set = Section.sets[S.mmKind or "new"]
-  if not (col and set and set.look) then return 0 end
+  if not (col and set and set.size) then return 0 end
   local y = -col.top
   local items = col.items
   for i = 1, #items do
@@ -1351,7 +1474,7 @@ function Stage.RowsMid()
       local by = y
       for j = 1, #block.items do
         local inner = block.items[j]
-        if inner.frame == set.look then return by + I.ROW_H end
+        if inner.frame == set.size then return by + I.ROW_H end
         if inner.frame:IsShown() then by = by + inner.h end
       end
     end
@@ -1384,21 +1507,7 @@ function Ctx.MinimapHeight()
   return K.CTX_TOP + h + 10
 end
 
--- A piece of map with a figure on its rim, on `parent`: the map's middle
--- is the scene's.
-function Stage.Scene(parent)
-  local scene = CreateFrame("Frame", nil, parent)
-  scene:SetSize(K.MAP, K.MAP)
-  local map = scene:CreateTexture(nil, "BACKGROUND", nil, -6)
-  map:SetAllPoints()
-  map:SetTexture(K.MAP_FILE)
-  local fig = MB().StageFigure(scene)
-  fig:SetPoint("CENTER", scene, "CENTER", K.RIM, K.RIM)
-  scene.fig = fig
-  return scene
-end
-
--- A clipped box of the stage's world ground.
+-- A clipped box of the stage, the world's dark under all.
 function Stage.Box(parent, w, h)
   local box = CreateFrame("Frame", nil, parent)
   box:SetSize(w, h)
@@ -1409,53 +1518,142 @@ function Stage.Box(parent, w, h)
   return box
 end
 
+-- The scene on `parent`, the map's middle its own: the blurred world
+-- round it (WORLD_W across, the map at its middle), the map's soft shadow,
+-- the map, and the figure (placed by Stage.Place). Scaled as a whole for
+-- the loupe.
+function Stage.Scene(parent)
+  local scene = CreateFrame("Frame", nil, parent)
+  scene:SetSize(K.MAP, K.MAP)
+  local world = scene:CreateTexture(nil, "BACKGROUND", nil, -7)
+  world:SetPoint("CENTER", scene, "CENTER", 0, 0)
+  world:SetSize(K.WORLD_W, K.WORLD_W)
+  world:SetTexture(K.WORLD_FILE)
+  local shadow = scene:CreateTexture(nil, "BACKGROUND", nil, -5)
+  shadow:SetPoint("CENTER", scene, "CENTER", 0, -3)
+  shadow:SetSize(K.MAP * 1.3, K.MAP * 1.3)
+  shadow:SetTexture(I.GLOW_TGA)
+  shadow:SetVertexColor(0, 0, 0)
+  shadow:SetAlpha(0.55)
+  local map = scene:CreateTexture(nil, "BACKGROUND", nil, -4)
+  map:SetPoint("CENTER", scene, "CENTER", 0, 0)
+  map:SetSize(K.MAP, K.MAP)
+  map:SetTexture(K.MAP_FILE)
+  scene.map, scene.shadow = map, shadow
+  local fig = MB().StageFigure(scene)
+  fig:SetPoint("CENTER", scene, "CENTER", 0, 0)
+  scene.fig = fig
+  return scene
+end
+
+-- The map of `scene` in the outline the player's has: round, or a box
+-- `height` of its width tall (a square, or EllesmereUI's 4:3 map: the
+-- square's art cut to a centred band).
+function Stage.Shape(scene, outline, height)
+  local map = scene.map
+  if outline == "box" then
+    map:SetTexture(K.SQUARE_FILE)
+    local h = math.max(0.1, math.min(1, height or 1))
+    map:SetTexCoord(0, 1, (1 - h) / 2, (1 + h) / 2)
+    map:SetHeight(K.MAP * h)
+    scene.shadow:SetHeight(K.MAP * 1.3 * h)
+  else
+    map:SetTexture(K.MAP_FILE)
+    map:SetTexCoord(0, 1, 0, 1)
+    map:SetHeight(K.MAP)
+    scene.shadow:SetHeight(K.MAP * 1.3)
+  end
+end
+
+-- A light hairline ring with a dark one round it, on `owner`: the box round
+-- the icon and the loupe's edge, readable on the map and on the ground.
+function Stage.Edge(owner, layer)
+  local frame = CreateFrame("Frame", nil, owner)
+  frame:SetPoint("TOPLEFT", owner, "TOPLEFT", -1, 1)
+  frame:SetPoint("BOTTOMRIGHT", owner, "BOTTOMRIGHT", 1, -1)
+  local dark = Draw.Ring(frame, 1, layer or "OVERLAY", 0)
+  for i = 1, 4 do dark[i]:SetVertexColor(0, 0, 0, 0.5) end
+  local light = Draw.Ring(owner, 1, layer or "OVERLAY", 1)
+  for i = 1, 4 do light[i]:SetVertexColor(0.94, 0.94, 0.93, 0.85) end
+  return frame
+end
+
+-- A key on the loupe: the house's button, its art on a holder.
+function Stage.Key(f, loupe, x)
+  local T = ns.Theme
+  local key = T.CreateButton(nil, f)
+  key:SetSize(K.KEY, K.KEY)
+  key:SetPoint("BOTTOMRIGHT", loupe, "BOTTOMRIGHT", -x, K.KEY_IN)
+  key:SetFrameLevel(loupe:GetFrameLevel() + 10)
+  key:SetText("")
+  if key.SetMotionScriptsWhileDisabled then key:SetMotionScriptsWhileDisabled(true) end
+  return key, I.ArtHolder(key)
+end
+
 function Ctx.minimap(card)
   local T = ns.Theme
   local f = CreateFrame("Frame", nil, card)
   f:SetPoint("TOPLEFT", card, "TOPLEFT", I.CTX_X, -K.CTX_TOP)
   f:SetSize(I.CTX_W, K.MAP_H)
   Stage.frame = f
-  -- The piece of map: the scene placed so the map's middle stands at
-  -- MAP_X, MAP_Y in it.
-  local map = Stage.Box(f, I.CTX_W, K.MAP_H)
-  map:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
-  local scene = Stage.Scene(map)
-  scene:SetPoint("CENTER", map, "TOPLEFT", K.MAP_X, -K.MAP_Y)
-  Stage.map, Stage.mapScene = map, scene
-  -- The box round the icon's place, and the hairline down to the loupe.
-  local focus = CreateFrame("Frame", nil, f)
-  focus:SetPoint("CENTER", map, "TOPLEFT", K.MAP_X + K.RIM, -(K.MAP_Y - K.RIM))
-  focus:SetFrameLevel(map:GetFrameLevel() + 6)
-  Draw.Chrome(Draw.Ring(focus, 1, "OVERLAY", 0), 0.55)
+  -- The scene: the map's middle at MAP_X, MAP_Y in it; the world's edges
+  -- darkened; the look's chrome round it.
+  local box = Stage.Box(f, I.CTX_W, K.MAP_H)
+  box:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
+  box:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0)
+  local scene = Stage.Scene(box)
+  scene:SetPoint("CENTER", box, "TOPLEFT", K.MAP_X, -K.MAP_Y)
+  local vignette = scene:CreateTexture(nil, "BACKGROUND", nil, -6)
+  vignette:SetAllPoints(box)
+  vignette:SetTexture(K.VIGNETTE_FILE)
+  Stage.map, Stage.mapScene = box, scene
+  Draw.Chrome(Draw.Ring(box, 1, "OVERLAY", 7), 0.45)
+  -- Over the map: the box round the icon's place, and the hairline from it
+  -- down to the loupe (light, with a dark edge beside it).
+  local over = CreateFrame("Frame", nil, box)
+  over:SetAllPoints(box)
+  over:SetFrameLevel(scene:GetFrameLevel() + 6)
+  local focus = CreateFrame("Frame", nil, over)
+  focus:SetSize(K.MAP, K.MAP)
+  Stage.Edge(focus, "OVERLAY")
   Stage.focus = focus
-  local link = f:CreateTexture(nil, "ARTWORK")
+  local link = over:CreateTexture(nil, "OVERLAY", nil, 1)
   link:SetWidth(1)
-  T.FillChrome(link, 0.55)
-  Stage.link = link
-  -- The loupe: the same scene, enlarged, its icon at the loupe's middle.
-  local loupe = Stage.Box(f, I.CTX_W, K.LOUPE_H)
+  link:SetColorTexture(0.94, 0.94, 0.93, 0.85)
+  local linkDark = over:CreateTexture(nil, "OVERLAY", nil, 0)
+  linkDark:SetWidth(1)
+  linkDark:SetColorTexture(0, 0, 0, 0.5)
+  Stage.link, Stage.linkDark = link, linkDark
+  -- The loupe: the same scene, enlarged, its icon at the loupe's middle,
+  -- inset from the scene's sides, a soft shadow under it.
+  local lshadow = over:CreateTexture(nil, "BACKGROUND", nil, 0)
+  lshadow:SetTexture(I.GLOW_TGA)
+  lshadow:SetVertexColor(0, 0, 0)
+  lshadow:SetAlpha(0.6)
+  Stage.loupeShadow = lshadow
+  local loupe = Stage.Box(over, I.CTX_W - 2 * K.LOUPE_IN, K.LOUPE_H)
+  loupe:SetFrameLevel(over:GetFrameLevel() + 2)
   local lscene = Stage.Scene(loupe)
   Stage.loupe, Stage.loupeScene = loupe, lscene
-  local edge = CreateFrame("Frame", nil, loupe)
-  edge:SetAllPoints()
+  -- Its edge on a frame over it, not in it: the loupe clips what is in it.
+  local edge = CreateFrame("Frame", nil, over)
+  edge:SetAllPoints(loupe)
   edge:SetFrameLevel(loupe:GetFrameLevel() + 8)
-  Draw.Chrome(Draw.Ring(edge, 1, "OVERLAY", 0), 0.55)
-  -- The kind's name under it.
-  local cap = Ctx.Caption(f)
+  Stage.Edge(edge, "OVERLAY")
+  -- The kind's name under it, light on the scene's ground.
+  local cap = Ctx.Caption(over)
   cap:SetWidth(I.CTX_W)
   if cap.SetMaxLines then cap:SetMaxLines(1) end
+  if cap.SetShadowOffset then
+    cap:SetShadowOffset(1, -1)
+    cap:SetShadowColor(0, 0, 0, 1)
+  end
   Stage.cap = cap
   -- Play: the key at the loupe's bottom right.
-  local key = T.CreateButton(nil, f)
-  key:SetSize(K.KEY, K.KEY)
-  key:SetPoint("BOTTOMRIGHT", loupe, "BOTTOMRIGHT", -K.KEY_IN, K.KEY_IN)
-  key:SetFrameLevel(loupe:GetFrameLevel() + 10)
-  key:SetText("")
-  if key.SetMotionScriptsWhileDisabled then key:SetMotionScriptsWhileDisabled(true) end
+  local key, art = Stage.Key(f, loupe, K.KEY_IN)
   key:SetScript("OnClick", Stage.KeyClick)
   key:SetScript("OnEnter", Stage.KeyEnter)
   key:SetScript("OnLeave", Stage.KeyLeave)
-  local art = I.ArtHolder(key)
   local glyph = T.Glyph and T.Glyph(art, "arrow-right", 8, "OVERLAY") or nil
   if glyph then glyph:SetPoint("CENTER", key, "CENTER", 1, 0) end
   key.Glyph = glyph
@@ -1474,6 +1672,30 @@ function Ctx.minimap(card)
   Stage.key = key
   Stage.playEntry = I.Entry(L["OPT_MINIMAP_PLAY_TITLE"], L["OPT_MINIMAP_PLAY_DESC"])
   Stage.playEntry.stage = "minimap"
+  -- The marker's key, before Play: the player's marker in its color, or
+  -- faint and struck through while the preview hides it.
+  local mark, markArt = Stage.Key(f, loupe, K.KEY_IN + K.KEY + K.KEY_GAP)
+  mark:SetScript("OnClick", Stage.MarkClick)
+  mark:SetScript("OnEnter", Stage.MarkEnter)
+  mark:SetScript("OnLeave", Stage.KeyLeave)
+  local face = CreateFrame("Frame", nil, markArt)
+  face:SetSize(K.KEY_MARK, K.KEY_MARK)
+  face:SetPoint("CENTER", mark, "CENTER", 0, 0)
+  mark.Face = face
+  local strike = markArt:CreateTexture(nil, "OVERLAY", nil, 6)
+  strike:SetTexture(I.WHITE)
+  strike:SetSize(1, K.KEY - 6)
+  strike:SetPoint("CENTER", mark, "CENTER", 0, 0)
+  if strike.SetRotation then strike:SetRotation(math.rad(-45)) end
+  strike:Hide()
+  mark.Strike = strike
+  Stage.mark = mark
+  Stage.markEntry = I.Entry(L["OPT_MINIMAP_MARK_HIDE_TITLE"], L["OPT_MINIMAP_MARK_KEY_DESC"])
+  Stage.markEntry.stage = "minimap"
+  Stage.markEntry.onText = Stage.markEntry.text
+  Stage.markEntry.offText = Rows.WhyText(Stage.markEntry.text, "OPT_MINIMAP_WHY_SHAPE")
+  Stage.markEntry.why = { OPT_MINIMAP_WHY_SHAPE = Stage.markEntry.offText }
+  Rows.WhyKeep(Stage.markEntry)
   -- Play's clock: one Alpha of 1 to 1 on a frame of its own, STEP long.
   local clock = CreateFrame("Frame", nil, f)
   clock:SetSize(1, 1)
@@ -1491,39 +1713,113 @@ function Ctx.minimap(card)
   return f
 end
 
--- The stage laid out for the list as it stands and the icon's size: the
--- loupe level with the rows, its scene's scale, the box round the icon.
+-- The map's outline and where the icon stands on it (MB.StageShape,
+-- MB.StagePoint), read again only where something may have moved them (a
+-- setting, an open: Stage.Paint while nothing is pointed at and Play is
+-- not running), kept for every paint between.
+function Stage.Locate(size)
+  local Icon = MB()
+  Stage.wantOutline, Stage.wantHeight = Icon.StageShape()
+  Stage.wantX, Stage.wantY = Icon.StagePoint(size)
+  Stage.wantSize = size
+end
+
+-- Where the icon stands on the scene's map, held inside the scene's room
+-- over the loupe: a place past it stands at its edge, on the line from the
+-- map's middle (Anywhere on screen, far off the map).
+function Stage.Point(size, top)
+  local dx, dy = tonumber(Stage.wantX) or 0, tonumber(Stage.wantY) or 0
+  local half = size / 2 + 2
+  local k = 1
+  local room = I.CTX_W - K.MAP_X - half
+  if dx > room then k = math.min(k, room / dx) end
+  room = K.MAP_X - half
+  if dx < -room then k = math.min(k, room / -dx) end
+  room = K.MAP_Y - half
+  if dy > room then k = math.min(k, room / dy) end
+  room = top - K.LINK_MIN - half - K.FOCUS_PAD - K.MAP_Y
+  if dy < -room then k = math.min(k, room / -dy) end
+  k = math.max(0, k)
+  return math.floor(dx * k + 0.5), math.floor(dy * k + 0.5)
+end
+
+-- The stage laid out for the list as it stands, the icon's size and place
+-- and the map's outline: the loupe level with the rows, its scene's scale
+-- and place, the box round the icon and the hairline to the loupe. Only
+-- what moved is set again.
 function Stage.Place(size)
   local f = Stage.frame
   local top, h = Stage.Geometry()
-  if Stage.top ~= top or Stage.h ~= h then
-    Stage.top, Stage.h = top, h
-    f:SetHeight(h)
-    local loupe = Stage.loupe
-    loupe:ClearAllPoints()
-    loupe:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -top)
-    Stage.link:ClearAllPoints()
-    Stage.link:SetPoint("TOP", Stage.focus, "BOTTOM", 0, 0)
-    Stage.link:SetPoint("BOTTOM", f, "TOPLEFT", K.MAP_X + K.RIM, -top)
-    Stage.cap:ClearAllPoints()
-    Stage.cap:SetPoint("TOP", loupe, "BOTTOM", 0, -K.CAP_TOP)
+  if Stage.wantSize ~= size then Stage.Locate(size) end
+  local outline, height = Stage.wantOutline, Stage.wantHeight
+  if Stage.outline ~= outline or Stage.height ~= height then
+    Stage.outline, Stage.height = outline, height
+    Stage.Shape(Stage.mapScene, outline, height)
+    Stage.Shape(Stage.loupeScene, outline, height)
   end
-  if Stage.size ~= size then
-    Stage.size = size
-    Stage.focus:SetSize(size + 2 * K.FOCUS_PAD, size + 2 * K.FOCUS_PAD)
-    -- Three times the icon, or 2.4 past 24 units: a whole number of units.
-    local m = (size * 3 <= 72) and 3 or 2.4
-    local k = math.max(1, math.floor(size * m + 0.5)) / size
-    local scene = Stage.loupeScene
-    scene:SetScale(k)
-    scene:ClearAllPoints()
-    scene:SetPoint("CENTER", Stage.loupe, "CENTER", -K.RIM, -K.RIM)
+  local dx, dy = Stage.Point(size, top)
+  local laid = Stage.top == top and Stage.h == h and Stage.size == size and Stage.dx == dx and Stage.dy == dy
+  if laid then return end
+  Stage.top, Stage.h, Stage.size, Stage.dx, Stage.dy = top, h, size, dx, dy
+  f:SetHeight(h)
+  local loupe = Stage.loupe
+  loupe:ClearAllPoints()
+  loupe:SetPoint("TOPLEFT", f, "TOPLEFT", K.LOUPE_IN, -top)
+  Stage.loupeShadow:ClearAllPoints()
+  Stage.loupeShadow:SetPoint("CENTER", loupe, "CENTER", 0, -4)
+  Stage.loupeShadow:SetSize((I.CTX_W - 2 * K.LOUPE_IN) * 1.2, K.LOUPE_H * 1.5)
+  Stage.cap:ClearAllPoints()
+  Stage.cap:SetPoint("TOP", loupe, "BOTTOM", 0, -K.CAP_TOP)
+  -- The icon on the map, its box, and the hairline straight down from the
+  -- box to the loupe.
+  local x, y = K.MAP_X + dx, K.MAP_Y - dy
+  local fig = Stage.mapScene.fig
+  fig:ClearAllPoints()
+  fig:SetPoint("CENTER", Stage.mapScene, "CENTER", dx, dy)
+  local focus = Stage.focus
+  local side = size + 2 * K.FOCUS_PAD
+  focus:SetSize(side, side)
+  focus:ClearAllPoints()
+  focus:SetPoint("CENTER", f, "TOPLEFT", x, -y)
+  local from = y + side / 2 + 1
+  for _, line in ipairs({ Stage.link, Stage.linkDark }) do
+    line:ClearAllPoints()
+    local lx = (line == Stage.link) and x or x + 1
+    line:SetPoint("TOP", f, "TOPLEFT", lx, -from)
+    line:SetPoint("BOTTOM", f, "TOPLEFT", lx, -top)
   end
+  -- The loupe: three times the icon, or 2.4 past 24 units, a whole number
+  -- of units; the icon at its middle.
+  local m = (size * 3 <= 72) and 3 or 2.4
+  local k = math.max(1, math.floor(size * m + 0.5)) / size
+  local lscene = Stage.loupeScene
+  lscene:SetScale(k)
+  lscene:ClearAllPoints()
+  lscene:SetPoint("CENTER", loupe, "CENTER", -dx, -dy)
+  lscene.fig:ClearAllPoints()
+  lscene.fig:SetPoint("CENTER", lscene, "CENTER", dx, dy)
 end
 
 -- The stage again as it stands, without motion (a slider's `after`).
 function Stage.Repaint()
   Stage.Paint(false)
+end
+
+-- What the stage draws: the choice pointed at (Stage.o, while not
+-- playing), and no marker while its key hides it, unless a marker choice
+-- is pointed at.
+function Stage.Reading()
+  local o = (Stage.hover and not Stage.playing) and Stage.o or nil
+  if not Stage.markHidden or (o and o.mark) then return o end
+  local q = Stage.q
+  if o then
+    q.size, q.dim, q.glowOn, q.color, q.glow, q.pulse, q.entry = o.size, o.dim, o.glowOn, o.color, o.glow, o.pulse,
+      o.entry
+  else
+    Section.Clear(q)
+  end
+  q.mark = Stage.NOMARK
+  return q
 end
 
 -- The stage as it stands: the selected kind (Play's kind while it plays),
@@ -1538,19 +1834,21 @@ function Stage.Paint(move)
   f:SetAlpha(on and 1 or 0.4)
   local size = Icon.GetDrawnSize() or 20
   if size <= 0 then size = 20 end
+  if not (Stage.hover or Stage.playing) then Stage.Locate(size) end
   Stage.Place(size)
   local kind = Stage.playing and KINDS[Stage.at] or S.mmKind or "new"
-  local o = (Stage.hover and not Stage.playing) and Stage.o or nil
+  local o = Stage.Reading()
   local still = not (on and f:IsVisible())
   local a, b = Stage.mapScene.fig, Stage.loupeScene.fig
   a.still, b.still = still, still
   local shown = Icon.PaintStage(a, kind, size, o, move and true or false)
   Icon.PaintStage(b, kind, size, o, move and true or false)
-  local T = ns.Theme
   local cap = Stage.cap
   cap:SetText(L[WORDS[kind][1]])
-  T.SetColor(cap, (shown and on) and "textSecondary" or "textDisabled")
+  local ink = (shown and on) and K.CAP_INK or K.CAP_OFF
+  cap:SetTextColor(ink[1], ink[2], ink[3])
   Stage.PaintKey(on)
+  Stage.PaintMark(on)
 end
 
 function Stage.PaintKey(on)
@@ -1569,6 +1867,25 @@ function Stage.PaintKey(on)
   end
   Draw.Shown(key.Ring, playing)
   if playing then for i = 1, 4 do T.FillColor(key.Ring[i], "accent") end end
+end
+
+-- The marker's key: the marker as the player has it, faint and struck
+-- through while the preview hides it; gray while there is no marker.
+function Stage.PaintMark(on)
+  local mark = Stage.mark
+  if not mark then return end
+  local Icon = MB()
+  local live = on and Icon.GetMarkerOn() and true or false
+  mark:SetEnabled(live)
+  Icon.PaintMarkerFace(mark.Face, mark.Face, K.FACE_MARK, Icon.GetMarker(), Icon.GetMarkerColor())
+  local hidden = Stage.markHidden or not live
+  mark.Face:SetAlpha(hidden and 0.35 or 1)
+  mark.Strike:SetShown(Stage.markHidden and live)
+  ns.Theme.FillColor(mark.Strike, "textPrimary")
+  local entry = Stage.markEntry
+  entry.title = L[Stage.markHidden and "OPT_MINIMAP_MARK_SHOW_TITLE" or "OPT_MINIMAP_MARK_HIDE_TITLE"]
+  local text = live and entry.onText or entry.offText
+  if entry.text ~= text then entry.text = text end
 end
 
 -- The next kind Play shows after `at`: an unticked Mail waiting here or
@@ -1629,13 +1946,30 @@ function Stage.KeyClick()
   Stage.KeyEnter(Stage.key)
 end
 
--- The key pointed at: its name in a tooltip beside the panel, what it does
+-- The marker's key: the marker shown on the preview or not; nothing saved.
+-- Play goes on.
+function Stage.MarkClick()
+  Stage.markHidden = not Stage.markHidden
+  Stage.Paint(false)
+  -- Its words again: its name says the other way now.
+  if S.shown == Stage.markEntry then S.shown = false end
+  Stage.MarkEnter(Stage.mark)
+end
+
+-- A key pointed at: its name in a tooltip beside the panel, what it does
 -- in the inspector.
 function Stage.KeyEnter(self)
   if S.held then return end
   Tip.Begin(self, L[Stage.playing and "OPT_MINIMAP_STOP_TITLE" or "OPT_MINIMAP_PLAY_TITLE"], nil)
   Tip.Show(self)
   Insp.Show(Stage.playEntry)
+end
+
+function Stage.MarkEnter(self)
+  if S.held then return end
+  Tip.Begin(self, Stage.markEntry.title, nil)
+  Tip.Show(self)
+  Insp.Show(Stage.markEntry)
 end
 
 function Stage.KeyLeave(self)

@@ -270,37 +270,37 @@ end
 
 -- An icon for each kind of mail (section 1d). New mail's icon is the style
 -- (`icon`, above); each of the other kinds wears it too ("Same as New
--- mail") until it is given one of its own: another style, the style with a
--- layer of art (OVERLAYS: "With your icon"), or an art that stands in the
--- style's place while that kind shows (ARTS: "Its own icon"). Both
--- registries are data: an art is one entry, and with both empty a player
--- sees the styles alone. Mail on other characters and Nothing waiting start
--- on one of their own (Kinds.KEY's `fresh`): the Group art, and your icon
--- With a snooze mark.
+-- mail") until it is given one of its own: another style, or an art that
+-- stands in the style's place while that kind shows (ARTS: "Its own
+-- icon"). The registry is data: an art is one entry, and with none a
+-- player sees the styles alone. Mail on other characters starts on one of
+-- its own (Kinds.KEY's `fresh`): the Group art.
+--
+-- Nothing waiting has one layer of art besides: the snooze mark
+-- (OVERLAYS.snooze), a tick of its own in Options > Minimap (`snoozeNone`,
+-- section 1d), drawn over whatever icon that kind wears. A new profile
+-- starts with it on.
 --
 --   OVERLAYS  file    the layer, drawn at the icon's full size and centre
---             front   in front of the style's art (else behind it)
---             scale   the style's art drawn at this share of its size ...
+--             front   in front of the icon's art (else behind it)
+--             scale   the icon's art drawn at this share of its size ...
 --             dx, dy  ... its centre moved this share of the side (+x
 --                     right, +y up), so the two read as one picture
 --             kinds   the kinds that may wear it
---             name    its name's locale key
 --             box     the layer's own visible box (insets, as ART_BOX)
 --   ARTS      texture, aspect (as ICONS), kinds, name, box
 --
 -- Each box is measured as ART_BOX is (texels at alpha 64 of 255 or more,
 -- over 64), from the files in Media. The art is by the artist of round 4
 -- (.dev/design/minimap-icons-s41/ship), in the shipped set's format.
+-- (With two figures behind, a layer Mail on other characters could wear
+-- until 2.1's Options > Minimap rework, is gone: a profile that saved it
+-- reads the Group art, Kinds.VALUE.)
 local Kinds = {
   OVERLAYS = {
-    group  = { file = MEDIA .. "minimap-over-group.tga", front = false, scale = 0.72, dx = 0, dy = -0.12,
-               kinds = { alts = true }, name = "OPT_MINIMAP_OVER_GROUP",
-               box = { l = 7 / 64, r = 7 / 64, t = 2 / 64, b = 24 / 64 } },
     snooze = { file = MEDIA .. "minimap-over-snooze.tga", front = true, scale = 0.82, dx = 0.08, dy = -0.08,
-               kinds = { none = true }, name = "OPT_MINIMAP_OVER_SNOOZE",
-               box = { l = 2 / 64, r = 26 / 64, t = 2 / 64, b = 24 / 64 } },
+               kinds = { none = true }, box = { l = 2 / 64, r = 26 / 64, t = 2 / 64, b = 24 / 64 } },
   },
-  OVERLAY_ORDER = { "group", "snooze" },
   ARTS = {
     group       = { texture = MEDIA .. "minimap-group.tga", kinds = { alts = true }, name = "OPT_MINIMAP_ART_GROUP",
                     box = { l = 2 / 64, r = 2 / 64, t = 9 / 64, b = 9 / 64 } },
@@ -311,6 +311,57 @@ local Kinds = {
   -- Options > Minimap rework, are styles now, offered to every kind: ICONS.)
   ART_ORDER = { "group", "groupletter" },
 }
+
+-- Each art's one color, the swatch Default icon wears in Options >
+-- Minimap's Color list (MB.ColorRGB): measured once from the art itself,
+-- offline, by one rule for every file (.dev/tools/measure-minimap-art.js):
+-- its texels at alpha 128 of 255 or more, the ink of its outline and
+-- shading left out (luma under 80 of 255), sorted into bins of 32 levels a
+-- channel, and the mean of the fullest bin -- the art's commonest color
+-- (Letter's parchment, Wax seal's red). The game's own envelope (an atlas,
+-- not ours to read) takes Letter's.
+do
+  -- BEGIN GENERATED art tones (.dev/tools/measure-minimap-art.js; do not edit by hand)
+  local ART_TONE = {
+    ["minimap-bundle.tga"] = { 0.95, 0.85, 0.53 },
+    ["minimap-bundleclean.tga"] = { 0.99, 0.94, 0.69 },
+    ["minimap-envelope.tga"] = { 1.00, 1.00, 1.00 },
+    ["minimap-flagdown.tga"] = { 0.58, 0.23, 0.19 },
+    ["minimap-flatletter.tga"] = { 0.94, 0.89, 0.77 },
+    ["minimap-gold.tga"] = { 0.57, 0.32, 0.02 },
+    ["minimap-goldclean.tga"] = { 0.96, 0.67, 0.09 },
+    ["minimap-group.tga"] = { 0.98, 0.90, 0.71 },
+    ["minimap-groupletter.tga"] = { 0.34, 0.45, 0.53 },
+    ["minimap-letter.tga"] = { 0.99, 0.92, 0.70 },
+    ["minimap-letterclean.tga"] = { 1.00, 0.92, 0.68 },
+    ["minimap-mailbag.tga"] = { 0.82, 0.57, 0.19 },
+    ["minimap-open.tga"] = { 0.83, 0.70, 0.44 },
+    ["minimap-parcel.tga"] = { 0.67, 0.34, 0.05 },
+    ["minimap-parcelclean.tga"] = { 0.89, 0.57, 0.14 },
+    ["minimap-pillar.tga"] = { 0.95, 0.18, 0.00 },
+    ["minimap-pillarclean.tga"] = { 0.96, 0.17, 0.03 },
+    ["minimap-quill.tga"] = { 0.99, 0.92, 0.58 },
+    ["minimap-satchel.tga"] = { 0.56, 0.31, 0.05 },
+    ["minimap-scroll.tga"] = { 1.00, 0.95, 0.68 },
+    ["minimap-seal.tga"] = { 0.94, 0.09, 0.00 },
+    ["minimap-sealed.tga"] = { 1.00, 0.93, 0.70 },
+    ["minimap-stamped.tga"] = { 1.00, 0.97, 0.69 },
+    ["minimap-stampedclean.tga"] = { 0.97, 0.82, 0.55 },
+    ["minimap-stone.tga"] = { 0.59, 0.53, 0.42 },
+    ["minimap-stoneclean.tga"] = { 0.59, 0.53, 0.44 },
+    ["minimap-weathered.tga"] = { 0.94, 0.80, 0.45 },
+    ["minimap-wood.tga"] = { 0.56, 0.31, 0.07 },
+    ["minimap-woodclean.tga"] = { 0.57, 0.45, 0.32 },
+  }
+  -- END GENERATED art tones
+  local LETTER = ART_TONE["minimap-letter.tga"] or { 0.85, 0.78, 0.62 }
+  local function Tone(spec)
+    local file = spec.texture and spec.texture:match("([^\\]+)$")
+    spec.tone = file and ART_TONE[file] or LETTER
+  end
+  for _, spec in pairs(ICONS) do Tone(spec) end
+  for _, spec in pairs(Kinds.ARTS) do Tone(spec) end
+end
 
 -- A stored id as the style it is drawn in. One retired style has a nearest
 -- one still offered: Minimal badge (`badge`), an envelope with a dot of its
@@ -408,9 +459,9 @@ end
 -- list that already exists.
 --
 --   lit     the game's unread-mail flag.
---   look    the look the icon wears (LOOK: Glowing 4, Lit 3, Dimmed 2,
---           Small 1, Hidden 0): the look of `row`; with the marker
---           showing, at least Dimmed.
+--   look    the look the icon wears, as one number (Looks.Code: 0 Hidden,
+--           else its size, dimming and glow): the look of `row`; with the
+--           marker showing, on the map at full size.
 --   row     the kind of mail that decides it ("new", "here", "alts",
 --           "none"): the first in the list that is true now and not set
 --           to Hidden, else Nothing waiting.
@@ -418,10 +469,11 @@ end
 --   quiet   New mail would be true but was quieted (Ctrl-click on the
 --           icon: MailMemory, MM.Quiet), so it is not: the next true
 --           kind decides, until more mail comes or a mailbox is opened.
---   full    the icon at full size: Glowing, Lit or Dimmed.
---   bright  the icon in color: Glowing or Lit.
---   glow    the icon wears its glow (and its pulse, with Pulse on): Glowing.
---   small   the icon small and dimmed, quiet: no glow, pulse or count.
+--   full    the icon at full size: Glowing, Lit or Dimmed (Size Full size).
+--   bright  the icon not a step back: Glowing or Lit (Dimmed unticked).
+--   glow    the icon wears its glow (and its pulse, with Pulse on): Glowing
+--           (Glow on).
+--   small   the icon small, quiet: no count (Small, Size Small).
 --   shown   whether the icon is on the map at all: anything but Hidden.
 --   mine    the mail waiting in this character's box, as Mail Memory counts
 --           it (the tally's `collect`: what is unread or still holds gold,
@@ -575,6 +627,122 @@ end
 -- The same, as a strength (Looks.LEVEL).
 function Looks.Level(prefs, id)
   return Looks.LEVEL[Looks.Get(prefs, id)]
+end
+
+-- Since 2.1's Options > Minimap rework a kind's look is set as three parts,
+-- its rows there: Size (full or small), Dimmed (a step back) and Glow (the
+-- glow, in its Glow color). Each look is three parts, `small`, `dim`,
+-- `glow`, so every look saved before reads as it did:
+--   Glowing  full, bright, glow        Dimmed  full, dimmed, no glow
+--   Lit      full, bright, no glow     Small   small, dimmed, no glow
+-- (Hidden is the tile's tick.) The parts a kind cannot wear stay as its
+-- looks had them (Looks.Limit): New mail is always full size and bright;
+-- Mail on other characters and Nothing waiting are always dimmed and never
+-- glow. Mail waiting here can wear any mix, and a mix no look names (small
+-- and bright, dimmed with the glow, small with the glow) is saved in its
+-- own keys besides (`sizeHere` "small" or "full", `dimHere`, `glowHere`,
+-- each written together and only for such a mix), with `lookHere` the
+-- nearest look (Looks.Nearest), so a build before the rework reads the
+-- closest look it knows. The mix is read only while its nearest look is
+-- the look saved: a look an older build saved over it wins.
+Looks.PARTS = { glow = { false, false, true }, lit = { false, false, false }, dim = { false, true, false },
+  small = { true, true, false } }
+Looks.ROWS.here.parts = { size = "sizeHere", dim = "dimHere", glow = "glowHere" }
+
+-- small, dim, glow -> the look that names them, or the nearest: Glowing
+-- for any glow, then Small, then Dimmed, else Lit.
+function Looks.Nearest(small, dim, glow)
+  return (glow and "glow") or (small and "small") or (dim and "dim") or "lit"
+end
+
+-- The parts kind `id` can wear (above), from those asked for.
+function Looks.Limit(id, small, dim, glow)
+  local ok = Looks.ROWS[id].ok
+  if not ok.small then small = false end
+  if not ok.lit then dim = true end
+  if not ok.dim then dim = false end
+  if not ok.glow then glow = false end
+  return small, dim, glow
+end
+
+-- prefs, row, look (one it shows with, not Hidden) -> small, dim, glow:
+-- the look's parts, or the mix saved for it (above).
+function Looks.Parts(prefs, id, look)
+  local p = Looks.PARTS[look] or Looks.PARTS.lit
+  local small, dim, glow = p[1], p[2], p[3]
+  local keys = Looks.ROWS[id].parts
+  if keys then
+    local size = prefs[keys.size]
+    if size == "small" or size == "full" then
+      local s, d, g = size == "small", prefs[keys.dim] == true, prefs[keys.glow] == true
+      if Looks.Nearest(s, d, g) == look then small, dim, glow = s, d, g end
+    end
+  end
+  return small, dim, glow
+end
+
+-- The look kind `id` keeps while its tick is cleared (`shownHere` and so
+-- on, MB.SetShown), else the one a new profile starts on.
+function Looks.Kept(prefs, id)
+  local row = Looks.ROWS[id]
+  local kept = row.shown and prefs[row.shown]
+  if kept ~= "hide" and row.ok[kept] then return kept end
+  return row.fresh
+end
+
+-- prefs, row[, o] -> shown, small, dim, glow: how kind `id` is drawn, or
+-- with `o` (the options' choice pointed at: `size` "full" or "small",
+-- `dim`, `glowOn`; nil keeps what is saved) as it would be. A Hidden kind
+-- is not drawn, but one pointed at shows the look its tick would bring back
+-- with the choice.
+function Looks.Drawn(prefs, id, o)
+  local look = Looks.Get(prefs, id)
+  local over = o ~= nil and (o.size ~= nil or o.dim ~= nil or o.glowOn ~= nil)
+  if look == "hide" then
+    if not over then return false, false, true, false end
+    look = Looks.Kept(prefs, id)
+  end
+  local small, dim, glow = Looks.Parts(prefs, id, look)
+  if over then
+    if o.size ~= nil then small = o.size == "small" end
+    if o.dim ~= nil then dim = o.dim and true or false end
+    if o.glowOn ~= nil then glow = o.glowOn and true or false end
+    small, dim, glow = Looks.Limit(id, small, dim, glow)
+  end
+  return true, small, dim, glow
+end
+
+-- The look as one number, for telling one from another (Evaluate's
+-- `view.look`): 0 Hidden, else 1 and the parts' bits.
+function Looks.Code(shown, small, dim, glow)
+  if not shown then return 0 end
+  return 1 + (small and 1 or 0) + (dim and 2 or 0) + (glow and 4 or 0)
+end
+
+-- Row `id`'s look as saved, as that number.
+function Looks.Key(prefs, id)
+  local look = Looks.Get(prefs, id)
+  if look == "hide" then return 0 end
+  return Looks.Code(true, Looks.Parts(prefs, id, look))
+end
+
+-- Parts saved for row `id`: the nearest look in its key (which ticks it,
+-- as a look picked always did), and a mix no look names in the row's own
+-- keys; a mix a look names clears them.
+function Looks.Write(prefs, id, small, dim, glow)
+  local row = Looks.ROWS[id]
+  small, dim, glow = Looks.Limit(id, small, dim, glow)
+  local look = Looks.Nearest(small, dim, glow)
+  prefs[row.key] = look
+  if row.shown then prefs[row.shown] = nil end
+  local keys = row.parts
+  if not keys then return end
+  local p = Looks.PARTS[look]
+  if p[1] == small and p[2] == dim and p[3] == glow then
+    prefs[keys.size], prefs[keys.dim], prefs[keys.glow] = nil, nil, nil
+  else
+    prefs[keys.size], prefs[keys.dim], prefs[keys.glow] = small and "small" or "full", dim, glow
+  end
 end
 
 local COUNT_MODES = { off = true, me = true, all = true }
@@ -774,7 +942,7 @@ MB.MarkerRGB = MarkerRGB
 -- 1c. A kind's color
 --
 -- Each kind of mail has a Color as well as a look (`colorNew`,
--- `colorHere`, `colorAlts`, `colorNone`): "own" (Own colors, the art as
+-- `colorHere`, `colorAlts`, `colorNone`): "own" (Default icon, the art as
 -- painted), "gray", "blue", "green", "purple", "gold", "class" (the
 -- player's class color, ClassRGB) or "custom" (one of the player's own,
 -- saved beside it as "rrggbb": `colorNewHex` and so on, through the
@@ -782,17 +950,17 @@ MB.MarkerRGB = MarkerRGB
 -- (view.row) gives its color too. Look and Color are independent: Dimmed
 -- and Small keep their size and strength in any color.
 --
--- A color other than Own colors is drawn the one way that reads on
+-- A color other than Default icon is drawn the one way that reads on
 -- painted art: the art made gray first (SetDesaturated), then multiplied
 -- by the color (SetVertexColor); a multiply alone on the painted colors
 -- only darkens them (red times blue is dark red, nothing blue). Gray is
 -- the gray art at white. Set when the look is painted, never per frame.
 --
 -- Unset, a profile carried from 2.0 (one with When to show saved, as the
--- looks read it: Looks.Carried) reads Own colors under Glowing or Lit and
+-- looks read it: Looks.Carried) reads Default icon under Glowing or Lit and
 -- Gray under Dimmed, Small and Hidden, the way 2.1's looks drew them before
 -- there was a Color, so nobody's icon changes on the update; a new profile
--- reads each row's `paint`: Own colors for New mail, Mail waiting here and
+-- reads each row's `paint`: Default icon for New mail, Mail waiting here and
 -- Mail on other characters (whose own icon, the Group art, tells it apart;
 -- Blue until 2.1's Options > Minimap rework), Gray for Nothing waiting. A
 -- Custom with no color saved reads as unset. Reads write nothing.
@@ -851,30 +1019,39 @@ end
 -- as it always did.
 --
 --   iconHere, iconAlts, iconNone   the kind's icon: "same" (Same as New
---       mail: the style, `icon`, which is New mail's); a style's id; "over:"
---       and an OVERLAYS id (the style with that layer); "art:" and an ARTS
---       id (that art in the style's place). Unset, the kind's `fresh` icon
---       (Mail on other characters "art:group", Nothing waiting
---       "over:snooze"; Mail waiting here none, so Same as New mail); but a
---       profile carried from 2.0 (When to show saved, as the looks read it:
---       Looks.Carried) reads Same as New mail unset, the one icon 2.0 drew,
---       so nobody's icon changes on the update. Same as New mail is saved
---       as "same" only where unset would read another. One a kind may not
---       wear, or that is no longer registered, reads as the style;
+--       mail: the style, `icon`, which is New mail's); a style's id; "art:"
+--       and an ARTS id (that art in the style's place). Unset, the kind's
+--       `fresh` icon (Mail on other characters "art:group", Nothing waiting
+--       "over:snooze", below; Mail waiting here none, so Same as New mail);
+--       but a profile carried from 2.0 (When to show saved, as the looks
+--       read it: Looks.Carried) reads Same as New mail unset, the one icon
+--       2.0 drew, so nobody's icon changes on the update. Same as New mail
+--       is saved as "same" only where unset would read another. One a kind
+--       may not wear, or that is no longer registered, reads as the style;
 --       "art:flagdown" and "art:flatletter", saved for Nothing waiting
---       before those two were styles, read as the styles.
+--       before those two were styles, read as the styles; "over:group" (With
+--       two figures behind, until 2.1's Options > Minimap rework) reads as
+--       the Group art. Nothing is rewritten until the player picks again.
+--   snoozeNone   Nothing waiting's snooze mark (OVERLAYS.snooze) over
+--       whatever icon it wears: true or false. Unset, on where `iconNone`
+--       reads "over:snooze" (the icon that was Same as New mail With a
+--       snooze mark until the rework, and a new profile's), else off. So an
+--       older build reads the closest: the mark on Same as New mail is
+--       saved as "over:snooze" alone; on another icon, as that icon and
+--       snoozeNone true (the older build shows the icon without the mark).
 --   nudgeHereX/Y, nudgeAltsX/Y, nudgeNoneX/Y   whole units, NUDGE_MIN..MAX:
 --       the art moved inside the button (its marker and count with it),
---       only while the kind has an icon of its own.
+--       only while the kind has an icon of its own or wears the snooze
+--       mark (as it did as an icon With a snooze mark).
 --   glowColorNew/Here (+ glowHexNew/Here for Custom), pulseNew/Here   the
---       glow of a kind that can be Glowing; unset, Glow color's and Pulse's.
+--       glow of a kind that can glow; unset, Glow color's and Pulse's.
 --   shadowNew/Here/Alts/None   true or false; unset, Shadow's.
 --
--- Where an art cannot be drawn (a layer on the game's own envelope, or
+-- Where the snooze mark cannot be drawn (on the game's own envelope, or
 -- inside EllesmereUI's ring or header art, which crop and size the icon)
--- the kind wears the style's own art, and keeps its setting for the next
--- time it can. A nudge cannot move EllesmereUI's icon (they place it), so
--- there it is kept and not drawn.
+-- the kind wears its icon without it, and keeps the tick for the next time
+-- it can. A nudge cannot move EllesmereUI's icon (they place it), so there
+-- it is kept and not drawn.
 -------------------------------------------------------------
 Kinds.NUDGE_MIN, Kinds.NUDGE_MAX = -4, 4
 Kinds.KEY = {
@@ -882,16 +1059,18 @@ Kinds.KEY = {
   here = { icon = "iconHere", nx = "nudgeHereX", ny = "nudgeHereY", glow = "glowColorHere", hex = "glowHexHere",
            pulse = "pulseHere", shadow = "shadowHere" },
   alts = { icon = "iconAlts", nx = "nudgeAltsX", ny = "nudgeAltsY", shadow = "shadowAlts", fresh = "art:group" },
-  none = { icon = "iconNone", nx = "nudgeNoneX", ny = "nudgeNoneY", shadow = "shadowNone", fresh = "over:snooze" },
+  none = { icon = "iconNone", nx = "nudgeNoneX", ny = "nudgeNoneY", shadow = "shadowNone", fresh = "over:snooze",
+           snooze = "snoozeNone" },
 }
+Kinds.SNOOZE = "over:snooze"
 -- Every value a kind's icon can be saved as, read by a lookup: a paint
--- parses no string.
+-- parses no string. ("over:snooze" is none of them: Same as New mail, with
+-- the mark, Kinds.Snooze.)
 Kinds.VALUE = {}
 for id, spec in pairs(ICONS) do Kinds.VALUE[id] = { form = "style", id = id, spec = spec } end
 for id, ov in pairs(Kinds.OVERLAYS) do
   ov.id = id
   ov.boxes = {}
-  Kinds.VALUE["over:" .. id] = { form = "over", id = id, ov = ov }
 end
 for id, art in pairs(Kinds.ARTS) do
   art.id = id
@@ -902,6 +1081,8 @@ end
 for _, id in ipairs({ "flagdown", "flatletter" }) do
   Kinds.VALUE["art:" .. id] = { form = "style", id = id, spec = ICONS[id], only = { none = true } }
 end
+-- With two figures behind, gone: the Group art in its place.
+Kinds.VALUE["over:group"] = Kinds.VALUE["art:group"]
 
 -- A nudge as saved: whole, held to the range; no number reads 0.
 function Kinds.Whole(v)
@@ -911,19 +1092,33 @@ function Kinds.Whole(v)
   return math.max(Kinds.NUDGE_MIN, math.min(Kinds.NUDGE_MAX, v))
 end
 
--- prefs, kind -> the value read (Kinds.VALUE's entry: the one saved, or
--- unset the kind's `fresh` one), or nil for "Same as New mail".
-function Kinds.Value(prefs, kind)
+-- prefs, kind -> the icon value saved, or unset the kind's `fresh` one
+-- (none on a profile carried from 2.0).
+function Kinds.Saved(prefs, kind)
   local key = Kinds.KEY[kind]
   if not (key and key.icon) then return nil end
   local saved = prefs[key.icon]
   if saved == nil and key.fresh and not Looks.SHOW[prefs.show] then saved = key.fresh end
-  local v = Kinds.VALUE[saved]
+  return saved
+end
+
+-- prefs, kind -> the value read (Kinds.VALUE's entry), or nil for "Same as
+-- New mail".
+function Kinds.Value(prefs, kind)
+  local v = Kinds.VALUE[Kinds.Saved(prefs, kind)]
   if not v then return nil end
   if v.only and not v.only[kind] then return nil end
-  local entry = v.ov or (v.form == "art" and v.spec)
-  if entry and not entry.kinds[kind] then return nil end
+  if v.form == "art" and not v.spec.kinds[kind] then return nil end
   return v
+end
+
+-- prefs, kind -> whether the kind wears the snooze mark, as saved (above).
+function Kinds.Snooze(prefs, kind)
+  local key = Kinds.KEY[kind]
+  if not (key and key.snooze) then return false end
+  local on = prefs[key.snooze]
+  if on ~= nil then return on == true end
+  return Kinds.Saved(prefs, kind) == Kinds.SNOOZE
 end
 
 -- Where the icon is drawn: "own" (Postbox's button), "eui" (EllesmereUI's,
@@ -932,29 +1127,32 @@ end
 -- sized by them). Set by the painters as they paint; the options read it.
 Kinds.host = "own"
 
--- style spec, host -> nil where a layer can be drawn, else the reason's
--- locale key.
-function Kinds.NoLayer(style, host)
-  if style.atlas then return "OPT_MINIMAP_WHY_ENVELOPE" end
+-- spec (the art a layer would go on), host -> nil where a layer can be
+-- drawn, else the reason's locale key.
+function Kinds.NoLayer(spec, host)
+  if spec.atlas then return "OPT_MINIMAP_WHY_ENVELOPE" end
   if host == "frame" then return "OPT_MINIMAP_WHY_RING" end
   return nil
 end
 
+-- The layer `kind` wears over `spec` on `host` (its snooze mark), or nil.
+function Kinds.Over(prefs, kind, spec, host)
+  if not Kinds.Snooze(prefs, kind) or Kinds.NoLayer(spec, host) then return nil end
+  return Kinds.OVERLAYS.snooze
+end
+
 -- prefs, kind, host -> spec (the art drawn as the main texture), ov (the
 -- layer, or nil), nx, ny (the nudge drawn), own (the kind has an icon of
--- its own).
+-- its own, or wears the snooze mark).
 function Kinds.Resolve(prefs, kind, host)
-  local style = ICONS[IconId(prefs.icon)]
   local v = Kinds.Value(prefs, kind)
-  if not v then return style, nil, 0, 0, false end
+  local spec = v and v.spec or ICONS[IconId(prefs.icon)]
+  local own = v ~= nil or Kinds.Snooze(prefs, kind)
+  if not own then return spec, nil, 0, 0, false end
   local key = Kinds.KEY[kind]
   local nx, ny = 0, 0
   if host == "own" then nx, ny = Kinds.Whole(prefs[key.nx]), Kinds.Whole(prefs[key.ny]) end
-  if v.ov then
-    if Kinds.NoLayer(style, host) then return style, nil, nx, ny, true end
-    return style, v.ov, nx, ny, true
-  end
-  return v.spec, nil, nx, ny, true
+  return spec, Kinds.Over(prefs, kind, spec, host), nx, ny, true
 end
 
 -- The visible box of `spec` drawn with the layer `ov` (the two as one, by
@@ -1218,18 +1416,28 @@ local function Evaluate(v)
   elseif alts and Looks.Level(prefs, "alts") > 0 then
     row = "alts"
   end
-  local look = Looks.Level(prefs, row)
-  -- The marker keeps the icon at least Dimmed: full size, so it stands
-  -- exactly where its Anchor and Offset put it.
+  -- Its look as its parts (Looks.Parts): a look saved before 2.1's rework
+  -- reads as it always did.
+  local shown, small, dim, glow = Looks.Drawn(prefs, row)
+  -- The marker keeps the icon on the map at full size, so it stands
+  -- exactly where its Anchor and Offset put it: a Hidden kind shows Dimmed
+  -- (as before), a small one full size (Small was Dimmed then, as before).
   local alert = warn and marking
-  if alert and look < Looks.LEVEL.dim then look = Looks.LEVEL.dim end
-  v.lit, v.mine, v.all, v.look, v.alert, v.row = lit, mine, all, look, alert and true or false, row
+  if alert then
+    if not shown then
+      shown, small, dim, glow = true, false, true, false
+    elseif small then
+      small = false
+    end
+  end
+  v.lit, v.mine, v.all, v.alert, v.row = lit, mine, all, alert and true or false, row
+  v.look = Looks.Code(shown, small, dim, glow)
   v.new, v.quiet = new and true or false, quiet
-  v.full = look >= Looks.LEVEL.dim
-  v.bright = look >= Looks.LEVEL.lit
-  v.glow = look >= Looks.LEVEL.glow
-  v.small = look == Looks.LEVEL.small
-  v.shown = look > Looks.LEVEL.hide
+  v.full = shown and not small
+  v.bright = shown and not dim
+  v.glow = shown and glow
+  v.small = shown and small
+  v.shown = shown
   v.count = (countMode == "me" and boxMine) or (countMode == "all" and boxAll) or 0
   -- The count is a floor where the tooltip's is: this character's by the
   -- one tally the tooltip's Waiting reads (MailMemory.Tally's `more`, false
@@ -2178,15 +2386,19 @@ local EUI_SKIN_MAX_TRIES = 8
 local euiSkin = { button = nil, saved = nil, applied = false,
                   tries = 0, timerArmed = false, fallback = false }
 
+-- (One function, made once: a read builds nothing, the options' preview
+-- asks on its paints, MB.StagePoint.)
+function Kinds.EuiProfile(host)
+  local sub = host.Lite.GetAddon("EllesmereUIMinimap", true)
+  return sub and sub.db and sub.db.profile and sub.db.profile.minimap
+end
+
 local function EuiMinimapProfile()
   local host = _G.EllesmereUI
   if not (host and host.Lite and type(host.Lite.GetAddon) == "function") then
     return nil
   end
-  local ok, mm = pcall(function()
-    local sub = host.Lite.GetAddon("EllesmereUIMinimap", true)
-    return sub and sub.db and sub.db.profile and sub.db.profile.minimap
-  end)
+  local ok, mm = pcall(Kinds.EuiProfile, host)
   if ok and type(mm) == "table" then return mm end
   return nil
 end
@@ -2895,13 +3107,14 @@ end
 -- is radius / the larger direction component) -- then pulled back inside by
 -- half the button plus a hair. This is an INDICATOR that lives inside the map,
 -- not an addon launcher riding the edge.
-local function RimOffset(minimap)
-  local radius = MB.Num(minimap:GetWidth(), 140) / 2
-  local radians = math.rad(CurrentAngle())
+-- The same rule as a pure function, for a map of `radius` (the options'
+-- preview draws one, MB.StagePoint): `angle` in degrees, the outline as
+-- MinimapOutline gives it, the icon's side `size`.
+function MB.RimPoint(radius, angle, outline, height, size)
+  local radians = math.rad(angle)
   local cos, sin = math.cos(radians), math.sin(radians)
 
   local reach = radius
-  local outline, height = MinimapOutline()
   if outline == "box" then
     local ac, as = math.abs(cos), math.abs(sin)
     local across = ac > 1e-6 and radius / ac or math.huge
@@ -2909,9 +3122,14 @@ local function RimOffset(minimap)
     reach = math.min(across, up)
   end
 
-  local size = IconSize()
   reach = math.max(0, reach - (size / 2 + 2))
   return cos * reach, sin * reach
+end
+
+local function RimOffset(minimap)
+  local radius = MB.Num(minimap:GetWidth(), 140) / 2
+  local outline, height = MinimapOutline()
+  return MB.RimPoint(radius, CurrentAngle(), outline, height, IconSize())
 end
 
 -- The button's level (MB.ICON_LEVEL) and, over its art holder, the frame
@@ -4061,7 +4279,7 @@ Refresh = function()
 
   SetRuntimeActive(true)
   SetTimeWatch(MemoryOn())
-  SetOpenWatch(Looks.Get(prefs, "new") ~= Looks.Get(prefs, "here"))
+  SetOpenWatch(Looks.Key(prefs, "new") ~= Looks.Key(prefs, "here"))
   Evaluate()
 
   -- One invariant while enabled: the default indicator is silenced, in BOTH
@@ -4135,7 +4353,7 @@ function MB.Diagnose()
     (MB._button and MB._button:IsShown()) and "shown" or "hidden/none",
     tostring((MailWaiting())), MB.GetLook("new"), MB.GetLook("here"), MB.GetLook("alts"), MB.GetLook("none"),
     MB.GetColor("new"), MB.GetColor("here"), MB.GetColor("alts"), MB.GetColor("none"),
-    MB.LOOKS[#MB.LOOKS - (view.look or 0)] or "?", tostring(view.row),
+    view.shown and Looks.Nearest(view.small, not view.bright, view.glow) or "hide", tostring(view.row),
     CountMode(), view.count, view.more and "+" or "",
     MarkerOn() and "on" or "off", view.alert and "SHOWING" or "quiet",
     MarkerShape(), MarkerColorMode(), MarkerCorner(), MarkerOffset(Settings().markerX), MarkerOffset(Settings().markerY),
@@ -4407,10 +4625,16 @@ function MB.SetColor(id, mode)
   Refresh()
 end
 
--- A choice's swatch in the options' list: none for Own colors (the art's
--- own), a mid gray for Gray, else the color the gray art is multiplied by.
+-- A choice's swatch in the options' list: for Default icon (the art's own
+-- colors) the one color of the art the kind wears now (its `tone`, measured
+-- from the art: section 1's ART_TONE), a mid gray for Gray, else the color
+-- the gray art is multiplied by.
 function MB.ColorRGB(id, mode)
-  if not Looks.ROWS[id] or mode == "own" then return nil end
+  if not Looks.ROWS[id] then return nil end
+  if mode == "own" then
+    local tone = Kinds.Resolve(Settings(), id, "own").tone
+    return tone[1], tone[2], tone[3]
+  end
   if mode == "gray" then return 0.62, 0.62, 0.62 end
   local _, r, g, b = Looks.Tint(Settings(), id, mode)
   return r, g, b
@@ -4485,41 +4709,48 @@ end
 -- `kind` is one of MB.LOOK_ROWS ("new", "here", "alts", "none").
 --
 --   MB.GetKindIcon(kind) -> form, id
---       form "same" (id nil: New mail's icon), "style" (an ICONS id),
---       "over" (an OVERLAYS id: New mail's style with that layer) or "art"
---       (an ARTS id: that art in the style's place). New mail: always
---       "style", its id the style (MB.GetIcon).
+--       form "same" (id nil: New mail's icon), "style" (an ICONS id) or
+--       "art" (an ARTS id: that art in the style's place). New mail:
+--       always "style", its id the style (MB.GetIcon).
 --   MB.SetKindIcon(kind, form, id)
 --       saves it and repaints at once. New mail takes "style" only (it is
 --       MB.SetIcon). A form or id the kind may not wear is refused. "same"
---       gives up the kind's own icon (and so its nudge stops applying):
---       cleared, or saved as "same" where unset reads the kind's `fresh`
---       icon (section 1d).
---   MB.HasOwnIcon(kind) -> bool       not "Same as New mail" (Nudge shows).
+--       gives up the kind's own icon (and so its nudge stops applying,
+--       unless it wears the snooze mark): cleared, or saved as "same" where
+--       unset reads the kind's `fresh` icon (section 1d). Nothing waiting's
+--       snooze mark stays as it is.
+--   MB.HasOwnIcon(kind) -> bool       not "Same as New mail", or the snooze
+--       mark on it (Nudge applies).
 --   MB.KindIconChoices(kind) -> list
---       the pictured list, in groups: "same" (one entry), "over", "art",
---       then "style" (every ICONS id, MB.ICON_ORDER's order). Each entry:
---       { group, form, id, texture or atlas, aspect, coords (nil: whole),
---       layer (an over entry: the layer's file; `texture` is then the
---       style's), name (a locale key; nil for a style, named by the
---       options' own list), available, why (a locale key while not
---       available) }. Made once per kind; `available` and `why`, and the
---       style an entry shows, filled again on each call.
---   MB.CanOverlay(kind) -> ok, why    a layer can be drawn now (else the
---       reason: "OPT_MINIMAP_WHY_ENVELOPE" on the game's own envelope,
---       "OPT_MINIMAP_WHY_RING" inside EllesmereUI's ring or header art;
---       false and nil for a kind no layer is offered to). A layer that
---       cannot be drawn is kept and the style's art drawn instead.
---   MB.CanSwap(kind) -> ok, why       another style or an art of its own:
---       drawable on every host (true), New mail excepted (its icon is the
---       style).
+--       the pictured list, in groups: "same" (one entry), "art", then
+--       "style" (every ICONS id, MB.ICON_ORDER's order). Each entry:
+--       { group, form, id, texture or atlas, aspect, name (a locale key; nil
+--       for a style, named by the options' own list), available, why }.
+--       Made once per kind; `available` and `why`, and the style an entry
+--       shows, filled again on each call.
+--   MB.GetSnooze(kind) -> on          MB.SetSnooze(kind, on)
+--   MB.CanSnooze(kind) -> ok, why     Nothing waiting's snooze mark, on the
+--       icon it wears now: false and nil for any other kind; false and the
+--       reason ("OPT_MINIMAP_WHY_ENVELOPE" on the game's own envelope,
+--       "OPT_MINIMAP_WHY_RING" inside EllesmereUI's ring or header art)
+--       where it cannot be drawn now (the tick is kept).
 --   MB.CanNudge(kind) -> ok, why      false on EllesmereUI's button
 --       ("OPT_MINIMAP_EUI_SHORT": they place the icon), and for New mail.
 --   MB.GetNudge(kind) -> x, y         MB.SetNudge(kind, x, y)
 --       whole units, MB.NUDGE_MIN..MB.NUDGE_MAX (-4..4), +x right, +y up;
 --       the art moves inside the button, its marker and count with it,
 --       only while the kind has an icon of its own.
---   MB.KindCanGlow(kind) -> bool      the kind offers Glowing (new, here).
+--   MB.GetKindParts(kind) -> small, dim, glow     the look's parts (section
+--       1b's Looks.Parts) as the kind shows with, its tick aside.
+--   MB.SetKindSize(kind, "full"|"small"), MB.SetKindDim(kind, on),
+--   MB.SetKindGlow(kind, on)
+--       one part changed, the others kept, a part the kind cannot change
+--       refused (Looks.Limit); saved as section 1b says. Like a look picked,
+--       a part set ticks a Hidden kind.
+--   MB.CanSize(kind), MB.CanDim(kind), MB.KindCanGlow(kind) -> bool
+--       whether the kind can change that part (New mail: Glow only; Mail on
+--       other characters and Nothing waiting: Size only; Mail waiting here:
+--       all three).
 --   MB.GetKindGlowColor(kind) -> mode, own   MB.SetKindGlowColor(kind, mode)
 --   MB.PickKindGlowColor(kind, after)        MB.GetKindGlowCustom(kind)
 --   MB.KindGlowRGB(kind[, mode]) -> r, g, b
@@ -4529,18 +4760,18 @@ end
 --   MB.GetKindPulse(kind) -> level, own      MB.SetKindPulse(kind, level|nil)
 --   MB.GetKindShadow(kind) -> on, own        MB.SetKindShadow(kind, on|nil)
 --       as Glow color: the kind's own, else Pulse's / Shadow's.
---   MB.LookChoices(kind), MB.COLORS, MB.GLOW_COLORS, MB.PULSES   as before.
---   MB.PaintKind(set, kind, size[, look[, color]]) -> shown, box, spec
+--   MB.COLORS, MB.GLOW_COLORS, MB.PULSES   as before.
+--   MB.PaintKind(set, kind, size[, o]) -> shown, box, spec
 --       the kind's icon as the map draws it, onto `set`: { holder (a frame
 --       layers are made on), icon (the main texture), glow, shadow, pulse
---       (optional), still (true: no pulse played) }; `look` ("glow", "lit",
---       "dim", "small") and `color` (an MB.COLORS id) show it as it would
---       be without saving anything. Hidden draws nothing (false). The
---       icon is drawn centred in `holder` at `size`, nudged; `box` is its
---       art's box (for MB.PaintMark), `spec` the art drawn.
+--       (optional), still (true: no pulse played) }; `o` (as MB.PaintStage's:
+--       size, dim, glowOn, color, glow) shows it as it would be without
+--       saving anything. Hidden draws nothing (false). The icon is drawn
+--       centred in `holder` at `size`, nudged; `box` is its art's box (for
+--       MB.PaintMark), `spec` the art drawn.
 --   MB.PaintChoice(set, entry, size)
---       an entry of KindIconChoices as its own picture (the style, the
---       art, or the style with its layer), in the art's own colors.
+--       an entry of KindIconChoices as its own picture (the style or the
+--       art), in the art's own colors.
 --   MB.PaintMarkerFace(holder, anchor, size[, shape[, color]])
 --       the marker's shape in its color, centred on `anchor`, as the map
 --       draws it at an icon of `size`.
@@ -4563,7 +4794,30 @@ function MB.GetKindIcon(kind)
 end
 
 function MB.HasOwnIcon(kind)
-  return Looks.ROWS[kind] ~= nil and kind ~= "new" and Kinds.Value(Settings(), kind) ~= nil
+  if not Looks.ROWS[kind] or kind == "new" then return false end
+  local prefs = Settings()
+  return Kinds.Value(prefs, kind) ~= nil or Kinds.Snooze(prefs, kind)
+end
+
+-- prefs, kind, value (as saved: "same" or nil for Same as New mail, a
+-- style's id, "art:" and an id), on (the snooze mark) -> the icon key and
+-- the mark's written as section 1d says.
+function Kinds.Write(prefs, kind, value, on)
+  local key = Kinds.KEY[kind]
+  local same = value == nil or value == "same"
+  if key.snooze then
+    if same and on then
+      prefs[key.icon], prefs[key.snooze] = Kinds.SNOOZE, nil
+      return
+    end
+    prefs[key.snooze] = (on and not same) and true or nil
+  end
+  if same then
+    -- Unset reads the kind's own `fresh` icon where it has one (but on a
+    -- profile carried from 2.0): there Same as New mail is saved as such.
+    value = (key.fresh and not Looks.SHOW[prefs.show]) and "same" or nil
+  end
+  prefs[key.icon] = value
 end
 
 function MB.SetKindIcon(kind, form, id)
@@ -4575,19 +4829,16 @@ function MB.SetKindIcon(kind, form, id)
   if not (key and key.icon) then return end
   local value
   if form == "same" then
-    -- Unset reads the kind's own `fresh` icon where it has one (but on a
-    -- profile carried from 2.0): there Same as New mail is saved as such.
-    value = (key.fresh and not Looks.SHOW[Settings().show]) and "same" or nil
+    value = "same"
   elseif form == "style" and ICONS[id] then
     value = id
-  elseif form == "over" and Kinds.OVERLAYS[id] and Kinds.OVERLAYS[id].kinds[kind] then
-    value = "over:" .. id
   elseif form == "art" and Kinds.ARTS[id] and Kinds.ARTS[id].kinds[kind] then
     value = "art:" .. id
   else
     return
   end
-  Settings()[key.icon] = value
+  local prefs = Settings()
+  Kinds.Write(prefs, kind, value, Kinds.Snooze(prefs, kind))
   Refresh()
 end
 
@@ -4602,11 +4853,27 @@ local function HostNow()
   return "eui"
 end
 
-function MB.CanOverlay(kind)
-  local offered = false
-  for _, ov in pairs(Kinds.OVERLAYS) do if ov.kinds[kind] then offered = true end end
-  if not offered then return false, nil end
-  local why = Kinds.NoLayer(ICONS[IconId(Settings().icon)], HostNow())
+function MB.GetSnooze(kind)
+  return Kinds.Snooze(Settings(), kind)
+end
+
+function MB.SetSnooze(kind, on)
+  local key = Kinds.KEY[kind]
+  if not (key and key.snooze) then return end
+  local prefs = Settings()
+  local v = Kinds.Value(prefs, kind)
+  local value = nil
+  if v then value = (v.form == "art") and ("art:" .. v.id) or v.id end
+  Kinds.Write(prefs, kind, value, on and true or false)
+  Refresh()
+end
+
+function MB.CanSnooze(kind)
+  local key = Kinds.KEY[kind]
+  if not (key and key.snooze) then return false, nil end
+  local prefs = Settings()
+  local v = Kinds.Value(prefs, kind)
+  local why = Kinds.NoLayer(v and v.spec or ICONS[IconId(prefs.icon)], HostNow())
   if why then return false, why end
   return true, nil
 end
@@ -4651,13 +4918,6 @@ function MB.KindIconChoices(kind)
     list = {}
     if kind ~= "new" then
       list[#list + 1] = { group = "same", form = "same" }
-      for _, id in ipairs(Kinds.OVERLAY_ORDER) do
-        local ov = Kinds.OVERLAYS[id]
-        if ov and ov.kinds[kind] then
-          list[#list + 1] = { group = "over", form = "over", id = id, layer = ov.file, front = ov.front,
-            scale = ov.scale, dx = ov.dx, dy = ov.dy, name = ov.name }
-        end
-      end
       for _, id in ipairs(Kinds.ART_ORDER) do
         local art = Kinds.ARTS[id]
         if art and art.kinds[kind] then
@@ -4676,20 +4936,59 @@ function MB.KindIconChoices(kind)
     Kinds.choices[kind] = list
   end
   local style = ICONS[IconId(Settings().icon)]
-  local canOver, overWhy = MB.CanOverlay(kind)
   for i = 1, #list do
     local e = list[i]
-    if e.group == "same" or e.group == "over" then
-      -- The style these draw on, as it is now.
+    if e.group == "same" then
+      -- The style it draws, as it is now.
       e.texture, e.atlas, e.aspect = style.texture, style.atlas, style.aspect
     end
-    if e.group == "over" then
-      e.available, e.why = canOver, overWhy
-    else
-      e.available, e.why = true, nil
-    end
+    e.available, e.why = true, nil
   end
   return list
+end
+
+-- The parts of the look kind `kind` shows with (its tick aside).
+function MB.GetKindParts(kind)
+  if not Looks.ROWS[kind] then return false, false, false end
+  local prefs = Settings()
+  local look = Looks.Get(prefs, kind)
+  if look == "hide" then look = Looks.Kept(prefs, kind) end
+  return Looks.Parts(prefs, kind, look)
+end
+
+function MB.CanSize(kind)
+  local row = Looks.ROWS[kind]
+  return row ~= nil and row.ok.small == true
+end
+
+function MB.CanDim(kind)
+  local row = Looks.ROWS[kind]
+  return row ~= nil and row.ok.lit == true and row.ok.dim == true
+end
+
+-- One part set: `which` 1 size, 2 dim, 3 glow.
+function Looks.SetPart(kind, which, on)
+  if not Looks.ROWS[kind] then return end
+  local parts = { MB.GetKindParts(kind) }
+  parts[which] = on and true or false
+  Looks.Write(Settings(), kind, parts[1], parts[2], parts[3])
+  Refresh()
+end
+
+function MB.SetKindSize(kind, size)
+  if size ~= "full" and size ~= "small" then return end
+  if not MB.CanSize(kind) then return end
+  Looks.SetPart(kind, 1, size == "small")
+end
+
+function MB.SetKindDim(kind, on)
+  if not MB.CanDim(kind) then return end
+  Looks.SetPart(kind, 2, on)
+end
+
+function MB.SetKindGlow(kind, on)
+  if not MB.KindCanGlow(kind) then return end
+  Looks.SetPart(kind, 3, on)
 end
 
 function MB.KindCanGlow(kind)
@@ -4756,12 +5055,12 @@ end
 
 -- The kind's icon drawn as the map draws it on Postbox's own button (the
 -- options draw what a player chooses; EllesmereUI's button sizes its own).
-function MB.PaintKind(set, kind, size, look, color)
+function MB.PaintKind(set, kind, size, o)
   if not Looks.ROWS[kind] then return false end
   local prefs = Settings()
-  look = look or Looks.Get(prefs, kind)
+  local shown, small, dim, glowing = Looks.Drawn(prefs, kind, o)
   local glowShown = set.glow
-  if look == "hide" or not Looks.LEVEL[look] then
+  if not shown then
     set.icon:Hide()
     if set.kinds then Kinds.Hide(set.kinds) end
     if glowShown then set.glow:Hide() end
@@ -4771,18 +5070,17 @@ function MB.PaintKind(set, kind, size, look, color)
   end
   local spec, ov, nx, ny = Kinds.Resolve(prefs, kind, "own")
   if not set.kinds then set.kinds = Kinds.Set(set.holder, set.icon, 0) end
-  local small = look == "small"
   local k = small and MB.RestScale(size, MB.REST_SCALE) or 1
-  local alpha = (small and MB.REST_SMALL_ALPHA) or (look == "dim" and REST_ALPHA) or 1
-  local gray, r, g, b = Looks.Tint(prefs, kind, color)
+  local alpha = (not dim and 1) or (small and MB.REST_SMALL_ALPHA) or REST_ALPHA
+  local gray, r, g, b = Looks.Tint(prefs, kind, o and o.color)
   local w = size * k
   Kinds.Paint(set.kinds, spec, ov, w, w * (spec.aspect or 1), nx, ny, gray, r, g, b, alpha, false)
   set.icon:SetAlpha(alpha)
   set.icon:Show()
   if set.glow then
-    if look == "glow" then
+    if glowing then
       set.glow:SetSize(size * GLOW_SCALE, size * GLOW_SCALE)
-      set.glow:SetVertexColor(Kinds.GlowRGB(prefs, kind))
+      set.glow:SetVertexColor(Kinds.GlowRGB(prefs, kind, o and o.glow))
       set.glow:SetAlpha(1)
       set.glow:Show()
       if set.pulse then
@@ -4809,16 +5107,14 @@ end
 
 -- One entry of MB.KindIconChoices drawn as its picture, in the art's own
 -- colors, onto `set` ({ holder, icon }), centred in `holder` at `size`: the
--- style, the art, or New mail's style with the layer, as Postbox's own
--- button would draw it (Kinds.Paint). For the options' list, whose entries
--- are choices not yet made: nothing saved is read but New mail's style.
+-- style or the art, as Postbox's own button would draw it (Kinds.Paint).
+-- For the options' list, whose entries are choices not yet made: nothing
+-- saved is read but New mail's style.
 function MB.PaintChoice(set, entry, size)
   local style = ICONS[IconId(Settings().icon)]
   local spec, ov = style, nil
   if entry.form == "art" then
     spec = Kinds.ARTS[entry.id]
-  elseif entry.form == "over" then
-    ov = Kinds.OVERLAYS[entry.id]
   elseif entry.form == "style" then
     spec = ICONS[entry.id]
   end
@@ -4854,17 +5150,68 @@ end
 -- place of what is saved, saving nothing.
 --   MB.StageFigure(parent) -> fig     made once per figure.
 --   MB.PaintStage(fig, kind, size[, o[, move]]) -> shown
---       `o` (nil, or a table the caller keeps and fills): look, color (an
+--       `o` (nil, or a table the caller keeps and fills): size ("full" or
+--       "small"), dim, glowOn (the look's parts, section 1b), color (an
 --       MB.COLORS id), glow (a GLOW_COLORS id), pulse (a level), entry (an
 --       MB.KindIconChoices entry), mark (a table: on, shape, color, corner,
 --       x, y; each nil reads what is saved). `move`: from what this figure
 --       showed last to this, as the map moves between kinds.
 --   MB.StopStage(fig)   every group of the figure stopped where it stands.
+--   MB.StageShape() -> "round" | "box", height   the map's outline as the
+--       player's minimap has it (MinimapOutline: ElvUI's or EllesmereUI's
+--       square or 4:3 map, else round, as the game's own is).
+--   MB.StagePoint(size) -> dx, dy   where the icon stands from the middle of
+--       a map 140 units across, +x right, +y up, worked out from what is
+--       saved, never read back from a frame: on Postbox's own button its
+--       Position by RimOffset's rule (MB.RimPoint), Anywhere on screen its
+--       saved offset, Blizzard's default the stock spot (STAGE_BLIZZARD,
+--       drawn, not measured: the frame may be moved by a UI); on
+--       EllesmereUI's button where their Mail Position puts it (their
+--       profile, as MinimapOutline reads it): a corner of the map's box and
+--       their offsets, or their row of buttons by the map (its first place,
+--       near enough).
 -- Nothing here runs unless a figure is painted; a figure at rest runs only
 -- the glow's pulse, as the map's, while its look glows and it is shown.
 -------------------------------------------------------------
 MB.STAGE_COUNT = { off = 0, me = 3, all = 12 }
 MB.STAGE_MARK = {}
+MB.STAGE_RADIUS, MB.STAGE_BLIZZARD = 70, { -58, 60 }
+
+function MB.StageShape()
+  return MinimapOutline()
+end
+
+function MB.StagePoint(size)
+  local R = MB.STAGE_RADIUS
+  local outline, height = MinimapOutline()
+  local tall = (outline == "box") and R * height or R
+  if MB.IsHostStyled() then
+    local mm = EuiMinimapProfile() or MB.STAGE_MARK
+    local btn = MB.Num(tonumber(mm.interactableBtnSize), 22)
+    local corner = mm.mailPosition
+    local half = btn / 2
+    if type(corner) == "string" and ANCHOR_X[corner] and ANCHOR_X[corner] ~= 0 and ANCHOR_Y[corner] ~= 0 then
+      return ANCHOR_X[corner] * (R - half) + MB.Num(tonumber(mm.mailOffsetX), 0),
+        ANCHOR_Y[corner] * (tall - half) + MB.Num(tonumber(mm.mailOffsetY), 0)
+    end
+    -- Their row of buttons: "tl" etc. its corner, "Down"/"Up" along the
+    -- map's side, "Right"/"Left" along its top or bottom.
+    local row = type(mm.elementRowPosition) == "string" and mm.elementRowPosition or "tlDown"
+    local sx = (row:sub(2, 2) == "r") and 1 or -1
+    local sy = (row:sub(1, 1) == "b") and -1 or 1
+    if row:find("Down") or row:find("Up") then return sx * (R + half), sy * (tall - half) end
+    return sx * (R - half), sy * (tall + half)
+  end
+  local prefs = Settings()
+  local position = prefs.position
+  if position == "DETACHED" or prefs.detached == true then position = "FREE" end
+  if position == "BLIZZARD" then return MB.STAGE_BLIZZARD[1], MB.STAGE_BLIZZARD[2] end
+  if position == "FREE" then
+    local x, y = tonumber(prefs.offsetX), tonumber(prefs.offsetY)
+    if x and y then return x, y end
+  end
+  return MB.RimPoint(R, CurrentAngle(), outline, height, size)
+end
 
 function MB.StageFigure(parent)
   local fig = CreateFrame("Frame", nil, parent)
@@ -4929,13 +5276,13 @@ function MB.PaintStage(fig, kind, size, o, move)
   if not Looks.ROWS[kind] then return false end
   o = o or MB.STAGE_MARK
   local prefs = Settings()
-  local look = o.look or Looks.Get(prefs, kind)
+  local shown, small, dim, glowing = Looks.Drawn(prefs, kind, o)
   local art, over, ref, mv = fig.art, fig.over, fig.ref, fig.mv
   fig:SetSize(size, size)
   art:SetSize(size, size)
   over:SetSize(size, size)
   fig.__pbSide = size
-  if look == "hide" or not Looks.LEVEL[look] then
+  if not shown then
     Motion.Stop(mv)
     Kinds.Hide(fig.set)
     Kinds.Hide(fig.twins)
@@ -4951,32 +5298,27 @@ function MB.PaintStage(fig, kind, size, o, move)
   local e = o.entry
   if e then
     -- A choice of the kind's icon list, pointed at: drawn as it would be
-    -- chosen (MB.PaintChoice's reading), with the nudge it would then wear.
+    -- chosen (MB.PaintChoice's reading), with the snooze mark and the nudge
+    -- it would then wear.
     local style = ICONS[IconId(prefs.icon)]
     local key = Kinds.KEY[kind]
     if e.form == "style" then
-      spec, ov = ICONS[e.id] or style, nil
+      spec = ICONS[e.id] or style
     elseif e.form == "art" then
-      spec, ov = Kinds.ARTS[e.id] or style, nil
-    elseif e.form == "over" then
-      spec, ov = style, (not Kinds.NoLayer(style, "own")) and Kinds.OVERLAYS[e.id] or nil
+      spec = Kinds.ARTS[e.id] or style
     else
-      spec, ov = style, nil
+      spec = style
     end
-    if kind == "new" then
-      nx, ny = 0, 0
-    elseif e.form == "same" or not (key and key.nx) then
+    ov = Kinds.Over(prefs, kind, spec, "own")
+    if kind == "new" or not (key and key.nx) or (e.form == "same" and not ov) then
       nx, ny = 0, 0
     else
       nx, ny = Kinds.Whole(prefs[key.nx]), Kinds.Whole(prefs[key.ny])
     end
   end
-  local small = look == "small"
-  local resting = look == "dim" or small
-  local bright = not resting
+  local bright = not dim
   local k = small and MB.RestScale(size, MB.REST_SCALE) or 1
-  local alpha = (not resting and 1) or (small and MB.REST_SMALL_ALPHA) or REST_ALPHA
-  local glowing = look == "glow"
+  local alpha = (not dim and 1) or (small and MB.REST_SMALL_ALPHA) or REST_ALPHA
   local gray, tr, tg, tb = Looks.Tint(prefs, kind, o.color)
   local level = o.pulse or Kinds.Pulse(prefs, kind)
   Looks.PulseTo(fig.pulse, level)

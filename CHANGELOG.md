@@ -50,22 +50,31 @@ and auctions counted the moment they happen.**
 
 - **When it shows** (Options > Minimap): New mail, Mail waiting here, Mail
   on other characters and Nothing waiting each get a tile. Click one and
-  its own icon, look, color, glow and shadow are right under the tiles.
-  Your 2.0 settings carry over.
-- **The preview** (Options > Minimap, beside the settings): the icon you
-  are setting on a piece of minimap at its real size, and enlarged level
-  with its settings. Play shows each kind in turn, as the map changes
-  from one to the next.
+  its own Icon, Size, Color, Glow, Pulse, Shadow and Offset are right
+  under the tiles. Your 2.0 settings carry over.
+- **Size, Dimmed and Glow** (Options > Minimap, each kind's rows): full
+  size or small, a Dimmed tick beside Color, and a glow in the color you
+  pick or none. Mail waiting here can mix them any way.
+- **Default icon** (Options > Minimap > Color): the icon in its own
+  painted colors, shown in the list as one color like the others.
+- **Snooze mark** (Options > Minimap > Nothing waiting, beside Icon): a
+  small zZ on whatever icon Nothing waiting wears.
+- **Offset** (Options > Minimap, each kind's rows and Expiry marker): X and
+  Y side by side on one row.
+- **The preview** (Options > Minimap, beside the settings): your icon at
+  its real size and place on a minimap shaped like yours, round or square,
+  with an enlarged view under it level with its settings. Play shows each
+  kind in turn; the key beside it shows or hides the expiry marker there.
 - **Expiry marker** (Options > Minimap): a heading of its own, with Shape
   as one list (Off, or the shape), and the marker shown enlarged in the
   preview as you choose.
 - **Diamond and X** (Options > Minimap > Expiry marker > Shape): two more
   shapes for the marker.
-- **Icon lists** (Options > Minimap, each kind's Icon): every style from
-  A to Z, Flag down among them, with Flat letter, Minimal letter and
-  Blizzard last.
+- **Icon lists** (Options > Minimap, each kind's Icon): pictures only:
+  Same as New mail, the kind's own icons, then every style from A to Z,
+  Flag down among them, with Flat letter, Minimal letter and Blizzard last.
 - **A new setup's icon** (Options > Minimap): other characters' mail shows
-  the Group figures, nothing waiting shows your icon with a snooze mark,
+  the Group icon, nothing waiting shows your icon with its snooze mark,
   and the expiry marker is a "!". Settings you already have stay.
 - **Nothing waiting** (Options > Minimap): on Small, the icon stays on the
   map, small, and grows when mail comes.
