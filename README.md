@@ -117,8 +117,8 @@ instead, or be deleted the moment Postbox empties it (**Done mail**,
   only that item goes back at the click; anything more asks first, naming
   every sender and what else their mails hold, then sends back exactly
   those mails.
-- **All mail takes** (Options > Mail tab > Collecting) ticks the kinds of
-  mail All mail takes: **Auction house**, **The game**, **My alts**
+- **All mail button takes** (Options > Mail tab > Collecting) ticks the
+  kinds of mail All mail takes: **Auction house**, **The game**, **My alts**
   and **Other players**, all four by default (**Every mail**). What you
   untick stays in your mailbox, unread, for you to take yourself, and the
   title bar says "Not taken: 3"; one kind always stays ticked. Your

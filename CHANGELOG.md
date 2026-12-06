@@ -19,8 +19,8 @@ and auctions counted the moment they happen.**
 
 - **Return and Delete with Alt** (Options > Mail tab): hold Alt and click
   a mail to send it back, or to delete Done mail.
-- **All mail takes** (Options > Mail tab): choose which kinds of mail All
-  mail collects: Auction house, The game, My alts, Other players.
+- **All mail button takes** (Options > Mail tab): choose which kinds of
+  mail All mail collects: Auction house, The game, My alts, Other players.
 - **Progress line** (Options > General > Alerts): a thin line under the
   title bar fills as mail is collected or sent.
 - **Bags filled stack by stack** (Mail tab): when not everything fits, a
