@@ -1250,8 +1250,10 @@ function DN.Update(panel, at, offset, viewport, stride, band, compact, held, pad
   local to = (place < viewport and held ~= "sink") and 1 or 0
   -- Until a visit's inbox has come, and on the first pass once it has, the
   -- bar stands as it then stands: whatever the list showed before was not
-  -- this visit's.
-  if Unseen() then
+  -- this visit's. Not while a move the player made meanwhile runs (the
+  -- island let go on the list the game remembers, CollectTab's RV.Unhold):
+  -- that one is drawn, and the list's coming lands it.
+  if Unseen() and not (panel._rideFrom or panel._padRide or panel._glideTo) then
     panel._barOpening = true
     DN.Forget(panel)
   elseif panel._barOpening then

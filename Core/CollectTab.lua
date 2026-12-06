@@ -11697,7 +11697,8 @@ end
 -- Done mail is not listed meanwhile, as when folded (the fold kept).
 -- Decided once a visit, at its open: on every pass until the visit's inbox
 -- has come (on what the list then holds) and on the first pass once it
--- has; never again that visit. So a bar let go stays open for the visit,
+-- has; never again that visit, nor once the player has let it go, the
+-- list come or not (RV.Unhold). So a bar let go stays open for the visit,
 -- the Send tab and back included; a run that empties the box leaves an
 -- open bar open; mail arriving while it waits lists over it and the island
 -- stays. Only where the bar can be an island: the Island look, the inbox's
@@ -11727,10 +11728,17 @@ end
 -- click on the island does (RV.GoToBar), and the list drawn again; the bar
 -- and its letters ride up from the foot as one piece, opening as they come
 -- (RV.RideMark), to where they rest.
+-- The let-go is the visit's decision, whenever it comes: before the visit's
+-- list has come too (RV.Early), when the island stands on the list the game
+-- still holds from the last visit. It opens at once on that list, and the
+-- list's coming decides the hold no more (RV.HoldBar's `_heldVisit`).
 function RV.Unhold(panel)
   if not panel._barHeld then return end
   RV.RideMark(panel, false)
   panel._barHeld = false
+  local UI = ns.MailboxUI
+  local st = UI and UI._state
+  if st and st.mailboxOpen then panel._heldVisit = st.visit end
   if RV.Folded(panel) then RV.SetFolded(false, panel) end
   CT.RefreshMailList(panel)
 end
