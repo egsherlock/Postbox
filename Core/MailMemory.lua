@@ -607,6 +607,8 @@ local function PersistOnClose()
   local root = ns.Store.EnsurePath("mailMemory")
   root[realm] = root[realm] or {}
   root[realm][name] = snapshot
+  -- A snapshot written: what is read from every one (MM.Returning) is read again.
+  MM.snapWrites = (MM.snapWrites or 0) + 1
   CharactersChanged()
   -- Defined in section 2b, below this function in the file.
   if MM._SettleWatch then MM._SettleWatch(realm, name, snapshot.seenAt or time(), snapshot) end
@@ -1158,6 +1160,8 @@ end
 --   onWay      the sales noted whose gold has not landed yet: in no count
 --   sent       the mail Postbox sent it from another character since
 --              (MM.SentSince; not at a mailbox, whose look holds it)
+--   returning  the mail it sent another character that ran out there
+--              unopened and comes back (MM.Returning; not at a mailbox)
 --   collect    the mail to collect: waiting + unlisted + pending
 --   count      the whole box: collect + finished
 --   box        the same as `count` (the name its list-heading readers use)
@@ -1191,7 +1195,7 @@ local function Status(realm, name, now, look, st)
       soon = nil, soonest = nil, held = nil, pending = 0, sent = 0, uncounted = false, unseenDays = nil, warn = false,
       gone = nil, goneSoonest = nil, goneText = nil,
       me = nil, hidden = nil, label = nil, text = nil,
-      stuck = 0, finished = 0, unlisted = 0, collect = 0, count = 0, box = 0, more = false, onWay = 0 }
+      stuck = 0, finished = 0, unlisted = 0, collect = 0, count = 0, box = 0, more = false, onWay = 0, returning = 0 }
   end
   st.seenAt = snap and snap.seenAt or nil
   local mails = snap and snap.mails or {}
@@ -1250,6 +1254,13 @@ local function Status(realm, name, now, look, st)
   if not look and MM.SentSince then
     st.sent = MM.SentSince(realm, name, st.seenAt, now)
     st.pending = st.pending + st.sent
+  end
+  -- s42: and the mail it sent another of them that ran out there unopened
+  -- and comes back to it (MM.Returning), from that mail's date.
+  st.returning = 0
+  if not look and MM.Returning then
+    st.returning = MM.Returning(realm, name, st.seenAt, now)
+    st.pending = st.pending + st.returning
   end
   st.collect = st.waiting + st.unlisted + st.pending
   st.count = st.collect + st.finished
@@ -2920,6 +2931,113 @@ do
       end
     end
     return n
+  end
+
+  -- s42: mail one of the player's characters sent another that runs out
+  -- unopened comes back to it. Each snapshot keeps its mail's sender, its
+  -- date (`expires`) and whether the game sends it back then (`back`), so
+  -- the mail coming back to each of the player's characters is read from
+  -- them: by target (built.targets' tables), its dates and the boxes it
+  -- comes back from, in turn. Built when first asked and again only when a
+  -- snapshot is written (MM.snapWrites), the roots are replaced or the
+  -- census is built again; never per reading.
+  local backs = { memory = false, writes = -1, own = false, by = false }
+
+  -- sender (as a box's record names it), the box's realm -> the target of
+  -- that character of the player's, or nil.
+  local function OwnSender(sender, boxRealm)
+    local b = built
+    local R = ns.Recipients
+    if not (R and type(R.Key) == "function") then return nil end
+    local key
+    if b.two or sender:find("-", 1, true) then
+      key = R.Key(sender)
+    else
+      key = R.Key(sender .. "-" .. boxRealm)
+    end
+    if type(key) ~= "string" or key == "" then return nil end
+    local mine = b.two and b.own[boxRealm] or (not b.two and b.own) or nil
+    return mine and mine[key] or nil
+  end
+
+  local function Backs()
+    local get = ns.Store and ns.Store.Get
+    local memory = get and get("mailMemory")
+    if type(memory) ~= "table" then return nil end
+    local b = Fresh()
+    if not b then return nil end
+    local k = backs
+    if k.by and k.memory == memory and k.writes == (MM.snapWrites or 0) and k.own == b.own then return k.by, b end
+    local by = {}
+    for bRealm, byRealm in pairs(memory) do
+      if type(byRealm) == "table" then
+        for bName, snap in pairs(byRealm) do
+          local mails = type(snap) == "table" and snap.mails or nil
+          for i = 1, type(mails) == "table" and #mails or 0 do
+            local mail = mails[i]
+            local at = mail.back == true and tonumber(mail.expires) or nil
+            if at and at > 0 and type(mail.sender) == "string" and mail.sender ~= "" then
+              local target = OwnSender(mail.sender, bRealm)
+              if target and not (target.realm == bRealm and target.name == bName) then
+                local list = by[target]
+                if not list then
+                  list = {}
+                  by[target] = list
+                end
+                list[#list + 1] = at
+                list[#list + 1] = bName
+              end
+            end
+          end
+        end
+      end
+    end
+    k.by, k.memory, k.writes, k.own = by, memory, MM.snapWrites or 0, b.own
+    return by, b
+  end
+
+  -- realm, name -> the list of mail coming back to that character (Backs),
+  -- or nil.
+  local function BacksOf(realm, name)
+    local by, b = Backs()
+    local byRealm = by and b.targets[realm]
+    local target = byRealm and byRealm[name]
+    return target and by[target] or nil
+  end
+
+  -- realm, name, seenAt, now[, into] -> how many mails of that character's
+  -- are on their way back to it: past their date in the box they went to,
+  -- since its own last visit (`seenAt`; nil: none recorded), and no older
+  -- than mail lives from then. `into`: the names of the boxes they come
+  -- back from, appended one a mail.
+  function MM.Returning(realm, name, seenAt, now, into)
+    local list = BacksOf(realm, name)
+    if not list then return 0 end
+    local after, n = tonumber(seenAt) or -1, 0
+    for i = 1, #list, 2 do
+      local at = list[i]
+      if at <= now and at > after and now - at < MAIL_LIFE then
+        n = n + 1
+        if into then into[#into + 1] = list[i + 1] end
+      end
+    end
+    return n
+  end
+
+  -- realm, name, sender, seenAt, now -> whether mail MM.Returning counts
+  -- comes back from the box of that name (`sender` as the latest-senders
+  -- line writes it, its realm left aside).
+  function MM.ReturningFrom(realm, name, sender, seenAt, now)
+    if type(sender) ~= "string" or sender == "" then return false end
+    local list = BacksOf(realm, name)
+    if not list then return false end
+    local bare = sender:match("^([^%-]+)%-") or sender
+    local after = tonumber(seenAt) or -1
+    for i = 1, #list, 2 do
+      local at = list[i]
+      if list[i + 1] == bare and at <= now and at > after and now - at < MAIL_LIFE then return true end
+    end
+    return false
   end
 
   -- realm, name, sender, seenAt, now -> whether `sender` (a name as the
@@ -6769,6 +6887,8 @@ function Arrivals.Named(sender, snap, named)
   if MM.SentFrom then
     local realm, name = Me()
     if MM.SentFrom(realm, name, sender, snap and snap.seenAt, time()) then return false end
+    -- Or the box its mail to another of them comes back from (MM.Returning).
+    if MM.ReturningFrom(realm, name, sender, snap and snap.seenAt, time()) then return false end
   end
   return not Arrivals.UnreadFrom(snap, sender)
 end
@@ -8540,6 +8660,7 @@ do
         local arrived, from = ArrivedSince(snapshot)
         if arrived then
           local named = LivePendingCount(WatchFor(realm, name, false), now) > 0 or (t.sent or 0) > 0
+            or (t.returning or 0) > 0
           t.more = Arrivals.Unnamed(true, from, snapshot, named) > 0
         end
       end
@@ -10792,7 +10913,8 @@ function MM.MailboxSummary(most)
   -- The mail Postbox sent it since (the tally's `sent`, in `pending`): by
   -- the character that sent it, not the auction house's.
   local sent = tonumber(t.sent) or 0
-  noted = noted - sent
+  local returning = tonumber(t.returning) or 0
+  noted = noted - sent - returning
   local myRealm, myName, seenAt = t.realm, t.name, t.seenAt
   local snap = live or StoredSnapshot()
   if not snap then return nil end
@@ -10848,7 +10970,21 @@ function MM.MailboxSummary(most)
       if found then found.count = found.count + 1 else groups[#groups + 1] = { name = who, count = 1 } end
     end
   end
-  if noted > 0 or sent > 0 then
+  -- The mail coming back, by the box it comes back from (MM.Returning).
+  if returning > 0 and MM.Returning then
+    groups = groups or {}
+    local from = {}
+    MM.Returning(myRealm, myName, seenAt, time(), from)
+    for i = 1, #from do
+      local who = from[i]
+      local found
+      for j = 1, #groups do
+        if groups[j].name == who then found = groups[j] break end
+      end
+      if found then found.count = found.count + 1 else groups[#groups + 1] = { name = who, count = 1 } end
+    end
+  end
+  if noted > 0 or sent > 0 or returning > 0 then
     table.sort(groups, function(a, b)
       if a.count ~= b.count then return a.count > b.count end
       return a.name < b.name
@@ -11519,6 +11655,7 @@ if bus then
         local realm, name = Me()
         local named = LivePendingCount(WatchFor(realm, name, false), time()) > 0
           or MM.SentSince(realm, name, snap and snap.seenAt or nil, time()) > 0
+          or MM.Returning(realm, name, snap and snap.seenAt or nil, time()) > 0
         NoteArrival(realm, name, snap and snap.seenAt, not named)
       end
 

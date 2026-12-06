@@ -140,6 +140,9 @@ and auctions counted the moment they happen.**
 - Mail Memory and the minimap icon: in a mailbox holding more than the
   game's 100, the mail past the 100 stops counting once the listed mail
   starts to expire, and the count wears a + for what may still be there.
+- Mail Memory and the minimap icon: mail one of your characters sent
+  another that runs out unopened now counts in the sender's mailbox from
+  the day the game sends it back.
 - Send tab: a C.O.D. the game would refuse stops at Send with the reason;
   a stack the game will not attach no longer holds up the rest; a pinned
   name opens the next visit after a send.
