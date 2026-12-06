@@ -1018,14 +1018,24 @@ end
 -- Mail tab's "held back" is another thing: mail a sweep steps over). Gone
 -- once that look is as old as mail lives: by then every mail it counted has
 -- been returned or deleted.
+-- s42: and counted only until the first of the listed mail expires (a
+-- C.O.D. left out: it lives three days, which says nothing of the rest).
+-- Nothing says when the unlisted mail expires; from then it may have, so
+-- it is counted no more and the second value is true: the count is "N+"
+-- (Status) until that look is as old as mail lives.
 local function Unlisted(snap, now)
-  if not snap then return 0 end
+  if not snap then return 0, false end
   local mails = snap.mails
   local listed = type(mails) == "table" and #mails or 0
   local n = (tonumber(snap.total) or listed) - listed
-  if n <= 0 then return 0 end
-  if now - (tonumber(snap.seenAt) or now) >= MAIL_LIFE then return 0 end
-  return n
+  if n <= 0 then return 0, false end
+  if now - (tonumber(snap.seenAt) or now) >= MAIL_LIFE then return 0, false end
+  for i = 1, listed do
+    local mail = mails[i]
+    local expires = tonumber(mail.expires)
+    if expires and expires > 0 and expires <= now and (tonumber(mail.cod) or 0) <= 0 then return 0, true end
+  end
+  return n, false
 end
 
 -- This character's box was opened and recorded: what the watch guarded is in
@@ -1224,7 +1234,8 @@ local function Status(realm, name, now, look, st)
       if not (expires and expires > 0 and expires <= now) then st.finished = st.finished + 1 end
     end
   end
-  st.unlisted = Unlisted(snap, now)
+  local unlistedGone
+  st.unlisted, unlistedGone = Unlisted(snap, now)
   local watch = WatchFor(realm, name, false)
   -- At a mailbox the look holds what came since the visit before: counted
   -- once, there.
@@ -1261,6 +1272,9 @@ local function Status(realm, name, now, look, st)
       st.unseenDays = math.floor((now - (st.seenAt or since)) / DAY)
     end
   end
+  -- s42: the mail past the list counted no more, as it may have expired
+  -- (Unlisted): "N+" for what may still be there.
+  if unlistedGone then st.uncounted = true end
   st.warn = (st.soon ~= nil) or (st.unseenDays ~= nil)
   st.more = st.uncounted
   return st

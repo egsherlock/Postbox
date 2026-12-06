@@ -137,6 +137,9 @@ and auctions counted the moment they happen.**
   mail Postbox cannot name does.
 - Mail Memory and the minimap icon: when you are outbid, the count wears
   a + for the mail that brings your bid back, until your next visit.
+- Mail Memory and the minimap icon: in a mailbox holding more than the
+  game's 100, the mail past the 100 stops counting once the listed mail
+  starts to expire, and the count wears a + for what may still be there.
 - Send tab: a C.O.D. the game would refuse stops at Send with the reason;
   a stack the game will not attach no longer holds up the rest; a pinned
   name opens the next visit after a send.

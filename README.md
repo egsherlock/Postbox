@@ -343,7 +343,9 @@ Most mail, Name or Last played.
 - **Past the 100 mails the game lists at a time,** a box ends as the Mail
   tab's list does: a line such as `150 more mails · the game lists 100 at a
   time`, then the auctions Postbox knows are among the rest, as gray rows
-  with Mail Memory's mark. Search finds them; they take no click.
+  with Mail Memory's mark. Search finds them; they take no click. Once the
+  first listed mail expires, the rest may have too: they stop counting and
+  the count wears a +.
 - **One count everywhere:** Mail Memory and the character list give the
   same number for a mailbox, the mail the game has not listed yet and
   read mail you keep included.
