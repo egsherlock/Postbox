@@ -116,6 +116,10 @@ and auctions counted the moment they happen.**
   tab, or an auction addon's), Postbox notes when each one ends, also
   ones posted before Postbox or on another computer, so a + comes when one
   ends while you are away.
+- **A number that may be out of date wears a ?** (the minimap icon's
+  count, its tooltip and Mail Memory): when unread mail Postbox remembers
+  was opened on another computer, or with Postbox off, your own mailbox
+  reads 249? and says "Some mail was opened since." until your next visit.
 
 ### Tooltips
 

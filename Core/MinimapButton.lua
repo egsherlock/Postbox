@@ -1350,7 +1350,8 @@ MB._hold = { on = false, armed = false, checked = false }
 -- where the icon's look must be asked afresh without moving the one the
 -- painters read (EnsureEuiOverlay's OnShow).
 -- `more`: the count is a floor, more mail having come than it can hold
--- (Evaluate): the icon's number wears a "+" then, as the tooltip's does.
+-- (Evaluate): the icon's number wears a "+" then, as the tooltip's does;
+-- "?" where it may be out of date (s42 R02), which it wears instead.
 local view = { lit = false, shown = false, mine = 0, all = 0, count = 0, more = false, alert = false, look = 0,
   row = "none", new = false, quiet = false,
   full = false, bright = false, glow = false, small = false, holder = nil, anchor = nil, side = nil }
@@ -1470,10 +1471,13 @@ local function Evaluate(v)
   -- at a mailbox, where the look holds what came), and in All characters
   -- also another's that came uncounted, as the tooltip's Characters list
   -- says it. Asked only while the icon wears a count at all.
+  -- s42 R02: or "?" where this character's number may be out of date (the
+  -- tally's `more` so, MailMemory's MM.Stale): it wins over a "+", and in
+  -- All characters the sum wears it when this character's part does.
   local more = false
   if countMode ~= "off" and memory and Memory then
-    if not here and type(Memory.Tally) == "function" then more = Memory.Tally().more and true or false end
-    if countMode == "all" and altMore then more = true end
+    if not here and type(Memory.Tally) == "function" then more = Memory.Tally().more or false end
+    if countMode == "all" and altMore and more ~= "?" then more = true end
   end
   v.more = more
   -- s33 mmcount. A sale on its way joins this character's mail or another's
@@ -1547,9 +1551,11 @@ end
 -- when the size or Count size moves). Its widest digit is found once in the
 -- step-one font and kept as fs.__pbWide; the widest number of a length is
 -- that digit repeated, made once per length here and never on a paint.
+-- `more`: the mark after the number ("+", or s42 R02's "?"), measured with
+-- it and kept apart by mark, so a mark wider in some font still fits.
 local COUNT_DIGITS = { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9" }
 local function CountStep(fs, size, off, digits, more)
-  local steps = more and fs.__pbMoreSteps or fs.__pbSteps
+  local steps = (more == "?" and fs.__pbAskSteps) or (more and fs.__pbMoreSteps) or fs.__pbSteps
   local step = steps[digits]
   if step then return step end
   step = 1
@@ -1571,7 +1577,7 @@ local function CountStep(fs, size, off, digits, more)
     end
     fs.__pbWide = wide
   end
-  fs:SetText(more and (string.rep(wide, digits) .. "+") or string.rep(wide, digits))
+  fs:SetText(more and (string.rep(wide, digits) .. more) or string.rep(wide, digits))
   while (fs:GetStringWidth() or 0) > room and CountFontSize(size, step + 1, off) < CountFontSize(size, step, off) do
     step = step + 1
     CountFont(fs, size, step)
@@ -1581,10 +1587,11 @@ local function CountStep(fs, size, off, digits, more)
 end
 
 -- holder: the frame the count is drawn on; anchor: the icon texture; size:
--- the icon's side; more: the count is a floor (view.more), a "+" after it.
+-- the icon's side; more: the count is a floor (view.more), a "+" after it;
+-- "?" (s42 R02): it may be out of date, a "?" after it, by the same rule.
 local function PaintCount(holder, anchor, size, n, more)
   local fs = holder.__pbCount
-  more = more == true
+  more = (more == "?" and "?") or (more == true and "+") or false
   if (not n or n <= 0) and not more then
     if fs then fs:Hide() end
     return
@@ -1595,7 +1602,7 @@ local function PaintCount(holder, anchor, size, n, more)
     fs:SetDrawLayer("OVERLAY", 7)
     fs:SetJustifyH("RIGHT")
     fs:SetWordWrap(false)
-    fs.__pbSteps, fs.__pbMoreSteps = {}, {}
+    fs.__pbSteps, fs.__pbMoreSteps, fs.__pbAskSteps = {}, {}, {}
     holder.__pbCount = fs
   end
   local off = MB.COUNT_SIZE_OFF[Settings().countSize] or 0
@@ -1606,6 +1613,8 @@ local function PaintCount(holder, anchor, size, n, more)
     local steps = fs.__pbSteps
     for k in pairs(steps) do steps[k] = nil end
     steps = fs.__pbMoreSteps
+    for k in pairs(steps) do steps[k] = nil end
+    steps = fs.__pbAskSteps
     for k in pairs(steps) do steps[k] = nil end
     fs:SetTextColor(1, 1, 1, 1)
     fs:ClearAllPoints()
@@ -1623,11 +1632,11 @@ local function PaintCount(holder, anchor, size, n, more)
       -- Nothing counted, mail come all the same: the "+" alone (the lists'
       -- "new"), at the size of one digit.
       CountFont(fs, size, 0)
-      fs:SetText("+")
+      fs:SetText(more)
     else
-      -- The "+" is one more character: 10 and up take three or more.
-      local text = string.format("%d+", n)
-      CountFont(fs, size, n >= 10 and CountStep(fs, size, off, #text - 1, true) or 0)
+      -- The "+" (or "?") is one more character: 10 and up take three or more.
+      local text = string.format(more == "?" and "%d?" or "%d+", n)
+      CountFont(fs, size, n >= 10 and CountStep(fs, size, off, #text - 1, more) or 0)
       fs:SetText(text)
     end
   end
@@ -1675,10 +1684,12 @@ local function CountShown()
   return (view.full or view.bigSmall) and not view.quiet and view.count or 0
 end
 
--- Whether that number wears a "+" (view.more, Evaluate): where it is worn
--- at all, so never on the quieted icon. On MB, a chunk-level local fewer.
+-- Whether that number wears a "+" (view.more, Evaluate), or "?" (s42 R02:
+-- the mark itself then): where it is worn at all, so never on the quieted
+-- icon. On MB, a chunk-level local fewer.
 function MB._CountMore()
-  return (view.full or view.bigSmall) and not view.quiet and view.more == true or false
+  local more = view.more
+  return (view.full or view.bigSmall) and not view.quiet and (more == true or more == "?") and more or false
 end
 
 -- The grow (f88's Soft): with mail the small icon grows to full size in
@@ -3909,6 +3920,9 @@ ShowTooltip = function(button, hostMode)
     TIP.seen.seenAt = state.seenAt
     TIP.Fact(L["MINIMAP_TIP_SEEN"], Memory.AgeText(TIP.seen))
     ns.Theme.TipRoom(TIP.SEEN_ROOM)
+    -- s42 R02: why the numbers above wear a "?" (MailMemory's MM.Stale),
+    -- under how old they are, in the house gray.
+    if state.more == "?" then GameTooltip:AddLine(L["MEMORY_STALE_WHY"], TIP.MUTED, TIP.MUTED, TIP.MUTED) end
   else
     -- No snapshot (memory off, or this character has never opened a
     -- mailbox with Postbox installed): say only what the client knows.
@@ -4384,7 +4398,7 @@ function MB.Diagnose()
     tostring((MailWaiting())), MB.GetLook("new"), MB.GetLook("here"), MB.GetLook("alts"), MB.GetLook("none"),
     MB.GetColor("new"), MB.GetColor("here"), MB.GetColor("alts"), MB.GetColor("none"),
     view.shown and Looks.Nearest(view.small, not view.bright, view.glow) or "hide", tostring(view.row),
-    CountMode(), view.count, view.more and "+" or "",
+    CountMode(), view.count, (view.more == "?" and "?") or (view.more and "+") or "",
     MarkerOn() and "on" or "off", view.alert and "SHOWING" or "quiet",
     MarkerShape(), MarkerColorMode(), MarkerCorner(), MarkerOffset(Settings().markerX), MarkerOffset(Settings().markerY),
     GlowColorMode()) .. MB.PaintLog.Lines()

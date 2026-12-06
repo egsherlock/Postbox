@@ -597,6 +597,8 @@ local function PersistOnClose()
   -- detector below stands down on an unknown baseline rather than guess.
   snapshot.baseNew = (MM.ReadMailFlags())
   snapshot.baseFrom = SenderTriple()
+  -- (s42 R02: `staleAt`, written on a record later where its unread mail
+  -- was opened elsewhere, MM.Stale; a new record has none.)
 
   -- Forever: the ruleset and the full name (Helpers.PlayerRealm/PlayerName).
   local realm = ns.Helpers.PlayerRealm()
@@ -1372,11 +1374,13 @@ end
 -- nothing was counted: never a bare 0 beside mail known to be there.
 -- CountText is the bare number (the minimap tooltip, the Mail tab's
 -- plate); MailsText says "mails" with it (the character list).
+-- s42 R02: `uncounted` "?" (the tally's `more` so, MM.Stale): the number
+-- may be out of date, "N?".
 function MM.CountText(n, uncounted)
   n = tonumber(n) or 0
   if not uncounted then return tostring(n) end
   if n <= 0 then return L["OVERVIEW_COUNT_NEW"] end
-  return string.format(L["OVERVIEW_COUNT_MORE"], n)
+  return string.format(L[uncounted == "?" and "OVERVIEW_COUNT_STALE" or "OVERVIEW_COUNT_MORE"], n)
 end
 
 function MM.MailsText(n, uncounted)
@@ -9310,11 +9314,13 @@ local function Arrived(snapshot)
   local tripleNow = away and SenderTriple() or nil
   -- s42 ah2: but a line emptied while the unread flag is down is the
   -- unread mail opened elsewhere (another computer, or Postbox off), not
-  -- mail come. Asked only once the line has moved.
+  -- mail come. Asked only once the line has moved. (s42 R02: and on a
+  -- record that says so, MM.Stale, any line while the flag is down: the
+  -- "?" and "arrived" never stand on one reading.)
   local arrived = snapshot.newSince == true
     or (flagNow and snapshot.baseNew == false)
     or (tripleNow ~= nil and snapshot.baseFrom ~= nil and tripleNow ~= snapshot.baseFrom
-      and not (tripleNow == "" and MM.ReadMailFlags() == false))
+      and not ((tripleNow == "" or snapshot.staleAt ~= nil) and MM.ReadMailFlags() == false))
   -- s33 mmcount. A sale noted whose gold has landed since the visit (its
   -- notice set no mark: MM.OnItsWay).
   if not arrived and away then
@@ -9344,6 +9350,42 @@ local function ArrivedSince(snapshot)
   return arrived, from
 end
 
+-- s42 R02. Mail opened somewhere else: on another computer, or with Postbox
+-- off. The record of the character being played still holds unread mail
+-- (in date) and its close left the game's unread flag up, but the flag now
+-- reads down: some of that mail was opened since, and the record's number
+-- may be out of date, most likely too high. One saved time on the record
+-- when first seen (`staleAt`), so it stands if new mail raises the flag
+-- again later; the next visit writes a new record without it. The counts
+-- say "N?" while it stands (MM.Tally's `stale`, MM.CountText) and one line
+-- says why (MEMORY_STALE_WHY).
+-- Read once a login, where the login's own flag check reads the flags
+-- (section 5, once the client has settled its mail state): never during
+-- the settle, nor on a drop around an auction house notice (the flag can
+-- read down and up again then; MinimapButton's held drop), which a reading
+-- at any later moment could take for this. Mail cannot be opened elsewhere
+-- while this character is logged in here, so the login is where it shows.
+-- Only this character: the flag answers for the one being played.
+MM.Stale = {}
+-- snap (the stored record), flag (MM.ReadMailFlags' first value), now ->
+-- whether the record is out of date now; marks it so the first time.
+function MM.Stale.Check(snap, flag, now)
+  if type(snap) ~= "table" then return false end
+  if snap.staleAt then return true end
+  if snap.baseNew ~= true or flag ~= false then return false end
+  local mails = type(snap.mails) == "table" and snap.mails or nil
+  for i = 1, mails and #mails or 0 do
+    local mail = mails[i]
+    local expires = tonumber(mail.expires)
+    if not mail.read and not (expires and expires > 0 and expires <= now) then
+      snap.staleAt = now
+      CharactersChanged()
+      return true
+    end
+  end
+  return false
+end
+
 -- [realm, name[, now]] -> the tally of that character's box (Status), the
 -- character being played by default: one table, filled again on each call,
 -- so a caller reads what it needs before it asks again. Every count shown
@@ -9354,7 +9396,9 @@ end
 -- visit's look, and nothing noted since the visit before on top of it (the
 -- look holds that mail); away from one, its record, and `more` also where
 -- an arrival is drawn that no count can hold (Arrivals.Unnamed: the row
--- that says only "arrived", by the three detectors of Arrived).
+-- that says only "arrived", by the three detectors of Arrived). s42 R02:
+-- `more` is "?" instead where the record's number may be out of date
+-- (MM.Stale), on a count above 0: every reader of `more` says it so.
 do
   local TALLY = {}
 
@@ -9370,14 +9414,20 @@ do
     local t = Status(realm, name, now, look, TALLY)
     if look then
       t.more = false
-    elseif me and not t.more and not (state and state.mailboxOpen) then
+    elseif me and not (state and state.mailboxOpen) then
       local snapshot = StoredSnapshot()
       if snapshot then
-        local arrived, from = ArrivedSince(snapshot)
-        if arrived then
-          local named = LivePendingCount(WatchFor(realm, name, false), now) > 0 or (t.sent or 0) > 0
-            or (t.returning or 0) > 0
-          t.more = Arrivals.Unnamed(true, from, snapshot, named) > 0
+        if snapshot.staleAt and t.count > 0 then
+          -- s42 R02: "?", the record's number may be out of date (MM.Stale),
+          -- in `more`'s place: more or fewer, so it wins over a "+".
+          t.more = "?"
+        elseif not t.more then
+          local arrived, from = ArrivedSince(snapshot)
+          if arrived then
+            local named = LivePendingCount(WatchFor(realm, name, false), now) > 0 or (t.sent or 0) > 0
+              or (t.returning or 0) > 0
+            t.more = Arrivals.Unnamed(true, from, snapshot, named) > 0
+          end
         end
       end
     end
@@ -9472,8 +9522,9 @@ do
     local from = watch.quietFrom
     if from ~= nil then
       local triple = SenderTriple()
-      -- (s42 ah2: emptied with the unread flag down is no mail come, Arrived.)
-      if triple == "" and MM.ReadMailFlags() == false then triple = nil end
+      -- (s42 ah2: emptied with the unread flag down is no mail come, Arrived;
+      -- s42 R02: any line so on a record out of date, MM.Stale.)
+      if (triple == "" or (snap and snap.staleAt ~= nil)) and MM.ReadMailFlags() == false then triple = nil end
       if triple ~= nil and triple ~= from then
         if not MM.SaleLandsNow(now) then return nil end
         watch.quietFrom = triple
@@ -9761,6 +9812,7 @@ function MM.RowsFor(realm, name, opts)
   -- every other place reads them (MM.Tally), not the rows drawn here. An
   -- auction noted is one each; a row that says only "arrived" is "and more".
   local tally = MM.Tally(realm, name, now)
+  -- (s42 R02: `more` "?" where that number may be out of date, MM.Stale.)
   info.box, info.more = tally.box, tally.more
   -- s39 f99: what still waits there (the tally's `collect`), for a line
   -- that asks to log in only while something does.
@@ -10713,17 +10765,19 @@ local function PaintWho(frame, info, picking)
   picker:Show()
   MM.HostPick(picker, plate)
   local _, warn = MM.CountFor(info.realm, info.name)
-  -- More came than the count holds (the tally's `more`, MM.RowsFor).
-  local uncounted = info.more and true or false
+  -- More came than the count holds (the tally's `more`, MM.RowsFor); s42
+  -- R02: or "?", the number may be out of date (MM.Stale).
+  local uncounted = info.more == "?" and "?" or (info.more and true or false)
   local n = tonumber(info.box) or 0
   if plate._realm ~= info.realm or plate._name ~= info.name or plate._n ~= n
       or plate._uncounted ~= uncounted or plate._warn ~= warn or plate._gen ~= frame._whoGen
       or plate._mLead ~= (plate.lead or 0) then
     plate._realm, plate._name, plate._n, plate._uncounted, plate._warn = info.realm, info.name, n, uncounted, warn
     plate._gen = frame._whoGen
-    -- Counts always show here, "N+" or "new" with mail come uncounted, in
-    -- the warning tone when the box needs a look.
-    local count = " (" .. (uncounted and MM.CountText(n, true) or tostring(n)) .. ")"
+    -- Counts always show here, "N+" or "new" with mail come uncounted, "N?"
+    -- where it may be out of date, in the warning tone when the box needs a
+    -- look.
+    local count = " (" .. (uncounted and MM.CountText(n, uncounted) or tostring(n)) .. ")"
     if warn then count = T.Colorize("warning", count) end
     MM.MeasurePlate(plate, info.realm, info.name, count, true, MM.MeasureWith, frame)
     -- The window is never narrower than the plate's widest beside the cell
@@ -10950,6 +11004,9 @@ end
 -- and in the minimap icon's tooltip. Set only when the words have changed.
 local function PaintFoot(frame, info)
   local text = MM.SeenText(info.snapshot, (info.sent or 0) > 0)
+  -- s42 R02: why its number wears a "?" (MM.Stale), right after the age,
+  -- before the "+N more" (the foot is cut from its end).
+  if info.more == "?" then text = text .. " " .. L["MEMORY_STALE_WHY"] end
   if (info.hidden or 0) > 0 then text = text .. "  " .. string.format(L["MEMORY_MORE"], info.hidden) end
   if info.matched then
     text = ns.Plural("MEMORY_MATCHES", info.matched)
@@ -11722,6 +11779,7 @@ function MM.MailboxSummary(most)
     unlisted    = unlisted,
     -- Read mail holding nothing, still in date: in the box, nothing to take.
     finished    = finished,
+    -- (s42 R02: "?" where its number may be out of date, MM.Stale.)
     more        = more,
     total       = #mails,
     seenAt      = snap.seenAt,
@@ -11744,6 +11802,8 @@ function MM.Diagnose()
     parts[#parts + 1] = string.format("%d mails, seen %ds ago",
       #(snap.mails or {}), math.max(0, time() - (tonumber(snap.seenAt) or 0)))
     parts[#parts + 1] = "newSince " .. tostring(snap.newSince == true)
+    -- s42 R02: its unread mail opened elsewhere (MM.Stale), and how long ago.
+    if snap.staleAt then parts[#parts + 1] = string.format("stale %ds ago", time() - (tonumber(snap.staleAt) or 0)) end
     local triple = SenderTriple()
     parts[#parts + 1] = string.format("baseNew %s | tripleChanged %s",
       tostring(snap.baseNew),
@@ -12400,7 +12460,12 @@ if bus then
     C_Timer.After(LOGIN_SETTLE + 5, function()
       if not MemoryEnabled() then return end
       local snap = StoredSnapshot()
-      local flag = MM.ReadMailFlags() == true
+      local read = MM.ReadMailFlags()
+      local flag = read == true
+      -- s42 R02: down over unread mail the record holds: opened elsewhere.
+      if read == false and snap and not snap.staleAt and MM.Stale.Check(snap, read, time()) and MM.Refresh then
+        MM.Refresh()
+      end
       if flag and (not snap or snap.baseNew == false) then
         -- It landed some time since the last visit: dated from that visit,
         -- the earliest it could have, so a warning never comes late.

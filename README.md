@@ -320,7 +320,10 @@ compartment or `/postbox mail`; at a mailbox, click **Inbox** (it wears
 your class icon) to open the character list and show any character's box
 right in the Mail tab (right-click it to come back to your own). **Search
 every character** looks through all of them at once. Every box says how
-long ago it was seen; it never pretends to be live. Mail you sent or
+long ago it was seen; it never pretends to be live. When unread mail it
+remembers was opened on another computer, or with Postbox off, your own
+box's number wears a ? (249?) and its foot says "Some mail was opened
+since.", until your next visit. Mail you sent or
 returned to one of your characters since then is listed on top, so you
 know what is waiting there. Mail that came since you last looked glows softly as the window opens, then fades. Hover a mail to see what it holds. A character you no longer play can be hidden (right-click
 it in the list, or tick it under Options > General > Characters > **Hidden
@@ -551,7 +554,8 @@ icon steps aside.
   listed by the game yet** for the part of it past the 100 mails the game
   lists at a time, **Done (read)** for read mail you keep with nothing
   left in it, **On its way** for sales whose gold has not landed, and
-  **Last seen**. Then each of your other
+  **Last seen**, with "Some mail was opened since." under it while your
+  numbers wear a ? (249?, on the icon's count too). Then each of your other
   characters with mail in its mailbox, how long ago it was seen ("Last
   seen 3h ago") and how much, Done mail included, as the icon counts it; "28+" while auctions you left it with could
   have sold or run out since, until its next mailbox visit (your own
