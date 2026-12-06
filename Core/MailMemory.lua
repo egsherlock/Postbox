@@ -822,18 +822,29 @@ end
 -- many: the client's pending-mail event, the auctions-expired event, a
 -- purchase. The auction house names its own outcomes in a notice
 -- (NotePending, section 5), and the same mail raises both, in either order
--- and some seconds apart -- the notice up to an hour before the mail, which
--- lands within the hour. So the arrival is counted already when a notice
--- came in the hour before it, or comes in the seconds after; only when
--- neither did is it an uncounted one. One timer for an event the client
+-- and some seconds apart. So the arrival is counted already when a note can
+-- be it; only when none can is it an uncounted one. s42: a purchase's, an
+-- expiry's and a cancel's mail comes at once, so only such a note made in
+-- the seconds either side of the arrival (NOTICE_PAIR) is it; a sale's gold
+-- comes SALE_LANDS after its notice, so only a sale landing about now
+-- (MM.SaleLandsNow). A note from earlier in the hour has had its mail
+-- already: it says nothing of this one. One timer for an event the client
 -- sends a handful of times an hour at most.
 do
-  local NOTICE_LANDS, NOTICE_PAIR = 3600, 10
+  local NOTICE_PAIR = 10
 
-  local function NoticeSince(watch, from)
+  -- watch, at -> whether a note other than a sale was made since at -
+  -- NOTICE_PAIR (the newest last), or a sale's gold lands about `at`.
+  local function Explained(watch, at)
     local pending = watch and type(watch.pending) == "table" and watch.pending or nil
-    local last = pending and pending[#pending]
-    return last ~= nil and (tonumber(last.t) or 0) >= from
+    if pending then
+      for i = #pending, 1, -1 do
+        local e = pending[i]
+        if (tonumber(e.t) or 0) < at - NOTICE_PAIR then break end
+        if e.k ~= "sold" then return true end
+      end
+    end
+    return MM.SaleLandsNow(at)
   end
 
   function MM._NoteSignal()
@@ -841,10 +852,10 @@ do
     local realm, name = Me()
     NoteArrival(realm, name)
     local at = time()
-    if NoticeSince(WatchFor(realm, name, false), at - NOTICE_LANDS) then return end
+    if Explained(WatchFor(realm, name, false), at) then return end
     C_Timer.After(NOTICE_PAIR, function()
       local watch = WatchFor(realm, name, false)
-      if not watch or NoticeSince(watch, at - NOTICE_LANDS) then return end
+      if not watch or Explained(watch, at) then return end
       -- A visit since then holds the mail in its record.
       local snap = SnapshotFor(realm, name)
       if snap and (tonumber(snap.seenAt) or 0) >= at then return end

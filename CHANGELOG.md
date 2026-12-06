@@ -131,6 +131,9 @@ and auctions counted the moment they happen.**
 - Mail Memory and the minimap icon: mail you send with Postbox to one of
   your characters still counts in its mailbox once you log onto it, until
   you open the mailbox there.
+- Mail Memory and the minimap icon: mail that arrives in the hour after
+  an auction you bought or sold now puts a + on the count, as any other
+  mail Postbox cannot name does.
 - Send tab: a C.O.D. the game would refuse stops at Send with the reason;
   a stack the game will not attach no longer holds up the rest; a pinned
   name opens the next visit after a send.
