@@ -69,7 +69,9 @@ and auctions counted the moment they happen.**
 - **Ctrl-click the minimap icon** to quiet New mail until more comes.
   Nothing is marked read.
 - **Count on icon** (Options > Minimap): a plain number, in a size of your
-  choice, with a + where there may be more than it could count (242+).
+  choice, with a + where there may be more than it could count (242+). It
+  counts everything in the mailbox, Done mail included, the same number
+  Mail Memory shows, on any icon but a Small one.
 
 ### Auctions and Mail Memory
 

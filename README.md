@@ -496,11 +496,12 @@ icon steps aside.
   shows it enlarged as you choose. **Warn about expiring mail**
   (Options > General) says which mail counts. While it shows, the icon is
   at least Dimmed and full size, so the marker never moves.
-- **Count on icon** (the mail waiting, never Done mail; this character or
-  all; always the plain number, with a + when mail came that Postbox could
-  not count, a long one drawn smaller to fit, the same
-  size for every number with as many digits) in a **Count size** of
-  Small, Normal or Large. The glow of the Glowing look has its **Pulse**
+- **Count on icon** (all the mail in the mailbox, Done mail included, the
+  number Mail Memory shows; this character or all; on any kind whenever
+  there is mail, but never on a Small icon; always the plain number,
+  with a + when mail came that Postbox could not count, a long one drawn
+  smaller to fit, the same size for every number with as many digits) in
+  a **Count size** of Small, Normal or Large. The glow of the Glowing look has its **Pulse**
   (Off, Gentle, Steady or Strong) and a **Glow color** of gold, your
   accent, your class color, white or any color you pick, each kind its
   own. **Flash on new mail** (Options > General) swells a halo in the

@@ -428,8 +428,12 @@ end
 --           items or a C.O.D., and what is known to have arrived since; at a
 --           mailbox, this visit's look); `all` the same over every character
 --           the player has not hidden, this one included. Done mail (read,
---           nothing left in it) is in neither.
---   count   the number the icon wears: `mine`, `all` or none (0).
+--           nothing left in it) is in neither: these decide the kinds.
+--   count   the number the icon wears: the whole box, Done mail included
+--           (the tally's `count`, the number Mail Memory's window and the
+--           tooltip's In the mailbox say), this character's or the sum over
+--           every one not hidden; none (0) with Count on icon Off. Worn at
+--           full size whenever it is above 0, on any kind; never Small.
 --   alert   the marker is drawn: mail on some character is close to being
 --           lost -- the list's own `warn`, the rule Mail Memory's chat
 --           warning and character list already use (under three days left,
@@ -1150,18 +1154,24 @@ local function Evaluate(v)
   -- this one that nothing named (MailMemory's Status, `uncounted`), waiting
   -- all the same, though no number can say it.
   local mine, all, warn, alts, unnamed = 0, 0, false, false, false
+  -- `boxMine`, `boxAll`: the number the icon wears, the whole box (the
+  -- tally's `count`: `collect` and the Done mail kept), the number Mail
+  -- Memory's own window says for a box. `mine` and `all` stay the mail
+  -- waiting, which alone decides the kinds.
+  local boxMine, boxAll = 0, 0
   -- `altMore`: another character not hidden had mail come uncounted, which
   -- the tooltip's Characters list says as "N+" or "new" (st.uncounted):
   -- since s41 also one left with auctions running on (MailMemory's
   -- EndedAway), so the icon's All characters number never reads exact
   -- beside a list that says "28+".
-  local altMore, here = false, nil
+  local altMore, here, hereBox = false, nil, nil
   if memory and Memory and type(Memory.Characters) == "function" then
     local list = Memory.Characters()
     local warns = Memory.Warns
     -- At a mailbox this character's mail is this visit's look, as the
-    -- tooltip reads it (MailMemory.LiveCount); nil away from one.
-    here = type(Memory.LiveCount) == "function" and Memory.LiveCount() or nil
+    -- tooltip reads it (MailMemory.LiveCount: its mail waiting, then its
+    -- whole box); nil away from one.
+    if type(Memory.LiveCount) == "function" then here, hereBox = Memory.LiveCount() end
     for i = 1, #list do
       local st = list[i]
       if not st.hidden then
@@ -1170,14 +1180,15 @@ local function Evaluate(v)
         -- or a C.O.D.), the mail the server held past what the visit
         -- listed, and the mail noted since. Never its Done mail.
         local n = tonumber(st.collect) or 0
+        local b = tonumber(st.count) or 0
         if st.me then
-          if here then n = here elseif st.uncounted then unnamed = true end
-          mine = n
+          if here then n, b = here, hereBox or here elseif st.uncounted then unnamed = true end
+          mine, boxMine = n, b
         elseif n > 0 or st.uncounted then
           alts = true
           if st.uncounted then altMore = true end
         end
-        all = all + n
+        all, boxAll = all + n, boxAll + b
         if not warn and warns and warns(st, warnMode) then warn = true end
       end
     end
@@ -1219,7 +1230,7 @@ local function Evaluate(v)
   v.glow = look >= Looks.LEVEL.glow
   v.small = look == Looks.LEVEL.small
   v.shown = look > Looks.LEVEL.hide
-  v.count = (countMode == "me" and mine) or (countMode == "all" and all) or 0
+  v.count = (countMode == "me" and boxMine) or (countMode == "all" and boxAll) or 0
   -- The count is a floor where the tooltip's is: this character's by the
   -- one tally the tooltip's Waiting reads (MailMemory.Tally's `more`, false
   -- at a mailbox, where the look holds what came), and in All characters
@@ -3463,10 +3474,11 @@ function TIP.Heading(Memory, me)
 end
 
 -- st (one of MailMemory.Characters) -> whether it has mail waiting, as the
--- icon counts it: the tally's `collect` (unread, or still holding gold,
--- items or a C.O.D., and what is known to be on its way), or mail that came
--- uncounted. Done mail alone is not waiting. (The character list and Mail
--- Memory's top count the whole box, MailMemory.HasMail.)
+-- icon's kinds read it: the tally's `collect` (unread, or still holding
+-- gold, items or a C.O.D., and what is known to be on its way), or mail
+-- that came uncounted. Done mail alone is not waiting. (The character
+-- list, Mail Memory's top and the icon's number count the whole box,
+-- MailMemory.HasMail.)
 function TIP.Waiting(st)
   return (tonumber(st.collect) or 0) > 0 or st.uncounted == true
 end
@@ -3474,7 +3486,7 @@ end
 -- The other characters with something to say, warnings first --
 -- MailMemory.Characters' own order: shown when another character has mail
 -- waiting or a warning (the expiry alert must be able to say whose), each
--- with the number of mails waiting, as the icon's own count has it. This
+-- with the number of mails waiting (the icon's number is their whole box). This
 -- character is the heading above, never a line here; the hidden ones say
 -- nothing.
 function TIP.Characters(Memory)
@@ -3582,7 +3594,8 @@ ShowTooltip = function(button, hostMode)
 
   if state then
     -- In the mailbox (f112 M01, "first"): the whole box, the number Mail
-    -- Memory's plate and the Mail tab's Inbox say (the tally's `count`):
+    -- Memory's plate, the Mail tab's Inbox and the icon's number say (the
+    -- tally's `count`):
     -- Waiting, Stuck and Done (read), the lines under it that make it. Set
     -- a touch apart (TIP.SEEN_ROOM, Last seen's room) from a new-mail list
     -- above it; with none, as the game spaces lines. With "+" where more
@@ -3594,9 +3607,10 @@ ShowTooltip = function(button, hostMode)
       TIP.Fact(L["MINIMAP_TIP_BOX"], Memory.CountText and Memory.CountText(box, state.more) or box)
       if state.arrived then ns.Theme.TipRoom(TIP.SEEN_ROOM) end
     end
-    -- The number the icon wears (MailMemory's tally), less the stuck mail
-    -- and the read mail kept, each said apart below, so the lines add up to
-    -- it: the mail in the record still waiting, by sender
+    -- The mail to collect (MailMemory's tally, `collect`), less the stuck
+    -- mail, said apart below; with Stuck and Done it adds up to In the
+    -- mailbox, the number the icon wears: the mail in the record still
+    -- waiting, by sender
     -- (the auctions noted since in the auction house's count), then the
     -- mail the game has not listed yet (past the 100 it lists at a time),
     -- with a footnote under it that says why. With "+" where more came

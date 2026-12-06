@@ -496,8 +496,8 @@ local function CaptureNow()
   end
   -- The minimap icon counts this look while the box is open (MM.LiveCount):
   -- told when what it would count has moved, and only then: the mail of it
-  -- still waiting (the tally's `collect`, which its count and its tooltip
-  -- read), or the whole box (every mail listed and the mail the
+  -- still waiting (the tally's `collect`, which its kinds and its tooltip
+  -- read), or the whole box (its number: every mail listed and the mail the
   -- server holds past them), whose part held past the list is waiting too.
   local counted = count + math.max(0, totalItems - count)
   if counted ~= liveCounted or waiting ~= liveWaiting then
@@ -1124,7 +1124,8 @@ end
 -- top and another box's plate on the Mail tab say one number for a box,
 -- read mail kept in it included, `count` (`box` is the same number); the
 -- options' summary its parts that hold mail it can list; the minimap icon
--- the mail waiting, `collect` (never Done mail); the minimap tooltip the
+-- its kinds from the mail waiting, `collect` (never Done mail), and its
+-- number from `count`, as the lists; the minimap tooltip the
 -- box in its parts, the mail to collect (`collect`, less the stuck) apart
 -- from the read mail kept (`finished`).
 --   waiting    mails in its snapshot still waiting (Holds)
@@ -8485,18 +8486,21 @@ do
     return t
   end
 
-  -- The mail waiting for the character being played while its mailbox is
-  -- open, for the minimap icon, which reads the others from MM.Characters:
-  -- this visit's look as the tally counts it (`collect`: unread, or still
-  -- holding gold, items or a C.O.D., and the mail the server holds past the
-  -- list; never Done mail), so the icon and its tooltip agree through a
-  -- visit. Nil away from a mailbox or before the first look, where the
-  -- list's own entry stands.
+  -- The mail of the character being played while its mailbox is open, for
+  -- the minimap icon, which reads the others from MM.Characters: this
+  -- visit's look as the tally counts it, so the icon and its tooltip agree
+  -- through a visit. Two numbers from the one reading: the mail waiting
+  -- (`collect`: unread, or still holding gold, items or a C.O.D., and the
+  -- mail the server holds past the list; never Done mail), which decides
+  -- the icon's kinds, then the whole box (`count`: that and the Done mail
+  -- kept), the icon's number. Nil away from a mailbox or before the first
+  -- look, where the list's own entry stands.
   function MM.LiveCount()
     if not live then return nil end
     local t = MM.Tally()
     -- Still this visit's look (not one just settled as the record).
-    return live and t.collect or nil
+    if not live then return nil end
+    return t.collect, t.count
   end
 end
 
