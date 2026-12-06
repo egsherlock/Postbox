@@ -13249,8 +13249,15 @@ end
 -- height and every sum of the scroll's end read it.
 -- On whole rows (RV.Floor) a list with the bar ends on the floor's last row:
 -- the part row under the floor is the list's too, so a list that fits is
--- still the view's height and at a long list's end the bar's slot (the
--- island's room) is where the island stands.
+-- still the view's height.
+-- The bar standing as the island at the foot (RV.Island) and the list's last
+-- entry: its slot is not the list's. The island stands over the rows at the
+-- view's foot wherever the list is scrolled, so at a long list's end, as at
+-- its top, the last row's foot is on the view's foot with the island over it,
+-- where its empty slot was kept under the last row (an empty band behind the
+-- island, and air under the last row a little short of the end). Only ever
+-- down to the view's height: a list that fits stays as it was, and one that
+-- scrolled only by that slot no longer scrolls.
 function RV.ContentHeight(panel, listed, stride)
   local compact = RowMetrics()
   local at, lift, pad, rest = RV.BarAt(panel, compact, stride)
@@ -13259,7 +13266,12 @@ function RV.ContentHeight(panel, listed, stride)
     local _, left = RV.Floor(panel.MailListScroll:GetHeight() or 0, stride)
     under = left
   end
-  return max(0, RV.ListHeight(listed, stride) - lift - pad + rest) + under
+  local h = max(0, RV.ListHeight(listed, stride) - lift - pad + rest) + under
+  if at == listed then
+    local view = panel.MailListScroll:GetHeight() or 0
+    if h > view and RV.Island(panel) then h = max(view, h - RV.BarSlotOf(compact)) end
+  end
+  return h
 end
 
 -- Whether the bar stands as the island at the list's foot whatever its
