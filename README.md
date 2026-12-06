@@ -481,10 +481,12 @@ icon steps aside.
   (**Group icons**: Group, Group letter, Letter for you, Two pillar boxes,
   Two mail sacks, Two letters, Two sealed letters, Two parcels and Open
   with two letters, for other characters) or any
-  style. Every list names the styles from A to Z, with Flat letter,
-  Minimal letter and Blizzard last. Nothing waiting has a **Snooze mark**
+  style. Every list starts its styles with **Game's own**, the game's own
+  mail icon (Retail's envelope, or WoW Forever's own), then names them from
+  A to Z, with Flat letter and Minimal letter last; on WoW Forever,
+  Retail's envelope is among them as Retail envelope. Nothing waiting has a **Snooze mark**
   tick beside its Icon: a small zZ on whatever icon it wears (not on the
-  game's own envelope or inside EllesmereUI's ring, where it grays and
+  game's own icons or inside EllesmereUI's ring, where it grays and
   says why). Then its **Size** (Full size or Small), its **Color**
   (Default icon, the art in its own colors, or Gray, Blue, Green, Purple,
   Gold, Class color or Custom) with a **Dimmed** tick beside it, its

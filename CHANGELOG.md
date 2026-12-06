@@ -82,8 +82,10 @@ and auctions counted the moment they happen.**
   shapes for the marker.
 - **Icon lists** (Options > Minimap, each kind's Icon): pictures only:
   Same as New mail, the Group icons (for other characters' mail), then
-  every style from A to Z,
-  Flag down among them, with Flat letter, Minimal letter and Blizzard last.
+  Game's own (the game's own mail icon, on Retail and on WoW Forever)
+  first and every style from A to Z, Flag down among them, with Flat
+  letter and Minimal letter last. On WoW Forever, Retail's envelope is
+  among them too, as Retail envelope.
 - **Seven more icons for other characters' mail** (Options > Minimap >
   Mail on other characters > Icon): Letter for you, Two pillar boxes,
   Two mail sacks, Two letters, Two sealed letters, Two parcels and Open

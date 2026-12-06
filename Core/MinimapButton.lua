@@ -249,11 +249,19 @@ do
   for id, spec in pairs(ICONS) do spec.box = ART_BOX[id] or NONE end
 end
 
--- World of Warcraft: Forever draws its mail indicator in art of its own
--- (Blizzard_Minimap's Camelot template, a 32 x 24 slot), so there the
--- Blizzard style draws that, at its own proportions, where the client knows
--- it; else the retail envelope as everywhere. Its visible box is taken as
--- the envelope's, a texel in from each edge: it has not been measured.
+-- The style id "blizzard" is the options' "Game's own": each game's own
+-- mail icon. World of Warcraft: Forever draws its mail indicator in art of
+-- its own (Blizzard_Minimap's Camelot template, a 32 x 24 slot, since build
+-- 70425; before it the retail template), so there the style draws that, at
+-- its own proportions, where the client knows it (asked of the atlas
+-- table, C_Texture.GetAtlasInfo, never read off the game's frames). Its
+-- visible box is taken as the envelope's, a texel in from each edge: it has
+-- not been measured. There, and only there, the retail envelope stays
+-- offered as an icon of its own ("retailenvelope", Retail envelope); where
+-- the game's own icon IS that envelope (Retail, and a Forever client
+-- without its own art) it would be the same picture twice, so the id does
+-- not exist and a profile saved on it reads as Game's own (IconId), which
+-- draws the same art there.
 do
   local FOREVER_MAIL = "ui-hud-minimap-mail-icon"
   local getInfo = ns.IsForever and C_Texture and C_Texture.GetAtlasInfo
@@ -262,8 +270,10 @@ do
     local w = ok and type(info) == "table" and tonumber(info.width) or 0
     local h = ok and type(info) == "table" and tonumber(info.height) or 0
     if w > 0 and h > 0 then
-      ICONS.blizzard.atlas = FOREVER_MAIL
-      ICONS.blizzard.aspect = h / w
+      local retail = ICONS.blizzard
+      ICONS.retailenvelope = { atlas = retail.atlas, aspect = retail.aspect, box = retail.box }
+      retail.atlas = FOREVER_MAIL
+      retail.aspect = h / w
     end
   end
 end
@@ -392,10 +402,11 @@ end
 -- A stored id as the style it is drawn in. One retired style has a nearest
 -- one still offered: Minimal badge (`badge`), an envelope with a dot of its
 -- own that the expiring-mail marker would sit beside, reads as Minimal
--- letter. Any other unknown id (plate, stack, clean, mailbox, a hand edit)
--- reads as the default. Nothing is rewritten: the profile keeps its id
--- until the player picks a style again.
-local ICON_SUCCESSORS = { badge = "postbox" }
+-- letter. Retail envelope, where it is not offered, reads as Game's own,
+-- the same art there (above). Any other unknown id (plate, stack, clean,
+-- mailbox, a hand edit) reads as the default. Nothing is rewritten: the
+-- profile keeps its id until the player picks a style again.
+local ICON_SUCCESSORS = { badge = "postbox", retailenvelope = "blizzard" }
 
 local function IconId(id)
   if ICONS[id] then return id end
@@ -1094,6 +1105,9 @@ Kinds.SNOOZE = "over:snooze"
 -- the mark, Kinds.Snooze.)
 Kinds.VALUE = {}
 for id, spec in pairs(ICONS) do Kinds.VALUE[id] = { form = "style", id = id, spec = spec } end
+-- Retail envelope where it is not offered: Game's own, the same art there
+-- (ICON_SUCCESSORS, for New mail's).
+Kinds.VALUE.retailenvelope = Kinds.VALUE.retailenvelope or Kinds.VALUE.blizzard
 for id, ov in pairs(Kinds.OVERLAYS) do
   ov.id = id
   ov.boxes = {}
@@ -4775,7 +4789,8 @@ end
 --   MB.GetSnooze(kind) -> on          MB.SetSnooze(kind, on)
 --   MB.CanSnooze(kind) -> ok, why     Nothing waiting's snooze mark, on the
 --       icon it wears now: false and nil for any other kind; false and the
---       reason ("OPT_MINIMAP_WHY_ENVELOPE" on the game's own envelope,
+--       reason ("OPT_MINIMAP_WHY_ENVELOPE" on the game's own icons, Game's
+--       own and Retail envelope,
 --       "OPT_MINIMAP_WHY_RING" inside EllesmereUI's ring or header art)
 --       where it cannot be drawn now (the tick is kept).
 --   MB.CanNudge(kind) -> ok, why      false on EllesmereUI's button
@@ -4826,7 +4841,8 @@ MB.CROSSFADE = Motion.CROSS
 -- Kinds.MakeItems.)
 MB.ICON_ORDER = { "letter", "letterclean", "sealed", "stamped", "stampedclean", "weathered", "bundle", "bundleclean",
   "open", "scroll", "seal", "parcel", "parcelclean", "mailbag", "satchel", "quill", "pillar", "pillarclean", "stone",
-  "stoneclean", "wood", "woodclean", "gold", "goldclean", "flagdown", "flatletter", "blizzard", "postbox" }
+  "stoneclean", "wood", "woodclean", "gold", "goldclean", "flagdown", "flatletter", "blizzard", "postbox",
+  "retailenvelope" }
 
 function MB.GetKindIcon(kind)
   if not Looks.ROWS[kind] then return nil end

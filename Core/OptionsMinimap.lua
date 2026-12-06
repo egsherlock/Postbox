@@ -131,13 +131,16 @@ local NAMES = {
     scroll = "OPT_MINIMAP_ICON_SCROLL", seal = "OPT_MINIMAP_ICON_SEAL", parcel = "OPT_MINIMAP_ICON_PARCEL",
     mailbag = "OPT_MINIMAP_ICON_MAILBAG", satchel = "OPT_MINIMAP_ICON_SATCHEL", quill = "OPT_MINIMAP_ICON_QUILL",
     pillar = "OPT_MINIMAP_ICON_PILLAR", stone = "OPT_MINIMAP_ICON_STONE", wood = "OPT_MINIMAP_ICON_WOOD",
-    gold = "OPT_MINIMAP_ICON_GOLD", blizzard = "OPT_MINIMAP_ICON_BLIZZARD", postbox = "OPT_MINIMAP_ICON_POSTBOX",
-    flagdown = "OPT_MINIMAP_ART_FLAGDOWN", flatletter = "OPT_MINIMAP_ART_FLATLETTER" },
+    gold = "OPT_MINIMAP_ICON_GOLD", blizzard = "OPT_MINIMAP_ICON_GAMEOWN", postbox = "OPT_MINIMAP_ICON_POSTBOX",
+    flagdown = "OPT_MINIMAP_ART_FLAGDOWN", flatletter = "OPT_MINIMAP_ART_FLATLETTER",
+    retailenvelope = "OPT_MINIMAP_ICON_RETAIL" },
   clean = { letterclean = "letter", bundleclean = "bundle", parcelclean = "parcel", pillarclean = "pillar",
     stoneclean = "stone", woodclean = "wood", goldclean = "gold" },
-  -- The styles every list puts last, in this order, under the others by
-  -- name: the two flat ones, then the game's own.
-  last = { flatletter = 1, postbox = 2, blizzard = 3 },
+  -- The styles every list puts out of the order by name: Game's own (the
+  -- style id "blizzard": each game's own mail icon, MinimapButton's ICONS)
+  -- first, then the others by name, then the two flat ones last, in this
+  -- order.
+  last = { blizzard = -1, flatletter = 1, postbox = 2 },
   -- The heading over a kind's own icons in its Icon list, saying what they
   -- are (Mail on other characters': Group icons); a kind not named here,
   -- should one get icons of its own, says "Its own icon".
@@ -275,8 +278,8 @@ end
 -- A kind's icon is the first of its rows: ONE list per kind, each choice
 -- with its picture, in groups with quiet headings -- Same as New mail
 -- first, then Its own icon (Mail on other characters') and the styles
--- (MB.KindIconChoices), the styles by name with Flat letter,
--- Minimal letter and Blizzard last (Kinds.SortStyles) -- a choice this host
+-- (MB.KindIconChoices), Game's own first, then the styles by name with
+-- Flat letter and Minimal letter last (Kinds.SortStyles) -- a choice this host
 -- cannot draw listed faint, its tooltip saying why, never left out. Closed,
 -- the list says its choice's words alone: the stage shows its picture.
 -------------------------------------------------------------
@@ -348,8 +351,8 @@ function Kinds.MakeItems(kind)
 end
 
 -- A style's place in its list: by its name as the player's language says
--- it (its accented letters read plain, case aside), but Flat letter,
--- Minimal letter and Blizzard last, in that order (NAMES.last).
+-- it (its accented letters read plain, case aside), but Game's own first
+-- and Flat letter and Minimal letter last, in that order (NAMES.last).
 function Kinds.SortKey(item)
   local key = item.sortKey
   if not key then
