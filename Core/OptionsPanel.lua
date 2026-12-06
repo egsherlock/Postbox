@@ -8661,8 +8661,10 @@ function Pages.send(col)
     { id = "recent",  key = "offerRecent",  title = "OPT_OFFER_RECENT",  text = "OPT_OFFER_RECENT_DESC" },
     { id = "grouped", key = "offerGrouped", title = "OPT_OFFER_GROUPED", text = "OPT_OFFER_GROUPED_DESC" },
     -- The names the game itself completes as you type (ContactService's
-    -- `other`): the last thing the To: box offers, and the last row.
-    { id = "game",    key = "offerGame",    title = "OPT_OFFER_GAME",    text = "OPT_OFFER_GAME_DESC" },
+    -- `other`), one row per kind it is asked for: the last things the To:
+    -- box offers, whispered before near, and the last rows.
+    { id = "whispered", key = "offerWhispered", title = "OPT_OFFER_WHISPERED", text = "OPT_OFFER_WHISPERED_DESC" },
+    { id = "near",    key = "offerNear",    title = "OPT_OFFER_NEAR",    text = "OPT_OFFER_NEAR_DESC" },
   }
   for i = 1, #sources do
     local src = sources[i]
@@ -10503,7 +10505,8 @@ do
     OPT_OFFER_FRIENDS = { "OPT_FIND_WORDS_OFFER" },
     OPT_OFFER_RECENT = { "OPT_FIND_WORDS_OFFER" },
     OPT_OFFER_GROUPED = { "OPT_FIND_WORDS_OFFER" },
-    OPT_OFFER_GAME = { "OPT_FIND_WORDS_OFFER", "OPT_FIND_WORDS_GAME" },
+    OPT_OFFER_WHISPERED = { "OPT_FIND_WORDS_OFFER", "OPT_FIND_WORDS_WHISPERED" },
+    OPT_OFFER_NEAR = { "OPT_FIND_WORDS_OFFER", "OPT_FIND_WORDS_NEAR" },
     OPT_MINIMAP_COUNT_TITLE = { "OPT_FIND_WORDS_BADGE" },
     OPT_MINIMAP_POS_TITLE = { "OPT_FIND_WORDS_MOVE" },
     OPT_MINIMAP_LOCK_TITLE = { "OPT_FIND_WORDS_MOVE" },

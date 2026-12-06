@@ -264,10 +264,15 @@ local OPTION_DEFAULTS = {
   offerRecent     = true,
   offerGrouped    = true,
   -- The names the game itself would complete for what is typed in the To:
-  -- box, offered after every source above (ContactService's `other`). On:
-  -- as they always have been. Off, typing offers only the sources above,
-  -- favorites and names added by hand.
-  offerGame       = true,
+  -- box, offered after every source above (ContactService's `other`), one
+  -- switch per kind: the players you whispered with (offerWhispered), and
+  -- the players near you right now (offerNear). Off, the game is not asked
+  -- for that kind. They replace one switch, offerGame, which is carried
+  -- over once at load (UI.Initialize).
+  offerWhispered  = true,
+  -- Players near you: OFF by default. This line is the one place that
+  -- says so; true here offers them to everyone who has not chosen.
+  offerNear       = false,
 }
 -- What a mail row shows, and in what order, is no longer three switches here
 -- (rowGold, rowSlots, rowExpiry): it is the row's arrangement, UI.GetRowLayout
@@ -364,11 +369,13 @@ end
 
 -- The Send tab's sources by the contact service's own names for them
 -- (ContactService: "alts", "guild", "friends", "recent", "grouped", and
--- "other" for the names the game itself completes), each the switch above
--- that offers it. A name not here has no switch and is always offered.
+-- "whispered" and "near" for the two kinds of name the game itself
+-- completes), each the switch above that offers it. A name not here has no
+-- switch and is always offered.
 local OFFER_KEYS = {
   alts = "offerAlts", guild = "offerGuild", friends = "offerFriends",
-  recent = "offerRecent", grouped = "offerGrouped", other = "offerGame",
+  recent = "offerRecent", grouped = "offerGrouped",
+  whispered = "offerWhispered", near = "offerNear",
 }
 
 -- bucket -> the switch's key, or nil where the source has none.
@@ -7052,6 +7059,18 @@ function UI.Initialize()
   local profile = store and store.EnsurePath and store.EnsurePath("profile")
   if profile then
     MigrateModern(profile)
+    -- Offer names the game knows (offerGame) became two switches, Offer
+    -- players you whispered and Offer players near you: a player who had
+    -- unticked it has both unticked; any other takes their defaults. Once:
+    -- the old key goes.
+    if profile.offerGame ~= nil then
+      if profile.offerGame == false then
+        if profile.offerWhispered == nil then profile.offerWhispered = false end
+        if profile.offerNear == nil then profile.offerNear = false end
+      end
+      profile.offerGame = nil
+      ForgetSettings()
+    end
   end
 
   local bus = ns.Events

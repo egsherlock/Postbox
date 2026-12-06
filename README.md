@@ -380,9 +380,9 @@ Most mail, Name or Last played.
 - **Names complete in place** from your favorites, recent contacts, alts,
   guild, friends (Battle.net included) and players you grouped with
   recently; **Options > Send tab** chooses which sources are offered,
-  the names the game itself suggests among them (**Offer names the game
-  knows**: untick it and only the people you know are offered). Tab
-  and Shift+Tab walk the suggestions, Enter takes the whole name, and the
+  and two more come after your own lists: **Offer players you
+  whispered** (on) and **Offer players near you** (off). Tab and
+  Shift+Tab walk the suggestions, Enter takes the whole name, and the
   realm is added only when it's another realm. Right-click a suggestion to
   hide it; the star at its end favorites it.
 - **Pin a name** with the small pin in the Recipient box and that

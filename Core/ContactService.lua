@@ -602,11 +602,14 @@ local function EntryFlag(field, fallback)
   return fallback
 end
 
--- Masks, not enum members: Blizzard defines neither of these on the enum.
-local AUTOCOMPLETE_FLAG_ALL = 0xFFFFFFFF
+-- A mask, not an enum member: Blizzard does not define it on the enum.
+-- Every ask names one kind (an include mask of a single flag, as Blizzard's
+-- own lists ask for Online or InGuild alone, AutoComplete.lua), never all
+-- of them: a name only reaches the To: box from a kind a switch names.
 local AUTOCOMPLETE_FLAG_NONE = 0x00000000
 local AUTOCOMPLETE_FLAG_ACCOUNT_CHARACTER = EntryFlag("AccountCharacter", 0x00000080)
 local AUTOCOMPLETE_FLAG_INTERACTED_WITH = EntryFlag("InteractedWith", 0x00000010)
+local AUTOCOMPLETE_FLAG_IN_AOI = EntryFlag("InAOI", 0x00000040)
 
 -- Returns the raw result array, or nil when neither API is present. A missing
 -- legacy global is a quiet "no suggestions", never an error.
@@ -662,11 +665,20 @@ end
 
 -- Names the client itself would complete for what the player has typed. Used
 -- only for a non-empty query -- which is the documented use of this API -- and
--- only as the last resort for names no specific source claimed.
-local function CollectQueryAutoComplete(text, out)
+-- only as the last resort for names no specific source claimed. Two kinds,
+-- each its own switch and its own ask: the players the game says you
+-- interacted with (whispers; `whispered`, Offer players you whispered), then
+-- those in your area right now (`near`, Offer players near you). Its other
+-- kinds (Online, RecentPlayer) are never asked for: nothing says what they
+-- hold, so no switch could name them.
+local function CollectQueryAutoComplete(text, out, whispered, near)
   if type(text) ~= "string" or text == "" then return end
-  PushAutoCompleteNames(out, AutoCompleteResults(text, 50, #text, AUTOCOMPLETE_FLAG_INTERACTED_WITH))
-  PushAutoCompleteNames(out, AutoCompleteResults(text, 20, #text, AUTOCOMPLETE_FLAG_ALL))
+  if whispered then
+    PushAutoCompleteNames(out, AutoCompleteResults(text, 50, #text, AUTOCOMPLETE_FLAG_INTERACTED_WITH))
+  end
+  if near then
+    PushAutoCompleteNames(out, AutoCompleteResults(text, 20, #text, AUTOCOMPLETE_FLAG_IN_AOI))
+  end
 end
 
 -- Saved alts ------------------------------------------------
@@ -1761,9 +1773,10 @@ end
 -------------------------------------------------------------
 
 -- bucket -> whether its names are offered. "alts", "guild", "friends",
--- "recent", "grouped" by their switches, and "other" (the names the game
--- itself completes for what is typed) by Offer names the game knows;
--- anything else true.
+-- "recent", "grouped" by their switches, and the two kinds of name the game
+-- itself completes for what is typed (both listed under `other`):
+-- "whispered" by Offer players you whispered, "near" by Offer players near
+-- you; anything else true.
 -- Allocation-free: the switches are read through MailboxUI's memo.
 function CS.SourceOn(bucket)
   local UI = ns.MailboxUI
@@ -1783,7 +1796,10 @@ end
 
 -- The switches as one build reads them, read once at its start (and by
 -- CS.HiddenIn): a table kept for the session, so a keystroke builds none.
-local offered = { recent = true, alts = true, friends = true, guild = true, grouped = true, other = true }
+local offered = {
+  recent = true, alts = true, friends = true, guild = true, grouped = true,
+  whispered = true, near = true,
+}
 
 local function ReadOffered()
   for id in pairs(offered) do offered[id] = CS.SourceOn(id) end
@@ -2188,11 +2204,13 @@ function CS.BuildSuggestions(text, opts)
   -- recent-allies bucket, which meant a list labelled for people you had
   -- grouped with was partly made of names the client happened to remember.
   --
-  -- Offer names the game knows switches them off as it does a source: the
-  -- game is not asked at all (Manage Recipients' includeOff still asks).
-  if query ~= "" and (all or offered.other) then
+  -- Offer players you whispered and Offer players near you switch their
+  -- kind off as a switch does a source: the game is not asked for it at all
+  -- (Manage Recipients' includeOff still asks for both). Whispered first.
+  local whispered, near = all or offered.whispered, all or offered.near
+  if query ~= "" and (whispered or near) then
     local extraRaw = {}
-    CollectQueryAutoComplete(clean, extraRaw)
+    CollectQueryAutoComplete(clean, extraRaw, whispered, near)
     local extraSeen = {}
     for i = 1, #extraRaw do
       local name = h.NormalizeText(extraRaw[i])

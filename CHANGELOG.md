@@ -41,6 +41,10 @@ and auctions counted the moment they happen.**
   one kind from your bags, or Unbound gear by quality.
 - **Recipient and Subject pins** (Options > Send tab): pin a subject as
   you pin a recipient.
+- **Whispered and nearby players, a switch each** (Options > Send tab >
+  Recipients): players you whispered are still offered as you type a
+  name, after your own lists; players near you only once you tick Offer
+  players near you.
 - **Several mails to your own character go without a question** (Send
   tab). Gold, and any other name, still ask first.
 - **Other addons can fill the Send tab for you**, and you still press
