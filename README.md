@@ -332,7 +332,9 @@ Most mail, Name or Last played.
   unread flag, and the auction house's own sold / expired / bought notices.
   Whenever the auction house shows your auctions (its Auctions tab, or an
   auction addon's), Postbox notes when each ends, also ones it never saw
-  posted, so the count wears a + once one ends while you are away.
+  posted, so the count wears a + once one ends while you are away. And
+  your bids: when one you were winning is outbid, or ends while you are
+  away, its mail counts as one.
 - **Auctions are counted as they happen:** each auction a character wins,
   sells, cancels or lets run out is a row in its box at once, with its
   item and, where the game gives it, its price, and counts as one mail

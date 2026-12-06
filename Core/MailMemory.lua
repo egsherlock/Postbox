@@ -745,6 +745,10 @@ end
 --                  every post heard; `endsMore` the soonest end past those
 --                  kept. A notice of an auction takes its end away; what
 --                  Uncounted reads in auctionEnd's place where it is kept.
+--   bids, bidsAt   s42 ah2: the auctions this character's bid was winning
+--                  at the auction house's last list of its bids (MM.Bids):
+--                  auction id, item id and the bid in turn, at most 16, and
+--                  when that list was read. One that leaves it is a mail.
 --   uncountedAt    the last time mail arrived that no notice named: the
 --                  unread flag up at login, an arrival or expiry event with
 --                  no auction house notice to go with it, a purchase, mail
@@ -3910,6 +3914,8 @@ end
 -- entry an auction, which the tally counts as one mail (Status) and Mail
 -- Memory lists as the mail it will be (3b). An entry:
 --   k     "bought", "sold", "canceled" or "expired", the Mail tab's kinds
+--         (s42 ah2: or a bid's, "outbid" or "bid", MM.Bids: no outcome
+--         the Mail tab names, the auction house's letter)
 --   t     when it was noted
 --   item  the item's name, as the game wrote it (set later where the game
 --         had not loaded it: A.Name)
@@ -3966,7 +3972,8 @@ do
   local UP_MAX, UP_KEEP = 200, AUCTION_LONGEST + DAY
   -- What the hooks heard waits this long, in seconds, for its event.
   local INTENT_AGE = 60
-  local SRC = { event = 1, notice = 2, commodity = 4 }
+  -- (`list`: the auction house's list of this character's bids, MM.Bids.)
+  local SRC = { event = 1, notice = 2, commodity = 4, list = 8 }
   A.SRC = SRC
 
   local function Now() return type(GetTime) == "function" and GetTime() or 0 end
@@ -4195,6 +4202,17 @@ do
     if snap and kind ~= "sold" and not entry.lt then snap.newSince = true end
     if MM.Refresh then MM.Refresh() end
     return entry, true
+  end
+
+  -- s42 ah2: a bid's mail (MM.Bids): "outbid", the bid back, or "bid", an
+  -- auction that ended with this character's bid on it unheard (the item,
+  -- or the bid back). Noted as every outcome is, by its auction's id, so a
+  -- notice and the list saying one bid's mail are one mail.
+  -- `name`: the notice's, where one said it (a link gives the name in it).
+  function A.NoteBid(kind, src, auctionID, itemID, money, name)
+    name = Text(name)
+    if name and name:find("|Hitem:", 1, true) then name = LinkName(name) end
+    return Note(kind, src, auctionID, itemID, name or NameOfID(itemID), nil, money, nil)
   end
 
   ---------------------------------------------------------
@@ -5024,10 +5042,13 @@ do
           S.n = S.n + 1
           if Listed(e) then
             S.matched = S.matched + 1
-          else
+          elseif e.k ~= "outbid" and e.k ~= "bid" then
             kept = kept or {}
             kept[#kept + 1] = e
           end
+          -- (s42 ah2: a bid's mail, MM.Bids, is never kept as unlisted: the
+          -- box lists it as the auction house's letter no outcome names, so
+          -- no listed mail answers for it. Let go.)
         else
           -- Let go: in a box listed whole, or past its date.
           S.n = S.n + 1
@@ -5337,6 +5358,219 @@ do
     k, out = Keep(k, e, id)
     if out and (not cut or out < cut) then cut = out end
     Write(watch, k, cut)
+  end
+end
+
+-------------------------------------------------------------
+-- 2i. The auction house's list of this character's bids (s42 ah2)
+--
+-- A bid that is outbid comes back by mail, and one that wins brings the
+-- item: one mail of the auction house's either way. The outbid notice says
+-- so wherever the player is, but nothing told which bid, nor whether it was
+-- one this character was winning, so it could only say "and more". The
+-- auction house's own list of this character's bids says which are its
+-- winning ones (a bid's bidder is this character): the game asks for it the
+-- first time the auction house opens each session and on its Bids tab, an
+-- auction addon may ask (BIDS_UPDATED), and a bid placed joins it
+-- (BID_ADDED). Read as MM.Owned reads the auctions: listened to only while
+-- the auction house is open, once the next frame however often it comes,
+-- then at most once each GAP seconds; nothing is asked for, nothing of the
+-- auction house's is touched or hooked; the same on Retail and on WoW
+-- Forever (one API on both).
+--
+-- Kept, in the watch (2b): `bids`, the auctions this character's bid was
+-- winning at the last reading -- auction id, item id and the bid, in turn,
+-- BIDS of them at most -- and `bidsAt`, when. One of them that a later
+-- reading proves no longer its winning bid sent one mail, noted as the
+-- auctions' outcomes are (2g, A.NoteBid): "outbid" where the list shows
+-- another's bid on it (the bid back), "bid" where it is gone from a whole
+-- list (it ended: the item, or the bid back). Only where no visit came
+-- between the two readings (it may hold that mail), and never where the
+-- notice that it was won was heard (that note counts it). The outbid notice
+-- of one of them is its "outbid" at once (B.Outbid) and takes it out of
+-- `bids`, so nothing counts it twice; any other outbid notice says "and
+-- more", as before. A list read in part (HasFullBidResults, or past READ)
+-- proves only what it shows. Only BIDS_UPDATED brings a whole list; a bid
+-- added only adds.
+-------------------------------------------------------------
+MM.Bids = {}
+do
+  local B = MM.Bids
+  local BIDS, READ, GAP = 16, 100, 10
+  -- The pass's own tables, made once: this reading's bids by auction id (1
+  -- this character's winning one, 2 another's, 3 nobody's it can tell), and
+  -- the winning ones to keep, in turn as `bids` keeps them.
+  local state, nI, nItem, nBid = {}, {}, {}, {}
+  -- `whole`: a whole list came (BIDS_UPDATED) since the last pass.
+  local queued, on, whole, lastAt = false, false, false, -GAP
+
+  local function Num(v)
+    if type(issecretvalue) == "function" and issecretvalue(v) then return nil end
+    return tonumber(v)
+  end
+
+  local function Plain(v)
+    if type(issecretvalue) == "function" and issecretvalue(v) then return nil end
+    return v
+  end
+
+  -- watch, id -> whether the notice that this auction was won was heard: its
+  -- note (2g, "bought" by the notice's auction id) counts its mail.
+  local function Won(watch, id)
+    local pending = type(watch.pending) == "table" and watch.pending or nil
+    for i = 1, pending and #pending or 0 do
+      local e = pending[i]
+      if e.k == "bought" and e.a == id then return true end
+    end
+    return false
+  end
+
+  -- watch, j: the bid at j (of `bids`) taken out.
+  local function Drop(watch, j)
+    local held = watch.bids
+    local n = #held
+    for m = j, n - 3 do held[m] = held[m + 3] end
+    held[n], held[n - 1], held[n - 2] = nil, nil, nil
+    if n <= 3 then watch.bids, watch.bidsAt = nil, nil end
+  end
+
+  -- The list, read: one pass, at most READ bids.
+  local function Pass()
+    if not MemoryEnabled() then return end
+    local house = C_AuctionHouse
+    if type(house) ~= "table" or type(house.GetNumBids) ~= "function"
+        or type(house.GetBidInfo) ~= "function" or type(_G.UnitGUID) ~= "function" then return end
+    local me = Plain(_G.UnitGUID("player"))
+    if type(me) ~= "string" or me == "" then return end
+    local n = Num(house.GetNumBids())
+    if not n or n < 0 then return end
+    local realm, who = Me()
+    local watch = WatchFor(realm, who, false)
+    local held = watch and type(watch.bids) == "table" and watch.bids or nil
+    local full = whole
+    if full and type(house.HasFullBidResults) == "function" then full = Plain(house.HasFullBidResults()) == true end
+    local read = n
+    if read > READ then read, full = READ, false end
+    for id in pairs(state) do state[id] = nil end
+    local k = 0
+    for i = 1, read do
+      local info = house.GetBidInfo(i)
+      if type(info) == "table" then
+        local id = Num(info.auctionID)
+        if id and id > 0 then
+          local bidder = Plain(info.bidder)
+          if type(bidder) == "string" and bidder == me then
+            state[id] = 1
+            if k < BIDS then
+              k = k + 1
+              local key = info.itemKey
+              nI[k], nItem[k] = id, type(key) == "table" and Num(key.itemID) or false
+              nBid[k] = Num(info.bidAmount) or false
+            end
+          elseif type(bidder) == "string" and bidder ~= "" then
+            state[id] = 2
+          elseif not state[id] then
+            state[id] = 3
+          end
+        end
+      end
+    end
+    if k == 0 and not held then return end
+    if not watch then watch = WatchFor(realm, who, true) end
+    if not watch then return end
+    local now = time()
+    local snap = SnapshotFor(realm, who)
+    -- No visit since the last reading: what left the list since came after
+    -- the box was last seen.
+    local since = (tonumber(watch.bidsAt) or 0) >= (snap and tonumber(snap.seenAt) or 0)
+    local carried = false
+    local A = MM.Auctions
+    for j = 1, held and #held or 0, 3 do
+      local id = held[j]
+      local s = state[id]
+      if s == 2 or (s == nil and full) then
+        if since and not Won(watch, id) then
+          A.NoteBid(s == 2 and "outbid" or "bid", A.SRC.list, id, tonumber(held[j + 1]),
+            s == 2 and tonumber(held[j + 2]) or nil)
+        end
+      elseif s ~= 1 and k < BIDS then
+        -- Not shown (a list in part), or shown with no bidder it can tell:
+        -- kept as it was.
+        k = k + 1
+        nI[k], nItem[k], nBid[k] = id, held[j + 1], held[j + 2]
+        carried = true
+      end
+    end
+    if k == 0 then
+      watch.bids, watch.bidsAt = nil, nil
+    else
+      local list = type(watch.bids) == "table" and watch.bids or {}
+      local m = #list
+      for j = 1, k do list[3 * j - 2], list[3 * j - 1], list[3 * j] = nI[j], nItem[j], nBid[j] end
+      for j = m, 3 * k + 1, -1 do list[j] = nil end
+      watch.bids = list
+      -- One carried is as old as its last reading: the whole set dated then.
+      watch.bidsAt = (carried and tonumber(watch.bidsAt)) or now
+    end
+  end
+
+  local function Run()
+    queued = false
+    if not on then return end
+    lastAt = GetTime()
+    pcall(Pass)
+    whole = false
+  end
+
+  -- BIDS_UPDATED / BID_ADDED: read once, the next frame, however often
+  -- they come in one; then at most once each GAP seconds (one one-shot
+  -- timer), as MM.Owned.
+  local function Updated(event)
+    if event == "BIDS_UPDATED" then whole = true end
+    if queued then return end
+    queued = true
+    local wait = lastAt + GAP - GetTime()
+    C_Timer.After(wait > 0 and wait or 0, Run)
+  end
+
+  -- AUCTION_HOUSE_SHOW / AUCTION_HOUSE_CLOSED: listened to only between.
+  function B.Open()
+    if on or not MemoryEnabled() or not ns.Events then return end
+    local a = ns.Events.Register("BIDS_UPDATED", Updated)
+    local b = ns.Events.Register("BID_ADDED", Updated)
+    on = (a or b) and true or false
+    registered.bidsList = on
+  end
+
+  function B.Close()
+    if not on then return end
+    on, whole = false, false
+    ns.Events.Unregister("BIDS_UPDATED", Updated)
+    ns.Events.Unregister("BID_ADDED", Updated)
+  end
+
+  -- auctionID, won, name -> the auction house's notice of one of this
+  -- character's bids (`name`, the item as it says it): outbid (its bid back:
+  -- one mail, noted at once where the list had it as this character's
+  -- winning bid; -> whether it was) or won (`won`: the won note counts it).
+  -- Either way it leaves `bids`.
+  function B.Heard(auctionID, won, name)
+    auctionID = Num(auctionID)
+    if not auctionID or auctionID <= 0 or not MemoryEnabled() then return false end
+    local realm, who = Me()
+    local watch = WatchFor(realm, who, false)
+    local held = watch and type(watch.bids) == "table" and watch.bids or nil
+    for j = 1, held and #held or 0, 3 do
+      if held[j] == auctionID then
+        local item, bid = tonumber(held[j + 1]), tonumber(held[j + 2])
+        Drop(watch, j)
+        if won then return false end
+        local A = MM.Auctions
+        A.NoteBid("outbid", A.SRC.notice, auctionID, item, bid, name)
+        return true
+      end
+    end
+    return false
   end
 end
 
@@ -7325,6 +7559,15 @@ function Arrivals.Row(p, gen)
   local n = tonumber(p.n)
   local subject = item or L["MEMORY_NEW_UNOPENED"]
   if item and (n or 1) > 1 then subject = item .. " (" .. n .. ")" end
+  -- s42 ah2: a bid's mail (MM.Bids) is the auction house's letter, as the
+  -- box will list it: "outbid" in the game's own subject for it, holding
+  -- the bid; "bid" (won, or the bid back) by its item alone.
+  local bid = p.k == "outbid" or p.k == "bid"
+  if bid and item and p.k == "outbid" and type(_G.AUCTION_OUTBID_MAIL_SUBJECT) == "string" then
+    local ok, text = pcall(string.format, _G.AUCTION_OUTBID_MAIL_SUBJECT, item)
+    if ok and type(text) == "string" then subject = text end
+  end
+  row.sender = bid and (L["MEMORY_FROM_AH"] or "") or ""
   if row.subject ~= subject or row.kind ~= p.k then
     -- The text a search folded was another's.
     searchText[row] = nil
@@ -7337,11 +7580,13 @@ function Arrivals.Row(p, gen)
   row.kind, row.icon, row.count = p.k, icon, n
   row.link, row.id = p.l or false, tonumber(p.i) or false
   -- A sale's mail holds gold alone; every other outcome brings the item.
-  row.items = (p.k ~= "sold") and (A and A.Slots(p) or 1) or 0
+  -- (A bid's: the bid back where it was outbid; nothing said where not known.)
+  row.items = (p.k ~= "sold" and not bid) and (A and A.Slots(p) or 1) or 0
   local sum = tonumber(p.m)
   if sum and sum <= 0 then sum = nil end
   row.paid = (p.k == "bought") and sum or false
   row.asked = (p.k == "sold") and sum or false
+  row.money = (p.k == "outbid") and sum or 0
   -- A sale whose deposit and house were noted with its price: the gold its
   -- mail will hold (A.Net), which the row says; the price, the deposit and
   -- the cut are its tooltip's (MM.RowTip). Otherwise the price asked.
@@ -11946,6 +12191,8 @@ if bus then
   registered.auctionShow = bus.Register("AUCTION_HOUSE_SHOW", function()
     pcall(MM.WatchPosts)
     pcall(MM.Owned.Open)
+    -- s42 ah2: and the list of its bids (MM.Bids), the same way.
+    pcall(MM.Bids.Open)
   end)
   registered.auctionPosted = bus.Register("AUCTION_HOUSE_AUCTION_CREATED", function(_, auctionID)
     -- Its item, for a sold auction's row (2e), whether or not Mail Memory is
@@ -11992,6 +12239,7 @@ if bus then
     MM.PostsClosed()
     MM.Auctions.PostsClosed()
     MM.Owned.Close()
+    MM.Bids.Close()
   end)
   -- An auction ran out, or was canceled: its item comes back by mail, one
   -- mail an auction, noted as it happens (2g). The game names the auction
@@ -12034,13 +12282,20 @@ if bus then
     elseif notification == E.AuctionWon then
       MM.PendingLog.Note("won notice", false, true)
       A.Won(item, auctionID)
+      -- s42 ah2: a bid the list kept as winning is the won note's now.
+      pcall(MM.Bids.Heard, auctionID, true)
     elseif E.AuctionOutbid and notification == E.AuctionOutbid then
-      -- Outbid: the bid comes back by mail, which no note stands for, so
-      -- the count says "and more" (uncountedAt) until the next visit.
+      -- Outbid: the bid comes back by mail. Counted where the auction
+      -- house's list had that bid as this character's winning one (s42 ah2,
+      -- MM.Bids); else no note stands for it, so the count says "and more"
+      -- (uncountedAt) until the next visit.
       MM.PendingLog.Note("outbid notice", false, true)
       if MemoryEnabled() then
-        local realm, name = Me()
-        NoteArrival(realm, name, nil, true)
+        local ok, counted = pcall(MM.Bids.Heard, auctionID, false, item)
+        if not (ok and counted) then
+          local realm, name = Me()
+          NoteArrival(realm, name, nil, true)
+        end
         if MM.Refresh then MM.Refresh() end
       end
     end
