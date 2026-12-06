@@ -6305,8 +6305,12 @@ do
     local g = tex.__pbSpec
     local n = math.floor(p + 0.5)
     if n < 1 then n = 1 end
+    -- Exactly n pixels a unit, near one as well (the game's UI scale 0.71
+    -- on a 1080-line screen is 0.9984 pixels a unit, where a 16-unit glyph
+    -- left at 16 units is 15.97 pixels and no edge of it is on the grid);
+    -- only float dust is let be.
     local k = n / p
-    if math.abs(k - 1) < 0.002 then k = 1 end
+    if math.abs(k - 1) < 1e-6 then k = 1 end
     tex:SetSize(g.w * k, g.h * k)
     if tex.__pbAt then PX.Put(tex) end
     PX.Filter(tex, n == 1 and "LINEAR" or "NEAREST")
