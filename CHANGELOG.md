@@ -143,6 +143,10 @@ and auctions counted the moment they happen.**
   new?): a place in gold opens Options on that row.
 - **Search the options by everyday words** (Options, the search in the
   title bar): hide, move, skin, autocomplete or money finds the setting.
+- **The Mail tab's preview reads clean** (Options > Mail tab, beside the
+  settings): short sample items and whole gold, buttons named Bought (4),
+  Sold (7), Canceled (1), and the free slots on All mail when you show
+  them. A word with no room is left out, never cut to "...".
 - **Blizzard look**: the close button sits inside the title bar, and the
   Progress line no longer runs into it.
 - Also: menus unroll as they open; with ElvUI and EllesmereUI both on, the

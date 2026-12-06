@@ -1275,6 +1275,9 @@ do
     [236775] = 2449, [236774] = 2449, [243582] = 14342, [238366] = 2772,
     [236770] = 2450, [236965] = 2589, [236778] = 2447,
   }
+  -- The Mail tab's drawing names shorter vanilla goods on its gold rows
+  -- there (MW.BOX, `vanilla`): Iron Ore, Tin Bar and Iron Bar.
+  local FOREVER_BOX = { 2772, 3576, 3575 }
   -- The good a sample names, on this client.
   local function SampleID(id)
     return ns.IsForever and FOREVER_GOODS[id] or id
@@ -1646,7 +1649,8 @@ do
   end
   Ctx.PaintPlain = PaintPlain
 
-  -- A sample item's name, link and quality (`id`, one of SAMPLE_ITEMS).
+  -- A sample item's name, link and quality (`id`, one of SAMPLE_ITEMS, or
+  -- on Forever one of FOREVER_BOX).
   -- The first time one is not loaded yet, every one the client has not
   -- loaded is asked for, once; the drawing on show repaints once, when the
   -- last of them has arrived (the mail rows of the Mail tab's window and of
@@ -1672,8 +1676,9 @@ do
           if f and f:IsVisible() and f.Paint then f.Paint() end
         end
         local exists = C_Item.DoesItemExistByID
-        for i = 1, #SAMPLE_ITEMS do
-          local each = SampleID(SAMPLE_ITEMS[i])
+        local extra = ns.IsForever and #FOREVER_BOX or 0
+        for i = 1, #SAMPLE_ITEMS + extra do
+          local each = SampleID(SAMPLE_ITEMS[i] or FOREVER_BOX[i - #SAMPLE_ITEMS])
           if not info(each) and (type(exists) ~= "function" or exists(each)) then
             local made, item = pcall(Item.CreateFromItemID, Item, each)
             if made and item and item.ContinueOnItemLoad then
@@ -1965,6 +1970,27 @@ do
     if not fs then return end
     if fs.SetMaxLines then fs:SetMaxLines(1) end
     ns.Theme.FitText(fs, width - 6, text)
+  end
+
+  -- The Mail tab's drawing never cuts a word to "...": `text` in `fs`,
+  -- `width` wide, whole, or nothing at all where it does not fit (a
+  -- longer language, a larger text size). -> whether it is shown.
+  function MW.Whole(fs, width, text)
+    if ns.Theme.FitText(fs, width, text) then
+      fs:SetText("")
+      return false
+    end
+    return true
+  end
+
+  -- A caption on one of its controls, `width` wide (the control less 3 at
+  -- each end): `text` whole, else `short` (the caption without its count)
+  -- whole, else none.
+  function MW.Ladder(fs, width, text, short)
+    if not fs then return end
+    if fs.SetMaxLines then fs:SetMaxLines(1) end
+    if MW.Whole(fs, width - 6, text) or not short then return end
+    MW.Whole(fs, width - 6, short)
   end
 
   -- Four lines of the addon's white tile round `frame`.
@@ -2499,13 +2525,14 @@ do
   -- the bar over the read mail, and the read mail under it, while read mail
   -- stays below the inbox;
   -- and under the list, in the order the blocks are arranged in, the totals
-  -- band (Show totals), All mail and the category buttons (Show category
-  -- buttons): the window's own set in its arrangement, a character group's
-  -- among them, each greyed where it would collect nothing.
+  -- band (Show totals), All mail with its free bag slots while they are
+  -- shown, and the category buttons (Show category buttons): the window's
+  -- own set in its arrangement, each greyed where it would collect nothing.
   --
   -- The mail is a sample box (MW.BOX), always the same: auction outcomes in
-  -- their tones, gold from you in your class colour, and the read letter
-  -- from a friend in hers. Everything that counts counts the box -- the
+  -- their tones, and the read letter from a friend in her class colour.
+  -- Nothing in it is cut to "...": a word with no room is left out
+  -- (MW.Whole). Everything that counts counts the box -- the
   -- segments, the bar, the buttons, the band -- so a setting that hides
   -- a block moves no number, as in the window. Every part is painted by the
   -- rows' own rules (the dot, the stripe, the sender, the icon's edge, its
@@ -2525,31 +2552,48 @@ do
   ---------------------------------------------------------
 
   -- The sample box, newest first. `kind`: the auction outcome (nil: a
-  -- letter); `me`: from you; `money`: the gold it holds; `price`: what a won
-  -- auction cost; `item`: what it sold or holds (SAMPLE_ITEMS), named by a
-  -- sale as its mail is and drawn with its own icon and mark where it is
-  -- held; `n`: the first stack, on the icon; `items`: the stacks it holds,
-  -- `total` the item's count in all of them. One stack each: the count a
-  -- second stack adds to a name leaves it no room on a won auction's row.
-  -- The won auctions, whose row holds the price and the slots too, are the
-  -- shortest names; the sales, which keep the room of a mark before the
-  -- name, the next; the expired and canceled ones have the most room.
+  -- letter); `from` and `class`: a letter's sender, a friend, and her
+  -- class; `subject`: a letter's subject (a locale key); `money`: the gold
+  -- it holds; `price`: what a won auction cost; `item`: what it sold or
+  -- holds (SAMPLE_ITEMS), named by a sale as its mail is and drawn with its
+  -- own icon and mark where it is held, `vanilla` the good it is on WoW
+  -- Forever where that is not the item's own stand-in (FOREVER_BOX); `n`:
+  -- the first stack, on the icon; `items`: the stacks it holds, `total` the
+  -- item's count in all of them. One stack each: the count a second stack
+  -- adds to a name leaves it no room on a won auction's row.
+  -- Small on purpose: the drawing is a third of the window's width at the
+  -- window's own text size, so the sums are whole gold of two digits (the
+  -- gold column "52g" wide), the goods on the rows with gold are named in
+  -- eight letters or fewer (Evercore, Azeroot, Lynxfish; on Forever Iron
+  -- Ore, Tin Bar, Iron Bar), the expired and canceled ones, which have no
+  -- gold column, a little longer, and the letter is a friend's, Mira's, a
+  -- short name in a class colour. A name the row still has no room for
+  -- (a longer language, a larger text size) is left out, never cut
+  -- (MW.Whole).
   MW.BOX = {
-    { kind = "sold", money = SAMPLE_SALE, item = 243582 },                                  -- Evercore
-    { kind = "bought", price = SAMPLE_PRICE, n = 20, items = 1, total = 20, item = 236775 }, -- Azeroot, gold
-    { me = true, money = MW.GIFT, read = true, subject = "PREVIEW_GIFT" },
-    { kind = "sold", money = 864000, item = 238366 },                                       -- Lynxfish
-    { kind = "expired", n = 5, items = 1, total = 5, item = 236770 },                       -- Sanguithorn, silver
-    { kind = "bought", price = 271300, n = 10, items = 1, total = 10, read = true, item = 238366 },
-    { kind = "sold", money = 4120000, read = true, item = 236775 },
-    { kind = "canceled", n = 12, items = 1, total = 12, item = 236965 },                    -- Bright Linen, gold
-    { kind = "sold", money = 10500000, item = 243582 },
-    { kind = "bought", price = 1564000, n = 20, items = 1, total = 20, item = 243582 },      -- Evercore, gold
-    { kind = "sold", money = 640000, read = true, item = 236775 },
-    { kind = "sold", money = 2210000, item = 238366 },
-    { kind = "bought", price = 89900, n = 5, items = 1, total = 5, item = 236774 },         -- Azeroot, silver
-    { kind = "sold", money = 1560000, read = true, item = 243582 },
+    { kind = "sold", money = 410000, item = 243582, vanilla = 2772 },                                   -- Evercore
+    { kind = "bought", price = 520000, n = 20, items = 1, total = 20, item = 236775, vanilla = 2772 },  -- Azeroot, gold
+    { from = "Mira", class = "MAGE", money = 250000, read = true, subject = "PREVIEW_REPAIRS" },
+    { kind = "sold", money = 860000, item = 238366, vanilla = 3576 },                                   -- Lynxfish
+    { kind = "expired", n = 5, items = 1, total = 5, item = 236770 },                                   -- Sanguithorn, silver
+    { kind = "bought", price = 270000, n = 10, items = 1, total = 10, read = true, item = 238366, vanilla = 2772 },
+    { kind = "sold", money = 410000, read = true, item = 236775, vanilla = 3575 },
+    { kind = "canceled", n = 12, items = 1, total = 12, item = 236965 },                                -- Bright Linen, gold
+    { kind = "sold", money = 150000, item = 243582, vanilla = 2772 },
+    { kind = "bought", price = 560000, n = 20, items = 1, total = 20, item = 243582, vanilla = 2772 },  -- Evercore, gold
+    { kind = "sold", money = 640000, read = true, item = 236775, vanilla = 3576 },
+    { kind = "sold", money = 220000, item = 238366, vanilla = 3575 },
+    { kind = "bought", price = 90000, n = 5, items = 1, total = 5, item = 236774, vanilla = 2772 },     -- Azeroot, silver
+    { kind = "sold", money = 150000, read = true, item = 243582, vanilla = 3576 },
   }
+  -- The good row `m` names, on this client.
+  function MW.Good(m)
+    return ns.IsForever and m.vanilla or m.item
+  end
+  -- The bag slots the drawing's All mail weighs its items against, while
+  -- the free slots show on it: a sample, as the mail is. The slots kept
+  -- free are the player's own (Keep bag slots free).
+  MW.FREE = 24
   -- The arrangement the drawing's rows wear: every column it draws shown.
   MW.LAYOUT = { shown = { read = true, icon = true, sender = true, subject = true, money = true, slots = true } }
   -- Which arrangement's Gold choices a two-line drawing follows.
@@ -2567,6 +2611,10 @@ do
   -- window's order.
   MW.GRID_COLUMNS = 3
   MW.BUILTIN = { "bought", "sold", "canceled", "expired", "other", "alts" }
+  -- Their captions here: the window's "All bought" is "Bought" in a
+  -- button a third as wide (Other and From alts are short already).
+  MW.SHORT = { bought = "PREVIEW_CAT_BOUGHT", sold = "PREVIEW_CAT_SOLD",
+    canceled = "PREVIEW_CAT_CANCELED", expired = "PREVIEW_CAT_EXPIRED" }
   -- The atlases the read mail's delete mark is drawn from.
   MW.DELETE_ART = { "uitools-icon-close", "transmog-icon-remove", "common-icon-redx" }
 
@@ -2738,7 +2786,7 @@ do
       -- Every one of them is still to collect: no C.O.D. among them, and
       -- the read ones hold gold.
       c.all = c.all + 1
-      local id = m.kind or (m.me and "alts") or "other"
+      local id = m.kind or "other"
       c[id] = (c[id] or 0) + 1
     end
     local n = #MW.BOX
@@ -2748,6 +2796,9 @@ do
     c.inbox = { fold = inbox .. " (" .. (n + 1) .. ")", tab = inbox .. " (" .. n .. ")", delete = inbox .. " (" .. n .. ")" }
     c.done = L["VIEW_DONE"] .. " (1)"
     c.allText = L["CAT_ALL"] .. " (" .. c.all .. ")"
+    -- The bag slots the box needs (All mail's free slots weigh them).
+    c.items = 0
+    for i = 1, n do c.items = c.items + (MW.BOX[i].items or 0) end
     S.boxCounts = c
     return c
   end
@@ -2797,7 +2848,7 @@ do
       local id = entries and entry and entry.id or available[i]
       if n < most and (not entries or (entry and entry.shown)) and tostring(id):sub(1, 6) ~= "group:" then
         n = n + 1
-        local label = labels[id] or id
+        local label = MW.SHORT[id] and L[MW.SHORT[id]] or labels[id] or id
         local count = c[id] or 0
         g.ids[n], g.counts[n], g.plain[n] = id, count, label
         g.counted[n] = count > 0 and (label .. " (" .. count .. ")") or label
@@ -2880,6 +2931,8 @@ do
     st.packed = UI and type(UI.GetRowPacking) == "function" and UI.GetRowPacking() == "packed" or false
     local order = UI and type(UI.GetStackOrder) == "function" and UI.GetStackOrder() or nil
     st.order = type(order) == "table" and order or MW.STACK
+    st.room = UI and type(UI.GetAllMailRoom) == "function" and UI.GetAllMailRoom() or false
+    st.keep = UI and type(UI.GetKeepFreeSlots) == "function" and tonumber((UI.GetKeepFreeSlots())) or 0
     return st
   end
   MW.STACK = { "band", "all", "grid" }
@@ -2900,6 +2953,7 @@ do
     local c = MW.Counts()
     segs[1].caption = st.counts and c.inbox[st.mode] or L["VIEW_INBOX"]
     segs[2].caption = st.counts and c.done or L["VIEW_DONE"]
+    segs[1].short, segs[2].short = L["VIEW_INBOX"], L["VIEW_DONE"]
     local width, snug = 0, MW.Scaled(ns.Theme.Metrics.space.snug)
     for i = 1, two and 2 or 1 do
       local fs = segs[i].Text
@@ -2965,7 +3019,7 @@ do
 
   -- A row's words and figures for mail `m`, by the rows' rules, and their
   -- widths, which the list's columns are measured from: the sender (an
-  -- auction outcome in its tone, you or a friend in a class colour), the
+  -- auction outcome in its tone, a friend in a class colour), the
   -- gold in its tone and the slots, briefly on a one-line row.
   function MW.RowTexts(row, m, two)
     local T = ns.Theme
@@ -2973,8 +3027,6 @@ do
     local fs = row.Sender
     if m.kind then
       MW.PaintOutcome(fs, m.kind)
-    elseif m.me then
-      MW.PaintMe(fs)
     else
       fs:SetText(m.from)
       if R and R.PaintSender then R.PaintSender(fs, m.from, nil, T.ROW) end
@@ -3060,8 +3112,8 @@ do
     -- names what it sold.
     local item = (m.items or 0) > 0
     local name, link
-    if m.item then name, link = SampleItem(m.item) end
-    row.Icon:SetTexture(item and MW.Icon(m.item) or (m.kind and MW.COIN) or MW.LETTER)
+    if m.item then name, link = SampleItem(MW.Good(m)) end
+    row.Icon:SetTexture(item and MW.Icon(MW.Good(m)) or (m.kind and MW.COIN) or MW.LETTER)
     local mark = item and R and R.QualityMark and R.QualityMark(link) or nil
     local subject
     if m.subject then
@@ -3089,7 +3141,9 @@ do
       local a, b = row.moneyText, row.slotsText
       local line = (a and b) and (a .. MW.JOIN .. b) or a or b or ""
       MW.At(row.Detail, "BOTTOMLEFT", row, x0, -top)
-      T.FitText(row.Detail, win.rowW - edge - x0, line)
+      -- Both figures, else the first alone, else none: never cut.
+      local room = win.rowW - edge - x0
+      if not MW.Whole(row.Detail, room, line) and a and b then MW.Whole(row.Detail, room, a) end
       row.Detail:SetShown(line ~= "")
     else
       row.Detail:Hide()
@@ -3141,16 +3195,27 @@ do
     end
     local subX = x0 + senderW + gap + fit.markW
     MW.At(row.Sender, two and "TOPLEFT" or "LEFT", row, x0, top)
-    T.FitText(row.Sender, senderW, row.senderText)
+    MW.Whole(row.Sender, senderW, row.senderText)
     MW.At(row.Subject, two and "TOPLEFT" or "LEFT", row, subX, top)
     -- Where the figures begin, and the subject's room, for the outlines.
     if not done and edge > fit.figures then fit.figures = edge end
     local run = math.max(1, win.rowW - edge - subX)
     row.run = run
+    -- The name whole, its mark after it as the rows lay it (RowRules,
+    -- FitSubject), or left out: the drawing never cuts it.
+    local cut
     if R and R.FitSubject then
-      R.FitSubject(row, row.Subject, run, subject, row)
+      cut = R.FitSubject(row, row.Subject, run, subject, row)
     else
-      T.FitText(row.Subject, run, subject)
+      cut = T.FitText(row.Subject, run, subject)
+    end
+    if cut then
+      row.Subject:SetText("")
+      local tail = row.QualityTail
+      if tail and tail.__pbOn then
+        tail.__pbOn = false
+        tail:Hide()
+      end
     end
     row:Show()
   end
@@ -3325,7 +3390,8 @@ do
   end
 
   -- The least size the drawing's category captions step down to; past it
-  -- a caption is shortened (MW.Caption).
+  -- a caption that still does not fit drops its count, then is left out
+  -- (MW.Ladder).
   MW.GRID_MIN = 8
 
   -- The category buttons, three to a row across the grid, in the window's
@@ -3375,7 +3441,7 @@ do
         end
         if b.Text then
           local text = st.counts and g.counted[k] or g.plain[k]
-          b.__mwText, b.__mwW = text, col.width
+          b.__mwText, b.__mwPlain, b.__mwW = text, g.plain[k], col.width
           b.Text:SetText(text)
           local room = math.max(1, col.width - 6)
           local ratio = (T.TextWidth(b.Text) or 0) / room
@@ -3400,7 +3466,7 @@ do
               b.__mwSized = true
             end
           end
-          MW.Caption(b.Text, b.__mwW, b.__mwText)
+          MW.Ladder(b.Text, b.__mwW, b.__mwText, b.__mwPlain)
         end
       end
     end
@@ -3412,9 +3478,10 @@ do
   -- What the setting pointed at changes in the window, ringed in the
   -- accent: the Mail tab, the segments, the rows, the gold and slots'
   -- columns, the icons, the first item's icon or its name, the read mail
-  -- (its divider and itself, or Done), the band or the buttons. Nothing
-  -- where the setting changes nothing shown (Row layout on two-line rows,
-  -- a block switched off). Pointed at from the rows (Pages.mail, `part`).
+  -- (its divider and itself, or Done), the band, All mail or the buttons.
+  -- Nothing where the setting changes nothing shown (Row layout on
+  -- two-line rows, a block switched off). Pointed at from the rows
+  -- (Pages.mail, `part`).
   MW.ringAt = {}
   function MW.RingTarget(win, part, st)
     local t = MW.ringAt
@@ -3465,6 +3532,8 @@ do
       if win.Band:IsShown() then t.a, t.b = win.Band, win.Band end
     elseif part == "grid" then
       if win.Grid:IsShown() then t.a, t.b = win.Grid, win.Grid end
+    elseif part == "all" then
+      t.a, t.b = win.Button, win.Button
     end
     return t
   end
@@ -3488,6 +3557,17 @@ do
     ring:Show()
   end
 
+  -- All mail's free bag slots at its right end, while the player has them
+  -- shown (Options > Mail tab, under the list): the window's own figure by
+  -- the window's own rule (CollectTab, CT.DrawFigure), for the box's items
+  -- against MW.FREE sample slots and the player's Keep bag slots free.
+  function MW.PaintFigure(win, st, c, cap)
+    local CT = ns.CollectTab
+    if not (CT and CT.DrawFigure) then return end
+    local n = st.room and c.items or nil
+    CT.DrawFigure(win.Button, cap, n, MW.FREE, st.keep, win.inner)
+  end
+
   -- The Mail tab's window, `height` tall (never less than its least).
   function MW.PaintMail(sw, win, height)
     MW.MailHeights()
@@ -3501,7 +3581,7 @@ do
     for i = 1, 2 do
       local plate = win.Segs[i]
       if plate:IsShown() then
-        MW.Caption(plate.Text, plate.w, plate.caption)
+        MW.Ladder(plate.Text, plate.w, plate.caption, plate.short)
         T.SetPlateSelected(plate, i == 1)
       end
     end
@@ -3510,7 +3590,8 @@ do
     MW.PaintBand(win, c.gained, c.paid)
     local all = st.counts and c.allText or L["CAT_ALL"]
     local fs = win.Button.Text or win.Button:GetFontString()
-    if fs then MW.Caption(fs, win.inner, all) end
+    if fs then MW.Ladder(fs, win.inner, all, L["CAT_ALL"]) end
+    MW.PaintFigure(win, st, c, fs)
     MW.PaintGrid(win, st)
     MW.Look(win)
     MW.PaintRing(win, st)
@@ -8334,16 +8415,18 @@ function Pages.mail(col)
   Shown(blocks.pair[2].entry, "band")
   -- The free bag slots at the All mail button's right end (CollectTab,
   -- RV.SLOTS): the same switch as the All mail card's while arranging,
-  -- which follows it.
-  Rows.Check(col, {
+  -- which follows it. The drawing shows them on its All mail.
+  local room = Rows.Check(col, {
     title = L["OPT_ALL_FIGURE_TITLE"], text = L["OPT_ALL_FIGURE_DESC"],
     get = function() return ns.MailboxUI.GetAllMailRoom and ns.MailboxUI.GetAllMailRoom() or false end,
     set = function(on)
       if ns.MailboxUI.SetAllMailRoom then ns.MailboxUI.SetAllMailRoom(on) end
       if ns.MailboxUI.RefreshCollectCategoryButtons then ns.MailboxUI.RefreshCollectCategoryButtons() end
       ArrangeFollows()
+      Ctx.Repaint()
     end,
   })
+  Shown(room.entry, "all")
   -- Character Groups: its button opens the groups' window (a second click
   -- closes it, as General's tile does) and says how many there are
   -- (State.Lists); as wide as the dropdowns in its column, with the tiles'
@@ -8395,11 +8478,13 @@ function Pages.mail(col)
     get = function() return ns.MailboxUI.GetKeepFreeSlots and ns.MailboxUI.GetKeepFreeSlots() or 0 end,
     set = function(id)
       if ns.MailboxUI.SetKeepFreeSlots then ns.MailboxUI.SetKeepFreeSlots(id) end
-      -- All mail's figure says the kept slots while it is shown.
+      -- All mail's figure says the kept slots while it is shown, in the
+      -- window and in the drawing.
       local shown = ns.MailboxUI.GetAllMailRoom and ns.MailboxUI.GetAllMailRoom()
       if shown and ns.MailboxUI.RefreshCollectCategoryButtons then
         ns.MailboxUI.RefreshCollectCategoryButtons()
       end
+      if shown then Ctx.Repaint() end
     end,
   })
   -- What All mail takes, by who sent it: a row whose list ticks the four

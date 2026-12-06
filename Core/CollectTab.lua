@@ -18243,7 +18243,8 @@ end
 -- step under the caption in the game's tiny face, the numbers in the
 -- lighter grey and the words in the quieter one. Where the caption leaves
 -- no room for it whole, "· 4 kept" goes, then the whole figure: the
--- caption comes first.
+-- caption comes first. The options' drawing of the window draws it by the
+-- same rule (CT.DrawFigure).
 -- What it costs: counted once per change of the list or the picks
 -- (CT.RefreshCategoryButtons), never while it is off; laid on every
 -- layout from that count. While anything is at work on the mail
@@ -18451,12 +18452,17 @@ do
     return sum
   end
 
-  -- holder (a button), its caption `cap`, `n` items against `free` slots,
-  -- `keep` kept -> nothing. The figure drawn at the holder's right end, or
-  -- put away where the caption leaves it no room. The words are written
-  -- only when a number in them moves.
-  function RV.DrawFigure(holder, cap, n, free, keep)
+  -- holder (a button, or the drawing's copy of one), its caption `cap`,
+  -- `n` items against `free` slots, `keep` kept[, `bw` the holder's width
+  -- where its caller laid it] -> nothing. The figure drawn at the holder's
+  -- right end, or put away where the caption leaves it no room, or `n` is
+  -- nil. The words are written only when a number in them moves.
+  function RV.DrawFigure(holder, cap, n, free, keep, bw)
     local fig = holder._slotFig
+    if not n then
+      if fig then Hide(fig) end
+      return
+    end
     if not fig then
       fig = { w = {}, top = 0 }
       holder._slotFig = fig
@@ -18472,7 +18478,7 @@ do
     local wK = k and (Width(fig, 4, 4) + Width(fig, 5, 7)) or 0
     -- Either side of the centred caption: room for it, its inset and the
     -- gap. Too long, the kept part goes, then the whole figure.
-    local bw = holder:GetWidth() or 0
+    bw = bw or holder:GetWidth() or 0
     local half = (bw - (cap and cap:GetStringWidth() or 0)) / 2
     if k and width + wK + S.pad + S.gap > half then k = false end
     if k then width = width + wK end
@@ -18495,6 +18501,8 @@ do
       end
     end
   end
+  -- For the options' drawing of the window (OptionsPanel, MW.PaintMail).
+  CT.DrawFigure = RV.DrawFigure
 
   -- panel, button (All mail's) -> nothing. The figure drawn, or put away;
   -- one comparison while it is off, and none at all while it is owed.
