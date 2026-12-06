@@ -175,8 +175,14 @@ instead, or be deleted the moment Postbox empties it (**Done mail**,
   recipes, Gear and Other). A right-click, or Show the list in the menu,
   goes back to the list; the bag comes back in the view you used last.
   Options > Mail tab > One-bag button takes it away.
-- **All mail can show a slot count** at its right end ("94 slots"), off
-  by default: **Show slot count on All mail button** (Options > Mail tab).
+- **All mail can say what fits your bags** at its right end, off by
+  default: **All mail button shows** (Options > Mail tab, or the All mail
+  card in Arrange) picks Nothing, **Slots needed** ("94 slots", the most
+  its click needs), **Bag room** ("66 free · 4 kept"; "fits 36 · 4 kept"
+  when a click would stop short, the number orange only when your bags
+  themselves are short; "bags full") or **Both**. Bag room counts your
+  backpack and bags, not the reagent bag or special bags, and follows your
+  bags while the Mail tab is open.
 - **Past the 100 mails the game lists at a time**, the list ends with a
   line such as `45 more mails · the game lists 100 at a time`, and under it
   the mail Postbox already knows of, as gray rows you can read and search

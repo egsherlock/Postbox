@@ -27,6 +27,9 @@ and auctions counted the moment they happen.**
   run asks first, then takes as many stacks as there is room for, down to
   Keep bag slots free, where it used to stop at the first mail without
   room. Collecting also does a third less work per mail.
+- **All mail says what fits your bags** (Mail tab, All mail button;
+  Options > Mail tab, All mail button shows): pick Bag room and its right
+  end reads "66 free", "fits 36 · 4 kept" or "bags full" before you click.
 - **See the mail past the game's 100** (Mail tab, foot of the list), and
   in Mail Memory too.
 - **New mail shows while the mailbox is open** (Mail tab): when the game

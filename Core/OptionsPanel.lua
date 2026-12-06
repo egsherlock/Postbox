@@ -8332,13 +8332,20 @@ function Pages.mail(col)
   })
   Shown(blocks.pair[1].entry, "grid")
   Shown(blocks.pair[2].entry, "band")
-  -- The slot count on All mail (CollectTab, RV.SLOTS): the same switch as
-  -- the All mail card's while arranging, which follows it.
-  Rows.Check(col, {
-    title = L["OPT_SLOT_COUNT_TITLE"], text = L["OPT_SLOT_COUNT_DESC"],
-    get = function() return ns.MailboxUI.GetOption("allMailSlots") end,
-    set = function(on)
-      ns.MailboxUI.SetOption("allMailSlots", on)
+  -- What the All mail button says at its right end (CollectTab, RV.SLOTS):
+  -- the same choice as the All mail card's while arranging, which follows
+  -- it. One row, as the switch it replaced was.
+  Rows.Dropdown(col, {
+    title = L["OPT_ALL_FIGURE_TITLE"], text = L["OPT_ALL_FIGURE_DESC"],
+    items = {
+      { id = "off", name = L["OPT_ALL_FIGURE_NONE"] },
+      { id = "need", name = L["OPT_ALL_FIGURE_NEED"] },
+      { id = "room", name = L["OPT_ALL_FIGURE_ROOM"] },
+      { id = "both", name = L["OPT_ALL_FIGURE_BOTH"] },
+    },
+    get = function() return ns.MailboxUI.GetAllMailFigure and ns.MailboxUI.GetAllMailFigure() or "off" end,
+    set = function(id)
+      if ns.MailboxUI.SetAllMailFigure then ns.MailboxUI.SetAllMailFigure(id) end
       if ns.MailboxUI.RefreshCollectCategoryButtons then ns.MailboxUI.RefreshCollectCategoryButtons() end
       ArrangeFollows()
     end,
@@ -8392,7 +8399,14 @@ function Pages.mail(col)
     title = L["OPT_KEEP_FREE_TITLE"], text = L["OPT_KEEP_FREE_DESC"],
     items = freeItems,
     get = function() return ns.MailboxUI.GetKeepFreeSlots and ns.MailboxUI.GetKeepFreeSlots() or 0 end,
-    set = function(id) if ns.MailboxUI.SetKeepFreeSlots then ns.MailboxUI.SetKeepFreeSlots(id) end end,
+    set = function(id)
+      if ns.MailboxUI.SetKeepFreeSlots then ns.MailboxUI.SetKeepFreeSlots(id) end
+      -- All mail's figure says the kept slots while it shows bag room.
+      local figure = ns.MailboxUI.GetAllMailFigure and ns.MailboxUI.GetAllMailFigure()
+      if (figure == "room" or figure == "both") and ns.MailboxUI.RefreshCollectCategoryButtons then
+        ns.MailboxUI.RefreshCollectCategoryButtons()
+      end
+    end,
   })
   -- What All mail takes, by who sent it: a row whose list ticks the four
   -- kinds (State.TakesRow).
@@ -10498,6 +10512,7 @@ do
     OPT_ROW_MARKS_TITLE = { "OPT_FIND_WORDS_SHORTCUT" },
     OPT_REMEMBER_SORT_TITLE = { "OPT_FIND_WORDS_SORT" },
     OPT_ALL_TAKES_TITLE = { "OPT_FIND_WORDS_TAKES" },
+    OPT_ALL_FIGURE_TITLE = { "OPT_FIND_WORDS_ROOM" },
     OPT_RUN_MONEY_CHAT_TITLE = { "OPT_FIND_WORDS_MONEY" },
     RM_OPT_BUTTON = { "OPT_FIND_WORDS_RECIPIENTS" },
     OPT_OFFER_ALTS = { "OPT_FIND_WORDS_OFFER" },

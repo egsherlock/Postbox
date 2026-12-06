@@ -195,10 +195,9 @@ local OPTION_DEFAULTS = {
   -- under the list close up and the window's floor comes down with them
   -- (CollectTab, CT.MinPanelHeight). The arrange mode hides and shows it too.
   showTotals      = true,
-  -- The slot count on the All mail button: the bag slots its click needs at
-  -- most (CollectTab, RV.SLOTS). Off: the button as it has always been. The
-  -- Options row and the All mail card while arranging are its two switches.
-  allMailSlots    = false,
+  -- (allMailSlots, 2.1's switch for the slot count on the All mail button,
+  -- is read as "Slots needed" by UI.GetAllMailFigure while no choice of
+  -- what the button shows is saved.)
   -- (keepRecipient, "leave the recipient in the To: box after a send",
   -- became "After sending, keep", which the Send tab's pins replaced:
   -- neither is read now.)
@@ -313,6 +312,7 @@ local function ForgetSettings()
   memo.barLook, memo.barCount = nil, nil
   memo.history, memo.age, memo.large = nil, nil, nil
   memo.grid, memo.gridText = nil, nil
+  memo.figure = nil
 end
 
 -- The root is read off the global the store is bound to (Postbox.lua), not
@@ -1882,6 +1882,38 @@ function UI.SetKeepFreeSlots(n)
   n = math.max(0, math.min(UI.KEEP_FREE_MAX, math.floor(n)))
   local profile = ns.Store and ns.Store.EnsurePath and ns.Store.EnsurePath("profile")
   if profile then profile.keepFreeSlots = (n > 0) and n or nil end
+end
+
+-- What the All mail button says at its right end (Options > Mail tab, "All
+-- mail button shows"; CollectTab, RV.SLOTS): "off" (the default, nothing),
+-- "need" (the bag slots its click needs at most), "room" (the bag room:
+-- free slots, how many a click fits, the kept ones) or "both". Stored only
+-- when it is not "off". A profile from before the choice that had the slot
+-- count switched on (allMailSlots) reads as "need" until a choice is saved,
+-- and saving one lets the old switch go. Asked on every list refresh, so
+-- answered from the settings memo.
+function UI.GetAllMailFigure()
+  local memo = Settings()
+  local known = memo.figure
+  if known then return known end
+  local store = ns.Store
+  local stored = store and store.Get and store.Get("profile.allMailFigure")
+  local mode = "off"
+  if stored == "need" or stored == "room" or stored == "both" then
+    mode = stored
+  elseif stored == nil and store and store.Get and store.Get("profile.allMailSlots") == true then
+    mode = "need"
+  end
+  memo.figure = mode
+  return mode
+end
+function UI.SetAllMailFigure(mode)
+  if mode ~= "need" and mode ~= "room" and mode ~= "both" then mode = "off" end
+  local profile = ns.Store and ns.Store.EnsurePath and ns.Store.EnsurePath("profile")
+  if not profile then return end
+  profile.allMailFigure = (mode ~= "off") and mode or nil
+  profile.allMailSlots = nil
+  ForgetSettings()
 end
 
 -- What All mail takes, by who sent it (Options > Mail tab, "All mail
@@ -6902,6 +6934,7 @@ function UI.DiagnoseOptions()
   Named("historyCap", UI.GetHistoryCap(), "1000")
   Named("characterOrder", UI.GetCharacterOrder(), "warnings")
   Named("keepFree", UI.GetKeepFreeSlots(), "0")
+  Named("allMailFigure", UI.GetAllMailFigure(), "off")
   -- All mail takes: the kinds as stored, "all" for every mail.
   do
     local takes = UI.GetAllMailTakes()
