@@ -178,6 +178,9 @@ and auctions counted the moment they happen.**
 - Mail Memory: an auction you posted on another computer, before Postbox
   or with it off now shows its price on its sale's row, once the auction
   house has shown it in your auctions with a buyout and no bidding.
+- Mail Memory and the minimap icon: unread mail you open on another
+  computer, or with Postbox off, no longer reads as new mail arrived with
+  a + on the count.
 - Mail Memory and the minimap icon: in a mailbox holding more than the
   game's 100, the mail past the 100 stops counting once the listed mail
   starts to expire, and the count wears a + for what may still be there.

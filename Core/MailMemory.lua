@@ -9308,9 +9308,13 @@ local function Arrived(snapshot)
   local away = not (state and state.mailboxOpen)
   local flagNow = away and MM.ReadMailFlags() == true
   local tripleNow = away and SenderTriple() or nil
+  -- s42 ah2: but a line emptied while the unread flag is down is the
+  -- unread mail opened elsewhere (another computer, or Postbox off), not
+  -- mail come. Asked only once the line has moved.
   local arrived = snapshot.newSince == true
     or (flagNow and snapshot.baseNew == false)
-    or (tripleNow ~= nil and snapshot.baseFrom ~= nil and tripleNow ~= snapshot.baseFrom)
+    or (tripleNow ~= nil and snapshot.baseFrom ~= nil and tripleNow ~= snapshot.baseFrom
+      and not (tripleNow == "" and MM.ReadMailFlags() == false))
   -- s33 mmcount. A sale noted whose gold has landed since the visit (its
   -- notice set no mark: MM.OnItsWay).
   if not arrived and away then
@@ -9468,6 +9472,8 @@ do
     local from = watch.quietFrom
     if from ~= nil then
       local triple = SenderTriple()
+      -- (s42 ah2: emptied with the unread flag down is no mail come, Arrived.)
+      if triple == "" and MM.ReadMailFlags() == false then triple = nil end
       if triple ~= nil and triple ~= from then
         if not MM.SaleLandsNow(now) then return nil end
         watch.quietFrom = triple
