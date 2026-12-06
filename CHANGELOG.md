@@ -80,7 +80,8 @@ and auctions counted the moment they happen.**
 - **Diamond and X** (Options > Minimap > Expiry marker > Shape): two more
   shapes for the marker.
 - **Icon lists** (Options > Minimap, each kind's Icon): pictures only:
-  Same as New mail, the kind's own icons, then every style from A to Z,
+  Same as New mail, the Group icons (for other characters' mail), then
+  every style from A to Z,
   Flag down among them, with Flat letter, Minimal letter and Blizzard last.
 - **Seven more icons for other characters' mail** (Options > Minimap >
   Mail on other characters > Icon): Letter for you, Two pillar boxes,

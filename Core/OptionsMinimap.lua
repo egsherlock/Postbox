@@ -136,6 +136,10 @@ local NAMES = {
   -- The styles every list puts last, in this order, under the others by
   -- name: the two flat ones, then the game's own.
   last = { flatletter = 1, postbox = 2, blizzard = 3 },
+  -- The heading over a kind's own icons in its Icon list, saying what they
+  -- are (Mail on other characters': Group icons); a kind not named here,
+  -- should one get icons of its own, says "Its own icon".
+  artHead = { alts = "OPT_MINIMAP_ICON_GROUPS" },
   -- Letters a sort reads as their plain one (the French crests' É), so a
   -- name sorts where its language puts it (Kinds.SortKey).
   fold = { ["\195\160"] = "a", ["\195\161"] = "a", ["\195\162"] = "a", ["\195\164"] = "a",
@@ -321,7 +325,7 @@ function Kinds.MakeItems(kind)
     local e = choices[i]
     if e.group ~= last then
       last = e.group
-      local head = (e.group == "art" and "OPT_MINIMAP_ICON_OWN")
+      local head = (e.group == "art" and (NAMES.artHead[kind] or "OPT_MINIMAP_ICON_OWN"))
         or (e.group == "style" and kind ~= "new" and "OPT_MINIMAP_ICON_TITLE") or nil
       if head then items[#items + 1] = { heading = true, name = L[head] } end
     end
