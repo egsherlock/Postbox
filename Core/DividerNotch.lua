@@ -1237,13 +1237,12 @@ function DN.Update(panel, at, offset, viewport, stride, band, compact, held, pad
   local m = (P.BarSlot(compact) - band) / 2
   local place = (at - 1) * stride + (pad or 0) - offset
   if held == true and place < viewport then place = viewport end
-  -- On a list of whole rows (CollectTab's RV.Grid) the stand is the floor's
-  -- last row itself (RV.Floor), as a row stands there: on the row's paper,
-  -- clear of the seams, where the bar opens over its Done mail.
+  -- On a list of whole rows (CollectTab's RV.Grid) the stand is a whole row
+  -- on the view's foot, as a row stands there: on the row's paper, clear of
+  -- the seams, where the bar opens over its Done mail.
   local grid = P.Grid()
-  local base = viewport
-  if grid then base, m = (P.Floor(viewport, stride)), 0 end
-  local stand = base - band - m
+  if grid then m = 0 end
+  local stand = viewport - band - m
   local y = place
   if y > stand then y = stand end
   local k = place - y

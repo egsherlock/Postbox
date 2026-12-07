@@ -1561,9 +1561,11 @@ function CT.MinPanelHeight(atLeast)
   return ceil(fixed + RowsHeight(rows, height))
 end
 
--- Frozen: Core/MailboxUI.lua steps the window's height in these above the
--- floor -- the ceiling, a drag, a restored height -- so no height it can
--- reach shows part of a row. One row's pitch in the current row mode.
+-- Frozen: Core/MailboxUI.lua puts the window's ceiling on these steps above
+-- the floor. The drag and a restored height are free between the two (1.37:
+-- a drag that stepped a row at a time did not do what the hand asked), so a
+-- window may show part of a row; the list's foot holds the island and Done
+-- mail all the same (RV.BarAt). One row's pitch in the current row mode.
 function CT.RowStride()
   local _, _, stride = RowMetrics()
   return stride
@@ -12397,28 +12399,13 @@ function RV.Grid()
   return grid ~= nil and grid() == true
 end
 
--- The list's floor on whole rows: the foot of the last whole row the view
--- holds (`view` units tall at `stride`), and what is left under it. Done
--- mail rests on that floor and the island stands on its last row, so
--- neither ever straddles a seam between two rows' paper; the part row left
--- under it is the list's empty paper, as under any list. Off the grid, the
--- view's own foot and nothing.
--- The window steps in whole rows, so in units the view is whole rows; but
--- where a unit is not a whole number of screen pixels (EllesmereUI off: 1.2
--- on his screen) the client sets the view's two edges on pixels, and the
--- height it reads back can be up to a pixel short (165.83 for 166). A pixel
--- is at most one unit at any scale of 1 px a unit or more, so a view short
--- of a whole row by under a unit (RV.SNAP) holds that row: its foot is then
--- the view's own, so nothing is drawn past it and the list does not scroll.
-RV.SNAP = 0.999
-function RV.Floor(view, stride)
-  if stride <= 0 or not RV.Grid() then return view, 0 end
-  local rows = floor((view + ROW_GAP + RV.SNAP) / stride)
-  if rows < 1 then return view, 0 end
-  local foot = rows * stride - ROW_GAP
-  if foot > view then foot = view end
-  return foot, view - foot
-end
+-- The list's floor is the view's own foot in every look, on whole rows too
+-- (s42): the island stands there and Done mail rests on it at any height
+-- the window is dragged to. On whole rows the island's row is a whole row
+-- standing on that foot, over the rows laid from the top: where the view
+-- holds part of a row more, that part row is the one over the island's
+-- (closed), or the gap over the bar (open), cut where the island's row or
+-- the bar begins (Theme.ListGround lays the gap's paper from its top).
 
 function RV.WordsOf()
   local UI = ns.MailboxUI
@@ -13417,7 +13404,7 @@ end
 -- list is on whole rows from Floor and Grid.)
 CT.BarParts = {
   Folded = RV.Folded, Paint = RV.PaintBar, Apply = RV.ApplyBar, BarHeight = RV.IsleHeight,
-  IsleHeight = RV.IsleHeight, Floor = RV.Floor, Grid = RV.Grid, isle = RV.BAR.band, isleL = RV.BAR.bandL,
+  IsleHeight = RV.IsleHeight, Grid = RV.Grid, isle = RV.BAR.band, isleL = RV.BAR.bandL,
   mix = RV.BAR.mix, Look = RV.LookOf, Ground = RV.GroundColor,
   BarSlot = RV.BarSlotOf, Tip = RV.WordsTip, TipOff = RV.WordsTipOff,
   pad = RV.BAR.pad, gap = RV.BAR.gap, checkGap = RV.BAR.checkGap, edgeA = RV.BAR.edgeA, groundA = RV.BAR.groundA,
@@ -13479,8 +13466,7 @@ function RV.BarAt(panel, compact, stride)
   local lift = stride - RV.BarSlotOf(compact)
   local rest = 0
   if not RV.Island(panel) then
-    -- On whole rows, the floor's (RV.Floor).
-    rest = RV.Floor(panel.MailListScroll:GetHeight() or 0, stride)
+    rest = (panel.MailListScroll:GetHeight() or 0)
       - (RV.ListHeight(#list + (panel._remExtra or 0), stride) - lift)
     if rest < 0 then rest = 0 end
   end
@@ -13493,9 +13479,6 @@ end
 -- last) ends and no air is left under it at the scroll's end; and the pad
 -- at rest (RV.BarAt), so a list that fits is the view's height. The child's
 -- height and every sum of the scroll's end read it.
--- On whole rows (RV.Floor) a list with the bar ends on the floor's last row:
--- the part row under the floor is the list's too, so a list that fits is
--- still the view's height.
 -- The bar standing as the island at the foot (RV.Island) and the list's last
 -- entry: its slot is not the list's. The island stands over the rows at the
 -- view's foot wherever the list is scrolled, so at a long list's end, as at
@@ -13507,20 +13490,11 @@ end
 function RV.ContentHeight(panel, listed, stride)
   local compact = RowMetrics()
   local at, lift, pad, rest = RV.BarAt(panel, compact, stride)
-  local under = 0
-  local grid = RV.Grid()
-  if at and grid then
-    local _, left = RV.Floor(panel.MailListScroll:GetHeight() or 0, stride)
-    under = left
-  end
-  local h = max(0, RV.ListHeight(listed, stride) - lift - pad + rest) + under
-  local view = panel.MailListScroll:GetHeight() or 0
+  local h = max(0, RV.ListHeight(listed, stride) - lift - pad + rest)
   if at == listed then
+    local view = panel.MailListScroll:GetHeight() or 0
     if h > view and RV.Island(panel) then h = max(view, h - RV.BarSlotOf(compact)) end
   end
-  -- On whole rows, a list the view holds by the floor's rule (RV.SNAP: short
-  -- of it by under a unit, the client's pixels) fits: no scroll range.
-  if grid and h > view and h - view < RV.SNAP then h = view end
   return h
 end
 
@@ -13565,7 +13539,7 @@ function RV.RideMark(panel, folding)
     if RV.LookOf() == "notch" then
       to = view + RV.BarHeight(compact)
     else
-      to = top + max(0, RV.Floor(view, stride) - (RV.ListHeight(at + (panel._remExtra or 0), stride) - lift - pad))
+      to = top + max(0, view - (RV.ListHeight(at + (panel._remExtra or 0), stride) - lift - pad))
     end
     if math.abs(to - from) < 0.5 then return end
     panel._padRideTo = to - top
@@ -13938,7 +13912,7 @@ local function UpdateVisibleRows(panel)
     local gap = (at and pad > 0) and pad or nil
     -- The bar standing as the island at the foot leaves its own slot empty.
     -- With nothing listed after it, the room from that slot down to the
-    -- floor's last row (RV.Floor) is the list's empty part over the island,
+    -- island's row on the view's foot is the list's empty part over it,
     -- as the gap over Done mail on the floor is when it is open; that last
     -- row, where the island stands, and anything under it, is the empty
     -- part under it (as faint as the finished mail it stands for). With the
@@ -13949,7 +13923,7 @@ local function UpdateVisibleRows(panel)
       local from = (at - 1) * stride
       gap = slot
       if entries == at then
-        gap = max(0, RV.Floor(viewport, stride) - height - from)
+        gap = max(0, viewport - height - from)
         rise = rise + slot - gap
         if gap <= 0 then gap = nil end
       else

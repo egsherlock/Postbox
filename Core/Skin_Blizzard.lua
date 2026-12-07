@@ -4918,8 +4918,8 @@ do
 
   -- Theme.RowGrid: whether the lists are laid on whole rows, every slot a
   -- row's paper (a Row texture on). CollectTab then makes the island's bar
-  -- a row and rests Done mail on the floor's last whole row (RV.Grid), so
-  -- the paper's seams are the rows' wherever the bar stands, open or shut.
+  -- a row, standing on the view's foot as in every look (RV.Grid), so no
+  -- seam crosses the bar, open or shut.
   -- On the dark list (Row texture None) the list is laid as in every other
   -- look.
   function Skin.RowGrid()
