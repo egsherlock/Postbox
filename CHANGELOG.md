@@ -223,6 +223,8 @@ and auctions counted the moment they happen.**
   and the closed Done button sits in the middle of the bottom row.
 - Mail tab: the rows no longer shift sideways when Done mail is folded or
   opened.
+- Mail tab, the Done button at the foot of the list: its round ends no
+  longer show a faint light line on either side.
 - Mail tab and Mail Memory: the icons at the search box's end (the
   character figure, Sort and filter, the one bag) sit centered in their
   buttons at any UI scale, not only at EllesmereUI's.
