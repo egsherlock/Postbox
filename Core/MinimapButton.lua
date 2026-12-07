@@ -1487,7 +1487,8 @@ local function Evaluate(v)
   -- says it. Asked only while the icon wears a count at all.
   -- s42 R02: or "?" where this character's number may be out of date (the
   -- tally's `more` so, MailMemory's MM.Stale): it wins over a "+", and in
-  -- All characters the sum wears it when this character's part does.
+  -- All characters the sum wears it when this character's part does. (s42
+  -- T03: the tally gives no "?" while an arrival is announced.)
   local more = false
   if countMode ~= "off" and memory and Memory then
     if not here and type(Memory.Tally) == "function" then more = Memory.Tally().more or false end

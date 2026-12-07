@@ -9420,7 +9420,8 @@ end
 -- when first seen (`staleAt`), so it stands if new mail raises the flag
 -- again later; the next visit writes a new record without it. The counts
 -- say "N?" while it stands (MM.Tally's `stale`, MM.CountText) and one line
--- says why (MEMORY_STALE_WHY).
+-- says why (MEMORY_STALE_WHY); s42 T03: hidden, not cleared, while a new
+-- arrival is announced (MM.Tally), back once it is quieted.
 -- Read once a login, where the login's own flag check reads the flags
 -- (section 5, once the client has settled its mail state): never during
 -- the settle, nor on a drop around an auction house notice (the flag can
@@ -9446,6 +9447,17 @@ function MM.Stale.Check(snap, flag, now)
     end
   end
   return false
+end
+
+-- s42 T03. snap (the stored record, marked) -> whether its "?" stands aside
+-- now: while an arrival is announced -- arrived since the visit (Arrived)
+-- and New mail not quieted (MM.Quieted), as the minimap icon's New mail
+-- reads it -- the number reads as for any arrival ("249+", MM.Tally) and
+-- the line saying why is not shown; once it is quieted, the "?" and its
+-- line come back. The mark itself stays: only a visit clears it. Asked
+-- only on a marked record, so no other reading pays for it.
+function MM.Stale.Aside(snap)
+  return Arrived(snap) and not MM.Quieted()
 end
 
 -- [realm, name[, now]] -> the tally of that character's box (Status), the
@@ -9479,9 +9491,10 @@ do
     elseif me and not (state and state.mailboxOpen) then
       local snapshot = StoredSnapshot()
       if snapshot then
-        if snapshot.staleAt and t.count > 0 then
+        if snapshot.staleAt and t.count > 0 and not MM.Stale.Aside(snapshot) then
           -- s42 R02: "?", the record's number may be out of date (MM.Stale),
-          -- in `more`'s place: more or fewer, so it wins over a "+".
+          -- in `more`'s place: more or fewer, so it wins over a "+" -- but
+          -- not while an arrival is announced (s42 T03, MM.Stale.Aside).
           t.more = "?"
         elseif not t.more then
           local arrived, from = ArrivedSince(snapshot)
@@ -9566,6 +9579,11 @@ do
     else
       watch.quietAt, watch.quietFrom, watch.lastNewAt = nil, nil, nil
     end
+    -- s42 T03: on a record out of date (MM.Stale) the quiet decides "+" or
+    -- "?" (MM.Tally), so the window's plate and foot are read again, if
+    -- it is showing. Nothing otherwise: no other count reads the quiet.
+    local snap = StoredSnapshot()
+    if snap and snap.staleAt then MM.Refresh() end
     return true
   end
 

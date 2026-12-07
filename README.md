@@ -323,7 +323,8 @@ every character** looks through all of them at once. Every box says how
 long ago it was seen; it never pretends to be live. When unread mail it
 remembers was opened on another computer, or with Postbox off, your own
 box's number wears a ? (249?) and its foot says "Some mail was opened
-since.", until your next visit. Mail you sent or
+since.", until your next visit (while new mail is announced it reads 249+
+instead, and the ? comes back once you quiet it). Mail you sent or
 returned to one of your characters since then is listed on top, so you
 know what is waiting there. Mail that came since you last looked glows softly as the window opens, then fades. Hover a mail to see what it holds. A character you no longer play can be hidden (right-click
 it in the list, or tick it under Options > General > Characters > **Hidden
