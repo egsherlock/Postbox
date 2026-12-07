@@ -11363,7 +11363,7 @@ local function BindRow(panel, row, index, position, compact, done, skip, shade)
       if (moved or row._skShade ~= shade) and T.RowGround then T.RowGround(row, shade, ROW_GAP) end
       row._skShade = shade
       PaintRowSelection(panel, row)
-      row:SetAlpha(showDelete and 0.6 or 1)
+      row:SetAlpha(showDelete and (T.DoneRowA or 0.6) or 1)
       row.Delete:SetShown(showDelete)
       if showDelete then T.SetColor(row.Delete.Glyph, "textSecondary", T.ROW) end
       row.IconHit:SetShown(row.Icon:IsShown())
@@ -11403,7 +11403,7 @@ local function BindRow(panel, row, index, position, compact, done, skip, shade)
   if T.RowGround then T.RowGround(row, shade, ROW_GAP) end
   PaintRowSelection(panel, row)
   -- A finished mail is kept, not waiting: it sits back under the divider.
-  row:SetAlpha(showDelete and 0.6 or 1)
+  row:SetAlpha(showDelete and (T.DoneRowA or 0.6) or 1)
 
   -- The read mark, or on a stuck mail the warning triangle in its place
   -- (RV.PaintDot; RV.Place shows the triangle).
@@ -13930,8 +13930,9 @@ local function UpdateVisibleRows(panel)
     -- island's row on the view's foot is the list's empty part over it,
     -- as the gap over Done mail on the floor is when it is open; that last
     -- row, where the island stands, and anything under it, is the empty
-    -- part under it (as faint as the finished mail it stands for). With the
-    -- line or remembered mail after it, its slot is a gap in the list.
+    -- part under it, whole: no finished row shows (his F21 pick; it was as
+    -- faint as the finished mail it stands for). With the line or
+    -- remembered mail after it, its slot is a gap in the list.
     -- On whole rows the island's row has its seam on its top edge, as every
     -- row has (`seam`: the gap is cut a seam short of it), so the part row
     -- over it ends on a line wherever the view's foot is. A ride (RV.RideStep)
@@ -13948,6 +13949,9 @@ local function UpdateVisibleRows(panel)
       if entries == at then
         gap = max(0, viewport - height - from)
         rise = rise + slot - gap
+        -- No finished row shows under the folded island: its row and the
+        -- rest of the empty paper whole (his F21 pick).
+        done = false
         if gap <= 0 then gap = nil else seam = true end
       else
         rise = rise + slot - gap
@@ -13955,7 +13959,7 @@ local function UpdateVisibleRows(panel)
     elseif at and (panel._padRide or panel._sinking) and offset < 0.5 and RV.Grid()
         and (at - 1) * stride + pad > viewport - height then
       gap = max(0, viewport - height - (at - 1) * stride)
-      n, rise, done = at, stride - gap, true
+      n, rise, done = at, stride - gap, false
       if gap <= 0 then gap = nil else seam = true end
     end
     if historyView then

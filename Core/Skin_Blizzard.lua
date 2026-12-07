@@ -4423,7 +4423,9 @@ do
   -- gen: moves whenever the inks or the faces the rows' texts take moved
   -- (the Row texture, the Font, Text weight, Text style or Text size), so a
   -- bind re-inks a row only then (Skin.RowGround).
-  local R = { mode = false, light = false, ground = 0, gen = 0 }
+  -- A finished mail row's strength on the paper (his F21 pick: 0.8, where
+  -- every other look keeps 0.6), and the empty paper's under it.
+  local R = { mode = false, light = false, ground = 0, gen = 0, DONE_A = 0.8 }
   Parts.Rows = R
 
   local function Lin(c)
@@ -4528,6 +4530,9 @@ do
     R.gen = R.gen + 1
     R.light = mode == "light"
     R.ground = (mode == "light") and LIGHT_LO or DarkGround()
+    -- Finished mail's strength on the paper (Theme.DoneRowA, read by the
+    -- rows' binder; nil, the house's 0.6, on the dark list without paper).
+    if ns.Theme then ns.Theme.DoneRowA = (mode == "light" or mode == "dark") and R.DONE_A or nil end
     local T = ns.Theme
     if T and type(T.SetRowInks) == "function" then T.SetRowInks((mode ~= "none") and R or nil) end
   end
@@ -4726,13 +4731,15 @@ do
   -- empty (the words), done (the list ends in finished mail), bands, shown,
   -- and the last pass's key.
   -- Under finished mail the empty rows are as faint as it is (his pick on
-  -- b27): a finished row is drawn whole at DONE_A (Core/CollectTab.lua,
-  -- BindRow's row:SetAlpha), paper included, and bright paper under it read
-  -- as room for live mail. So with the list's last entry finished (or the
-  -- bar over finished mail, folded) every empty row is drawn at that
-  -- strength; a list that ends in live mail, or holds none, keeps them
-  -- whole.
-  local DONE_A = 0.6
+  -- b27): a finished row is drawn whole at DONE_A (R.DONE_A, which the
+  -- rows' binder reads as Theme.DoneRowA: Core/CollectTab.lua, BindRow's
+  -- row:SetAlpha), paper included, and bright paper under it read as room
+  -- for live mail. So with the list's last entry finished mail shown every
+  -- empty row under it is drawn at that strength; a list that ends in live
+  -- mail, or holds none, or whose finished mail is folded away under the
+  -- island (CollectTab passes no `done` then: no finished row shows), keeps
+  -- them whole, and so do the empty rows over the bar (his F21 pick).
+  local DONE_A = R.DONE_A
   -- The words on the first paper (his pick on b24): at the house's place,
   -- 16 units under the list's top, their feet lay on the dark gap between
   -- the first two papers. On a parchment they stand in the middle of the
@@ -4867,8 +4874,8 @@ do
       local a = L.done and DONE_A or 1
       local pos = L.n
       -- The gap first: empty rows down from the last mail's place, the
-      -- last cut where the bar's slot begins; under finished mail's
-      -- strength where no mail stands over it.
+      -- last cut where the bar's slot begins; whole, as no finished mail
+      -- stands over it (F21: with nothing to collect too).
       -- Where the gap ends on the island's row (`L.seam`), it ends the rows'
       -- seam short of it, as a row's paper ends short of the next row: that
       -- row has its line on its top edge. A gap row with no room left over
@@ -4884,7 +4891,7 @@ do
         local y, ht, cut, ga, k
         if gTop < gEnd then
           p = p + 1
-          y, ht, ga, k = gTop, gLast - gTop, (L.gapAt == 0) and DONE_A or 1, p
+          y, ht, ga, k = gTop, gLast - gTop, 1, p
           if ht > tall - 1e-9 then ht = tall elseif ht <= 0 then y = nil end
           cut = ht / tall
           gTop = gTop + stride
