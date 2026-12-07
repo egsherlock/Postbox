@@ -62,8 +62,8 @@ and auctions counted the moment they happen.**
 
 - **When it shows** (Options > Minimap): New mail, Mail waiting here, Mail
   on other characters and Nothing waiting each get a tile. Click one and
-  its own Icon, Size, Color, Glow, Pulse, Shadow and Offset are right
-  under the tiles. Your 2.0 settings carry over.
+  its own Icon, Size, Color, Glow, Pulse and Shadow are right under the
+  tiles. Your 2.0 settings carry over.
 - **Size, Dimmed and Glow** (Options > Minimap, each kind's rows): full
   size or small, a Dimmed tick beside Color, and a glow in the color you
   pick or none. Mail waiting here can mix them any way.
@@ -73,8 +73,8 @@ and auctions counted the moment they happen.**
   painted colors, shown in the list as one color like the others.
 - **Snooze mark** (Options > Minimap > Nothing waiting, beside Icon): a
   small zZ on whatever icon Nothing waiting wears.
-- **Offset** (Options > Minimap, each kind's rows and Expiry marker): X and
-  Y side by side on one row.
+- **Offset** (Options > Minimap > Expiry marker): X and Y side by side on
+  one row.
 - **The preview** (Options > Minimap, beside the settings): your icon at
   its real size and place on a minimap shaped like yours, round or square,
   with an enlarged view under it level with its settings. On its Preview

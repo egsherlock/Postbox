@@ -1048,7 +1048,7 @@ function Looks.Tint(prefs, id, mode)
 end
 
 -------------------------------------------------------------
--- 1d. Each kind's icon, nudge, glow color, pulse and shadow
+-- 1d. Each kind's icon, glow color, pulse and shadow
 --
 -- Saved beside the rest in profile.minimap, each only once the player sets
 -- it; unset, a kind reads what every kind read before, so nobody's icon
@@ -1076,10 +1076,6 @@ end
 --       older build reads the closest: the mark on Same as New mail is
 --       saved as "over:snooze" alone; on another icon, as that icon and
 --       snoozeNone true (the older build shows the icon without the mark).
---   nudgeHereX/Y, nudgeAltsX/Y, nudgeNoneX/Y   whole units, NUDGE_MIN..MAX:
---       the art moved inside the button (its marker and count with it),
---       only while the kind has an icon of its own or wears the snooze
---       mark (as it did as an icon With a snooze mark).
 --   glowColorNew/Here (+ glowHexNew/Here for Custom), pulseNew/Here   the
 --       glow of a kind that can glow; unset, Glow color's and Pulse's.
 --   shadowNew/Here/Alts/None   true or false; unset, Shadow's.
@@ -1087,17 +1083,13 @@ end
 -- Where the snooze mark cannot be drawn (on the game's own envelope, or
 -- inside EllesmereUI's ring or header art, which crop and size the icon)
 -- the kind wears its icon without it, and keeps the tick for the next time
--- it can. A nudge cannot move EllesmereUI's icon (they place it), so there
--- it is kept and not drawn.
+-- it can.
 -------------------------------------------------------------
-Kinds.NUDGE_MIN, Kinds.NUDGE_MAX = -4, 4
 Kinds.KEY = {
   new  = { glow = "glowColorNew", hex = "glowHexNew", pulse = "pulseNew", shadow = "shadowNew" },
-  here = { icon = "iconHere", nx = "nudgeHereX", ny = "nudgeHereY", glow = "glowColorHere", hex = "glowHexHere",
-           pulse = "pulseHere", shadow = "shadowHere" },
-  alts = { icon = "iconAlts", nx = "nudgeAltsX", ny = "nudgeAltsY", shadow = "shadowAlts", fresh = "art:group" },
-  none = { icon = "iconNone", nx = "nudgeNoneX", ny = "nudgeNoneY", shadow = "shadowNone", fresh = "over:snooze",
-           snooze = "snoozeNone" },
+  here = { icon = "iconHere", glow = "glowColorHere", hex = "glowHexHere", pulse = "pulseHere", shadow = "shadowHere" },
+  alts = { icon = "iconAlts", shadow = "shadowAlts", fresh = "art:group" },
+  none = { icon = "iconNone", shadow = "shadowNone", fresh = "over:snooze", snooze = "snoozeNone" },
 }
 Kinds.SNOOZE = "over:snooze"
 -- Every value a kind's icon can be saved as, read by a lookup: a paint
@@ -1123,14 +1115,6 @@ for _, id in ipairs({ "flagdown", "flatletter" }) do
 end
 -- With two figures behind, gone: the Group art in its place.
 Kinds.VALUE["over:group"] = Kinds.VALUE["art:group"]
-
--- A nudge as saved: whole, held to the range; no number reads 0.
-function Kinds.Whole(v)
-  v = tonumber(v)
-  if not v or v ~= v then return 0 end
-  v = math.floor(v + 0.5)
-  return math.max(Kinds.NUDGE_MIN, math.min(Kinds.NUDGE_MAX, v))
-end
 
 -- prefs, kind -> the icon value saved, or unset the kind's `fresh` one
 -- (none on a profile carried from 2.0).
@@ -1182,17 +1166,13 @@ function Kinds.Over(prefs, kind, spec, host)
 end
 
 -- prefs, kind, host -> spec (the art drawn as the main texture), ov (the
--- layer, or nil), nx, ny (the nudge drawn), own (the kind has an icon of
--- its own, or wears the snooze mark).
+-- layer, or nil: only a kind with an icon of its own, or wearing the
+-- snooze mark, can have one).
 function Kinds.Resolve(prefs, kind, host)
   local v = Kinds.Value(prefs, kind)
   local spec = v and v.spec or ICONS[IconId(prefs.icon)]
-  local own = v ~= nil or Kinds.Snooze(prefs, kind)
-  if not own then return spec, nil, 0, 0, false end
-  local key = Kinds.KEY[kind]
-  local nx, ny = 0, 0
-  if host == "own" then nx, ny = Kinds.Whole(prefs[key.nx]), Kinds.Whole(prefs[key.ny]) end
-  return spec, Kinds.Over(prefs, kind, spec, host), nx, ny, true
+  if v == nil and not Kinds.Snooze(prefs, kind) then return spec, nil end
+  return spec, Kinds.Over(prefs, kind, spec, host)
 end
 
 -- The visible box of `spec` drawn with the layer `ov` (the two as one, by
@@ -1281,13 +1261,13 @@ end
 
 -- One look on `set`: `spec`'s art (and `ov`'s layer) in a rect `w` x `h`
 -- (the icon's whole rect: the style is drawn at the layer's share of it),
--- moved `ox`, `oy` as a whole, gray and tinted, the layers at `alpha` (the
+-- centred on `set`'s holder, gray and tinted, the layers at `alpha` (the
 -- main texture's alpha is the caller's: EllesmereUI's icon waits at 0 under
 -- a motion). `fixed`: the main texture is not ours to move (EllesmereUI's
 -- icon, or the copy that stands for it), so the layer is placed round it
--- instead. Points are set only when they move: the art with no layer and
--- no nudge keeps the one point it was made with.
-function Kinds.Paint(set, spec, ov, w, h, ox, oy, gray, r, g, b, alpha, fixed)
+-- instead. Points are set only when they move: the art with no layer keeps
+-- the one point it was made with.
+function Kinds.Paint(set, spec, ov, w, h, gray, r, g, b, alpha, fixed)
   local main = set.main
   -- A texture of ours going from an atlas to a file has the atlas's crop
   -- put back first: SetTexture keeps the coordinates SetAtlas set (the
@@ -1305,8 +1285,8 @@ function Kinds.Paint(set, spec, ov, w, h, ox, oy, gray, r, g, b, alpha, fixed)
   main:SetSize(w * s, h * s)
   main:SetDesaturated(gray)
   main:SetVertexColor(r, g, b)
-  local mx, my = ox, oy
-  if ov and not fixed then mx, my = ox + ov.dx * w, oy + ov.dy * w end
+  local mx, my = 0, 0
+  if ov and not fixed then mx, my = ov.dx * w, ov.dy * w end
   if not fixed and ((main.__pbOx or 0) ~= mx or (main.__pbOy or 0) ~= my) then
     main.__pbOx, main.__pbOy = mx, my
     main:ClearAllPoints()
@@ -1321,7 +1301,7 @@ function Kinds.Paint(set, spec, ov, w, h, ox, oy, gray, r, g, b, alpha, fixed)
   want:SetDesaturated(gray)
   want:SetVertexColor(r, g, b)
   want:SetAlpha(alpha)
-  local lx, ly, rel = ox, oy, set.holder
+  local lx, ly, rel = 0, 0, set.holder
   if fixed then lx, ly, rel = -ov.dx * w, -ov.dy * w, main end
   if want.__pbRel ~= rel or want.__pbOx ~= lx or want.__pbOy ~= ly then
     want.__pbRel, want.__pbOx, want.__pbOy = rel, lx, ly
@@ -2857,7 +2837,7 @@ ApplyEuiSkin = function()
     -- replaced texture needs. Restored verbatim on disable. Their icon
     -- stays where they place it; a layer is drawn round it.
     btn._upAtlas, btn._overAtlas = nil, nil
-    Kinds.Paint(set, spec, ov, side * k, side * (spec.aspect or 1) * k, 0, 0, gray, tr, tg, tb, alpha, true)
+    Kinds.Paint(set, spec, ov, side * k, side * (spec.aspect or 1) * k, gray, tr, tg, tb, alpha, true)
   end
   -- The rect the marker and the count stand on: their icon, or with a
   -- layer the whole picture's rect round it (ours, no art).
@@ -2914,10 +2894,10 @@ ApplyEuiSkin = function()
     move:SetScale(k)
     -- The copy in the new look, its twin in the look before, both placed
     -- as their icon is (fixed: the layer round it).
-    Kinds.Paint(move.set, spec, ov, w, h, 0, 0, gray, tr, tg, tb, alpha, true)
+    Kinds.Paint(move.set, spec, ov, w, h, gray, tr, tg, tb, alpha, true)
     move.Art:SetAlpha(alpha)
     local was = wasSpec or spec
-    Kinds.Paint(move.twins, was, wasOv, w, side * (was.aspect or 1), 0, 0, wasGray and true or false,
+    Kinds.Paint(move.twins, was, wasOv, w, side * (was.aspect or 1), wasGray and true or false,
       wasR or 1, wasG or 1, wasB or 1, wasAlpha or alpha, true)
     move:Show()
     Kinds.Alpha(set, 0)
@@ -3266,10 +3246,10 @@ local function ApplyLook(button)
 
   -- What the kind that decides the look wears (section 1d): the style, or
   -- the kind's own icon (another style, the style with a layer, an art of
-  -- its own), and its nudge.
+  -- its own).
   Kinds.host = "own"
   local row = view.row
-  local spec, ov, nx, ny = Kinds.Resolve(prefs, row, "own")
+  local spec, ov = Kinds.Resolve(prefs, row, "own")
   local icon, twin, ref = button.icon, button.twin, button.ref
   local h = size * (spec.aspect or 1)
   twin:SetSize(size, h)
@@ -3303,9 +3283,9 @@ local function ApplyLook(button)
   local wasK, wasBright, wasAlpha, wasGlow, wasUp = button.__pbK, button.__pbBright, button.__pbAlpha,
     button.__pbGlow, button.__pbUp
   local wasGray, wasR, wasG, wasB = button.__pbGray, button.__pbR, button.__pbG, button.__pbB
-  local wasSpec, wasOv, wasNx, wasNy = button.__pbSpec, button.__pbOv, button.__pbNx or 0, button.__pbNy or 0
+  local wasSpec, wasOv = button.__pbSpec, button.__pbOv
   local tinted = wasGray ~= gray or wasR ~= tr or wasG ~= tg or wasB ~= tb
-  local drawn = wasSpec ~= spec or wasOv ~= ov or wasNx ~= nx or wasNy ~= ny
+  local drawn = wasSpec ~= spec or wasOv ~= ov
   local up = view.shown
   local changed = wasK ~= k or wasBright ~= bright or wasGlow ~= glowing or tinted or drawn
   if changed then Motion.Stop(mv) end
@@ -3315,24 +3295,10 @@ local function ApplyLook(button)
     and not spec.atlas and not (wasSpec and wasSpec.atlas)
   button.__pbK, button.__pbBright, button.__pbAlpha, button.__pbGlow, button.__pbUp = k, bright, alpha, glowing, up
   button.__pbGray, button.__pbR, button.__pbG, button.__pbB = gray, tr, tg, tb
-  button.__pbSpec, button.__pbOv, button.__pbNx, button.__pbNy = spec, ov, nx, ny
+  button.__pbSpec, button.__pbOv = spec, ov
 
   art:SetScale(k)
-  -- The nudge moves the art holder (its offset read in its own scale, so
-  -- it is whole units on the map at any size) and the rect the marker and
-  -- the count stand on; never the button.
-  local ax, ay = nx / k, ny / k
-  if (art.__pbNx or 0) ~= ax or (art.__pbNy or 0) ~= ay then
-    art.__pbNx, art.__pbNy = ax, ay
-    art:ClearAllPoints()
-    art:SetPoint("CENTER", button, "CENTER", ax, ay)
-  end
-  if (ref.__pbNx or 0) ~= nx or (ref.__pbNy or 0) ~= ny then
-    ref.__pbNx, ref.__pbNy = nx, ny
-    ref:ClearAllPoints()
-    ref:SetPoint("CENTER", over, "CENTER", nx, ny)
-  end
-  Kinds.Paint(button.set, spec, ov, size, h, 0, 0, gray, tr, tg, tb, alpha, false)
+  Kinds.Paint(button.set, spec, ov, size, h, gray, tr, tg, tb, alpha, false)
   icon:SetAlpha(alpha)
   if not Motion.Busy(mv) then Kinds.Hide(button.twins) end
 
@@ -3382,8 +3348,8 @@ local function ApplyLook(button)
   if animate or cross then
     -- The twin in the look before: its art, layer, color and place.
     local was = wasSpec or spec
-    Kinds.Paint(button.twins, was, wasOv, size, size * (was.aspect or 1), (wasNx - nx) / k, (wasNy - ny) / k,
-      wasGray and true or false, wasR or 1, wasG or 1, wasB or 1, wasAlpha or alpha, false)
+    Kinds.Paint(button.twins, was, wasOv, size, size * (was.aspect or 1), wasGray and true or false, wasR or 1,
+      wasG or 1, wasB or 1, wasAlpha or alpha, false)
     Motion.Play(mv, wasK, k, cross or bright ~= wasBright or tinted or drawn, wasGray, wasAlpha or alpha, alpha,
       glowMove, pulseOn, cross)
   end
@@ -4774,12 +4740,9 @@ end
 --   MB.SetKindIcon(kind, form, id)
 --       saves it and repaints at once. New mail takes "style" only (it is
 --       MB.SetIcon). A form or id the kind may not wear is refused. "same"
---       gives up the kind's own icon (and so its nudge stops applying,
---       unless it wears the snooze mark): cleared, or saved as "same" where
+--       gives up the kind's own icon: cleared, or saved as "same" where
 --       unset reads the kind's `fresh` icon (section 1d). Nothing waiting's
 --       snooze mark stays as it is.
---   MB.HasOwnIcon(kind) -> bool       not "Same as New mail", or the snooze
---       mark on it (Nudge applies).
 --   MB.KindIconChoices(kind) -> list
 --       the pictured list, in groups: "same" (one entry), "art", then
 --       "style" (every ICONS id, MB.ICON_ORDER's order). Each entry:
@@ -4794,12 +4757,6 @@ end
 --       own and Retail envelope,
 --       "OPT_MINIMAP_WHY_RING" inside EllesmereUI's ring or header art)
 --       where it cannot be drawn now (the tick is kept).
---   MB.CanNudge(kind) -> ok, why      false on EllesmereUI's button
---       ("OPT_MINIMAP_EUI_SHORT": they place the icon), and for New mail.
---   MB.GetNudge(kind) -> x, y         MB.SetNudge(kind, x, y)
---       whole units, MB.NUDGE_MIN..MB.NUDGE_MAX (-4..4), +x right, +y up;
---       the art moves inside the button, its marker and count with it,
---       only while the kind has an icon of its own.
 --   MB.GetKindParts(kind) -> small, dim, glow     the look's parts (section
 --       1b's Looks.Parts) as the kind shows with, its tick aside.
 --   MB.SetKindSize(kind, "full"|"small"), MB.SetKindDim(kind, on),
@@ -4827,7 +4784,7 @@ end
 --       (optional), still (true: no pulse played) }; `o` (as MB.PaintStage's:
 --       size, dim, glowOn, color, glow) shows it as it would be without
 --       saving anything. Hidden draws nothing (false). The icon is drawn
---       centred in `holder` at `size`, nudged; `box` is its art's box (for
+--       centred in `holder` at `size`; `box` is its art's box (for
 --       MB.PaintMark), `spec` the art drawn.
 --   MB.PaintChoice(set, entry, size)
 --       an entry of KindIconChoices as its own picture (the style or the
@@ -4836,7 +4793,6 @@ end
 --       the marker's shape in its color, centred on `anchor`, as the map
 --       draws it at an icon of `size`.
 -------------------------------------------------------------
-MB.NUDGE_MIN, MB.NUDGE_MAX = Kinds.NUDGE_MIN, Kinds.NUDGE_MAX
 MB.CROSSFADE = Motion.CROSS
 -- (The options list them by name, in the player's language: OptionsMinimap's
 -- Kinds.MakeItems.)
@@ -4852,12 +4808,6 @@ function MB.GetKindIcon(kind)
   local v = Kinds.Value(prefs, kind)
   if not v then return "same", nil end
   return v.form, v.id
-end
-
-function MB.HasOwnIcon(kind)
-  if not Looks.ROWS[kind] or kind == "new" then return false end
-  local prefs = Settings()
-  return Kinds.Value(prefs, kind) ~= nil or Kinds.Snooze(prefs, kind)
 end
 
 -- prefs, kind, value (as saved: "same" or nil for Same as New mail, a
@@ -4941,33 +4891,6 @@ end
 
 function MB.CanSwap(kind)
   return Looks.ROWS[kind] ~= nil and kind ~= "new", nil
-end
-
-function MB.CanNudge(kind)
-  if not Looks.ROWS[kind] or kind == "new" then return false, nil end
-  if HostNow() ~= "own" then return false, "OPT_MINIMAP_EUI_SHORT" end
-  return true, nil
-end
-
-function MB.GetNudge(kind)
-  local key = Kinds.KEY[kind]
-  if not (key and key.nx) then return 0, 0 end
-  local prefs = Settings()
-  return Kinds.Whole(prefs[key.nx]), Kinds.Whole(prefs[key.ny])
-end
-
--- Nothing is written for 0, 0: a kind never nudged keeps no key.
-function MB.SetNudge(kind, x, y)
-  local key = Kinds.KEY[kind]
-  if not (key and key.nx) or tonumber(x) == nil or tonumber(y) == nil then return end
-  local prefs = Settings()
-  x, y = Kinds.Whole(x), Kinds.Whole(y)
-  if x == 0 and y == 0 then
-    prefs[key.nx], prefs[key.ny] = nil, nil
-  else
-    prefs[key.nx], prefs[key.ny] = x, y
-  end
-  Refresh()
 end
 
 -- The pictured list, one per kind, made once.
@@ -5129,13 +5052,13 @@ function MB.PaintKind(set, kind, size, o)
     if set.shadow then set.shadow:Hide() end
     return false
   end
-  local spec, ov, nx, ny = Kinds.Resolve(prefs, kind, "own")
+  local spec, ov = Kinds.Resolve(prefs, kind, "own")
   if not set.kinds then set.kinds = Kinds.Set(set.holder, set.icon, 0) end
   local k = small and MB.RestScale(size, MB.REST_SCALE) or 1
   local alpha = (not dim and 1) or (small and MB.REST_SMALL_ALPHA) or REST_ALPHA
   local gray, r, g, b = Looks.Tint(prefs, kind, o and o.color)
   local w = size * k
-  Kinds.Paint(set.kinds, spec, ov, w, w * (spec.aspect or 1), nx, ny, gray, r, g, b, alpha, false)
+  Kinds.Paint(set.kinds, spec, ov, w, w * (spec.aspect or 1), gray, r, g, b, alpha, false)
   set.icon:SetAlpha(alpha)
   set.icon:Show()
   if set.glow then
@@ -5185,7 +5108,7 @@ function MB.PaintChoice(set, entry, size)
     return false
   end
   if not set.kinds then set.kinds = Kinds.Set(set.holder, set.icon, 0) end
-  Kinds.Paint(set.kinds, spec, ov, size, size * (spec.aspect or 1), 0, 0, false, 1, 1, 1, 1, false)
+  Kinds.Paint(set.kinds, spec, ov, size, size * (spec.aspect or 1), false, 1, 1, 1, 1, false)
   set.icon:SetAlpha(1)
   set.icon:Show()
   return true
@@ -5202,7 +5125,7 @@ end
 -- draws it (ApplyLook): the same layers made the same way (the art holder
 -- scaled for Small, the shadow and the glow on it, the icon and its twin,
 -- the count and the marker on the icon's full-size rect over it), the
--- same looks, colors, glow and pulse, the same nudge, and between two
+-- same looks, colors, glow and pulse, and between two
 -- kinds the same motion (Motion: the grow and the shrink, the crossfade
 -- between looks of one size, the glow in and out). Only what decides is
 -- the caller's: the kind, not the mail; the count a sample (STAGE_COUNT);
@@ -5355,14 +5278,13 @@ function MB.PaintStage(fig, kind, size, o, move)
     PaintMark(over, ref, size, false)
     return false
   end
-  local spec, ov, nx, ny = Kinds.Resolve(prefs, kind, "own")
+  local spec, ov = Kinds.Resolve(prefs, kind, "own")
   local e = o.entry
   if e then
     -- A choice of the kind's icon list, pointed at: drawn as it would be
-    -- chosen (MB.PaintChoice's reading), with the snooze mark and the nudge
-    -- it would then wear.
+    -- chosen (MB.PaintChoice's reading), with the snooze mark it would then
+    -- wear.
     local style = ICONS[IconId(prefs.icon)]
-    local key = Kinds.KEY[kind]
     if e.form == "style" then
       spec = ICONS[e.id] or style
     elseif e.form == "art" then
@@ -5371,11 +5293,6 @@ function MB.PaintStage(fig, kind, size, o, move)
       spec = style
     end
     ov = Kinds.Over(prefs, kind, spec, "own")
-    if kind == "new" or not (key and key.nx) or (e.form == "same" and not ov) then
-      nx, ny = 0, 0
-    else
-      nx, ny = Kinds.Whole(prefs[key.nx]), Kinds.Whole(prefs[key.ny])
-    end
   end
   local bright = not dim
   local k = small and MB.RestScale(size, MB.REST_SCALE) or 1
@@ -5391,9 +5308,9 @@ function MB.PaintStage(fig, kind, size, o, move)
   local wasK, wasBright, wasAlpha, wasGlow, wasUp = fig.__pbK, fig.__pbBright, fig.__pbAlpha, fig.__pbGlow,
     fig.__pbUp
   local wasGray, wasR, wasG, wasB = fig.__pbGray, fig.__pbR, fig.__pbG, fig.__pbB
-  local wasSpec, wasOv, wasNx, wasNy = fig.__pbSpec, fig.__pbOv, fig.__pbNx or 0, fig.__pbNy or 0
+  local wasSpec, wasOv = fig.__pbSpec, fig.__pbOv
   local tinted = wasGray ~= gray or wasR ~= tr or wasG ~= tg or wasB ~= tb
-  local drawn = wasSpec ~= spec or wasOv ~= ov or wasNx ~= nx or wasNy ~= ny
+  local drawn = wasSpec ~= spec or wasOv ~= ov
   local changed = wasK ~= k or wasBright ~= bright or wasGlow ~= glowing or tinted or drawn
   if changed then Motion.Stop(mv) end
   local shown = fig:IsVisible() and true or false
@@ -5402,20 +5319,9 @@ function MB.PaintStage(fig, kind, size, o, move)
     and not spec.atlas and not (wasSpec and wasSpec.atlas)
   fig.__pbK, fig.__pbBright, fig.__pbAlpha, fig.__pbGlow, fig.__pbUp = k, bright, alpha, glowing, true
   fig.__pbGray, fig.__pbR, fig.__pbG, fig.__pbB = gray, tr, tg, tb
-  fig.__pbSpec, fig.__pbOv, fig.__pbNx, fig.__pbNy = spec, ov, nx, ny
+  fig.__pbSpec, fig.__pbOv = spec, ov
   art:SetScale(k)
-  local ax, ay = nx / k, ny / k
-  if (art.__pbNx or 0) ~= ax or (art.__pbNy or 0) ~= ay then
-    art.__pbNx, art.__pbNy = ax, ay
-    art:ClearAllPoints()
-    art:SetPoint("CENTER", fig, "CENTER", ax, ay)
-  end
-  if (ref.__pbNx or 0) ~= nx or (ref.__pbNy or 0) ~= ny then
-    ref.__pbNx, ref.__pbNy = nx, ny
-    ref:ClearAllPoints()
-    ref:SetPoint("CENTER", over, "CENTER", nx, ny)
-  end
-  Kinds.Paint(fig.set, spec, ov, size, h, 0, 0, gray, tr, tg, tb, alpha, false)
+  Kinds.Paint(fig.set, spec, ov, size, h, gray, tr, tg, tb, alpha, false)
   fig.icon:SetAlpha(alpha)
   if not Motion.Busy(mv) then Kinds.Hide(fig.twins) end
   local glow, pulse = fig.glow, fig.pulse
@@ -5455,8 +5361,8 @@ function MB.PaintStage(fig, kind, size, o, move)
     m.x or prefs.markerX, m.y or prefs.markerY, m.color or MarkerColorMode(prefs), Kinds.Box(spec, ov))
   if animate or cross then
     local was = wasSpec or spec
-    Kinds.Paint(fig.twins, was, wasOv, size, size * (was.aspect or 1), (wasNx - nx) / k, (wasNy - ny) / k,
-      wasGray and true or false, wasR or 1, wasG or 1, wasB or 1, wasAlpha or alpha, false)
+    Kinds.Paint(fig.twins, was, wasOv, size, size * (was.aspect or 1), wasGray and true or false, wasR or 1,
+      wasG or 1, wasB or 1, wasAlpha or alpha, false)
     Motion.Play(mv, wasK, k, cross or bright ~= wasBright or tinted or drawn, wasGray, wasAlpha or alpha, alpha,
       glowMove, pulseOn, cross)
   end

@@ -471,16 +471,12 @@ function Kinds.Gets(kind)
     Own("GetKindShadow"),
   }
   if kind ~= "new" then
-    -- Its icon, the look its tick kept while it is Hidden, and its nudge.
+    -- Its icon, and the look its tick kept while it is Hidden.
     gets[#gets + 1] = function()
       local form, id = MB().GetKindIcon(kind)
       return tostring(form) .. ":" .. tostring(id)
     end
     gets[#gets + 1] = function() return MB().GetShownLook(kind) end
-    gets[#gets + 1] = function()
-      local x, y = MB().GetNudge(kind)
-      return x * 100 + y
-    end
   end
   local Icon = MB()
   if Icon and Icon.KindCanGlow(kind) then
@@ -1004,33 +1000,6 @@ function Section.Build(block, kind)
     set = function(on) MB().SetKindShadow(kind, on) end,
     after = Section.After,
   }), set, "shadow")
-  -- Offset: X and Y on one row, whole units, from the module's range.
-  local lo, hi = (Icon and Icon.NUDGE_MIN) or -4, (Icon and Icon.NUDGE_MAX) or 4
-  local offset, ox, oy = Section.Offset(block, L["OPT_MINIMAP_OFFSET_TITLE"], L["OPT_MINIMAP_NUDGE_DESC"], {
-    min = lo, max = hi,
-    get = function() return (MB().GetNudge(kind)) end,
-    set = function(v)
-      local Mod = MB()
-      local _, y = Mod.GetNudge(kind)
-      Mod.SetNudge(kind, v, y)
-    end,
-    after = Section.After,
-  }, {
-    min = lo, max = hi,
-    get = function()
-      local _, y = MB().GetNudge(kind)
-      return y
-    end,
-    set = function(v)
-      local Mod = MB()
-      local x = Mod.GetNudge(kind)
-      Mod.SetNudge(kind, x, v)
-    end,
-    after = Section.After,
-  })
-  Section.Own(offset, set, "offset")
-  Section.Own(ox, set, "offsetX")
-  Section.Own(oy, set, "offsetY")
   -- What each row may say while it is gray (Rows.Why).
   for i = 1, #set.rows do
     local row = set.rows[i]
@@ -1041,10 +1010,6 @@ function Section.Build(block, kind)
   Rows.Why(set.glow, "OPT_MINIMAP_WHY_BRIGHT")
   Rows.Why(set.pulse, "OPT_MINIMAP_WHY_GLOW")
   Rows.Why(set.pulse, "OPT_MINIMAP_WHY_BRIGHT")
-  for _, row in ipairs({ offset, ox, oy }) do
-    Rows.Why(row, "OPT_MINIMAP_EUI_SHORT")
-    Rows.Why(row, kind == "new" and "OPT_MINIMAP_WHY_NUDGE_NEW" or "OPT_MINIMAP_WHY_NUDGE_OWN")
-  end
   return set
 end
 
@@ -1102,7 +1067,6 @@ function Section.State()
     return
   end
   local memory = ns.MailboxUI.GetOption("mailMemory") and true or false
-  local _, hostWhy = Icon.CanNudge("here")
   for kind, set in pairs(Section.sets) do
     if (kind == "here" or kind == "alts") and not memory then
       for i = 1, #set.rows do Rows.SetEnabled(set.rows[i], false, "OPT_MINIMAP_WHY_MEMORY_SHOW") end
@@ -1122,17 +1086,6 @@ function Section.State()
         local ok, why = Icon.CanSnooze(kind)
         Section.SideState(set.icon, ok, why)
       end
-      local can, why
-      if kind == "new" then
-        can, why = false, hostWhy or "OPT_MINIMAP_WHY_NUDGE_NEW"
-      else
-        can, why = Icon.CanNudge(kind)
-        if can and not Icon.HasOwnIcon(kind) then can, why = false, "OPT_MINIMAP_WHY_NUDGE_OWN" end
-        if not can and not why then why = "OPT_MINIMAP_WHY_NUDGE_OWN" end
-      end
-      Rows.SetEnabled(set.offset, can, why)
-      Rows.SetEnabled(set.offsetX, can, why)
-      Rows.SetEnabled(set.offsetY, can, why)
     end
   end
 end
@@ -1191,8 +1144,8 @@ end
 -- The lines Find a setting lists for a kind (its tile's): its icons as the
 -- tile's own choices ("Mail on other characters: Group"; Hidden is the
 -- tick, the tile's own line) and Snooze mark, then Size, Color and Dimmed,
--- Glow and Pulse with their choices, Shadow and Offset, each the row a
--- pick marks with the kind selected; only what the kind can set.
+-- Glow and Pulse with their choices, and Shadow, each the row a pick marks
+-- with the kind selected; only what the kind can set.
 function Section.FindLines(kind)
   local Icon = MB()
   if not Icon then return nil end
@@ -1225,9 +1178,6 @@ function Section.FindLines(kind)
     Group("OPT_MINIMAP_PULSE_TITLE", "pulse", Icon.PULSES, NAMES.pulse)
   end
   lines[#lines + 1] = { name = L["OPT_MINIMAP_SHADOW_TITLE"], kind = kind, row = "shadow" }
-  if kind ~= "new" then
-    lines[#lines + 1] = { name = L["OPT_MINIMAP_OFFSET_TITLE"], kind = kind, row = "offset" }
-  end
   return lines
 end
 
@@ -1246,7 +1196,7 @@ end
 -- One marker for the whole icon, whatever kind shows: Shape (Off, or the
 -- shape that turns it on; each item its shape in its color, drawn by
 -- MinimapButton's own marker), Color, Anchor and Offset (X and Y on one
--- row, as a kind's), each writing what its control in the old card wrote. Shape greys with Warn
+-- row), each writing what its control in the old card wrote. Shape greys with Warn
 -- about and Mail Memory (State.Warnings); the others too, and while the
 -- marker is off. A choice pointed at shows on the stage's icon, the loupe's
 -- enlarged, before it is picked.
@@ -1439,7 +1389,7 @@ end
 -- and Color rows, so the icon being set stands by the rows that set it;
 -- under the loupe, the kind's name. Both icons are MinimapButton's own
 -- drawing of the kind (MB.PaintStage): its look, color, glow and pulse,
--- shadow, nudge, the count's sample where Count on icon is on, and the
+-- shadow, the count's sample where Count on icon is on, and the
 -- marker while it is on. The kind's words stand under it all (Ctx.Height
 -- reserves the stage). The scene paints its own ground, so it reads the
 -- same at any window opacity and in every look; only its edge is the

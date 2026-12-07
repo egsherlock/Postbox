@@ -494,10 +494,8 @@ icon steps aside.
   says why). Then its **Size** (Full size or Small), its **Color**
   (Default icon, the art in its own colors, or Gray, Blue, Green, Purple,
   Gold, Class color or Custom) with a **Dimmed** tick beside it, its
-  **Glow** (Off, or the color it glows in) and **Pulse**, its **Shadow**,
-  and its **Offset**, X and Y on one row, to move an icon of its own a
-  unit at a time (not on EllesmereUI's button, which places the icon).
-  New mail is always full size and bright; Mail on other characters and
+  **Glow** (Off, or the color it glows in) and **Pulse**, and its
+  **Shadow**. New mail is always full size and bright; Mail on other characters and
   Nothing waiting are always dimmed and never glow; Mail waiting here can
   mix them freely. A row a kind cannot use is grayed and says why. A
   closed list says its choice in words (Color and Glow with its color);
