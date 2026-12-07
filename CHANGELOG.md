@@ -221,6 +221,9 @@ and auctions counted the moment they happen.**
 - Mail tab, Blizzard look: every row of the list sits on parchment with
   Done mail folded or open, the open Done bar fills its row edge to edge,
   and the closed Done button sits in the middle of the bottom row.
+- Mail tab, Blizzard look: the closed Done button, and Done mail opened,
+  end on the list's bottom row at any UI scale, with no empty row of
+  parchment left under them.
 - Mail tab: the rows no longer shift sideways when Done mail is folded or
   opened.
 - Mail tab, the Done button at the foot of the list: its round ends no

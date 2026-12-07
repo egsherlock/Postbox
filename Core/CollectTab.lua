@@ -12321,11 +12321,20 @@ end
 -- neither ever straddles a seam between two rows' paper; the part row left
 -- under it is the list's empty paper, as under any list. Off the grid, the
 -- view's own foot and nothing.
+-- The window steps in whole rows, so in units the view is whole rows; but
+-- where a unit is not a whole number of screen pixels (EllesmereUI off: 1.2
+-- on his screen) the client sets the view's two edges on pixels, and the
+-- height it reads back can be up to a pixel short (165.83 for 166). A pixel
+-- is at most one unit at any scale of 1 px a unit or more, so a view short
+-- of a whole row by under a unit (RV.SNAP) holds that row: its foot is then
+-- the view's own, so nothing is drawn past it and the list does not scroll.
+RV.SNAP = 0.999
 function RV.Floor(view, stride)
   if stride <= 0 or not RV.Grid() then return view, 0 end
-  local rows = floor((view + ROW_GAP) / stride + 1e-6)
+  local rows = floor((view + ROW_GAP + RV.SNAP) / stride)
   if rows < 1 then return view, 0 end
   local foot = rows * stride - ROW_GAP
+  if foot > view then foot = view end
   return foot, view - foot
 end
 
@@ -13383,15 +13392,19 @@ function RV.ContentHeight(panel, listed, stride)
   local compact = RowMetrics()
   local at, lift, pad, rest = RV.BarAt(panel, compact, stride)
   local under = 0
-  if at and RV.Grid() then
+  local grid = RV.Grid()
+  if at and grid then
     local _, left = RV.Floor(panel.MailListScroll:GetHeight() or 0, stride)
     under = left
   end
   local h = max(0, RV.ListHeight(listed, stride) - lift - pad + rest) + under
+  local view = panel.MailListScroll:GetHeight() or 0
   if at == listed then
-    local view = panel.MailListScroll:GetHeight() or 0
     if h > view and RV.Island(panel) then h = max(view, h - RV.BarSlotOf(compact)) end
   end
+  -- On whole rows, a list the view holds by the floor's rule (RV.SNAP: short
+  -- of it by under a unit, the client's pixels) fits: no scroll range.
+  if grid and h > view and h - view < RV.SNAP then h = view end
   return h
 end
 
