@@ -1988,6 +1988,30 @@ do
     marble:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -2 * o, my * o)
   end
 
+  -- The open bar's ends (his pick, B12): none. Where the shape meets both
+  -- of the list's edges (`flat`), each end's three pieces take the
+  -- middle's rows at its own end column (one texel wide, the middle's
+  -- first and last are the same as their neighbours), so the top and foot
+  -- lines and their shadow run on to the list's edges as a ruled row, with
+  -- no round corner and no line down the end; else the round ends as
+  -- above. Same places and sizes: only the texture coordinates move, and
+  -- only when `flat` does.
+  local FLAT_U = { 0, 1, 126, 127 }
+  function Parts.PixelEnds(p, flat)
+    for e = 0, 6, 6 do
+      local u0, u1 = FLAT_U[e / 3 + 1], FLAT_U[e / 3 + 2]
+      for i = 1, 3 do
+        local c = SLICES[e + i]
+        local m = SLICES[3 + i]
+        if flat then
+          p[e + i]:SetTexCoord(u0 / 128, u1 / 128, m[3] / 64, m[4] / 64)
+        else
+          p[e + i]:SetTexCoord(c[1] / 128, c[2] / 128, c[3] / 64, c[4] / 64)
+        end
+      end
+    end
+  end
+
   -- A strip that does not move with the island (the totals strip): its
   -- pieces laid by the size of a screen pixel on it, and again where the
   -- window's or the game's scale moves (Skin.ApplyScale) and each time it
@@ -2202,6 +2226,14 @@ do
     if a.xl == xl and a.xr == xr and a.o == o then return end
     a.xl, a.xr, a.o = xl, xr, o
     Parts.PixelLay(a.edge, a.marble, f.Shape, o, xl, xr)
+    -- The open bar (on both edges) has no ends (Parts.PixelEnds); the
+    -- island, and every frame of a move before the shape meets both edges,
+    -- its round ones.
+    local flat = xl == 0 and xr == 0
+    if a.flat ~= flat then
+      a.flat = flat
+      Parts.PixelEnds(a.edge, flat)
+    end
   end
 
   -- Bar color on the island's marble: the colour laid over it at the share
@@ -2298,7 +2330,7 @@ do
     if P and f.Shape then
       -- Over the shadow (BACKGROUND -8), above the capsule's pieces.
       a.edge, a.marble = Parts.PixelEdge(f, "BACKGROUND", -5, "BACKGROUND", -4)
-      a.xl, a.xr, a.o = 1, 1, f.__one or 1
+      a.xl, a.xr, a.o, a.flat = 1, 1, f.__one or 1, false
       Parts.PixelLay(a.edge, a.marble, f.Shape, a.o, 1, 1)
       -- Over the marble, inside the gold line: Bar color's wash, then the
       -- pointer's.

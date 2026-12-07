@@ -233,9 +233,10 @@ and auctions counted the moment they happen.**
   the list at any window height and UI scale, as in the other looks, and
   Done mail opened ends there too, with no empty parchment under it.
 - Mail tab, Blizzard look: the Done button, the open Done bar and the
-  totals under the list have a clean gold edge at any UI scale: both ends
-  match, the lines are crisp and meet their corners, and no gray line or
-  dark edge shows outside the gold.
+  totals under the list have a clean gold edge at any UI scale: the lines
+  are crisp, the Done button's and the totals' ends match and meet their
+  corners, the open Done bar's lines run to the list's edges, and no gray
+  line or dark edge shows outside the gold.
 - Mail tab: the rows no longer shift sideways when Done mail is folded or
   opened.
 - Mail tab, the Done button at the foot of the list: its round ends no
