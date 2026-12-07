@@ -668,7 +668,7 @@ end
 function Mail.BuildQueue(category, order, takes)
   -- A new run: gold left from a stranger is asked about again.
   for fingerprint in pairs(stranger.declined) do stranger.declined[fingerprint] = nil end
-  local numItems, totalItems = GetInboxNumItems()
+  local numItems, totalItems = Mail.InboxNumItems()
   numItems = tonumber(numItems) or 0
   totalItems = tonumber(totalItems) or numItems
 
@@ -717,7 +717,7 @@ end
 function Mail.BuildQueueFor(indices, category, picked)
   for fingerprint in pairs(stranger.declined) do stranger.declined[fingerprint] = nil end
   category = category or "all"
-  local numItems, totalItems = GetInboxNumItems()
+  local numItems, totalItems = Mail.InboxNumItems()
   numItems = tonumber(numItems) or 0
   totalItems = tonumber(totalItems) or numItems
 
@@ -1904,6 +1904,10 @@ local track = {
   dirty = false,
   -- What the server says it holds, as last read (GetInboxNumItems' second).
   total = 0,
+  -- Of that, mails the list was seen to lose while the server's count did
+  -- not fall with them: gone, and still counted until the game lists the
+  -- box again (Mail.InboxNumItems, "The server's count, behind", below).
+  ghost = 0,
   -- The mails as last read (`n` of them): sender, subject, money, C.O.D.,
   -- items; `left`, when Postbox emptied the mail and expects the client to
   -- delete it (GetTime, or false); `busy`, whether the command channel was
@@ -2146,6 +2150,7 @@ local function TrackAll()
   local n, total = GetInboxNumItems()
   t.n = tonumber(n) or 0
   t.total = tonumber(total) or t.n
+  t.ghost = 0
   t.dirty = false
   t.leaving = 0
   for x = 1, t.n do
@@ -2268,6 +2273,14 @@ end
 local function TrackKeepSame(total, how)
   local t = track
   local n = t.n
+  -- The mails still counted after they went (t.ghost): the server's count
+  -- moving up, or anything new lined up, is the game's word on the box
+  -- again; its count falling takes as many of them off.
+  if how ~= 0 or total > t.total then
+    t.ghost = 0
+  elseif total < t.total then
+    t.ghost = math.max(0, t.ghost - (t.total - total))
+  end
   t.total = total
   if how == false then
     -- Nothing lines up: every index held is unknown from here on.
@@ -2353,6 +2366,16 @@ local function TrackSync()
         end
       end
     end
+  end
+  -- The server's count, behind (Mail.InboxNumItems): the mails lined up as
+  -- gone that its count did not fall with are still counted in it. Nothing
+  -- lined up, anything new listed, or its count rising: its word stands.
+  if not fits or a > 0 or f > 0 or total > t.total then
+    t.ghost = 0
+  else
+    local fell = t.total - total
+    if fell < 0 then fell = 0 end
+    t.ghost = math.max(0, t.ghost + (t.n - now) - fell)
   end
   t.total = total
   local n = t.n
@@ -2549,7 +2572,7 @@ local function TrackOnEvent(_, event, kind)
     t.frame:UnregisterEvent("PLAYER_INTERACTION_MANAGER_FRAME_HIDE")
   end
   for x = 1, t.n do if t.left[x] then TrackPerf(x, false) end end
-  t.n, t.leaving, t.target, t.leaves, t.stay = 0, 0, nil, false, nil
+  t.n, t.leaving, t.target, t.leaves, t.stay, t.ghost = 0, 0, nil, false, nil, 0
   TrackLog(T_LOST)
 end
 
@@ -2670,6 +2693,39 @@ do
   function Mail.LogMark()
     if not TrackCurrent() then return nil end
     return track.seq
+  end
+
+  -- The server's count, behind. GetInboxNumItems' second number is the
+  -- server's count as the game last listed the box, and a mail that leaves
+  -- the list (emptied and deleted by the client, deleted, returned) can
+  -- leave it before that count is told again: a WoW Forever box read 1
+  -- listed of 2 for 15 seconds after its one AH mail was emptied, until the
+  -- game's own next listing (Blizzard's inbox asks for one whenever the two
+  -- differ below the cap, MailFrame's InboxFrame update) said 1 of 1. A
+  -- collect run asks for that listing as it ends; a single take does not.
+  -- So the mails the following above lined up as gone, beyond any fall of
+  -- the server's count in the same reading, are taken off it (t.ghost)
+  -- until the game lists the box again: its count moving at all, new mail
+  -- listed, or nothing lining up clears them, so real mail held past the
+  -- list is never hidden past the game's next word, and only mail seen to
+  -- go is ever taken off. Never below the list itself.
+  -- -> listed, held (the server's count less those): every count of the
+  -- box shown -- the Mail tab's line of mail past the list, its Inbox
+  -- plate and All mail, a run's queue, Mail Memory and through it the
+  -- minimap icon -- reads this, never GetInboxNumItems' second.
+  -- Read only: it syncs nothing and arms nothing; where the reading kept is
+  -- not the inbox as it stands (TrackCurrent), the game's numbers as they
+  -- are.
+  function Mail.InboxNumItems()
+    local n, total = GetInboxNumItems()
+    n = tonumber(n) or 0
+    total = tonumber(total) or n
+    local t = track
+    if t.ghost > 0 and t.on and not t.dirty and n == t.n and total == t.total then
+      total = total - t.ghost
+      if total < n then total = n end
+    end
+    return n, total
   end
 end
 
@@ -3317,7 +3373,7 @@ end
 -- has landed this visit.
 function Mail.PruneStuck(seen)
   if stuckEntries == 0 or not seen or not MailboxOpen() or Mail.IsBusy() then return end
-  local numItems, totalItems = GetInboxNumItems()
+  local numItems, totalItems = Mail.InboxNumItems()
   numItems = tonumber(numItems) or 0
   totalItems = tonumber(totalItems) or numItems
   if totalItems ~= numItems then return end
@@ -6072,9 +6128,7 @@ do
     local s = sweep
     local w, k = s.want, s.cursor
     if not (w and w.expected[k]) or not MailboxOpen() then return false end
-    local now, total = GetInboxNumItems()
-    now = tonumber(now) or 0
-    total = tonumber(total) or now
+    local now, total = Mail.InboxNumItems()
     if total > now then return false end
     local fp, held, days = w.expected[k], w.held[k], w.days[k]
     for i = 1, now do

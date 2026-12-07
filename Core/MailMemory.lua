@@ -217,7 +217,16 @@ local function CaptureNow()
   local perf = ns.Perf
   local perfAt = perf and (perf.cur or perf.run) and perf.Begin and perf.Begin()
 
-  local numItems, totalItems = GetInboxNumItems()
+  -- The box's counts as every count of it reads them: the server's count
+  -- less the mails seen to leave the list before it was told again
+  -- (MailService.InboxNumItems).
+  local service = ns.MailService
+  local numItems, totalItems
+  if service and type(service.InboxNumItems) == "function" then
+    numItems, totalItems = service.InboxNumItems()
+  else
+    numItems, totalItems = GetInboxNumItems()
+  end
   numItems = tonumber(numItems) or 0
   totalItems = tonumber(totalItems) or numItems
 
@@ -232,7 +241,6 @@ local function CaptureNow()
   -- record of the mail now at `index`, or false. Records no mail of this
   -- look claims are free for the mail that has none (`free`).
   local RL = rawLook
-  local service = ns.MailService
   RL.gen = RL.gen + 1
   local G = RL.gen
   local inv, recOf, order, free, claimed = RL.inv, RL.recOf, RL.order, RL.free, RL.claimed

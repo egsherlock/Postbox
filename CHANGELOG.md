@@ -171,6 +171,9 @@ and auctions counted the moment they happen.**
   /reload.
 - Mail tab: opening the mailbox no longer shows "Your mailbox is empty."
   and "Inbox (0)" for a moment before your mail appears.
+- Mail tab: right after you take a mail, the list no longer says more
+  mail is waiting, and the Inbox count, All mail and the minimap icon no
+  longer count the mail you just took.
 - Your bags: using an item should no longer be blocked after a mailbox
   visit.
 - Minimap icon: it no longer blinks out, and other addons' map pins

@@ -1625,7 +1625,7 @@ end
 
 local function WalkCounts()
   local total, server = 0, 0
-  if type(GetInboxNumItems) == "function" then total, server = GetInboxNumItems() end
+  if type(GetInboxNumItems) == "function" then total, server = Mail().InboxNumItems() end
   total = tonumber(total) or 0
   local done, gone = 0, 0
   for index = 1, total do
@@ -14304,7 +14304,7 @@ function CT.RefreshMailList(panel)
 
   local numItems, totalItems = 0, 0
   if type(GetInboxNumItems) == "function" then
-    numItems, totalItems = GetInboxNumItems()
+    numItems, totalItems = Mail().InboxNumItems()
     numItems = tonumber(numItems) or 0
     totalItems = tonumber(totalItems) or numItems
   end
