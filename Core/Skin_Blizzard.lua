@@ -1850,12 +1850,14 @@ end
 -- ground) inside the gold line on all four sides, and the words in the
 -- game's gold. The figures keep their own colors.
 --
--- Laid by its rim (measured from the file): the gold line stands 2 of the
--- art's 20 units in from its top and bottom edges and 1 in from each end,
--- so the art is drawn that much past the strip's box and the line meets the
--- box. The art's own middle is opaque black: the marble lies above it,
--- inset past the line so it never covers it. Only the totals strip: the
--- other bands keep their look.
+-- Laid by its rim (measured from the file): the gold line on the strip's
+-- top and foot rows and its end columns, the shadow outside it. The window's
+-- strip is drawn as the island is (Parts.PixelEdge: texel for pixel, both
+-- ends the right one, the left mirrored); the options' drawings, scaled
+-- down, keep the template's three pieces (Parts.GoldEdge). The art's own
+-- middle is opaque black: the marble lies above it, inset past the line so
+-- it never covers it. Only the totals strip: the other bands keep their
+-- look.
 do
   local EDGE = "Interface\\Common\\Moneyframe"
   local MARBLE = "Interface\\FrameGeneral\\UI-Background-Marble"
@@ -1964,20 +1966,51 @@ do
 
   -- The pieces on `box` at `o` units a screen pixel, each end's shadow
   -- column `xl` / `xr` pixels (1, or 0 where the box meets the list's
-  -- edge) out past the box; the marble 2 pixels in from the box on every
-  -- side, over the lines' dark edges at the top and foot.
-  function Parts.PixelLay(p, marble, box, o, xl, xr)
+  -- edge) out past the box; the top and foot lines `iny` pixels in from
+  -- the box's top and foot (nil: 1, the island's; 0 on them, the totals
+  -- strip's), the art's two rows of shadow over the top line and its one
+  -- under the foot line; the marble 2 pixels in from the box's ends and
+  -- `my` from its top and foot (nil: 2, over the island's lines' dark
+  -- edges).
+  function Parts.PixelLay(p, marble, box, o, xl, xr, iny, my)
+    iny, my = iny or 1, my or 2
     local w, top, foot = CAP_PX * o, TOP_PX * o, FOOT_PX * o
+    local up, down = (2 - iny) * o, (iny - 1) * o
     p[1]:SetSize(w, top)
-    p[1]:SetPoint("TOPLEFT", box, "TOPLEFT", -xl * o, o)
+    p[1]:SetPoint("TOPLEFT", box, "TOPLEFT", -xl * o, up)
     p[3]:SetSize(w, foot)
-    p[3]:SetPoint("BOTTOMLEFT", box, "BOTTOMLEFT", -xl * o, 0)
+    p[3]:SetPoint("BOTTOMLEFT", box, "BOTTOMLEFT", -xl * o, down)
     p[7]:SetSize(w, top)
-    p[7]:SetPoint("TOPRIGHT", box, "TOPRIGHT", xr * o, o)
+    p[7]:SetPoint("TOPRIGHT", box, "TOPRIGHT", xr * o, up)
     p[9]:SetSize(w, foot)
-    p[9]:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", xr * o, 0)
-    marble:SetPoint("TOPLEFT", box, "TOPLEFT", 2 * o, -2 * o)
-    marble:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -2 * o, 2 * o)
+    p[9]:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", xr * o, down)
+    marble:SetPoint("TOPLEFT", box, "TOPLEFT", 2 * o, -my * o)
+    marble:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -2 * o, my * o)
+  end
+
+  -- A strip that does not move with the island (the totals strip): its
+  -- pieces laid by the size of a screen pixel on it, and again where the
+  -- window's or the game's scale moves (Skin.ApplyScale) and each time it
+  -- is shown (a scale set while it was away: one compare when none was).
+  -- Each entry and its hook made once.
+  local strips = {}
+  local function LayStrip(e)
+    local T = ns.Theme
+    local o = T and type(T.OnePixel) == "function" and T.OnePixel(e.box) or 1
+    if e.o == o then return end
+    e.o = o
+    Parts.PixelLay(e.p, e.m, e.box, o, 1, 1, e.iny, e.my)
+  end
+  function Parts.PixelStrip(p, marble, box, iny, my)
+    local e = { p = p, m = marble, box = box, iny = iny, my = my, o = false }
+    strips[#strips + 1] = e
+    LayStrip(e)
+    if type(box.HookScript) == "function" then
+      box:HookScript("OnShow", function() LayStrip(e) end)
+    end
+  end
+  function Parts.RelayStrips()
+    for i = 1, #strips do LayStrip(strips[i]) end
   end
 
   -- The gold edge with the marble inside it, as textures of `owner` (the
@@ -2013,9 +2046,10 @@ do
   function Parts.Totals(band)
     if band.__pbBlizzBand ~= nil then return end
     band.__pbBlizzBand = false
-    local h = band:GetHeight()
-    if type(h) ~= "number" or h <= 0 then h = 24 end
-    local pieces, marble = Parts.GoldEdge(band, band, h, "BACKGROUND", 2, "BORDER", -1)
+    -- The island's art, texel for pixel: the lines on the strip's top and
+    -- foot rows and its end columns, the marble 2 pixels in on every side.
+    local pieces, marble = Parts.PixelEdge(band, "BACKGROUND", 2, "BORDER", -1)
+    Parts.PixelStrip(pieces, marble, band, 0, 2)
     band.__pbBlizzBand = pieces
     band.__pbBlizzMarble = marble
     -- The strip's own fill and line, faded under the art (never recolored,
@@ -4896,19 +4930,20 @@ do
   -- A line of words in a mail list (Mail Memory's "Sent by you since its
   -- last visit" and the box's own line, MM.SentNotes) is not mail and gets
   -- no paper. Between papers it is drawn as the island over finished mail
-  -- is: the gold edge with the marble inside it (Parts.GoldEdge), across
+  -- is: the gold edge with the marble inside it (Parts.PixelEdge), across
   -- the row, the words in the game's gold. The art's whole picture, its
   -- shadow included, stands inside the row (the line a tenth of the row's
-  -- height inside its top and its foot: 2.6 units of 26), so nothing of it
-  -- lies over the paper above or below. Only on a parchment: on the dark
-  -- list the line stays the gray words it was. Four textures on the row,
-  -- made the first time that row shows such a line and kept; put away by
-  -- the next bind's RowGround, which every binder of the row calls first,
-  -- and laid again only where the row's height moved.
+  -- height inside its top and its foot, in whole pixels: 3 of 26 units at
+  -- 1 and at 1.2 pixels a unit), so nothing of it lies over the paper above
+  -- or below. Only on a parchment: on the dark list the line stays the gray
+  -- words it was. Ten textures on the row, made the first time that row
+  -- shows such a line and kept; put away by the next bind's RowGround,
+  -- which every binder of the row calls first, and laid again only where
+  -- the row's height or the size of a pixel moved.
   local function NoteOff(row)
     row.__pbNoteOn = nil
     local n = row.__pbNote
-    for i = 1, 4 do n[i]:Hide() end
+    for i = 1, 10 do n[i]:Hide() end
   end
 
   -- Theme.NoteGround: `row` was just bound as such a line, its words set
@@ -4922,19 +4957,27 @@ do
     if type(h) ~= "number" or h <= 0 then h = 26 end
     local n = row.__pbNote
     if not n then
-      local pieces, marble = Parts.GoldEdge(row, box, h * 0.8, "BACKGROUND", 2, "BORDER", -1, h * 0.1)
+      local pieces, marble = Parts.PixelEdge(row, "BACKGROUND", 2, "BORDER", -1)
       n = pieces
-      n[4] = marble
-      n.h = h
+      n[10] = marble
+      n.h, n.o = false, false
       row.__pbNote = n
-    elseif n.h ~= h then
-      n.h = h
-      Parts.EdgeOn(n, box, h * 0.8, h * 0.1)
-      Parts.MarbleIn(n[4], box, h * 0.1)
+    end
+    -- Texel for pixel, as the island's: the lines the tenth of the row in
+    -- whole pixels (at least the art's two rows of shadow over the top
+    -- line), the marble inside their dark edges. Laid again where the
+    -- height or the size of a pixel moved.
+    local T = ns.Theme
+    local o = T and type(T.OnePixel) == "function" and T.OnePixel(box) or 1
+    if n.h ~= h or n.o ~= o then
+      n.h, n.o = h, o
+      local iny = floor(h * 0.1 / o + 0.5)
+      if iny < 2 then iny = 2 end
+      Parts.PixelLay(n, n[10], box, o, 1, 1, iny, iny + 2)
     end
     if not row.__pbNoteOn then
       row.__pbNoteOn = true
-      for i = 1, 4 do n[i]:Show() end
+      for i = 1, 10 do n[i]:Show() end
     end
     words = words or row.Sender
     if words and type(words.SetTextColor) == "function" then
@@ -5248,6 +5291,7 @@ do
   function Skin.ApplyScale()
     R.Relay()
     Parts.RelayLines()
+    Parts.RelayStrips()
   end
 end
 
