@@ -5034,10 +5034,16 @@ do
     -- (f71 W07), wherever Alt would bring the marks (RV.Marks.Eligible:
     -- the switch on, the Inbox's own list at a mailbox), each a gesture
     -- line of its own.
+    -- An unread letter with nothing attached opens on a click, as finished
+    -- mail does (PreviewGesture): its hint says so.
     if RV.Marks.goal == 1 then
       RV.Marks.Hint(row, index)
     elseif not row.mailDone and not RV.Marks.Holding() then
-      T.TipHint(PreviewOnClick() and RawKey("HINT_ROW_COLLECT") or RawKey("HINT_ROW_PREVIEW"))
+      if Mail().IsLetter(money, cod, tonumber(itemCount) or 0, wasRead) then
+        T.TipHint(RawKey("HINT_ROW_OPEN"))
+      else
+        T.TipHint(PreviewOnClick() and RawKey("HINT_ROW_COLLECT") or RawKey("HINT_ROW_PREVIEW"))
+      end
       if RV.Marks.goal ~= 1 and RV.Marks.Eligible(row.panel) and RV.Offers(index, cod > 0, money > 0 or (tonumber(itemCount) or 0) > 0, wasRead) then
         T.TipHint(RawKey("HINT_ROW_HOLD_ALT"))
       end
@@ -7959,15 +7965,21 @@ local ShowDetail, CollectSingleMail, DeleteOneMail  -- forward declarations
 -- mapping. That is a property of the MAIL and not of the view it is being listed
 -- in: the same mail behaves identically under "Done" and under "All", which is
 -- what stops a gesture meaning two things depending on which segment is lit.
+-- An unread LETTER with nothing attached (MailService, Mail.IsLetter) opens
+-- the same way, on either button under either mapping: it has nothing to
+-- collect either, and a collect would only read it unseen. Back finds it
+-- read, under the bar, as a finished mail's reading ends. Shift and Ctrl
+-- still pick it, as any mail still to collect.
 --
 -- Why an alternate gesture exists at all: when the server refuses a take ("You
 -- can't carry any more of those items") the mail stays in the to-collect list,
 -- and without this the only way to see what is in it, or read what it says,
 -- would be to collect it -- which is the thing that will not work.
 --
--- Returns true to preview, false to collect.
-local function PreviewGesture(row, button)
-  if row.mailDone then return true end
+-- Returns true to preview, false to collect. `index`: the row's mail as the
+-- inbox now stands (RV.Acting).
+local function PreviewGesture(row, button, index)
+  if row.mailDone or Mail().UnreadLetter(index) then return true end
   local alternate = (button == "RightButton")
   if PreviewOnClick() then return not alternate end
   return alternate
@@ -7997,7 +8009,7 @@ local function ActivateRow(row, button)
     if IsControlKeyDown() then SelectToggle(panel, row) return end
   end
 
-  if not PreviewGesture(row, button) then
+  if not PreviewGesture(row, button, index) then
     -- A run owns the inbox until it ends, between its mails as much as
     -- during a take: a click's collect is no part of it, and taking the
     -- channel from it would stop it. Ignored, as the preview below is.
@@ -8869,7 +8881,7 @@ do
     -- What the samples count, in the walk's own places, so Inbox, All mail
     -- and the category buttons count what is listed (CT.InboxCounts,
     -- RV.GridCount): the box whole, and each sweep what it would take of the
-    -- listed samples -- never a C.O.D., nothing finished; from alts and
+    -- listed samples -- never a C.O.D., nothing finished, no unread letter; from alts and
     -- Other splitting the players' mail. Nothing here collects: the sweeps
     -- still refuse while samples stand (CT.SetSamples).
     local box = panel._pvCounts
@@ -8900,7 +8912,9 @@ do
         local hasCOD = m.cod > 0
         if m.kind == "bought" then spent = spent + (m.price or m.money) else earned = earned + m.money end
         if hasCOD and not finished then panel._codDue = panel._codDue + m.cod end
-        if not finished and not hasCOD then
+        -- An unread letter with nothing attached, as at a mailbox: no
+        -- sweep's (Mail.IsLetter).
+        if not finished and not hasCOD and not Mail().IsLetter(m.money, m.cod, #m.items, m.read) then
           cat.all = (cat.all or 0) + 1
           if m.me then
             cat.alts = (cat.alts or 0) + 1
@@ -14481,10 +14495,14 @@ function CT.RefreshMailList(panel)
       -- A mail All mail leaves for who sent it: counted for the run's line,
       -- held back or not, as the queue builder counts it (MailService,
       -- Consider), and not in All mail's count. The sweeps count it as ever.
-      local stays = takes ~= nil and not finished and not hasCOD
+      -- An unread letter with nothing attached is no sweep's (Mail.IsLetter,
+      -- Consider): in no count, nor in the run's line.
+      local open = not finished and not hasCOD
+        and not (not wasRead and Mail().IsLetter(tonumber(money) or 0, 0, tonumber(itemCount) or 0, wasRead))
+      local stays = takes ~= nil and open
         and not takes[Mail().SenderKind(index, kind, altKeys)]
       if stays then others = others + 1 end
-      if not finished and not hasCOD and not Mail().HeldBack(index, tonumber(itemCount) or 0) then
+      if open and not Mail().HeldBack(index, tonumber(itemCount) or 0) then
         if not stays then counts.all = (counts.all or 0) + 1 end
         -- From alts and Other split the non-auction mail between them.
         if Mail().FromOwnCharacter(index, altKeys) then

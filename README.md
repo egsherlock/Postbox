@@ -94,7 +94,10 @@ instead, or be deleted the moment Postbox empties it (**Done mail**,
 - **All mail** collects everything still holding something, one server
   command at a time, in the order the list shows. Under a search it collects
   what's shown; with rows selected (Shift-click a range, Ctrl-click one) it
-  collects your picks. C.O.D. mail is never swept. A run, or a click on
+  collects your picks. C.O.D. mail is never swept. An unread letter with
+  nothing attached is left for you, out of the buttons' counts: a click on
+  it, either button, opens it to read, and Back finds it under the bar
+  (Shift and Ctrl still pick it, and your picks collect it). A run, or a click on
   one mail, with more than one thing to take draws a thin line under the
   title bar that glides
   with every item and gold taken (one press of Send that sends two mails

@@ -351,6 +351,29 @@ function Mail.IsReadPersistent(index)
   return Mail.AttachmentsLeft(index) == 0
 end
 
+-- money, cod, itemCount (a header's, as numbers), wasRead -> whether the
+-- mail is an unread letter: no gold, no C.O.D., nothing attached, and not
+-- read yet. THE rule, read by everything that sets such a letter apart: a
+-- click on its row opens it to read (CollectTab, PreviewGesture), All mail
+-- and the sweeps leave it for the player (Consider, the list walk's counts,
+-- SenderTally), and the one bag says it as a line (BagView, BV.IsLetter).
+-- By the header alone, so any mail with nothing in it counts: a player's
+-- letter, the game's own, and an auction house mail holding nothing (a sale
+-- whose gold is still to come). One read, nothing scanned: an unread mail
+-- has had nothing taken, so the header's count is the whole answer. Read,
+-- with nothing in it, the mail is finished (Mail.IsReadPersistent).
+function Mail.IsLetter(money, cod, itemCount, wasRead)
+  return money <= 0 and cod <= 0 and itemCount <= 0 and not wasRead
+end
+
+-- index -> Mail.IsLetter, on its header. False for a header the client has
+-- not sent (it is not known to hold nothing).
+function Mail.UnreadLetter(index)
+  local _, _, sender, subject, money, cod, _, itemCount, wasRead = GetInboxHeaderInfo(index)
+  if wasRead or (sender == nil and subject == nil and money == nil and cod == nil) then return false end
+  return Mail.IsLetter(tonumber(money) or 0, tonumber(cod) or 0, tonumber(itemCount) or 0, wasRead)
+end
+
 -- index -> what the server does with the mail when it expires: "back" (it
 -- goes back to its sender), "gone" (it is deleted), or nil where the client
 -- cannot say. The client's InboxItemCanDelete answers it: false for a mail
@@ -627,6 +650,13 @@ local function Consider(index, category, queue, info)
       if hasCOD then
         -- Bulk collection must never spend the player's money.
         info.skippedCOD = info.skippedCOD + 1
+      elseif not info.picked and Mail.UnreadLetter(index) then
+        -- An unread letter with nothing attached (Mail.IsLetter): there is
+        -- nothing to take, and a sweep would only read it unseen. It stays
+        -- where it is, unread, for the player's click. Not mail left for who
+        -- sent it either: the run's "Not taken" line does not count it.
+        -- The player's own picks take what they pick, letters too.
+        info.letters = info.letters + 1
       elseif info.takes and not info.takes[Mail.SenderKind(index, kind, info.altKeys)] then
         -- All mail, told to leave this sender's mail ("All mail takes"): it
         -- stays as it is, unread where it was unread, for the player's hand.
@@ -681,6 +711,7 @@ function Mail.BuildQueue(category, order, takes)
     skippedCOD = 0,
     heldBack = 0,
     left = 0,
+    letters = 0,
   }
 
   if category == "alts" or category == "other" then info.altKeys = Mail.OwnCharacterKeys() end
@@ -712,7 +743,8 @@ end
 -- applies here too, and the queue comes out in the order the indices are
 -- given: the caller's, which is the order the player sees.
 -- `picked`: these are rows the player picked one by one, which are tried as a
--- click on each row would be -- stuck or not, bags full or not (C.O.D. is
+-- click on each row would be -- stuck or not, bags full or not, an unread
+-- letter too (C.O.D. is
 -- still never swept).
 function Mail.BuildQueueFor(indices, category, picked)
   for fingerprint in pairs(stranger.declined) do stranger.declined[fingerprint] = nil end
@@ -730,6 +762,7 @@ function Mail.BuildQueueFor(indices, category, picked)
     skippedCOD = 0,
     heldBack = 0,
     left = 0,
+    letters = 0,
     picked = picked and true or nil,
   }
 
@@ -775,7 +808,8 @@ end
 
 -- indices [, done] -> sender key -> how many of those mails a sweep by sender
 -- would take right now. Consider's rules -- the header has arrived, something
--- is left in the mail, no C.O.D., not held back -- applied once to the whole
+-- is left in the mail, no C.O.D., not an unread letter, not held back --
+-- applied once to the whole
 -- list, so every sender-based button counts from ONE walk (a character group's
 -- count is a sum over its members) instead of one walk per button. `done`,
 -- where given, is the caller's verdict for each position of `indices` (true:
@@ -789,7 +823,7 @@ function Mail.SenderTally(indices, done)
   for i = 1, #indices do
     local index = tonumber(indices[i])
     if index and index >= 1 and index <= numItems then
-      local _, _, sender, subject, money, cod, _, itemCount = GetInboxHeaderInfo(index)
+      local _, _, sender, subject, money, cod, _, itemCount, wasRead = GetInboxHeaderInfo(index)
       -- ReadHeader's "has it arrived", on the one read.
       local arrived = sender ~= nil or subject ~= nil or money ~= nil or cod ~= nil
       if arrived and (tonumber(cod) or 0) <= 0 then
@@ -799,7 +833,10 @@ function Mail.SenderTally(indices, done)
         else
           finished = Mail.IsReadPersistent(index)
         end
-        if not finished and not Mail.HeldBack(index, tonumber(itemCount) or 0) then
+        itemCount = tonumber(itemCount) or 0
+        -- An unread letter is left by every sweep (Consider): not counted.
+        if not finished and not (not wasRead and Mail.IsLetter(tonumber(money) or 0, 0, itemCount, wasRead))
+           and not Mail.HeldBack(index, itemCount) then
           local key = SenderKeyOf(sender)
           if key then tally[key] = (tally[key] or 0) + 1 end
         end

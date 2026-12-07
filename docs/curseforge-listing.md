@@ -2,7 +2,7 @@
 <p style="text-align:center"><strong><span style="color:#e5e5e5">Postbox replaces the game's mailbox with one fast window: collect in one click, send faster, and never lose mail on a forgotten alt.</span></strong><br>It works the moment you open a mailbox. Every extra has an off switch, and it stays light either way.</p>
 <p style="text-align:center"><strong><span style="color:#ffd100">Retail · WoW Forever</span></strong> &nbsp;|&nbsp; <strong><span style="color:#ffd100">Blizzard UI · ElvUI · EllesmereUI</span></strong><br>One download runs on retail and on World of Warcraft: Forever. On the Blizzard UI it wears the game's own look or its own Dark or Light style; under ElvUI or EllesmereUI it matches them.</p>
 <ul style="display:flex;flex-wrap:wrap;gap:20px 24px;padding-left:0">
-<li style="display:block;flex:1;min-width:230px"><strong><span style="color:#ffd100">All mail, one click</span></strong><span style="display:none">: </span><span style="display:block">The whole inbox, gold, items and letters, in one go.</span></li>
+<li style="display:block;flex:1;min-width:230px"><strong><span style="color:#ffd100">All mail, one click</span></strong><span style="display:none">: </span><span style="display:block">The whole inbox's gold and items in one go. Letters wait for you to read.</span></li>
 <li style="display:block;flex:1;min-width:230px"><strong><span style="color:#ffd100">Just what you want</span></strong><span style="display:none">: </span><span style="display:block">Search an item's name, a sender or "sold", Shift- or Ctrl-click rows, or use buttons for sold, bought, your alts and your own Character Groups.</span></li>
 <li style="display:block;flex:1;min-width:230px"><strong><span style="color:#ffd100">Done mail, out of the way</span></strong><span style="display:none">: </span><span style="display:block">Read mail with nothing left waits under one quiet bar at the foot of the list, to fold away or clear in one go.</span></li>
 <li style="display:block;flex:1;min-width:230px"><strong><span style="color:#ffd100">Every alt's mail</span></strong><span style="display:none">: </span><span style="display:block">What each character has waiting, and what each mail holds, searched from anywhere. At a mailbox, the Inbox button opens every character's box.</span></li>
@@ -14,7 +14,7 @@
 </ul>
 <p>&nbsp;</p>
 <h2 style="text-align:center">Empty your mailbox in one click</h2>
-<p style="text-align:center">All mail takes gold, items and letters in your list's order. Bags are checked first, a thin line under the title bar shows how far it has got (you can turn it off), and a run stops cleanly if they fill.</p>
+<p style="text-align:center">All mail takes gold and items in your list's order, and leaves an unread letter with nothing attached for you: a click opens it to read. Bags are checked first, a thin line under the title bar shows how far it has got (you can turn it off), and a run stops cleanly if they fill.</p>
 <p style="text-align:center">History keeps what you collected and what you sent, for up to a year, searchable by an item's name.</p>
 <p style="text-align:center"><img src="https://raw.githubusercontent.com/egsherlock/Postbox/main/docs/screenshots/collect.gif" width="672" alt="All mail collecting a full inbox"></p>
 <p>&nbsp;</p>

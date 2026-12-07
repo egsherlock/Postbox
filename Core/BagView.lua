@@ -427,10 +427,10 @@ end
 -- C.O.D., and not finished, so unread (a read letter with nothing in it is
 -- the list's Done, and the bag leaves it out as it leaves all of those).
 -- The one test for the line's count (BV.TallyInbox) and its click
--- (BV.OneLetter).
-function BV.IsLetter(money, cod, itemCount, wasRead)
-  return money <= 0 and cod <= 0 and itemCount <= 0 and not wasRead
-end
+-- (BV.OneLetter): the Mail tab's own (MailService, Mail.IsLetter), which
+-- the list's click and All mail read too, so the line and the list can
+-- never disagree about what a letter is. (MailService loads first.)
+BV.IsLetter = ns.MailService.IsLetter
 
 -- The inbox's list as it is drawn (panel._filtered: the search, the sort
 -- and the filters have shaped it): the gold and every stack of the mail

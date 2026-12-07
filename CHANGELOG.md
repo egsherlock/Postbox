@@ -21,6 +21,11 @@ and auctions counted the moment they happen.**
   a mail to send it back, or to delete Done mail.
 - **All mail button takes** (Options > Mail tab): choose which kinds of
   mail All mail collects: Auction house, The game, My alts, Other players.
+- **Letters open to read** (Mail tab): a click on an unread letter with
+  nothing attached opens it, on either button; Back finds it under the bar.
+- **All mail leaves letters for you** (Mail tab, All mail and the buttons
+  by kind): an unread letter with nothing attached stays in the list,
+  unread and out of the buttons' counts, until you open it.
 - **Progress line** (Options > General > Alerts): a thin line under the
   title bar fills as mail is collected or sent.
 - **Bags filled stack by stack** (Mail tab): when not everything fits, a
