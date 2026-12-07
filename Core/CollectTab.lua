@@ -15577,6 +15577,14 @@ local function FinishRun(left, stopReason)
   local perf = ns.Perf
   if perf and perf.run then perf.RunEnd(stopReason or "done", collected) end
   ResetRun()
+  -- The History clock seated where the run's counts left its plate
+  -- (Theme.SeatGlyph): once, here, as RV.HistoryMoved does nothing while a
+  -- run is going.
+  do
+    local hist = panel and panel.ViewToggle and panel.ViewToggle.history
+    local T = Th()
+    if hist and hist.Icon and T and T.SeatGlyph then T.SeatGlyph(hist.Icon) end
+  end
   -- A run that keeps no slot free, filling the bags by its plan (BeginRun,
   -- keepFree 0), stopped at their last general slot: the bags are full, and
   -- it is said and held as a run the bags stopped (MailService, bags full),
