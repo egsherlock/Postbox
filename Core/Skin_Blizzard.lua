@@ -1905,30 +1905,79 @@ do
     M:SetPoint("BOTTOMRIGHT", R, "BOTTOMLEFT", 0, 0)
   end
 
-  -- The same pieces laid so that the art's whole picture stops at the box's
-  -- foot: the art's 19 rows (a row of shadow and the line at the foot, two
-  -- rows of shadow and the line at the top, measured from the file) each
-  -- 1/18 of the box's height, the art's foot on the box's foot and its top
-  -- a row over the box's top, so the two lines stand evenly about the
-  -- box's middle (the words') and nothing is drawn below the box. The
-  -- marble between the lines' inner edges, two rows in. For the island,
-  -- whose box stands a unit over the list's foot (DividerNotch's stand):
-  -- laid by its line, the art ran under the list's foot and was cut there.
-  -- `xl`, `xr`: how far each end cap stands out past the box (nil: the
-  -- rim's unit, the line on the box's ends).
-  function Parts.EdgeLift(pieces, marble, box, h, xl, xr)
-    local row = h / 18
-    local L, R = pieces[1], pieces[3]
-    xl, xr = xl or RIM_X, xr or RIM_X
-    L:SetPoint("TOPLEFT", box, "TOPLEFT", -xl, row)
-    L:SetPoint("BOTTOMLEFT", box, "BOTTOMLEFT", -xl, 0)
-    R:SetPoint("TOPRIGHT", box, "TOPRIGHT", xr, row)
-    R:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", xr, 0)
-    if marble then
-      marble:ClearAllPoints()
-      marble:SetPoint("TOPLEFT", box, "TOPLEFT", MARBLE_IN, -2 * row)
-      marble:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -MARBLE_IN, 2 * row)
+  -- The same art for a box laid on whole screen pixels (the bar over
+  -- finished mail: its island, and the bar it opens into, DividerNotch's
+  -- shape), drawn texel for pixel, so every line is one pixel on the grid
+  -- at any UI scale. Nine pieces: each end and the middle cut into the rows
+  -- over the line (two of shadow, the line, its dark edge, the corner's
+  -- last step: 5), the sides' rows, stretched to the box's height, and the
+  -- rows under it (its dark edge, the line, a row of shadow: 4), measured
+  -- from the file; the sides' rows are sampled between their first and last
+  -- texel's middles, so the corners' steps never bleed into them. Both ends
+  -- are the right cap's 7 columns (the dark middle, the dark edge, the line,
+  -- a column of shadow), the left one mirrored: the template's own left cap
+  -- is 5 columns with a grey line in place of the gold. The art's foot on
+  -- the box's foot and its top a pixel over the box's top, so the two lines
+  -- stand a pixel in from the box's top and foot, evenly about its middle
+  -- (the words'), and nothing is drawn below the box; the side lines on the
+  -- box's end columns (a pixel in, where an end stands on the list's edge:
+  -- Parts.PixelLay's `xl`, `xr`). Every edge stands whole pixels from the
+  -- box's, so the client puts all of them on the grid alike wherever the
+  -- box stands.
+  local CAP_PX, TOP_PX, FOOT_PX = 7, 5, 4
+  -- [i]: u from, u to, v from, v to (texels of the 128 x 64 file).
+  local SLICES = {
+    { 7, 0, 0, 5 }, { 7, 0, 5.5, 14.5 }, { 7, 0, 15, 19 },
+    { 0, 127, 20, 25 }, { 0, 127, 25.5, 34.5 }, { 0, 127, 35, 39 },
+    { 0, 7, 0, 5 }, { 0, 7, 5.5, 14.5 }, { 0, 7, 15, 19 },
+  }
+
+  -- The nine pieces (left end's top, sides, foot; the middle's; the right
+  -- end's) and the marble, as textures of `owner`, as Parts.GoldEdge's;
+  -- laid by Parts.PixelLay. -> the pieces, the marble.
+  function Parts.PixelEdge(owner, layer, sub, mLayer, mSub)
+    local p = {}
+    for i = 1, 9 do
+      local t = owner:CreateTexture(nil, layer, nil, sub)
+      t:SetTexture(EDGE)
+      local c = SLICES[i]
+      t:SetTexCoord(c[1] / 128, c[2] / 128, c[3] / 64, c[4] / 64)
+      if t.SetSnapToPixelGrid then t:SetSnapToPixelGrid(true) end
+      p[i] = t
     end
+    -- The sides between their top and foot, the middle between the ends.
+    for e = 0, 6, 6 do
+      p[e + 2]:SetPoint("TOPLEFT", p[e + 1], "BOTTOMLEFT", 0, 0)
+      p[e + 2]:SetPoint("BOTTOMRIGHT", p[e + 3], "TOPRIGHT", 0, 0)
+    end
+    for i = 4, 6 do
+      p[i]:SetPoint("TOPLEFT", p[i - 3], "TOPRIGHT", 0, 0)
+      p[i]:SetPoint("BOTTOMRIGHT", p[i + 3], "BOTTOMLEFT", 0, 0)
+    end
+    local marble = owner:CreateTexture(nil, mLayer, nil, mSub)
+    marble:SetTexture(MARBLE, "REPEAT", "REPEAT")
+    marble:SetHorizTile(true)
+    marble:SetVertTile(true)
+    if marble.SetSnapToPixelGrid then marble:SetSnapToPixelGrid(true) end
+    return p, marble
+  end
+
+  -- The pieces on `box` at `o` units a screen pixel, each end's shadow
+  -- column `xl` / `xr` pixels (1, or 0 where the box meets the list's
+  -- edge) out past the box; the marble 2 pixels in from the box on every
+  -- side, over the lines' dark edges at the top and foot.
+  function Parts.PixelLay(p, marble, box, o, xl, xr)
+    local w, top, foot = CAP_PX * o, TOP_PX * o, FOOT_PX * o
+    p[1]:SetSize(w, top)
+    p[1]:SetPoint("TOPLEFT", box, "TOPLEFT", -xl * o, o)
+    p[3]:SetSize(w, foot)
+    p[3]:SetPoint("BOTTOMLEFT", box, "BOTTOMLEFT", -xl * o, 0)
+    p[7]:SetSize(w, top)
+    p[7]:SetPoint("TOPRIGHT", box, "TOPRIGHT", xr * o, o)
+    p[9]:SetSize(w, foot)
+    p[9]:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", xr * o, 0)
+    marble:SetPoint("TOPLEFT", box, "TOPLEFT", 2 * o, -2 * o)
+    marble:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -2 * o, 2 * o)
   end
 
   -- The gold edge with the marble inside it, as textures of `owner` (the
@@ -2103,30 +2152,22 @@ do
     LayMark(a.mark, open, (f.__look == "full" and not f.__compact) and SIGN_L or SIGN, MARK_LINE_H)
   end
 
-  -- The island's height as its move lays it (DN.Size): its own where the
-  -- bar is a row and taller (a list of whole rows), so the plaque is drawn
-  -- as it always was and its art keeps its proportions as it opens; a copy
-  -- not laid out yet, the one-line rows' bar.
-  local function Band(f)
-    local h = f.__isleH or f.__isleBand
-    if type(h) ~= "number" or h <= 0 then h = 22 end
-    return h
-  end
-
   -- f.__pbEdge (DividerNotch's DN.Shape, where the shape's edges move, `s`
-  -- and `sR` units in from the list's): each end cap stands its rim's unit
-  -- out past the shape, as on the totals strip, and no further out than
-  -- the list's own edge, so the open bar's art ends on the list's edges as
-  -- a row's paper does, every part of it inside the list's clip.
-  local OUT = 1
+  -- and `sR` units in from the list's, whole screen pixels of the copy's
+  -- `__one` units): each end's shadow column stands a pixel out past the
+  -- shape, as on the totals strip, and no further out than the list's own
+  -- edge, so the open bar's art ends on the list's edges as a row's paper
+  -- does, every part of it inside the list's clip. Laid again only where
+  -- that or the pixel's size moved.
   local function Edge(f, s, sR)
     local a = f.__pbBlizzBar
     if not (a and a.edge) then return end
-    local xl = (s < OUT) and s or OUT
-    local xr = (sR < OUT) and sR or OUT
-    if a.xl == xl and a.xr == xr then return end
-    a.xl, a.xr = xl, xr
-    Parts.EdgeLift(a.edge, a.marble, f.Shape, a.band, xl, xr)
+    local o = f.__one or 1
+    local xl = (s < 0.5 * o) and 0 or 1
+    local xr = (sR < 0.5 * o) and 0 or 1
+    if a.xl == xl and a.xr == xr and a.o == o then return end
+    a.xl, a.xr, a.o = xl, xr, o
+    Parts.PixelLay(a.edge, a.marble, f.Shape, o, xl, xr)
   end
 
   -- Bar color on the island's marble: the colour laid over it at the share
@@ -2190,11 +2231,6 @@ do
         local inset = T and T.Metrics and T.Metrics.inset or 10
         f.__pbSignX = inset + MarkSize(f.__canvas or SIGN, MARK_H) * MARK_CROSS / 2
       end
-      local h = Band(f)
-      if a.band ~= h then
-        a.band = h
-        Parts.EdgeLift(a.edge, a.marble, f.Shape, h, a.xl, a.xr)
-      end
       if a.wash then Tint(a.wash) end
     end
     if a.mark then a.mark:SetShown(line) end
@@ -2226,11 +2262,10 @@ do
     local marks = HasAtlas(MARK_OPEN) and HasAtlas(MARK_SHUT)
     local P = f.Isle
     if P and f.Shape then
-      local h = Band(f)
-      a.band = h
       -- Over the shadow (BACKGROUND -8), above the capsule's pieces.
-      a.edge, a.marble = Parts.GoldEdge(f, f.Shape, h, "BACKGROUND", -5, "BACKGROUND", -4)
-      Parts.EdgeLift(a.edge, a.marble, f.Shape, h)
+      a.edge, a.marble = Parts.PixelEdge(f, "BACKGROUND", -5, "BACKGROUND", -4)
+      a.xl, a.xr, a.o = 1, 1, f.__one or 1
+      Parts.PixelLay(a.edge, a.marble, f.Shape, a.o, 1, 1)
       -- Over the marble, inside the gold line: Bar color's wash, then the
       -- pointer's.
       a.wash = f:CreateTexture(nil, "BACKGROUND", nil, -3)
@@ -2239,7 +2274,16 @@ do
       a.glow = f:CreateTexture(nil, "BACKGROUND", nil, -2)
       a.glow:SetAllPoints(a.marble)
       a.glow:Hide()
+      if a.wash.SetSnapToPixelGrid then
+        a.wash:SetSnapToPixelGrid(true)
+        a.glow:SetSnapToPixelGrid(true)
+      end
       a.lit = 0
+      -- The capsule's own colouring gives way to this (DividerNotch's
+      -- Colour colours none of its pieces while the copy has it): in the
+      -- game a piece coloured after the fade below drew again (its colour's
+      -- alpha, 1, stood for the fade), its ring as a grey line outside the
+      -- gold and its fill past the gold's ends.
       f.__pbColour = Light
       -- The shape's edges as they stand now; then as they move.
       if f.__s and f.__sR then Edge(f, f.__s * (f.__one or 1), f.__sR * (f.__one or 1)) end

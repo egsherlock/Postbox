@@ -424,6 +424,10 @@ end
 -- have gone into the fill. Each ink is the share of the chrome ink the
 -- fill would show at its strength over the room, drawn solid.
 local function Colour(f, kf, hv, pv, ks)
+  -- A window style that draws its own art in place of the pieces, with its
+  -- own ground under the pointer (the Blizzard style's; nil in every other
+  -- look), leaves them uncoloured, as it faded them.
+  if f.__pbColour then return f.__pbColour(f, kf, hv, pv) end
   local P = f.Isle
   local I = DN.INK
   local k, A = P.ik, P.a
@@ -453,9 +457,6 @@ local function Colour(f, kf, hv, pv, ks)
   local er, eg, eb = Clamp(br + dr * es), Clamp(bg + dg * es), Clamp(bb + db * es)
   P.edgeL:SetVertexColor(er, eg, eb, 1)
   P.edgeR:SetVertexColor(er, eg, eb, 1)
-  -- A window style's own ground under the pointer (the Blizzard style's;
-  -- nil in every other look).
-  if f.__pbColour then f.__pbColour(f, kf, hv, pv) end
 end
 
 -- The words, icon and number in their ink (the number's brackets keep

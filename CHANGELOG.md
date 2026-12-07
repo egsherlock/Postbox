@@ -224,6 +224,9 @@ and auctions counted the moment they happen.**
 - Mail tab, Blizzard look: the closed Done button, and Done mail opened,
   end on the list's bottom row at any UI scale, with no empty row of
   parchment left under them.
+- Mail tab, Blizzard look: the Done button and the open Done bar have a
+  clean gold edge at any UI scale: both ends match, the lines are crisp and
+  meet their corners, and no gray line or dark edge shows outside the gold.
 - Mail tab: the rows no longer shift sideways when Done mail is folded or
   opened.
 - Mail tab, the Done button at the foot of the list: its round ends no
