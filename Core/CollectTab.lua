@@ -8912,9 +8912,10 @@ do
         local hasCOD = m.cod > 0
         if m.kind == "bought" then spent = spent + (m.price or m.money) else earned = earned + m.money end
         if hasCOD and not finished then panel._codDue = panel._codDue + m.cod end
-        -- An unread letter with nothing attached, as at a mailbox: no
-        -- sweep's (Mail.IsLetter).
-        if not finished and not hasCOD and not Mail().IsLetter(m.money, m.cod, #m.items, m.read) then
+        -- An unread letter with nothing attached, not auction mail, as at a
+        -- mailbox: no sweep's (Mail.SweepLeavesLetter).
+        if not finished and not hasCOD
+           and not Mail().SweepLeavesLetter(m.kind, m.sender, m.money, m.cod, #m.items, m.read, nil) then
           cat.all = (cat.all or 0) + 1
           if m.me then
             cat.alts = (cat.alts or 0) + 1
@@ -14495,10 +14496,12 @@ function CT.RefreshMailList(panel)
       -- A mail All mail leaves for who sent it: counted for the run's line,
       -- held back or not, as the queue builder counts it (MailService,
       -- Consider), and not in All mail's count. The sweeps count it as ever.
-      -- An unread letter with nothing attached is no sweep's (Mail.IsLetter,
-      -- Consider): in no count, nor in the run's line.
+      -- An unread letter with nothing attached, not auction mail, is no
+      -- sweep's (Mail.SweepLeavesLetter, Consider): in no count, nor in the
+      -- run's line.
       local open = not finished and not hasCOD
-        and not (not wasRead and Mail().IsLetter(tonumber(money) or 0, 0, tonumber(itemCount) or 0, wasRead))
+        and not (not wasRead and Mail().SweepLeavesLetter(kind, sender, tonumber(money) or 0, 0,
+          tonumber(itemCount) or 0, wasRead, index))
       local stays = takes ~= nil and open
         and not takes[Mail().SenderKind(index, kind, altKeys)]
       if stays then others = others + 1 end

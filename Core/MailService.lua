@@ -353,15 +353,15 @@ end
 
 -- money, cod, itemCount (a header's, as numbers), wasRead -> whether the
 -- mail is an unread letter: no gold, no C.O.D., nothing attached, and not
--- read yet. THE rule, read by everything that sets such a letter apart: a
--- click on its row opens it to read (CollectTab, PreviewGesture), All mail
--- and the sweeps leave it for the player (Consider, the list walk's counts,
--- SenderTally), and the one bag says it as a line (BagView, BV.IsLetter).
--- By the header alone, so any mail with nothing in it counts: a player's
--- letter, the game's own, and an auction house mail holding nothing (a sale
--- whose gold is still to come). One read, nothing scanned: an unread mail
--- has had nothing taken, so the header's count is the whole answer. Read,
--- with nothing in it, the mail is finished (Mail.IsReadPersistent).
+-- read yet. The CLICK's rule: a click on its row opens it to read
+-- (CollectTab, PreviewGesture) and its hint says so, and the one bag says
+-- such mail as a line (BagView, BV.IsLetter). By the header alone, so any
+-- mail with nothing in it counts: a player's letter, the game's own, and an
+-- auction house mail holding nothing (a sale whose gold is still to come).
+-- One read, nothing scanned: an unread mail has had nothing taken, so the
+-- header's count is the whole answer. Read, with nothing in it, the mail is
+-- finished (Mail.IsReadPersistent). What the SWEEPS leave is narrower:
+-- Mail.SweepLeavesLetter, below.
 function Mail.IsLetter(money, cod, itemCount, wasRead)
   return money <= 0 and cod <= 0 and itemCount <= 0 and not wasRead
 end
@@ -372,6 +372,32 @@ function Mail.UnreadLetter(index)
   local _, _, sender, subject, money, cod, _, itemCount, wasRead = GetInboxHeaderInfo(index)
   if wasRead or (sender == nil and subject == nil and money == nil and cod == nil) then return false end
   return Mail.IsLetter(tonumber(money) or 0, tonumber(cod) or 0, tonumber(itemCount) or 0, wasRead)
+end
+
+-- kind (Mail.ClassifyMail's, or nil), sender, money, cod, itemCount (as
+-- numbers), wasRead, index (or nil) -> whether All mail, the sweeps by kind
+-- and by sender and Collect shown LEAVE the mail, unread, for the player:
+-- an unread letter (Mail.IsLetter) that is not auction mail. Auction mail
+-- holding nothing (a sale whose gold is still to come) is swept and read
+-- as ever: classified as an auction's, signed by the auction house, or
+-- carrying an invoice. Read by Consider, the list walk's counts, the
+-- samples' counts and SenderTally, so a count and its run agree. Asks
+-- more than the header only of a letter: the rest is one comparison.
+function Mail.SweepLeavesLetter(kind, sender, money, cod, itemCount, wasRead, index)
+  if not Mail.IsLetter(money, cod, itemCount, wasRead) then return false end
+  if kind == nil and index then kind = Mail.ClassifyMail(index) end
+  if kind ~= nil and kind ~= "other" then return false end
+  local H = ns.Helpers
+  if H ~= nil and type(H.IsAuctionHouse) == "function" and H.IsAuctionHouse(sender) == true then return false end
+  return not (index and InvoiceCategory(index))
+end
+
+-- index, kind -> Mail.SweepLeavesLetter, on the mail's header.
+function Mail.SweepLeaves(index, kind)
+  local _, _, sender, _, money, cod, _, itemCount, wasRead = GetInboxHeaderInfo(index)
+  if wasRead then return false end
+  return Mail.SweepLeavesLetter(kind, sender, tonumber(money) or 0, tonumber(cod) or 0, tonumber(itemCount) or 0,
+    wasRead, index)
 end
 
 -- index -> what the server does with the mail when it expires: "back" (it
@@ -650,12 +676,14 @@ local function Consider(index, category, queue, info)
       if hasCOD then
         -- Bulk collection must never spend the player's money.
         info.skippedCOD = info.skippedCOD + 1
-      elseif not info.picked and Mail.UnreadLetter(index) then
-        -- An unread letter with nothing attached (Mail.IsLetter): there is
-        -- nothing to take, and a sweep would only read it unseen. It stays
-        -- where it is, unread, for the player's click. Not mail left for who
-        -- sent it either: the run's "Not taken" line does not count it.
-        -- The player's own picks take what they pick, letters too.
+      elseif not info.picked and Mail.SweepLeaves(index, kind) then
+        -- An unread letter with nothing attached that is not auction mail
+        -- (Mail.SweepLeavesLetter): there is nothing to take, and a sweep
+        -- would only read it unseen. It stays where it is, unread, for the
+        -- player's click. Not mail left for who sent it either: the run's
+        -- "Not taken" line does not count it. Auction mail holding nothing
+        -- is taken (read) as ever. The player's own picks take what they
+        -- pick, letters too.
         info.letters = info.letters + 1
       elseif info.takes and not info.takes[Mail.SenderKind(index, kind, info.altKeys)] then
         -- All mail, told to leave this sender's mail ("All mail takes"): it
@@ -835,7 +863,8 @@ function Mail.SenderTally(indices, done)
         end
         itemCount = tonumber(itemCount) or 0
         -- An unread letter is left by every sweep (Consider): not counted.
-        if not finished and not (not wasRead and Mail.IsLetter(tonumber(money) or 0, 0, itemCount, wasRead))
+        if not finished
+           and not (not wasRead and Mail.SweepLeavesLetter(nil, sender, tonumber(money) or 0, 0, itemCount, wasRead, index))
            and not Mail.HeldBack(index, itemCount) then
           local key = SenderKeyOf(sender)
           if key then tally[key] = (tally[key] or 0) + 1 end
