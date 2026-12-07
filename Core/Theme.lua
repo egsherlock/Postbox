@@ -6449,14 +6449,19 @@ do
     end
   end
 
-  -- Theme.SeatGlyph(tex, cell): a glyph of the small family with an ink
-  -- box (`ink1` / `ink2` in Theme.GLYPHS) anchored by CENTER on `cell` so
-  -- that its ink, not its texture, stands in the middle of the cell's inner
-  -- box: the search bar's three marks (the every-character figure, the sort,
-  -- the one-bag pouch) and Mail Memory's sort. One rule for all of them:
+  -- Theme.SeatGlyph(tex, cell): a glyph of the small family (`px`, drawn at
+  -- its master's size) anchored by CENTER on `cell` so that its ink stands
+  -- in the middle of the cell's inner box, on whole screen pixels: the
+  -- search bar's three marks (the every-character figure, the sort, the
+  -- one-bag pouch), Mail Memory's sort, the title bars' cog and arrange key
+  -- (MailboxUI's BuildOptionsButton, Arrange's key), the Mail tab's History
+  -- clock, and the Send tab's Sent clock, Manage Recipients key and pin.
+  -- One rule for all of them:
   --   * The ink is taken in the glyph's own pixels at the whole number of
   --     pixels a unit it is drawn at (PX.Fit): `ink1` at one, `ink2` beyond,
-  --     its edges out to whole pixels. Its middle's distance from the
+  --     its edges out to whole pixels. A glyph with no ink box is taken by
+  --     its texture (by its `ink` columns across, where given): placed as
+  --     a glyph anchored by its middle was. Its middle's distance from the
   --     texture's middle, in pixels, is turned into units at the scale it
   --     draws at, so it is the same pixels at every scale.
   --   * The inner box is the cell less what a look draws inside its edges.
@@ -6464,7 +6469,11 @@ do
   --     edge, a rim top and foot alike), but for the Blizzard look's cell at
   --     a field's outer end, whose rim is wider than the divider at its
   --     left: the look names that as `cell.__pbInDX`, units the inner box's
-  --     middle stands right of the cell's (Skin_Blizzard's PaintSeg).
+  --     middle stands right of the cell's (Skin_Blizzard's PaintSeg), and
+  --     `cell.__pbInDY` up (the Sent clock on the red button's face,
+  --     Skin_Blizzard's CentreGlyph). A key seated in its first
+  --     `cell.__pbSeatW` units is anchored by its left edge (the arrange
+  --     key, which widens into Done with its mark put away).
   --   * The glyph stands a whole number of screen pixels from the cell's
   --     middle, the whole number nearest that place, and PX.Put's quarter
   --     pixel right and down is taken back exactly. The seat decides the
@@ -6502,9 +6511,12 @@ do
   -- Seated again whenever the art or the scale moves (Theme.SetGlyphArt,
   -- PX.Fit through `__pbFitted`), when a window of Postbox's own is shown
   -- (Theme.RefitGlyphs), let go after a drag or a resize (Lib/UI/Window's
-  -- Helpers, through Theme.ReseatGlyphs) and when a search box's cells are
-  -- taken in or out (its search.SetJoined), and set only when the place
-  -- moved. (A search box stands by its right end, where its cells are, so
+  -- Helpers, through Theme.ReseatGlyphs), when a search box's cells are
+  -- taken in or out (its search.SetJoined), when a style seats the cog on
+  -- its title strip (MailboxUI's UI.SeatCog), when the Sent clock is
+  -- joined or parted (SendTab's PlaceSentClock) and when the History plate
+  -- moves along its row outside a collect run (CollectTab's
+  -- RV.HistoryMoved), and set only when the place moved. (A search box stands by its right end, where its cells are, so
   -- a box sized by its row does not move them.) Never per frame, and never
   -- on a list refresh or a collect run. Nothing is allocated. `cell` is
   -- given once; nil re-seats.
@@ -6541,20 +6553,33 @@ do
     cell = tex.__pbSeat
     if not cell then return end
     local g = tex.__pbSpec
-    local dx, dy = cell.__pbInDX or 0, 0
+    local dx, dy = cell.__pbInDX or 0, cell.__pbInDY or 0
+    local sw = cell.__pbSeatW
     local p = tex.__pbPx
-    if tex.__pbPixel and g and p and p > 0 and g.ink1 then
+    if tex.__pbPixel and g and p and p > 0 then
       local n = floor(p + 0.5)
       if n < 1 then n = 1 end
-      local ink = (n == 1 or not g.ink2) and g.ink1 or g.ink2
-      local m = (ink == g.ink1) and 1 or n
-      local k = (ink == g.ink1) and n or 1
-      -- The ink's edges in the glyph's pixels, its middle from the
-      -- texture's middle (right and down).
-      local l, t = floor(ink[1] * m) * k, floor(ink[2] * m) * k
-      local r, b = ceil(ink[3] * m) * k, ceil(ink[4] * m) * k
       local w, h = g.w * n, g.h * n
+      -- The ink's edges in the glyph's pixels, its middle from the
+      -- texture's middle (right and down). A glyph without an ink box is
+      -- seated by its texture (its `ink` columns across, where given), as
+      -- a glyph anchored by its middle stood.
+      local l, t, r, b
+      if g.ink1 then
+        local ink = (n == 1 or not g.ink2) and g.ink1 or g.ink2
+        local m = (ink == g.ink1) and 1 or n
+        local k = (ink == g.ink1) and n or 1
+        l, t = floor(ink[1] * m) * k, floor(ink[2] * m) * k
+        r, b = ceil(ink[3] * m) * k, ceil(ink[4] * m) * k
+      else
+        local ink = g.ink
+        l, r = (ink and ink[1] or 0) * n, (ink and ink[2] or g.w) * n
+        t, b = 0, h
+      end
       local L, R, B, T = PX.Rect(cell)
+      -- A key seated in its first `__pbSeatW` units (the arrange key,
+      -- which widens to the right into Done): that part's right edge.
+      if L and sw then R = L + sw * p end
       -- Up and down, a cell smaller than the row it stands in (the search
       -- box's 14-unit figure button) is seated by the row's edges, the
       -- ones drawn (`__pbSeatRow`, the box): so the figure and the marks
@@ -6573,7 +6598,7 @@ do
         -- the anchor from the cell's true middle, and PX.Put's quarter
         -- pixel taken back.
         local x = floor((floor(L + 0.5) + floor(R + 0.5)) / 2 + dx * p - (l + r) / 2 + 0.5)
-        local y = floor((floor(rowB + 0.5) + floor(rowT + 0.5)) / 2 + (t + b) / 2 - (g.downPx or 0) + 0.5)
+        local y = floor((floor(rowB + 0.5) + floor(rowT + 0.5)) / 2 + dy * p + (t + b) / 2 - (g.downPx or 0) + 0.5)
         dx = (x + w / 2 - (L + R) / 2 - PX.BIAS) / p
         dy = (y - h / 2 - (B + T) / 2 + PX.BIAS) / p
       else
@@ -6583,7 +6608,7 @@ do
         -- whole pixel, a tie up and right; then PX.Put's quarter pixel
         -- taken back.
         local x = floor(dx * p - ((l + r) / 2 - w / 2) + 0.5)
-        local y = floor((t + b) / 2 - h / 2 - (g.downPx or 0) + 0.5)
+        local y = floor((t + b) / 2 - h / 2 + dy * p - (g.downPx or 0) + 0.5)
         dx = (x - PX.BIAS) / p
         dy = (y + PX.BIAS) / p
       end
@@ -6591,7 +6616,11 @@ do
     if tex.__pbSeatX == dx and tex.__pbSeatY == dy and tex.__pbSeatOn == cell then return end
     tex.__pbSeatX, tex.__pbSeatY, tex.__pbSeatOn = dx, dy, cell
     tex:ClearAllPoints()
-    tex:SetPoint("CENTER", cell, "CENTER", dx, dy)
+    if sw then
+      tex:SetPoint("CENTER", cell, "LEFT", sw / 2 + dx, dy)
+    else
+      tex:SetPoint("CENTER", cell, "CENTER", dx, dy)
+    end
   end
 
   -- Every seated glyph seated again where its cell stands now (a window

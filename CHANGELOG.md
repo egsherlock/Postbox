@@ -228,9 +228,10 @@ and auctions counted the moment they happen.**
   opened.
 - Mail tab, the Done button at the foot of the list: its round ends no
   longer show a faint light line on either side.
-- Mail tab and Mail Memory: the icons at the search box's end (the
-  character figure, Sort and filter, the one bag) sit centered in their
-  buttons at any UI scale, not only at EllesmereUI's.
+- Mail tab, Send tab and Mail Memory: the icon buttons sit centered at any
+  UI scale, not only at EllesmereUI's: the search box's figure, Sort and
+  filter and the one bag, the title bar's cog and Arrange, History, Sent,
+  Manage Recipients and the recipient pin.
 - Also fixed: Where I leave it opens the game's windows at the left of the
   screen; canceled and expired auctions leave no "AH Canceled" or "AH
   Expired" row behind; Delete on an opened mail names what it still

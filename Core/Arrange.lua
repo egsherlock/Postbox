@@ -1176,8 +1176,15 @@ local function BuildKeyArt(button, bare)
   -- The mark, and where the glyph art is missing the six dots it replaced.
   button.Mark = T.Glyph and T.Glyph(button, "layout", KEY_MARK, "ARTWORK") or nil
   if button.Mark then
-    -- By its ink, centred on the key at rest (AR.KEY_W).
-    button.Mark:SetPoint("LEFT", button, "LEFT", (AR.KEY_W - AR.KEY_INK) / 2, 0)
+    -- By its ink, centred on the key at rest (AR.KEY_W, the key's first
+    -- columns while it is wider), on whole screen pixels wherever the key
+    -- stands (Theme.SeatGlyph).
+    if T.SeatGlyph then
+      button.__pbSeatW = AR.KEY_W
+      T.SeatGlyph(button.Mark, button)
+    else
+      button.Mark:SetPoint("LEFT", button, "LEFT", (AR.KEY_W - AR.KEY_INK) / 2, 0)
+    end
   else
     button.grip = AR.Grip(button, 4, 3)
     button.grip:SetPoint("CENTER")

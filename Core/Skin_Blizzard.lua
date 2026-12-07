@@ -1457,6 +1457,14 @@ do
     local dy = (f[3] - f[2]) * h / 2
     if cell.gx == dx and cell.gy == dy then return end
     cell.gx, cell.gy = dx, dy
+    -- The face's lean on the clock, for the seat (Theme.SeatGlyph: the
+    -- glyph on whole screen pixels, its middle nearest the face's).
+    local T = ns.Theme
+    if T and T.SeatGlyph and glyph.__pbSeat then
+      clock.__pbInDX, clock.__pbInDY = dx, dy
+      T.SeatGlyph(glyph)
+      return
+    end
     glyph:ClearAllPoints()
     glyph:SetPoint("CENTER", clock, "CENTER", dx, dy)
   end

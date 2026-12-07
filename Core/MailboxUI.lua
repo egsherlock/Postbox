@@ -5641,7 +5641,13 @@ local function BuildOptionsButton(frame, theme, onClick)
   button.icon:SetTexture("Interface\\Buttons\\UI-OptionsButton")
   button.glyph = theme and theme.Glyph and theme.Glyph(button, "cog", 12, "ARTWORK") or nil
   if button.glyph then
-    button.glyph:SetPoint("CENTER", button, "CENTER", 0, 0)
+    -- Centred on the button on whole screen pixels wherever the button
+    -- stands (Theme.SeatGlyph), at any UI scale.
+    if theme.SeatGlyph then
+      theme.SeatGlyph(button.glyph, button)
+    else
+      button.glyph:SetPoint("CENTER", button, "CENTER", 0, 0)
+    end
     button.glyph:Hide()
   end
 
@@ -5732,6 +5738,9 @@ function UI.SeatCog(button, strip)
   local spare = (strip:GetHeight() or 0) - (button:GetHeight() or 18)
   button:ClearAllPoints()
   button:SetPoint("TOPLEFT", strip, "TOPLEFT", 5, -math.floor(spare / 2))
+  -- Its glyph, and the arrange key's mark beside it, where they stand now.
+  local T = ns.Theme
+  if T and T.ReseatGlyphs then T.ReseatGlyphs() end
 end
 
 -- The cog key, right of the cog and anchored TO it by its left edge, so it

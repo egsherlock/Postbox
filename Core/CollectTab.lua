@@ -5183,6 +5183,18 @@ function RV.LeaveHistory(panel)
   return true
 end
 
+-- The History plate moved along its row (its ruler's width changed, a
+-- frame of no size from the row's start to the plate): its clock seated
+-- again on whole screen pixels (Theme.SeatGlyph). Nothing while a collect
+-- run is going, whose counts move the plate on every take; the window's
+-- show, a drag or a resize let go, a change of scale, or the plate's next
+-- move outside a run seat it then.
+function RV.HistoryMoved(ruler)
+  if CT.IsRunning() then return end
+  local T = Th()
+  if T and T.SeatGlyph then T.SeatGlyph(ruler.glyph) end
+end
+
 local function BuildViewToggle(panel)
   local T = Th()
   local container = CreateFrame("Frame", nil, panel)
@@ -5233,7 +5245,23 @@ local function BuildViewToggle(panel)
   hist.Icon = T.Glyph and T.Glyph(hist, "history-16", 16, "OVERLAY") or nil
   if hist.Icon then
     hist:SetText("")
-    hist.Icon:SetPoint("CENTER")
+    -- Centred on whole screen pixels wherever the plate stands
+    -- (Theme.SeatGlyph). The plate moves along the row as the captions
+    -- before it change width; a frame of no size from the row's start to
+    -- the plate's left edge hears of that (its width is the plate's place)
+    -- and seats the clock again, never while a collect run is going
+    -- (RV.HistoryMoved): a run's counts move it on every take.
+    if T.SeatGlyph then
+      T.SeatGlyph(hist.Icon, hist)
+      local ruler = CreateFrame("Frame", nil, container)
+      ruler:SetHeight(1)
+      ruler:SetPoint("LEFT", container, "LEFT", 0, 0)
+      ruler:SetPoint("RIGHT", hist, "LEFT", 0, 0)
+      ruler.glyph = hist.Icon
+      ruler:SetScript("OnSizeChanged", RV.HistoryMoved)
+    else
+      hist.Icon:SetPoint("CENTER")
+    end
     -- Chrome stays neutral: a grey glyph, like the captions beside it --
     -- white on a dark palette, the ink on a light one (Theme.SetGrey). It is
     -- the plate's caption: where the plate is drawn as a tab is, it brightens

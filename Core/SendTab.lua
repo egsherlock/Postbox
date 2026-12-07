@@ -1905,7 +1905,13 @@ do
     clock:SetText("")
     local glyph = Theme.Glyph and Theme.Glyph(clock, "history-16", 16, "OVERLAY") or nil
     if glyph then
-      glyph:SetPoint("CENTER", clock, "CENTER", 0, 0)
+      -- Centred on whole screen pixels wherever the clock stands
+      -- (Theme.SeatGlyph; the Blizzard look leans it onto its face).
+      if Theme.SeatGlyph then
+        Theme.SeatGlyph(glyph, clock)
+      else
+        glyph:SetPoint("CENTER", clock, "CENTER", 0, 0)
+      end
       Theme.SetPlateGlyph(clock, glyph, function(icon)
         Theme.SetGrey(icon, 1)
         icon:SetAlpha(0.85)
@@ -1973,6 +1979,8 @@ do
       clock:SetSize(K.SEND_BUTTON_H, K.SEND_BUTTON_H)
       clock:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", M.inset, M.inset)
     end
+    -- Its glyph where the clock stands now (Theme.SeatGlyph).
+    if clock.__pbGlyph and Theme.SeatGlyph then Theme.SeatGlyph(clock.__pbGlyph) end
   end
 end
 
@@ -8638,7 +8646,14 @@ do
     local endW = manage and max(0, (manage:GetWidth() or 0) - 1) or 0
     key:SetPoint("RIGHT", wrap, "RIGHT", -IN - endW, 0)
     key.Icon = Theme.Glyph and Theme.Glyph(key, "pin", SIZE, "ARTWORK") or nil
-    if key.Icon then key.Icon:SetPoint("CENTER", key, "CENTER", 0, 0) end
+    -- On whole screen pixels wherever the key stands (Theme.SeatGlyph).
+    if key.Icon then
+      if Theme.SeatGlyph then
+        Theme.SeatGlyph(key.Icon, key)
+      else
+        key.Icon:SetPoint("CENTER", key, "CENTER", 0, 0)
+      end
+    end
     key.panel, key.spec, key.box = panel, spec, box
     key:SetScript("OnClick", Pin.Click)
     key:SetScript("OnEnter", Pin.Enter)
@@ -8733,7 +8748,13 @@ local function BuildRecipientField(panel)
   manage:SetText("")
   local art = Theme.Glyph and Theme.Glyph(manage, "recipients", 16, "OVERLAY") or nil
   if art then
-    art:SetPoint("CENTER", manage, "CENTER", 0, 0)
+    -- Centred on whole screen pixels wherever the key stands
+    -- (Theme.SeatGlyph; the Blizzard look leans it off the field's rim).
+    if Theme.SeatGlyph then
+      Theme.SeatGlyph(art, manage)
+    else
+      art:SetPoint("CENTER", manage, "CENTER", 0, 0)
+    end
     Theme.SetPlateGlyph(manage, art, function(icon)
       Theme.SetGrey(icon, 1)
       icon:SetAlpha(0.85)
