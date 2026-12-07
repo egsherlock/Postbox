@@ -228,6 +228,8 @@ and auctions counted the moment they happen.**
   opened.
 - Mail tab, the Done button at the foot of the list: its round ends no
   longer show a faint light line on either side.
+- Mail tab, the Done button and the open Done bar: their words sit in the
+  middle, not a pixel low, where a font pack replaces the game's own font.
 - Mail tab, Send tab and Mail Memory: the icon buttons sit centered at any
   UI scale, not only at EllesmereUI's: the search box's figure, Sort and
   filter and the one bag, the title bar's cog and Arrange, History, Sent,

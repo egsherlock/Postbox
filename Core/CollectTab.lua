@@ -12109,13 +12109,67 @@ RV.HOLD_OFF = 0.49
 -- The faces by path, as each was first looked up: a handful of paths.
 RV.FACE_AT = {}
 
+-- The game's own faces are files a player can replace: a font pack's
+-- loose Fonts folder puts its own face at the game's path (one such pack
+-- puts Expressway at Friz Quadrata's), and a face's name then says nothing
+-- of what the client draws. At those paths the face is told by what the
+-- client lays out instead: the advances of J, O, c and w (RV.FACE_RUNS),
+-- in ems, against each face below (its file's own, the faces RV.FACES
+-- holds for Postbox's and EllesmereUI's fonts), the nearest within
+-- RV.FACE_TOL taken (four letters keep every two faces with lines of
+-- their own at least 0.05 apart); none that near, the name's face, as
+-- before. Measured once a path, on a copy the client never draws.
+RV.FACE_GAME = { frizqt__ = true, frizqt___cyr = true, arialn = true }
+RV.FACE_FP = {
+  ["barlowsemicondensed-semibold"] = { 0.508, 0.528, 0.461, 0.676 },
+  ["barlowsemicondensed-bold"] = { 0.518, 0.547, 0.486, 0.698 },
+  ["firasanscondensed-regular"] = { 0.273, 0.628, 0.428, 0.655 },
+  ["firasanscondensed-bold"] = { 0.290, 0.630, 0.436, 0.687 },
+  ["notosans-regular"] = { 0.273, 0.781, 0.480, 0.786 },
+  ["notosans-bold"] = { 0.331, 0.791, 0.516, 0.856 },
+  ["overpass-regular"] = { 0.546, 0.730, 0.500, 0.715 },
+  ["overpass-bold"] = { 0.557, 0.722, 0.541, 0.748 },
+  ["robotocondensed-regular"] = { 0.483, 0.601, 0.462, 0.650 },
+  ["robotocondensed-bold"] = { 0.490, 0.604, 0.460, 0.633 },
+  ["expressway-regular"] = { 0.512, 0.641, 0.477, 0.703 },
+  ["expressway-bold"] = { 0.523, 0.645, 0.485, 0.710 },
+  ["expressway caps"] = { 0.512, 0.641, 0.593, 0.847 },
+  ["arial bold"] = { 0.556, 0.778, 0.556, 0.778 },
+  ["arial narrow"] = { 0.410, 0.638, 0.410, 0.592 },
+  ["avant garde naowh"] = { 0.483, 0.846, 0.627, 0.785 },
+  ["barlow condensed"] = { 0.435, 0.462, 0.413, 0.575 },
+  changa = { 0.351, 0.636, 0.453, 0.702 },
+  ["cinzel decorative"] = { 0.339, 0.929, 0.760, 0.982 },
+  exo = { 0.358, 0.674, 0.498, 0.807 },
+  ["firasans bold"] = { 0.317, 0.691, 0.479, 0.749 },
+  ["firasans light"] = { 0.305, 0.692, 0.478, 0.717 },
+  ["firasans medium"] = { 0.312, 0.691, 0.478, 0.734 },
+  ["future x black"] = { 0.552, 0.804, 0.496, 0.814 },
+  ["gotham narrow"] = { 0.475, 0.720, 0.481, 0.756 },
+  ["gotham narrow ultra"] = { 0.487, 0.704, 0.491, 0.767 },
+  ["hwt artz"] = { 0.301, 0.471, 0.369, 0.711 },
+  homespun = { 0.500, 0.500, 0.500, 0.800 },
+  ["kmt kimberley"] = { 0.464, 0.629, 0.499, 0.902 },
+  ["kmt ninja naruto"] = { 0.745, 0.694, 0.609, 0.842 },
+  poppins = { 0.530, 0.786, 0.607, 0.820 },
+  ["russo one"] = { 0.460, 0.730, 0.550, 0.880 },
+  ubuntu = { 0.500, 0.778, 0.465, 0.777 },
+}
+-- Each letter once and ten times: the client's room past the letters
+-- cancels, nine advances left. At 32 units, where a pixel is under 0.02 em.
+RV.FACE_RUNS = { "J", "JJJJJJJJJJ", "O", "OOOOOOOOOO", "c", "cccccccccc", "w", "wwwwwwwwww" }
+RV.FACE_TOL = 0.02
+RV.FACE_ADV = { 0, 0, 0, 0 }
+
 -- A string's face (RV.FACES) and size, from the font it wears.
 function RV.FaceOf(fs)
   local path, size = fs:GetFont()
   local face = path and RV.FACE_AT[path]
   if not face then
     local name = type(path) == "string" and path:match("([^\\/]+)%.%w+$")
-    face = name and RV.FACES[name:lower()] or RV.FACE_COMMON
+    name = name and name:lower()
+    face = name and RV.FACES[name] or RV.FACE_COMMON
+    if name and RV.FACE_GAME[name] then face = RV.FaceDrawn(path) or face end
     if type(path) == "string" then RV.FACE_AT[path] = face end
   end
   return face, tonumber(size) or 12
@@ -12535,18 +12589,52 @@ end
 -- letters and held the island off its middle until a reload. The copy
 -- answers a live change as a fresh load is answered.
 local probe
-function RV.Span(fs, text)
-  local calc = fs.CalculateScreenAreaFromCharacterSpan
-  if type(calc) ~= "function" or type(text) ~= "string" or text == "" then return nil end
-  if type(fs.GetFont) ~= "function" then return nil end
-  local path, size, flags = fs:GetFont()
-  if type(path) ~= "string" or type(size) ~= "number" then return nil end
+-- The copy itself, made the first time it is asked for (RV.Span, RV.FaceDrawn).
+function RV.Probe()
   if not probe then
     local holder = CreateFrame("Frame")
     holder:Hide()
     probe = holder:CreateFontString(nil, "OVERLAY")
     probe.__holder = holder
   end
+  return probe
+end
+
+-- The face the client draws at `path` (RV.FACE_FP), told by the advances
+-- it lays out; nil where none is near enough or it answers anything but
+-- plain numbers. Once a path (RV.FaceOf).
+function RV.FaceDrawn(path)
+  if type(CreateFrame) ~= "function" then return nil end
+  local p = RV.Probe()
+  if p:SetFont(path, 32, "") == false then return nil end
+  local runs, adv = RV.FACE_RUNS, RV.FACE_ADV
+  local secret = type(issecretvalue) == "function" and issecretvalue or nil
+  for i = 1, 4 do
+    p:SetText(runs[2 * i - 1])
+    local one = p:GetStringWidth()
+    p:SetText(runs[2 * i])
+    local ten = p:GetStringWidth()
+    if secret and (secret(one) or secret(ten)) then return nil end
+    if type(one) ~= "number" or type(ten) ~= "number" or one ~= one or ten ~= ten then return nil end
+    adv[i] = (ten - one) / (9 * 32)
+  end
+  p:SetText("")
+  local best, near = nil, RV.FACE_TOL
+  for name, fp in pairs(RV.FACE_FP) do
+    local d = 0
+    for i = 1, 4 do d = max(d, math.abs(adv[i] - fp[i])) end
+    if d < near then best, near = name, d end
+  end
+  return best and RV.FACES[best] or nil
+end
+
+function RV.Span(fs, text)
+  local calc = fs.CalculateScreenAreaFromCharacterSpan
+  if type(calc) ~= "function" or type(text) ~= "string" or text == "" then return nil end
+  if type(fs.GetFont) ~= "function" then return nil end
+  local path, size, flags = fs:GetFont()
+  if type(path) ~= "string" or type(size) ~= "number" then return nil end
+  RV.Probe()
   -- At `fs`'s own effective scale, so the client lays the letters out at
   -- the size in pixels it draws `fs` at, and answers in `fs`'s units (the
   -- areas are offsets from the string's own corner, as Blizzard's chat
