@@ -4811,11 +4811,11 @@ do
     local need = on and (top < viewport or pad ~= nil)
     if not force and L.on == on and L.top == top and L.vp == viewport and L.s == s and L.h == h
         and L.mode == mode and L.st == L.stride and L.ht == L.height and L.dn == L.done
-        and L.pa == L.gapAt and L.pd == pad and (need or L.shown == 0) then
+        and L.pa == L.gapAt and L.pd == pad and L.sm == L.seam and (need or L.shown == 0) then
       return
     end
     L.on, L.top, L.vp, L.s, L.h, L.mode, L.st, L.ht, L.dn = on, top, viewport, s, h, mode, L.stride, L.height, L.done
-    L.pa, L.pd = L.gapAt, pad
+    L.pa, L.pd, L.sm = L.gapAt, pad, L.seam
     Paint(L, on)
     local bands, shown = L.bands, 0
     if need then
@@ -4837,18 +4837,23 @@ do
       -- The gap first: empty rows down from the last mail's place, the
       -- last cut where the bar's slot begins; under finished mail's
       -- strength where no mail stands over it.
-      local gTop, gEnd = 0, 0
+      -- Where the gap ends on the island's row (`L.seam`), it ends the rows'
+      -- seam short of it, as a row's paper ends short of the next row: that
+      -- row has its line on its top edge. A gap row with no room left over
+      -- that seam is laid as none.
+      local gTop, gEnd, gLast = 0, 0, 0
       if pad then
         gTop = L.gapAt * stride
         gEnd = gTop + pad
+        gLast = L.seam and (gEnd - stride + tall) or gEnd
       end
       local p = L.gapAt or 0
       while gTop < gEnd or top < viewport do
-        shown = shown + 1
         local y, ht, cut, ga, k
         if gTop < gEnd then
           p = p + 1
-          y, ht, ga, k = gTop, math.min(tall, gEnd - gTop), (L.gapAt == 0) and DONE_A or 1, p
+          y, ht, ga, k = gTop, gLast - gTop, (L.gapAt == 0) and DONE_A or 1, p
+          if ht > tall - 1e-9 then ht = tall elseif ht <= 0 then y = nil end
           cut = ht / tall
           gTop = gTop + stride
         else
@@ -4856,22 +4861,25 @@ do
           y, ht, cut, ga, k = top, tall, 1, a, pos
           top = top + stride
         end
-        local t = bands[shown]
-        if not t then
-          t = child:CreateTexture(nil, "BACKGROUND", nil, -2)
-          t:SetTexture(PAPER)
-          OffGrid(t)
-          bands[shown] = t
+        if y then
+          shown = shown + 1
+          local t = bands[shown]
+          if not t then
+            t = child:CreateTexture(nil, "BACKGROUND", nil, -2)
+            t:SetTexture(PAPER)
+            OffGrid(t)
+            bands[shown] = t
+          end
+          t:ClearAllPoints()
+          t:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -y)
+          t:SetPoint("TOPRIGHT", child, "TOPRIGHT", 0, -y)
+          t:SetHeight(ht)
+          local at = PY0 + (k * STEP) % span
+          t:SetTexCoord(PX0 / SIZE, PX1 / SIZE, at / SIZE, (at + band * cut) / SIZE)
+          t:SetVertexColor(v, v, v, 1)
+          t:SetAlpha(ga)
+          t:Show()
         end
-        t:ClearAllPoints()
-        t:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -y)
-        t:SetPoint("TOPRIGHT", child, "TOPRIGHT", 0, -y)
-        t:SetHeight(ht)
-        local at = PY0 + (k * STEP) % span
-        t:SetTexCoord(PX0 / SIZE, PX1 / SIZE, at / SIZE, (at + band * cut) / SIZE)
-        t:SetVertexColor(v, v, v, 1)
-        t:SetAlpha(ga)
-        t:Show()
       end
     end
     for i = shown + 1, L.shown do bands[i]:Hide() end
@@ -4892,7 +4900,9 @@ do
   -- the list's content ends, the empty rows laid down to it as well as to
   -- the view's foot (the Mail tab's: the island's empty slot at a long
   -- list's end, and the part row under its floor; nil: the view's foot).
-  function Skin.ListGround(scroll, child, n, stride, rise, gap, empty, done, gapAt, pad, foot)
+  -- `seam`: the gap ends on a row of its own (the Mail tab's island's row
+  -- on the view's foot), so it is cut the rows' seam short of it.
+  function Skin.ListGround(scroll, child, n, stride, rise, gap, empty, done, gapAt, pad, foot, seam)
     if not (scroll and child and stride and stride > 0) then return end
     local L = child.__pbBands
     if not L then
@@ -4913,6 +4923,7 @@ do
     L.done = done and true or false
     L.foot = foot or 0
     if pad and pad > 0 and gapAt then L.gapAt, L.pad = gapAt, pad else L.gapAt, L.pad = nil, nil end
+    L.seam = seam
     LayBands(L)
   end
 

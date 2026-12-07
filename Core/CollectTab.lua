@@ -13932,6 +13932,14 @@ local function UpdateVisibleRows(panel)
     -- row, where the island stands, and anything under it, is the empty
     -- part under it (as faint as the finished mail it stands for). With the
     -- line or remembered mail after it, its slot is a gap in the list.
+    -- On whole rows the island's row has its seam on its top edge, as every
+    -- row has (`seam`: the gap is cut a seam short of it), so the part row
+    -- over it ends on a line wherever the view's foot is. A ride (RV.RideStep)
+    -- that has the bar standing at the foot as the island (its place under
+    -- its stand, DN.Update's) lays the ground as at rest, its letters all
+    -- under the view: the island's row and its seam stay where they are
+    -- through a fold and an unfold, not the rows laid from the top under it.
+    local seam
     if isle and not historyView and not away then
       -- (The island's slot: the pitch less what the rows after it rise.)
       local slot = stride - lift
@@ -13940,10 +13948,15 @@ local function UpdateVisibleRows(panel)
       if entries == at then
         gap = max(0, viewport - height - from)
         rise = rise + slot - gap
-        if gap <= 0 then gap = nil end
+        if gap <= 0 then gap = nil else seam = true end
       else
         rise = rise + slot - gap
       end
+    elseif at and (panel._padRide or panel._sinking) and offset < 0.5 and RV.Grid()
+        and (at - 1) * stride + pad > viewport - height then
+      gap = max(0, viewport - height - (at - 1) * stride)
+      n, rise, done = at, stride - gap, true
+      if gap <= 0 then gap = nil else seam = true end
     end
     if historyView then
       n, rise, done = #panel._history, 0, false
@@ -13951,7 +13964,7 @@ local function UpdateVisibleRows(panel)
       n, rise, done = panel._avRows and #panel._avRows or 0, 0, false
     end
     listGround(scroll, panel.MailListChild, n, panel._rowStride, rise, ROW_GAP, panel.Empty, done,
-      gap and at - 1, gap, panel.MailListChild:GetHeight())
+      gap and at - 1, gap, panel.MailListChild:GetHeight(), seam)
   end
   -- The list's words over a gap at the top (RV.FloorWords).
   if at == 1 or panel._floorWords ~= nil then RV.FloorWords(panel, at, isle, pad - offset) end
