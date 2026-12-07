@@ -6134,9 +6134,12 @@ do
     -- they read a pixel high beside the sort mark and the pouch). A size
     -- step under the marks (12 and 14, 2026-12-06), so with that pixel both
     -- figures' feet stand on the sort mark's foot row, at one pixel a unit
-    -- and at two, the two figures 9 pixels tall at one (19 and 18 at two).
+    -- and at two, the two figures 9 pixels tall at one and 18 at two. The
+    -- one figure's feet end on a whole unit, as the pair's do (2026-12-07:
+    -- they ran into a tenth row, drawn at a third under the sort mark's
+    -- foot row, so the figure read a pixel taller and lower than the pair).
     people = { file = MEDIA .. "glyph-people-12.tga", w = 12, h = 12, l = 0.0625, r = 0.8125, t = 0.0625, b = 0.8125, px = true,
-      ink1 = { 2, 1, 11, 10 }, ink2 = { 1.5, 1, 11.5, 10.5 }, downPx = 1 },
+      ink1 = { 2, 1, 11, 10 }, ink2 = { 1.5, 1, 11.5, 10 }, downPx = 1 },
     ["people-on"] = { file = MEDIA .. "glyph-people-on-14.tga", w = 14, h = 14, l = 0.0625, r = 0.9375, t = 0.0625, b = 0.9375, px = true,
       ink1 = { 0, 3, 14, 12 }, ink2 = { 0, 3, 14, 12 }, downPx = 1 },
     chevron = { file = MEDIA .. "glyph-chevron.tga", w = 10, h = 14, l = 0.03125, r = 0.65625, t = 0.03125, b = 0.90625 },
