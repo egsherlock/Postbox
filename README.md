@@ -527,7 +527,9 @@ icon steps aside.
   before a kind had its own stay what every kind wears until you change
   that kind's; Reset this tab clears them all.
 - **Alt-click the icon** to quiet New mail until more mail comes: it
-  takes the next kind's look without its count, nothing is marked read,
+  shows as if this character had no mail waiting (Mail on other
+  characters' look, or Nothing waiting's) without a count, nothing is
+  marked read,
   and the tooltip
   says when you quieted it. It lasts through a reload, and ends when more
   mail comes or you open the mailbox; Alt-click again shows it as new.

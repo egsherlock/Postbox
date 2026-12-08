@@ -113,8 +113,9 @@ and auctions counted the moment they happen.**
   and the expiry marker is a "!". Settings you already have stay.
 - **Nothing waiting** (Options > Minimap): on Small, the icon stays on the
   map, small, and grows when mail comes.
-- **Alt-click the minimap icon** to quiet New mail until more comes.
-  Nothing is marked read.
+- **Alt-click the minimap icon** to quiet New mail until more comes: the
+  icon then shows as if this character had no mail waiting. Nothing is
+  marked read.
 - **Ctrl-click the minimap icon** to lock or unlock its place (Alt-click
   in 2.0). Shift-drag still moves it.
 - **Count on icon** (Options > Minimap): a plain number, in a size of your

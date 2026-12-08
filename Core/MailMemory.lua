@@ -9549,9 +9549,10 @@ function MM.NewSinceVisit()
   return Arrived(snapshot)
 end
 
--- Quiet: the minimap icon's Ctrl-click settles New mail without a visit
+-- Quiet: the minimap icon's Alt-click settles New mail without a visit
 -- (MinimapButton, Evaluate): New mail is then no longer true for this
--- character, so the icon takes the next true kind's look. Nothing is
+-- character, and the icon looks as if this character had no mail waiting
+-- (Mail on other characters' look, or Nothing waiting's). Nothing is
 -- marked read and nothing is sent to the server: one saved time on this
 -- character's watch (`quietAt`, with the latest-senders line as it stood,
 -- `quietFrom`), compared whenever the icon reads, with no timer of its own.

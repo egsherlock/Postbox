@@ -504,9 +504,11 @@ end
 --           "none"): the first in the list that is true now and not set
 --           to Hidden, else Nothing waiting.
 --   new     New mail is true.
---   quiet   New mail would be true but was quieted (Ctrl-click on the
---           icon: MailMemory, MM.Quiet), so it is not: the next true
---           kind decides, until more mail comes or a mailbox is opened.
+--   quiet   New mail would be true but was quieted (Alt-click on the
+--           icon: MailMemory, MM.Quiet), so it is not, and Mail waiting
+--           here is passed too: Mail on other characters or Nothing
+--           waiting decides, as if this character had no mail waiting,
+--           until more mail comes or a mailbox is opened.
 --   full    the icon at full size: Glowing, Lit or Dimmed (Size Full size).
 --   bright  the icon not a step back: Glowing or Lit (Dimmed unticked).
 --   glow    the icon wears its glow (and its pulse, with Pulse on): Glowing
@@ -1457,11 +1459,13 @@ local function Evaluate(v)
   if quiet then new = false end
   -- The first kind in the list that is true and not Hidden decides; one on
   -- Hidden passes to the next, and where none is left, Nothing waiting's
-  -- look. Without Mail Memory, only New mail can be told.
+  -- look. Without Mail Memory, only New mail can be told. Quieted, this
+  -- character's mail decides nothing: New mail and Mail waiting here are
+  -- both passed, so the icon looks as it would with that mail collected.
   local row = "none"
   if new and Looks.Level(prefs, "new") > 0 then
     row = "new"
-  elseif memory and (lit or mine > 0 or unnamed) and Looks.Level(prefs, "here") > 0 then
+  elseif memory and not quiet and (lit or mine > 0 or unnamed) and Looks.Level(prefs, "here") > 0 then
     row = "here"
   elseif alts and Looks.Level(prefs, "alts") > 0 then
     row = "alts"
@@ -1701,7 +1705,7 @@ end
 -- The number the icon wears now: at full size only (none small). Small
 -- drawn full size (on EllesmereUI's button where their passes size the
 -- icon: EuiRestsSmall, `view.bigSmall`, set by its painter) has the room
--- and wears it too. None while New mail is quieted (Ctrl-click,
+-- and wears it too. None while New mail is quieted (Alt-click,
 -- view.quiet): the snoozed icon wears no number until more mail comes or
 -- it is shown as new again; the tooltip still counts.
 local function CountShown()
@@ -2661,7 +2665,8 @@ local function EnsureEuiOverlay(btn)
   -- first look after a loading screen) begin by setting the button's
   -- visibility from the game's unread flag. Postbox mostly ADDS to that:
   -- the icon is on the map at least while the flag is up, but for Mail
-  -- waiting here on Hidden (OnShow, below), and often longer. So
+  -- waiting here on Hidden and a quieted New mail with Nothing waiting on
+  -- Hidden (OnShow, below), and often longer. So
   -- when a pass hides a button Postbox wants shown, it is shown again
   -- right here, inside their pass -- before their placement runs, which then
   -- places it like any shown icon. The overlay is ours, so this touches
@@ -2674,7 +2679,7 @@ local function EnsureEuiOverlay(btn)
     end
   end)
 
-  -- The one way the icon shows LESS than the flag: Mail waiting here on
+  -- One of two ways the icon shows LESS than the flag: Mail waiting here on
   -- Hidden, with nothing new since the last visit (only mail already seen
   -- then is unread, or a mailbox is open) and the kinds it passes to
   -- (Mail on other characters, Nothing waiting) Hidden or not true.
@@ -2686,10 +2691,18 @@ local function EnsureEuiOverlay(btn)
   -- first test. Their button is a plain one, not protected; should it ever
   -- be, nothing is done in combat. `reHiding` keeps the hide from waking the
   -- re-show above: no loop between their show and this hide.
+  -- The other: New mail quieted (Evaluate), with Nothing waiting on Hidden
+  -- and Mail on other characters Hidden or not true, where the icon is
+  -- down as it would be with this character's mail collected, though the
+  -- flag is up.
   overlay:SetScript("OnShow", function()
-    if euiSkin.reHiding or Looks.Get(Settings(), "here") ~= "hide" then return end
+    if euiSkin.reHiding then return end
+    local prefs = Settings()
+    local hereHidden = Looks.Get(prefs, "here") == "hide"
+    if not hereHidden and Looks.Get(prefs, "none") ~= "hide" then return end
     if not (euiSkin.applied and euiSkin.button == btn and btn:IsShown()) then return end
-    if Evaluate(MB._fresh).shown then return end
+    local fresh = Evaluate(MB._fresh)
+    if fresh.shown or not (hereHidden or fresh.quiet) then return end
     if btn:IsProtected() and InCombatLockdown() then return end
     euiSkin.reHiding = true
     btn:Hide()
@@ -3081,7 +3094,8 @@ end
 -- sync -- so that half is performed here. Their periodic layout passes read
 -- HasNewMail() directly; the icon is mostly on the map for more than that,
 -- and the overlay's OnHide (EnsureEuiOverlay) keeps a layout pass of
--- theirs from taking that back; Mail waiting here on Hidden can show less,
+-- theirs from taking that back; Mail waiting here on Hidden, or New mail
+-- quieted with Nothing waiting on Hidden, can show less,
 -- and the overlay's OnShow keeps a pass of theirs from bringing the button
 -- back while it says down.
 local function SyncEuiButtonShown()
@@ -3594,10 +3608,11 @@ function MB._HoldCheck()
   hold.checked = false
 end
 
--- Ctrl-click on the icon (Postbox's own, or the overlay on EllesmereUI's):
+-- Alt-click on the icon (Postbox's own, or the overlay on EllesmereUI's):
 -- while New mail shows, quiet it until more mail comes (MailMemory,
--- MM.Quiet: one saved time, nothing marked read, nothing sent); while it
--- is quieted, show it as new again; otherwise nothing, Remember mailboxes
+-- MM.Quiet: one saved time, nothing marked read, nothing sent), the icon
+-- then looking as if this character had no mail waiting (Evaluate); while
+-- it is quieted, show it as new again; otherwise nothing, Remember mailboxes
 -- off and at a mailbox included. The icon is read again first, so the
 -- click acts on what it shows now. Answers whether it acted.
 function MB.QuietClick()
@@ -3866,7 +3881,7 @@ ShowTooltip = function(button, hostMode)
       GameTooltip:AddLine(L["MEMORY_NEW_SINCE"], pr, pg, pb)
     end
   end
-  -- Quieted (Ctrl-click): since when, under what arrived.
+  -- Quieted (Alt-click): since when, under what arrived.
   if state and view.quiet and type(Memory.QuietAt) == "function" then
     TIP.quietSeen.seenAt = Memory.QuietAt()
     if TIP.quietSeen.seenAt then TIP.Fact(L["MINIMAP_TIP_QUIETED"], Memory.AgeText(TIP.quietSeen)) end
