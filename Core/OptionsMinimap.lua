@@ -443,7 +443,8 @@ function Kinds.Gets(kind)
   local gets = {
     function() local Icon = MB() return Icon and Icon.GetLook(kind) end,
     -- Its look's parts, and the keys a mix of them is saved in (Mail
-    -- waiting here's), the snooze mark's (Nothing waiting's) and its icon's,
+    -- waiting here's; the others' Dimmed), the snooze mark's (Nothing
+    -- waiting's) and its icon's,
     -- read as saved so a reset finds each, one that reads as the default
     -- too (Two figures behind, now the Group icon).
     function()
@@ -458,9 +459,9 @@ function Kinds.Gets(kind)
       if kind == "here" then
         return tostring(p.sizeHere) .. tostring(p.dimHere) .. tostring(p.glowHere) .. tostring(p.iconHere)
       end
-      if kind == "alts" then return tostring(p.iconAlts) end
-      if kind == "none" then return tostring(p.snoozeNone) .. tostring(p.iconNone) end
-      return false
+      if kind == "alts" then return tostring(p.dimAlts) .. tostring(p.iconAlts) end
+      if kind == "none" then return tostring(p.dimNone) .. tostring(p.snoozeNone) .. tostring(p.iconNone) end
+      return tostring(p.dimNew)
     end,
     function() local Icon = MB() return Icon and Icon.GetColor(kind) end,
     function()
@@ -761,9 +762,9 @@ end
 -- icon cannot move: EllesmereUI's button, New mail, or a kind without an
 -- icon of its own). Size, Dimmed and Glow are the kind's look
 -- (MinimapButton 1b: a look saved before reads the same in them); a part a
--- kind cannot change is gray and says why: New mail is always full size
--- and bright, Mail on other characters and Nothing waiting always dimmed
--- and never glow. Closed, the Icon and Size lists say their words alone
+-- kind cannot change is gray and says why: New mail is always full size,
+-- Mail on other characters and Nothing waiting never glow; Dimmed is live
+-- on every kind. Closed, the Icon and Size lists say their words alone
 -- (the stage shows the picture). Each is a row the panel knows (Rows), so
 -- it greys, says its words and is reset as every other; none is in Find a
 -- setting as a row (its tile lists them, Section.FindLines). Pointed at, a
@@ -937,7 +938,7 @@ function Section.Build(block, kind)
       return dim
     end,
     function(on) MB().SetKindDim(kind, on) end,
-    { "OPT_MINIMAP_WHY_SWITCH", "OPT_MINIMAP_WHY_FULL_NEW", "OPT_MINIMAP_WHY_BRIGHT", "OPT_MINIMAP_WHY_MEMORY_SHOW" })
+    { "OPT_MINIMAP_WHY_SWITCH", "OPT_MINIMAP_WHY_MEMORY_SHOW" })
   -- Glow: Off, or the color it glows in (New mail's and Mail waiting
   -- here's own; Off on the kinds that cannot glow). Pulse: its breath.
   local glows = { { id = "off", name = L[NAMES.color.off], kind = kind, what = "glow" } }
@@ -1074,11 +1075,10 @@ function Section.State()
     else
       local _, _, glow = Icon.GetKindParts(kind)
       local canGlow = Icon.KindCanGlow(kind)
-      local bright = kind == "new" and "OPT_MINIMAP_WHY_FULL_NEW" or "OPT_MINIMAP_WHY_BRIGHT"
       Rows.SetEnabled(set.icon, true)
       Rows.SetEnabled(set.size, Icon.CanSize(kind), "OPT_MINIMAP_WHY_FULL_NEW")
       Rows.SetEnabled(set.color, Icon.GetShown(kind), "OPT_MINIMAP_WHY_HIDDEN_COLOR")
-      Section.SideState(set.color, Icon.CanDim(kind), bright)
+      Section.SideState(set.color, Icon.CanDim(kind))
       Rows.SetEnabled(set.glow, canGlow, "OPT_MINIMAP_WHY_BRIGHT")
       Rows.SetEnabled(set.pulse, canGlow and glow, canGlow and "OPT_MINIMAP_WHY_GLOW" or "OPT_MINIMAP_WHY_BRIGHT")
       Rows.SetEnabled(set.shadow, true)

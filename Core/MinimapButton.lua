@@ -673,18 +673,26 @@ end
 --   Glowing  full, bright, glow        Dimmed  full, dimmed, no glow
 --   Lit      full, bright, no glow     Small   small, dimmed, no glow
 -- (Hidden is the tile's tick.) The parts a kind cannot wear stay as its
--- looks had them (Looks.Limit): New mail is always full size and bright;
--- Mail on other characters and Nothing waiting are always dimmed and never
--- glow. Mail waiting here can wear any mix, and a mix no look names (small
+-- looks had them (Looks.Limit): New mail is always full size; Mail on
+-- other characters and Nothing waiting never glow. Dimmed is every kind's.
+-- Mail waiting here can wear any mix, and a mix no look names (small
 -- and bright, dimmed with the glow, small with the glow) is saved in its
 -- own keys besides (`sizeHere` "small" or "full", `dimHere`, `glowHere`,
 -- each written together and only for such a mix), with `lookHere` the
 -- nearest look (Looks.Nearest), so a build before the rework reads the
 -- closest look it knows. The mix is read only while its nearest look is
 -- the look saved: a look an older build saved over it wins.
+-- The other three kinds' looks are all bright (New mail) or all dimmed
+-- (Mail on other characters, Nothing waiting), so their Dimmed is saved
+-- on its own (s42 dim: `dimNew` true, `dimAlts` and `dimNone` false; each
+-- written only where it differs from the look, and read beside whatever
+-- look is saved): the look key keeps the nearest look the kind knows, so a
+-- build before this one, and 2.0, show New mail dimmed as bright, and the
+-- other two shown bright as their dimmed look (Dimmed, or Small).
 Looks.PARTS = { glow = { false, false, true }, lit = { false, false, false }, dim = { false, true, false },
   small = { true, true, false } }
 Looks.ROWS.here.parts = { size = "sizeHere", dim = "dimHere", glow = "glowHere" }
+Looks.ROWS.new.dimKey, Looks.ROWS.alts.dimKey, Looks.ROWS.none.dimKey = "dimNew", "dimAlts", "dimNone"
 
 -- small, dim, glow -> the look that names them, or the nearest: Glowing
 -- for any glow, then Small, then Dimmed, else Lit.
@@ -696,8 +704,6 @@ end
 function Looks.Limit(id, small, dim, glow)
   local ok = Looks.ROWS[id].ok
   if not ok.small then small = false end
-  if not ok.lit then dim = true end
-  if not ok.dim then dim = false end
   if not ok.glow then glow = false end
   return small, dim, glow
 end
@@ -707,13 +713,17 @@ end
 function Looks.Parts(prefs, id, look)
   local p = Looks.PARTS[look] or Looks.PARTS.lit
   local small, dim, glow = p[1], p[2], p[3]
-  local keys = Looks.ROWS[id].parts
+  local row = Looks.ROWS[id]
+  local keys = row.parts
   if keys then
     local size = prefs[keys.size]
     if size == "small" or size == "full" then
       local s, d, g = size == "small", prefs[keys.dim] == true, prefs[keys.glow] == true
       if Looks.Nearest(s, d, g) == look then small, dim, glow = s, d, g end
     end
+  elseif row.dimKey then
+    local d = prefs[row.dimKey]
+    if d == true or d == false then dim = d end
   end
   return small, dim, glow
 end
@@ -765,16 +775,23 @@ end
 
 -- Parts saved for row `id`: the nearest look in its key (which ticks it,
 -- as a look picked always did), and a mix no look names in the row's own
--- keys; a mix a look names clears them.
+-- keys; a mix a look names clears them. On a kind whose looks are all
+-- bright or all dimmed, the nearest look it knows (Lit for New mail,
+-- Dimmed for the others where Nearest says the one it lacks), and its
+-- Dimmed in `dimKey` only where it differs from that look's.
 function Looks.Write(prefs, id, small, dim, glow)
   local row = Looks.ROWS[id]
   small, dim, glow = Looks.Limit(id, small, dim, glow)
   local look = Looks.Nearest(small, dim, glow)
+  if not row.ok[look] then look = row.ok.lit and "lit" or "dim" end
   prefs[row.key] = look
   if row.shown then prefs[row.shown] = nil end
+  local p = Looks.PARTS[look]
+  if row.dimKey then
+    if p[2] == dim then prefs[row.dimKey] = nil else prefs[row.dimKey] = dim end
+  end
   local keys = row.parts
   if not keys then return end
-  local p = Looks.PARTS[look]
   if p[1] == small and p[2] == dim and p[3] == glow then
     prefs[keys.size], prefs[keys.dim], prefs[keys.glow] = nil, nil, nil
   else
@@ -4765,9 +4782,9 @@ end
 --       refused (Looks.Limit); saved as section 1b says. Like a look picked,
 --       a part set ticks a Hidden kind.
 --   MB.CanSize(kind), MB.CanDim(kind), MB.KindCanGlow(kind) -> bool
---       whether the kind can change that part (New mail: Glow only; Mail on
---       other characters and Nothing waiting: Size only; Mail waiting here:
---       all three).
+--       whether the kind can change that part (New mail: Dimmed and Glow;
+--       Mail on other characters and Nothing waiting: Size and Dimmed; Mail
+--       waiting here: all three).
 --   MB.GetKindGlowColor(kind) -> mode, own   MB.SetKindGlowColor(kind, mode)
 --   MB.PickKindGlowColor(kind, after)        MB.GetKindGlowCustom(kind)
 --   MB.KindGlowRGB(kind[, mode]) -> r, g, b
@@ -4945,9 +4962,9 @@ function MB.CanSize(kind)
   return row ~= nil and row.ok.small == true
 end
 
+-- Every kind can be dimmed (s42 dim): section 1b.
 function MB.CanDim(kind)
-  local row = Looks.ROWS[kind]
-  return row ~= nil and row.ok.lit == true and row.ok.dim == true
+  return Looks.ROWS[kind] ~= nil
 end
 
 -- One part set: `which` 1 size, 2 dim, 3 glow.

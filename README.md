@@ -497,9 +497,9 @@ icon steps aside.
   (Default icon, the art in its own colors, or Gray, Blue, Green, Purple,
   Gold, Class color or Custom) with a **Dimmed** tick beside it, its
   **Glow** (Off, or the color it glows in) and **Pulse**, and its
-  **Shadow**. New mail is always full size and bright; Mail on other characters and
-  Nothing waiting are always dimmed and never glow; Mail waiting here can
-  mix them freely. A row a kind cannot use is grayed and says why. A
+  **Shadow**. Every kind can be dimmed or bright. New mail is always full
+  size; Mail on other characters and Nothing waiting never glow; Mail
+  waiting here can mix them freely. A row a kind cannot use is grayed and says why. A
   closed list says its choice in words (Color and Glow with its color);
   open, the Icon list shows each choice's picture. Point at a choice and
   the preview and its tile show it before you pick it.

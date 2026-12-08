@@ -69,7 +69,9 @@ and auctions counted the moment they happen.**
   tiles. Your 2.0 settings carry over.
 - **Size, Dimmed and Glow** (Options > Minimap, each kind's rows): full
   size or small, a Dimmed tick beside Color, and a glow in the color you
-  pick or none. Mail waiting here can mix them any way.
+  pick or none. Every kind can be dimmed or bright: New mail can sit back
+  dimmed, and your other characters' mail and Nothing waiting can show
+  bright. Mail waiting here can mix all three any way.
 - **Pulse** (Options > Minimap, each kind's rows): Off, Gentle, Medium or
   Strong. Off keeps the glow on and still.
 - **Default icon** (Options > Minimap > Color): the icon in its own
