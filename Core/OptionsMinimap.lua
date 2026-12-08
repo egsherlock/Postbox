@@ -44,8 +44,8 @@ local _, ns = ...
 -- tile, before it is picked, saving nothing. Over it all a Preview line, as
 -- the Mail and Window tabs' drawings have, with two keys after the word:
 -- the expiry marker shown or hidden there, and Play, which shows each kind
--- in turn as the map goes from one to the next; neither changes anything,
--- and Play stops at a touch.
+-- in turn as the map goes from one to the next, down the kinds and back up;
+-- neither changes anything, and Play stops at a touch.
 --
 -- Every control writes what the control it replaced wrote (MinimapButton,
 -- sections 8 and 8b): Size, Dimmed and Glow are the look a kind had
@@ -1645,9 +1645,11 @@ end
 --
 -- Play, the key at the line's right end, off at every open: each kind
 -- in turn, New mail, Mail waiting here, Mail on other characters, Nothing
--- waiting, STEP seconds each, moving from one to the next as the map does
--- (MinimapButton's Motion). An unticked Mail waiting here or Mail on other
--- characters is passed over, as the map passes it; an unticked Nothing
+-- waiting, then back the other way to New mail and on again, each end
+-- once a pass, STEP seconds each, moving from one to the next as the map
+-- does (MinimapButton's Motion), so the change shows both ways. An
+-- unticked Mail waiting here or Mail on other characters is passed over
+-- either way, as the map passes it; an unticked Nothing
 -- waiting's turn is the empty map, its name gray. It changes no setting
 -- and not the kind selected, and stops on the key, a tile, a choice
 -- pointed at, the switch, the tab or the window going. Its clock is one
@@ -1669,6 +1671,8 @@ Stage.hover = false
 Stage.playing = false
 Stage.markHidden = false
 Stage.at = 1
+-- Play's way through KINDS: 1 towards Nothing waiting, -1 back to New mail.
+Stage.dir = 1
 
 -- The middle of the selected kind's Size and Color rows, from the list's
 -- top: the page's own stacking (its items' heights), never a frame's
@@ -2198,23 +2202,27 @@ function Stage.PaintMark(on)
   if entry.text ~= text then entry.text = text end
 end
 
--- The next kind Play shows after `at`: an unticked Mail waiting here or
--- Mail on other characters passed over.
-function Stage.Next(at)
+-- The next kind Play shows after `at`, going `dir` (1 or -1), and the way
+-- it goes on: it turns round at New mail and at Nothing waiting, so each
+-- end shows once a pass; an unticked Mail waiting here or Mail on other
+-- characters is passed over either way. Both ends are always shown.
+function Stage.Next(at, dir)
   local Icon = MB()
-  for _ = 1, #KINDS do
-    at = (at % #KINDS) + 1
+  local n = #KINDS
+  for _ = 1, 2 * n do
+    if at + dir < 1 or at + dir > n then dir = -dir end
+    at = at + dir
     local kind = KINDS[at]
-    if (kind ~= "here" and kind ~= "alts") or Icon.GetShown(kind) then return at end
+    if (kind ~= "here" and kind ~= "alts") or Icon.GetShown(kind) then return at, dir end
   end
-  return 1
+  return 1, 1
 end
 
 function Stage.Play()
   local Icon = MB()
   if not (Stage.frame and Stage.frame:IsVisible() and Icon and Icon.GetEnabled()) then return end
   Section.Unhover()
-  Stage.playing, Stage.at = true, 1
+  Stage.playing, Stage.at, Stage.dir = true, 1, 1
   Stage.Paint(true)
   Stage.tick:Play()
 end
@@ -2222,7 +2230,7 @@ end
 -- Play's clock ran out: the next kind, moving, and the clock again.
 function Stage.Step()
   if not Stage.playing then return end
-  Stage.at = Stage.Next(Stage.at)
+  Stage.at, Stage.dir = Stage.Next(Stage.at, Stage.dir)
   Stage.Paint(true)
   if Stage.playing then Stage.tick:Play() end
 end
