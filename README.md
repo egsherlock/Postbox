@@ -308,8 +308,9 @@ keep their own arrangement. **Test mail** fills the list with sample mail
 while you arrange, or on its own from the **Test mail** switch over the
 Preview in the options, which reads **Testing** while it is on. The samples show what your
 settings do: under **Delete when Done** there is no read mail and no
-bar, and resting on an item icon lists its items or fans them out, as
-**Attachments on hover** is set, though nothing can be taken. **Arrange**
+bar, resting on an item icon lists its items or fans them out, as
+**Attachments on hover** is set, and the **One bag** button shows them as
+a bag, though nothing can be taken. **Arrange**
 works away from a mailbox too, opening the window beside the options.
 
 ## Mail Memory

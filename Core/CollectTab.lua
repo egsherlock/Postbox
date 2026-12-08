@@ -8842,6 +8842,27 @@ do
     local inv = m and m.invoice
     if inv then RV.InvoiceFigures(parts, inv.type, inv.bid, inv.deposit, inv.consignment, withSaleTotal) end
   end
+  -- What the one bag reads of the mail on screen (Core/BagView.lua,
+  -- BV.TallyInbox), answered from the set as the inbox answers it: the
+  -- list the rows are bound from, a slot's item (GetInboxItem's first five:
+  -- name, id, icon, count, quality) and its link (GetInboxItemLink's), and
+  -- what a run would leave of a mail (Mail.HeldBack's): never anything, as
+  -- a sample is never stuck and never waits for bag room.
+  function RV.SAMPLE.List(panel) return panel._pvList or RV.NONE, panel._pvDone or RV.NONE end
+  function RV.SAMPLE.Item(index, slot)
+    local m = At(index)
+    local it = m and m.items[slot]
+    if not it then return nil end
+    local ask = C_Item and C_Item.GetItemQualityByID
+    local quality = (it.id and type(ask) == "function") and ask(it.id) or nil
+    return it.name, it.id, it.icon or 134400, it.count or 1, quality
+  end
+  function RV.SAMPLE.ItemLink(index, slot)
+    local m = At(index)
+    local it = m and m.items[slot]
+    return it and it.link or nil
+  end
+  function RV.SAMPLE.Held() return nil end
 
   -- The list the rows show, its columns and its totals from the set instead
   -- of the inbox, by the walk's own rules (CT.RefreshMailList): what is
@@ -20228,6 +20249,10 @@ function CT.SetSamples(panel, on, quiet)
   panel._previewKeep = keep
   local M = Mail()
   if M.Hold then M.Hold(on) end
+  -- The one bag over the samples is Test mail's own, begun as the list and
+  -- let go with it; the inbox's choice of the bag is never touched by it
+  -- (Core/BagView.lua, BV.Samples).
+  if ns.BagView then ns.BagView.Samples(panel, on) end
   if on then
     ClearSelection(panel)
     HideDetail(panel)

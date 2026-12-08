@@ -45,6 +45,11 @@
 -- tile and the line under the list lights (BV.NoTake), as on a mail row of
 -- the list there.
 --
+-- Test mail's samples (CollectTab's CT.SetSamples) are drawn as the inbox
+-- is, read from the samples instead (BV.Samples, BV.TallyInbox's reader):
+-- the same tiles, counts, lines and views, and nothing taken; a click does
+-- nothing, as on a sample's row, and the tooltips say it is test mail.
+--
 -- Nothing here runs while the switch is off but the button's own paint, a
 -- comparison or two at the end of a list refresh. On, the bag is built once
 -- per list refresh, in one pass over the list into tables that are kept
@@ -145,15 +150,56 @@ function BV.On()
   return BV.Offered() and UI.GetOption("bagView") == true
 end
 
+-- Test mail (CollectTab's CT.SetSamples, the real window listing sample
+-- mail) has a bag of its own: the button works over the samples as over
+-- the inbox, from the list each time Test mail comes on, and what is chosen
+-- there (`BV.pvOn`) is never saved: the inbox's choice (profile.bagView)
+-- stays as it was, and the inbox comes back in it as Test mail ends. While
+-- the samples stand, BV.On answers Test mail's choice (BV.OnSamples) in
+-- the inbox's (BV.OnSaved), swapped here as they come and go, so nothing
+-- outside Test mail asks one thing more. Whatever was open of the bag (a
+-- tile's mails, the views' menu, "how many") ends with each change. The
+-- panel is marked (`_bagSamples`) so its samples are not grayed
+-- (BV.Gray), where any other list of samples still is.
+BV.OnSaved = BV.On
+BV.pvOn = false
+
+function BV.OnSamples()
+  return BV.pvOn == true and BV.Offered()
+end
+
+function BV.Samples(panel, on)
+  on = on and true or false
+  BV.pvOn = false
+  BV.On = on and BV.OnSamples or BV.OnSaved
+  panel._bagSamples = on or nil
+  -- A tile's mails on screen as Test mail comes (BV.Peek) are kept aside
+  -- and are what the inbox comes back in; the mailbox closing meanwhile
+  -- ends them as it ends them on screen (BV.Closed).
+  if on then
+    panel._pvPeek, panel._pvPeekAlt, panel._pvPeekAll = panel._bagPeek, panel._bagPeekAlt, panel._bagPeekAll
+    panel._bagPeek, panel._bagPeekAlt, panel._bagPeekAll = nil, nil, nil
+  else
+    panel._bagPeek, panel._bagPeekAlt, panel._bagPeekAll = panel._pvPeek, panel._pvPeekAlt, panel._pvPeekAll
+    panel._pvPeek, panel._pvPeekAlt, panel._pvPeekAll = nil, nil, nil
+  end
+  BV.want = nil
+  if BV.Many.open then BV.Many.Close() end
+  if BV.menu then BV.menu:Close() end
+  -- Nothing drawn from the list left behind is kept: the bag is tallied
+  -- anew, from its top, from whichever list it shows next.
+  model.src, model.sn, model.n, model.vn = nil, 0, 0, 0
+end
+
 -- panel -> whether the list on screen has no bag to show: the Done tab, and
--- the list the arrange mode arranges or the sample mail stands in (the
--- options' preview), where the list is what shows whatever was chosen. The
--- switch is gray there, its click and right-click do nothing, and it is
--- never lit over a list.
+-- the list the arrange mode arranges or sample mail stands in other than
+-- Test mail's (BV.Samples), where the list is what shows whatever was
+-- chosen. The switch is gray there, its click and right-click do nothing,
+-- and it is never lit over a list.
 function BV.Gray(panel)
   local P = Parts()
   if not P then return false end
-  if panel._bagYield or panel._preview or P.RV.Arranging(panel) then return true end
+  if panel._bagYield or (panel._preview and not panel._bagSamples) or P.RV.Arranging(panel) then return true end
   return panel.viewMode == P.VIEW_DONE and not P.AV.Active(panel)
 end
 
@@ -394,8 +440,9 @@ end
 -- of that item counted together, the slot its first stack is in kept for
 -- the tooltip and the checks, so the price is shown once and one click
 -- asks once (BV.TakeCOD). The line's words are made again only when the
--- price or the sender of that place changed.
-local function TallyCOD(P, index, sender, cod, itemCount, slots, held)
+-- price or the sender of that place changed. `Item` and `live` are the
+-- tally's reader's (BV.TallyInbox).
+local function TallyCOD(P, index, sender, cod, itemCount, slots, held, Item, live)
   local s = Sect(nil, 0)
   s.cod = true
   if s.codAmount ~= cod or s.codFrom ~= sender then
@@ -405,14 +452,14 @@ local function TallyCOD(P, index, sender, cod, itemCount, slots, held)
   s.head = s.codText
   local found = 0
   for slot = 1, slots do
-    local name, id, tex, count, quality = GetInboxItem(index, slot)
+    local name, id, tex, count, quality = Item(index, slot)
     if tex then
       found = found + 1
       local kind = Kind(s, id or name or tex)
       if kind then
         if kind.stacks == 0 then
           kind.id, kind.name, kind.tex, kind.index, kind.slot = id, name, tex, index, slot
-          kind.cod, kind.live = true, true
+          kind.cod, kind.live = true, live
           kind.q = quality or false
         end
         Put(kind, tonumber(count) or 1, index, held == nil, held, slot)
@@ -439,9 +486,19 @@ BV.IsLetter = ns.MailService.IsLetter
 -- (`frozen`), only the first section's counts are read again. Answers how
 -- many unread letters with nothing attached the list holds (no tile, so
 -- BV.TallyLetters gives them a line).
-function BV.TallyInbox(panel, frozen)
+-- `S`: Test mail's samples in the inbox's place (CollectTab's RV.SAMPLE,
+-- BV.Build): the same walk by the same rules over the list the sample rows
+-- are bound from, each mail's header, slots and hold read from the sample
+-- as they are from the inbox (S.Header, S.Item, S.Held). Their kinds are not
+-- `live`: nothing of them is asked of the game or taken (BV.LiveSlot).
+function BV.TallyInbox(panel, frozen, S)
   local P, M = Parts(), Mail()
   local filtered, done = panel._filtered, panel._filteredDone
+  local Header, Item, Held, live = GetInboxHeaderInfo, GetInboxItem, M.HeldBack, true
+  if S then
+    filtered, done = S.List(panel)
+    Header, Item, Held, live = S.Header, S.Item, S.Held, false
+  end
   local main = model.sects[1]
   local slots = M.MAX_ATTACHMENTS or 16
   local divider = P.DIVIDER
@@ -449,25 +506,25 @@ function BV.TallyInbox(panel, frozen)
   for i = 1, #filtered do
     local index = filtered[i]
     if index ~= divider and not done[i] then
-      local _, _, sender, _, money, cod, _, itemCount, wasRead = GetInboxHeaderInfo(index)
+      local _, _, sender, _, money, cod, _, itemCount, wasRead = Header(index)
       money, cod, itemCount = tonumber(money) or 0, tonumber(cod) or 0, tonumber(itemCount) or 0
-      local held = itemCount > 0 and M.HeldBack(index, itemCount) or nil
+      local held = itemCount > 0 and Held(index, itemCount) or nil
       if BV.IsLetter(money, cod, itemCount, wasRead) then letters = letters + 1 end
       if cod > 0 then
-        if not frozen and itemCount > 0 then TallyCOD(P, index, sender, cod, itemCount, slots, held) end
+        if not frozen and itemCount > 0 then TallyCOD(P, index, sender, cod, itemCount, slots, held, Item, live) end
       else
         if money > 0 then Gold(main, money, index, true) end
         if itemCount > 0 then
           local found = 0
           for slot = 1, slots do
-            local name, id, tex, count, quality = GetInboxItem(index, slot)
+            local name, id, tex, count, quality = Item(index, slot)
             if tex then
               found = found + 1
               local kind = Kind(main, id or name or tex)
               if kind then
                 if kind.stacks == 0 then
                   kind.id, kind.name, kind.tex, kind.index, kind.slot = id, name, tex, index, slot
-                  kind.live = true
+                  kind.live = live
                   kind.q = quality or false
                 end
                 Put(kind, tonumber(count) or 1, index, held == nil and id ~= nil, held, slot)
@@ -596,6 +653,9 @@ end
 -- The bag, from the list CT.RefreshMailList has just built. While a run is
 -- going over the inbox's list the kinds are held in place and only counted
 -- again; otherwise everything is made anew, in tables that are kept.
+-- Test mail's samples in the inbox's place (CT.SetSamples) are "samples":
+-- tallied as the inbox is, from the samples (BV.TallyInbox's `S`), never
+-- held in place (no run goes over them), with no mail past the list's line.
 function BV.Build(panel)
   local P = Parts()
   local m = model
@@ -604,6 +664,8 @@ function BV.Build(panel)
     src = "history"
   elseif P.AV.Active(panel) then
     src = "away"
+  elseif panel._preview then
+    src = "samples"
   end
   -- Held in place while a run goes, and while a tile's mails go back
   -- (section 7: the return sweep).
@@ -643,11 +705,31 @@ function BV.Build(panel)
     end
   elseif src == "away" then
     BV.TallyAway(panel)
-  else
+  elseif src == "history" then
     BV.TallyHistory(panel)
+  else
+    local S = P.RV.SAMPLE
+    BV.TallyLetters(BV.TallyInbox(panel, false, S))
+    BV.SampleLinks(S)
   end
   m.frozen = false
   return frozen
+end
+
+-- S -> each sample item's kind given the sample's own link (S.ItemLink, as
+-- GetInboxItemLink gives a listed stack's), which its tooltip, its link
+-- and its crafting mark read (BV.LinkOf, BV.TipItem, BV.MarkOf), as the
+-- sample's row and fan read it.
+function BV.SampleLinks(S)
+  local m = model
+  for si = 1, m.sn do
+    local s = m.sects[si]
+    local list = s.list
+    for i = 1, s.n do
+      local kind = list[i]
+      if kind.index and kind.slot then kind.link = S.ItemLink(kind.index, kind.slot) end
+    end
+  end
 end
 
 -------------------------------------------------------------
@@ -901,12 +983,15 @@ end
 -- the mail not listed yet under the list's line (the gray).
 -- Each inbox mail's sender and subject are read here, once a layout, for
 -- its line's words and for finding its stacks again while a run holds the
--- bag in place (BV.RefillMail); a record's are its own.
+-- bag in place (BV.RefillMail); a record's are its own; a sample's, the
+-- sample's (CollectTab's RV.SAMPLE, as the tally read it).
 function BV.LayMail(m)
   local P = Parts()
   local HV = P and P.HV
   local sent = model.src == "history" and HV and type(HV.Sent) == "function" and HV.Sent(BV.panel) or false
   local Mail0 = Mail()
+  local Header, Classify = GetInboxHeaderInfo, Mail0.ClassifyMail
+  if model.src == "samples" then Header, Classify = P.RV.SAMPLE.Header, P.RV.SAMPLE.Classify end
   local view, vn, en, cn = m.vlist, 0, 0, 0
   local sects = m.sects
   for si = 1, m.sn do
@@ -935,8 +1020,8 @@ function BV.LayMail(m)
             e = BV.Ent(en)
             e.mail, e.head, e.where, e.sect, e.sent = true, false, where, s, sent
             if type(where) == "number" then
-              local _, _, sender, subject = GetInboxHeaderInfo(where)
-              e.ws, e.wsub, e.wk = sender, subject, Mail0.ClassifyMail(where)
+              local _, _, sender, subject = Header(where)
+              e.ws, e.wsub, e.wk = sender, subject, Classify(where)
             else
               e.ws, e.wsub = where.sender or where.s, where.subject or where.sub
               e.wk = where.kind or where.k or false
@@ -1876,12 +1961,18 @@ end
 -- panel, on -> the choice saved (profile.bagView) and the list drawn for it.
 -- Rows picked with Shift or Ctrl are let go as the bag comes up: it shows
 -- every mail listed, so picks it cannot show would still steer All mail.
+-- Over Test mail's samples the choice is Test mail's alone, never saved
+-- (BV.Samples).
 function BV.Set(panel, on)
   local UI = ns.MailboxUI
   if not (UI and type(UI.SetOption) == "function") then return end
   local P = Parts()
   if on and P and P.ClearSelection then P.ClearSelection(panel) end
-  UI.SetOption("bagView", on and true or false)
+  if panel._bagSamples then
+    BV.pvOn = on and true or false
+  else
+    UI.SetOption("bagView", on and true or false)
+  end
   ns.CollectTab.RefreshMailList(panel)
 end
 
@@ -2189,7 +2280,9 @@ function BV.TipMail(kind, i)
   if type(where) == "table" and where.tally then return end
   local who, days, age
   if type(where) == "number" then
-    local _, _, sender, _, _, _, daysLeft = GetInboxHeaderInfo(where)
+    -- A sample's from the sample (Test mail, BV.Build).
+    local Header = model.src == "samples" and P.RV.SAMPLE.Header or GetInboxHeaderInfo
+    local _, _, sender, _, _, _, daysLeft = Header(where)
     who, days = sender, tonumber(daysLeft)
   elseif model.src == "history" then
     who = where.s
@@ -2297,6 +2390,12 @@ function BV.TipHints(kind)
         T.TipHint(linkHint)
       end
     end
+  elseif src == "samples" then
+    -- Test mail: none of it can be collected, said as a sample's row and
+    -- fan say it (CollectTab's SampleFan.TileTip); the link and the try-on
+    -- are an item's own and stay.
+    T.TipLine(L0["TEST_MAIL_STATUS"])
+    T.TipHint(linkHint)
   elseif src == "away" then
     local Memory = ns.MailMemory
     local who = BV.who
@@ -2338,8 +2437,10 @@ function BV.TileEnter(tile)
   else
     BV.TipItem(kind)
     if kind.cod and not alt then
-      local _, _, _, _, _, cod = GetInboxHeaderInfo(kind.index)
-      if (tonumber(cod) or 0) > 0 and BV.Current(kind) then
+      -- A sample's price is the sample's, and stands as long as it does.
+      local sample = src == "samples"
+      local _, _, _, _, _, cod = (sample and Parts().RV.SAMPLE.Header or GetInboxHeaderInfo)(kind.index)
+      if (tonumber(cod) or 0) > 0 and (sample or BV.Current(kind)) then
         T.TipFact(L0["LABEL_COD"], T.TipTone("negative", H.FormatMoney(tonumber(cod))))
       end
     elseif not alt and not kind.one then
@@ -2771,7 +2872,10 @@ end
 -- visit (the search is emptied too, CollectTab's CT.ClearSearch).
 function BV.Closed()
   local panel = BV.panel
-  if panel then panel._bagPeek, panel._bagPeekAlt, panel._bagPeekAll = nil, nil, nil end
+  if panel then
+    panel._bagPeek, panel._bagPeekAlt, panel._bagPeekAll = nil, nil, nil
+    panel._pvPeek, panel._pvPeekAlt, panel._pvPeekAll = nil, nil, nil
+  end
   BV.want = nil
   -- The views' menu, so it is not up again at the next visit.
   if BV.menu then BV.menu:Close() end
@@ -3027,6 +3131,9 @@ function BV.TileClick(tile, button)
   local P = Parts()
   local RV, CT, M = P.RV, ns.CollectTab, Mail()
   if button == "RightButton" then
+    -- Test mail's samples have no mails to search the list for: nothing,
+    -- as a right-click on a sample's row does nothing.
+    if model.src == "samples" then return end
     if not RV.Modified() then BV.ShowMails(panel, kind) return end
     -- The game's split gesture (Shift) on the right button asks how many
     -- straight away, where the left one would (BV.Many.May), and never
@@ -3054,7 +3161,12 @@ function BV.TileClick(tile, button)
   -- Nothing can be taken from another character's box or from History: a
   -- lock on the tile, and the line under the list lit for a moment
   -- (BV.NoTake), as a mail row there answers.
-  if model.src ~= "inbox" or not P.MailboxOpen() then return BV.NoTake(panel, tile, tile, 16, "kind") end
+  -- Test mail's: nothing, as a click on a sample's row does nothing (the
+  -- status line says none of it can be collected).
+  if model.src ~= "inbox" or not P.MailboxOpen() then
+    if model.src == "samples" then return end
+    return BV.NoTake(panel, tile, tile, 16, "kind")
+  end
   if kind.look ~= 0 then return end
   if CT.IsRunning() or M.IsBusy() then return end
   if not BV.Current(kind) then return CT.RequestRefresh(panel) end

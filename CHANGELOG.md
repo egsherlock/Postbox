@@ -14,6 +14,9 @@ and auctions counted the moment they happen.**
   A click takes every stack of it; the lit button offers four views.
 - Also: Alt-click sends an item's mail back, asking first when that is
   more than the tile shows; Shift-click asks how many; a C.O.D. asks once.
+- **Try it on Test mail** (the Test mail switch over the options'
+  Preview): the One-bag button shows the sample mail as a bag, in every
+  view, though nothing can be taken. Your own mail comes back as you had it.
 
 ### At the mailbox
 
