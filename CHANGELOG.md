@@ -128,9 +128,10 @@ and auctions counted the moment they happen.**
   Mail on other characters > Icon): Letter for you, Two pillar boxes,
   Two mail sacks, Two letters, Two sealed letters, Two parcels and Open
   with two letters, beside Group and Group letter.
-- **A new setup's icon** (Options > Minimap): other characters' mail shows
-  the Group icon, nothing waiting shows your icon with its snooze mark,
-  and the expiry marker is a "!". Settings you already have stay.
+- **A new setup's icon** (Options > Minimap): New mail's glow breathes at
+  Strong, other characters' mail shows the Group icon, nothing waiting
+  shows your icon with its snooze mark, and the expiry marker is a "!".
+  Settings you already have stay, your Pulse included.
 - **Nothing waiting** (Options > Minimap): on Small, the icon stays on the
   map, small, and grows when mail comes.
 - **Alt-click the minimap icon** to quiet New mail until more comes: the

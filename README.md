@@ -522,7 +522,7 @@ icon steps aside.
   and without it; it saves nothing. When more than one kind is true, the
   first tile decides; one that is unticked passes to the next, and the
   icon fades from one kind to the next. New setups start with New mail
-  glowing, Mail waiting here full size and bright, Mail on other
+  glowing at Pulse Strong, Mail waiting here full size and bright, Mail on other
   characters as the Group icon, dimmed, in its Default icon colors, and
   Nothing waiting as your icon with its snooze mark, small, dimmed and
   gray: with nothing waiting the icon waits small on the map and grows

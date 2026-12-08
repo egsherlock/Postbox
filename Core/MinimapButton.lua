@@ -56,18 +56,22 @@ local DEFAULTS = {
   -- where Anchor and Position put it, nil while 0. Section 4.)
   -- (`accent`, Accent tint until 2026-10-16, is read by nothing: the
   -- Minimal letter is drawn white, and Glow color carries the accent.)
-  -- Pulse Steady: the styled icon should look its best the moment the
+  -- Pulse Strong: the styled icon should look its best the moment the
   -- feature is switched on -- the switch-on IS the opt-in, and Pulse has
-  -- Gentle and Off for anyone who wants it quieter (MB.PULSES; a saved
-  -- true, the checkbox it was before 2.1, reads Steady and false Off:
-  -- Looks.Pulse). (The glow itself is a
+  -- Medium, Gentle and Off for anyone who wants it quieter (MB.PULSES; a
+  -- saved true, the checkbox it was before 2.1, reads Medium and false Off:
+  -- Looks.Pulse). Seeded, so it reaches only a profile with none saved: a
+  -- new one, and Reset. Every profile saved by 1.11 or later already holds
+  -- its own (true, or the "steady" 2.1's builds seeded before this), and one
+  -- from 1.40 or earlier is put on today's defaults at load anyway
+  -- (Postbox.lua, ResetForRelease150). (The glow itself is a
   -- look a kind of mail chooses, Glowing: section 1b. `glow`,
   -- the checkbox it replaced in 2.1, is no longer seeded: a saved one is
   -- read once, by the rows' carried looks.) The shadow starts off (Elliott,
   -- 2026-10-16): the painted icons carry their own depth, and it is one
   -- tick away for a busy map.
   shadow   = false,
-  pulse    = "steady", -- the glow's slow breathe; shadows never pulse
+  pulse    = "strong", -- the glow's breathe; shadows never pulse
   -- Arrival notification: the sound, off by default, since a sound is the
   -- one thing an addon can do that a player cannot ignore, so it is asked
   -- for rather than assumed. It is a choice (`alertTone`, MB.ALERT_TONES),
