@@ -110,7 +110,9 @@ and auctions counted the moment they happen.**
 - **A calmer change from one kind to the next** (minimap icon): the glow
   waits until the icon has changed, and on the way back it fades from
   where its pulse is, instead of jumping bright first, before the icon
-  changes. Play in the Minimap tab's preview shows it, swell included.
+  changes. Where two kinds wear the same icon, the icon stays as it is
+  and only the glow changes. Play in the Minimap tab's preview shows it,
+  swell included.
 - **Default icon** (Options > Minimap, each kind's Color): the icon in its
   own painted colors.
 - **Snooze mark** (Options > Minimap > Nothing waiting, beside Icon): a

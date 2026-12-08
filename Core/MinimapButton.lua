@@ -1750,7 +1750,8 @@ end
 -- order of its group is the house's proven pattern, but a Scale held so
 -- may stay applied under the next one, which nothing headless can tell.)
 -- One kind taking over from another at the same size cross-fades in 0.2 s
--- in the same order. Pointed at, the small icon lifts in 0.2 s and
+-- in the same order, where the icon's own look differs; on the same look
+-- the icon stands and only the glow moves (Motion.Faded). Pointed at, the small icon lifts in 0.2 s and
 -- settles back the same. Animation groups on Postbox's own regions only,
 -- built once per host, played only for the moment a look changes: nothing
 -- runs in Lua while one plays, and nothing at all at rest.
@@ -2037,6 +2038,18 @@ do
     swell:Play()
     swell.spread:Play()
     return true
+  end
+
+  -- Whether a kind taking over at the same size (`cross`) cross-fades the
+  -- icon: only where the icon's own look moved (`look`: its art, layer,
+  -- color or brightness; or its strength, `wasAlpha` to `alpha`). New mail
+  -- and Mail waiting here on one art in one color differ by the glow alone:
+  -- the old look fading out over the same look fading in let the map show
+  -- through the icon for the 0.2 s between (two half-strength copies cover
+  -- three quarters), which read as a flicker. There the icon stands and
+  -- only the glow moves.
+  function Motion.Faded(cross, look, wasAlpha, alpha)
+    return cross and (look or (wasAlpha ~= nil and wasAlpha ~= alpha)) and true or false
   end
 
   -- An arrival waiting for the icon to show it (Motion.wantAt), taken by
@@ -3167,11 +3180,15 @@ ApplyEuiSkin = function()
   local animate = changed and wasUp and up and wasK ~= nil and wasK ~= k and visible and ours
   local cross = changed and not animate and Kinds.fading and wasUp and up and wasK == k and visible and ours
     and npts <= 1
+  -- Only where the icon's own look moved does the copy take the stage and
+  -- cross-fade (Motion.Faded): a change of glow alone leaves their icon
+  -- standing, and the glow moves by itself.
+  local fade = Motion.Faded(cross, bright ~= wasBright or tinted or drawn, wasAlpha, alpha)
   overlay.__pbK, overlay.__pbBright, overlay.__pbAlpha, overlay.__pbGlow, overlay.__pbUp = k, bright, alpha, glowing, up
   overlay.__pbGray, overlay.__pbR, overlay.__pbG, overlay.__pbB = gray, tr, tg, tb
   overlay.__pbSpec, overlay.__pbOv = spec, ov
   overlay.__pbHand = alpha
-  if animate or cross then
+  if animate or fade then
     local move = overlay.__pbMove
     local w, h = side, side * (spec.aspect or 1)
     move:SetFrameLevel(MB.Num(btn:GetFrameLevel(), raised) + 1)
@@ -3271,7 +3288,7 @@ ApplyEuiSkin = function()
     local swell = Kinds.fading and row == "new" and glowing and pulseOn and Motion.Take()
     local sr, sg, sb
     if swell then sr, sg, sb = Kinds.GlowRGB(prefs, row) end
-    Motion.Play(mv, wasK, k, cross or bright ~= wasBright or tinted or drawn, wasGray, wasAlpha or alpha, alpha,
+    Motion.Play(mv, wasK, k, fade or bright ~= wasBright or tinted or drawn, wasGray, wasAlpha or alpha, alpha,
       glowMove, pulseOn, cross, a0, swell, sr, sg, sb)
   end
   return true
@@ -3760,16 +3777,21 @@ local function ApplyLook(button)
 
   Reposition(button)
   if animate or cross then
-    -- The twin in the look before: its art, layer, color and place.
-    local was = wasSpec or spec
-    Kinds.Paint(button.twins, was, wasOv, size, size * (was.aspect or 1), wasGray and true or false, wasR or 1,
-      wasG or 1, wasB or 1, wasAlpha or alpha, false)
+    -- The twin in the look before: its art, layer, color and place. Not
+    -- where a kind takes over on the same look (Motion.Faded): the icon
+    -- stands, and only the glow moves.
+    local fade = Motion.Faded(cross, bright ~= wasBright or tinted or drawn, wasAlpha, alpha)
+    if animate or fade then
+      local was = wasSpec or spec
+      Kinds.Paint(button.twins, was, wasOv, size, size * (was.aspect or 1), wasGray and true or false, wasR or 1,
+        wasG or 1, wasB or 1, wasAlpha or alpha, false)
+    end
     -- A change the mail made into New mail's glow, with an arrival waiting
     -- for it: the swell comes up with the glow (Motion.Take).
     local swell = Kinds.fading and row == "new" and glowing and pulseOn and Motion.Take()
     local sr, sg, sb
     if swell then sr, sg, sb = Kinds.GlowRGB(prefs, row) end
-    Motion.Play(mv, wasK, k, cross or bright ~= wasBright or tinted or drawn, wasGray, wasAlpha or alpha, alpha,
+    Motion.Play(mv, wasK, k, fade or bright ~= wasBright or tinted or drawn, wasGray, wasAlpha or alpha, alpha,
       glowMove, pulseOn, cross, a0, swell, sr, sg, sb)
   end
 end
@@ -5890,10 +5912,14 @@ function MB.PaintStage(fig, kind, size, o, move)
   local sr, sg, sb
   if swell then sr, sg, sb = Kinds.GlowRGB(prefs, kind, o.glow) end
   if animate or cross then
-    local was = wasSpec or spec
-    Kinds.Paint(fig.twins, was, wasOv, size, size * (was.aspect or 1), wasGray and true or false, wasR or 1,
-      wasG or 1, wasB or 1, wasAlpha or alpha, false)
-    Motion.Play(mv, wasK, k, cross or bright ~= wasBright or tinted or drawn, wasGray, wasAlpha or alpha, alpha,
+    -- As ApplyLook: the twin only where the icon's own look moved.
+    local fade = Motion.Faded(cross, bright ~= wasBright or tinted or drawn, wasAlpha, alpha)
+    if animate or fade then
+      local was = wasSpec or spec
+      Kinds.Paint(fig.twins, was, wasOv, size, size * (was.aspect or 1), wasGray and true or false, wasR or 1,
+        wasG or 1, wasB or 1, wasAlpha or alpha, false)
+    end
+    Motion.Play(mv, wasK, k, fade or bright ~= wasBright or tinted or drawn, wasGray, wasAlpha or alpha, alpha,
       glowMove, pulseOn, cross, a0, swell, sr, sg, sb)
   elseif appear then
     Motion.Play(mv, k, k, false, false, alpha, alpha, "in", pulseOn, false, 0, true, sr, sg, sb)
