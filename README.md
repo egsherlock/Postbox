@@ -95,7 +95,8 @@ instead, or be deleted the moment Postbox empties it (**Done mail**,
   command at a time, in the order the list shows. Under a search it collects
   what's shown; with rows selected (Shift-click a range, Ctrl-click one) it
   collects your picks. C.O.D. mail is never swept. An unread letter with
-  nothing attached is left for you, out of the buttons' counts: a click on
+  nothing attached, from a player, your alts or the game, is left for you,
+  out of the buttons' counts (auction house mail is taken as always): a click on
   it, either button, opens it to read, and Back finds it under the bar
   (Shift and Ctrl still pick it, and your picks collect it). A run, or a click on
   one mail, with more than one thing to take draws a thin line under the
@@ -550,7 +551,7 @@ icon steps aside.
   glow's color when mail arrives.
 - **The Minimap tab** reads in three groups (When it shows: the four
   tiles and the selected kind's rows; Icon: Count on icon, Count size,
-  and Size, Position and Lock position; Expiry marker). Beside them the
+  and Icon size, Position and Lock position; Expiry marker). Beside them the
   preview, and under it what the setting you point at does. A grayed-out
   setting says what turns it on. What
   needs Mail Memory (Mail waiting here, Mail on other characters, Count
@@ -586,8 +587,8 @@ it. **General** comes first: every character's mail and your last 7 days on
 cards across the top, with **Mail Memory**, **Character Groups** and
 **Manage Recipients** beside them; under them **Memory and history**
 (Remember mailboxes, Keep History for, History holds), **Alerts** (Warn
-about expiring mail, **Sound on new mail**, **Sound on a sale**, Marker
-on the icon, whose button
+about expiring mail, **Sound on new mail**, **Sound on a sale**, Expiry
+marker, whose button
 opens the Minimap tab at the marker, Chat line at login, Flash on new mail
 and Progress line)
 and **Characters** (Class icons, Character order, Hidden characters). The
