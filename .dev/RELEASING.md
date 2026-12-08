@@ -109,26 +109,37 @@ wondering what they missed.
 The repo holds one changelog, `CHANGELOG.md`, every version. It ships inside the
 addon zip on purpose, for players who look there.
 
-What CurseForge, Wago and the GitHub release show is shorter: **the newest five
-versions, then a link to the full changelog on GitHub** (Elliott, 2026-09-27: the
-whole file was far too long, one version alone too short). Nobody writes it by hand.
-The release workflow runs `.github/release-changelog.py` on the tag, which writes
-`.github/release-changelog.md` from `CHANGELOG.md`; `.pkgmeta` names that file as
-the manual changelog. The packager reads it from the checkout and never copies it
-into the zip. The GitHub release body is the same generated text, not the version's
-own section.
+What the sites show is shorter, and nobody writes it by hand
+(`.github/release-changelog.py`, run by the release workflow on the tag):
+
+- **CurseForge and Wago: the short form** (Elliott, 2026-12-08: five versions in
+  full was 939 lines for 2.1.0, "sooo long"; "always show the last version as
+  well"). The version tagged and the one before it, each as **the in-game What's
+  new has it**, in English: the version's opening lines from `CHANGELOG.md`, What's
+  new's groups, then the tagged version's `### License` section if it has one,
+  and a closing line that says how many changes the full list holds and links to
+  it. So the What's new section (above, *Before the tag*) is also the upload: write
+  it with that in mind. A version What's new does not hold (a patch release) shows
+  its own `CHANGELOG.md` section, which is short by nature; the workflow's log says
+  so with a warning. The script writes `.github/release-changelog.md`; `.pkgmeta`
+  names that file as the manual changelog, and the packager reads it from the
+  checkout and never copies it into the zip.
+- **The GitHub release: the full form**, the newest five versions, then a link to
+  the full changelog (Elliott, 2026-09-27). The packager posts the short text
+  there too, and the workflow's last step puts the full form back.
 
 - **The tag must match the newest heading.** `v1.40.2` needs `## 1.40.2` on top; a
   pre-release tag needs the version it will ship as (`v1.50.0-alpha.1` → `## 1.50.0`).
   Otherwise the workflow stops before anything is built or uploaded: write the
   section, delete the tag (`git tag -d vX.Y.Z && git push origin :vX.Y.Z`), and tag
   again.
-- **Preview it** before tagging: `python3 .github/release-changelog.py vX.Y.Z`
-  prints exactly what will be uploaded.
-- **Correcting it after the tag.** Fix `CHANGELOG.md`, then
+- **Preview it** before tagging: `python3 .github/release-changelog.py --short vX.Y.Z`
+  prints exactly what CurseForge will show; without `--short`, what the GitHub
+  release will.
+- **Correcting it after the tag.** Fix `CHANGELOG.md` (or What's new), then
   `python3 .github/release-changelog.py vX.Y.Z > notes.md` and
   `gh release edit vX.Y.Z --notes-file notes.md` for GitHub; CurseForge's copy is
-  edited on its site.
+  edited on its site, pasted from the `--short` output.
 
 ## Cutting the release
 
@@ -215,7 +226,7 @@ numbers: managers offer the newest file the player's channel allows, by date.
 | CurseForge API key | GitHub repo → Settings → Secrets → `CF_API_KEY` |
 | Wago / WoWInterface | Add the id to the `.toc` and uncomment the secret in the workflow |
 | What ships in the zip | `.pkgmeta` — verified against the built artifact, not assumed |
-| The uploaded changelog | `.github/release-changelog.py`, run by `.github/workflows/release.yml` |
+| The uploaded changelog | `.github/release-changelog.py` (`--short` for CurseForge, plain for GitHub), run by `.github/workflows/release.yml` |
 
 **CurseForge's own repository packaging must stay OFF.** The GitHub Action is the
 only thing that builds and uploads; with CF also watching the repo, every tag would

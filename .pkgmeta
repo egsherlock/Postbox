@@ -33,10 +33,12 @@ ignore:
   - Core/Style_Daylight.lua
   - Media/Styles
 
-# The changelog CurseForge, Wago and the GitHub release show: the newest five
-# versions and a link to the full CHANGELOG.md on GitHub. The release workflow
-# writes it from CHANGELOG.md just before the packager runs
-# (.github/release-changelog.py), so the repo only ever holds one changelog.
+# The changelog CurseForge and Wago show: the short form, the version tagged
+# and the one before it as the in-game What's new has them, and a link to the
+# full CHANGELOG.md on GitHub. The release workflow writes it just before the
+# packager runs (.github/release-changelog.py --short), so the repo only ever
+# holds one changelog; the GitHub release is given the newest five versions in
+# full by the workflow's last step.
 #
 # The packager reads a manual changelog from the checkout (from the package
 # only if a copy landed there), and naming a file here does not keep it out of

@@ -38,14 +38,18 @@ jobs:
         with:
           fetch-depth: 0   # packager needs full history for the changelog
 
-      # What CurseForge, Wago and the GitHub release show: the newest five
-      # versions in CHANGELOG.md and a link to the rest. .pkgmeta names this
-      # file as the manual changelog; the packager reads it from the checkout,
-      # and .github never reaches the zip, so the zip keeps the whole
-      # CHANGELOG.md. Fails, before anything is built, if the tag's version is
-      # not the newest heading (a beta's is the version it will ship as).
+      # What CurseForge and Wago show: the short form, the version tagged and
+      # the one before it as the in-game What's new has them, then a link to
+      # the full changelog. .pkgmeta names this file as the manual changelog;
+      # the packager reads it from the checkout, and .github never reaches the
+      # zip, so the zip keeps the whole CHANGELOG.md. The full form (the newest
+      # five versions) is written beside it for the GitHub release, below.
+      # Fails, before anything is built, if the tag's version is not the
+      # newest heading (a beta's is the version it will ship as).
       - name: Changelog for the upload
-        run: python3 .github/release-changelog.py "$GITHUB_REF_NAME" > .github/release-changelog.md
+        run: |
+          python3 .github/release-changelog.py --short "$GITHUB_REF_NAME" > .github/release-changelog.md
+          python3 .github/release-changelog.py "$GITHUB_REF_NAME" > "$RUNNER_TEMP/release-notes-full.md"
 
       # Pinned to the commit that built v1.50.0, so the upload cannot change
       # under a release. On this commit a failed CurseForge upload stops the
@@ -66,3 +70,13 @@ jobs:
           # WAGO_API_TOKEN; under any other name the upload is silently skipped.
           # WAGO_API_TOKEN: ${{ secrets.WAGO_API_TOKEN }}
           # WOWI_API_TOKEN: ${{ secrets.WOWI_API_TOKEN }}
+
+      # The packager gives the GitHub release the same short text it uploads.
+      # The release page is where someone reads the detail, so it gets the full
+      # form back: the newest five versions. Last on purpose: if this step
+      # fails, the release and both uploads are already done, and the page
+      # simply keeps the short text.
+      - name: Full changelog on the GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release edit "$GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/release-notes-full.md"
