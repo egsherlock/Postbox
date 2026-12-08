@@ -6039,8 +6039,11 @@ end -- sections 17 and 18
 -- sorted between two mails, so an item is attached only where the GUID still
 -- agrees with the position -- or has been found again elsewhere in the bags.
 --
--- Nothing here is combat-sensitive: PickupContainerItem, ClickSendMailItemButton
--- and SendMail are plain C APIs, and a mailbox cannot be open in combat anyway.
+-- Nothing here checks combat. It relies on PickupContainerItem,
+-- ClickSendMailItemButton and SendMail being plain C APIs, not protected
+-- ones. A mailbox can be open in combat (COMBAT_TAINT.md), so a queue pass,
+-- Alt+right-click's sweep and attach by kind can all run then. PostboxAPI's
+-- PrepareMail refuses in combat (Core/PublicAPI.lua); these ways in do not.
 -------------------------------------------------------------
 
 -- One block, so the twenty-odd helpers below are released at its end: a
