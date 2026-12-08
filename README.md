@@ -355,7 +355,7 @@ Most mail, Name or Last played.
   row says the gold its mail will hold (the price less the cut, plus your
   deposit), with the price asked in its tooltip. An auction posted on
   another computer or before Postbox gets its price from the auction
-  house's list of your auctions, where it can only sell for its buyout.
+  house's list of your auctions, where it can only sell for its buyout. Postbox reads the game's own mail and auction house messages. It needs no auction addon and asks the auction house for nothing, so it runs beside Auctionator; TradeSkillMaster has a mail window of its own, and Postbox tells you once how to keep just one.
 - **Sales on the way:** until its gold lands, a sale reads "On its way"
   in gray, with an hourglass and the time of day the gold arrives (from
   the auction house's own list of your auctions where it has shown that
