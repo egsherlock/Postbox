@@ -4874,6 +4874,18 @@ do
     end
   end
 
+  -- Words that stand straight on the paper (a list's empty-state words, the
+  -- bag's on its one sheet, Parts.PageWords): the secondary text's ink on
+  -- the rows' ground, fitted to the paper (R.Ink), clean on the bright
+  -- paper; with the paper off, the house's ink and shadow again.
+  local function InkWords(fs, on)
+    local T = ns.Theme
+    local roles = T and T.TextRoles
+    local token = roles and roles.secondary and roles.secondary.color or "textSecondary"
+    T.SetColor(fs, token, on and "row" or nil)
+    Shadow(fs, on and R.light)
+  end
+
   local function Paint(L, on)
     local empty = L.empty
     if not empty then return end
@@ -4888,11 +4900,7 @@ do
       return
     end
     L.inked = key
-    local T = ns.Theme
-    local roles = T and T.TextRoles
-    local token = roles and roles.secondary and roles.secondary.color or "textSecondary"
-    T.SetColor(empty, token, on and "row" or nil)
-    Shadow(empty, on and R.light)
+    InkWords(empty, on)
     -- The words are a text of the list's own frame, and the paper lies on
     -- the scroll child, a frame inside that one, which the client draws
     -- over its parent's texts: the words stood under the paper. While the
@@ -4918,6 +4926,47 @@ do
       L.at = at
       Place(L, empty, at)
     end
+  end
+
+  -- The words a frame on one sheet of the paper says when it has nothing to
+  -- show (Theme.PageGround's frame's `Empty`: the Mail tab's bag, Core/
+  -- BagView.lua) are the list's empty-state words in every way: the same
+  -- ink and shadow (InkWords), and the same place, the points the list's own
+  -- words stand on now (on the paper, the middle of the first paper's
+  -- height; off, the house's place, which is the bag's too), so the words
+  -- do not move as the view changes. They stood in the house's light ink
+  -- with its shadow, on the bright paper. The list's words are the frame's
+  -- owner's `Empty`. Asked at each lay of the sheet: two compares when
+  -- nothing moved; nothing is made.
+  function Parts.PageWords(frame)
+    local fs = frame.Empty
+    if not fs then return end
+    local mode = R.mode
+    local on = (mode == "light" or mode == "dark") and true or false
+    local key = on and mode or false
+    if frame.__pbWordsInk ~= key then
+      frame.__pbWordsInk = key
+      InkWords(fs, on)
+    end
+    local owner = frame:GetParent()
+    local words = owner and owner.Empty
+    if not words or words == fs then return end
+    local L = frame.__pbWordsL
+    if not L then
+      for i = 1, #lists do
+        if lists[i].empty == words then
+          L = lists[i]
+          break
+        end
+      end
+      if not L then return end
+      frame.__pbWordsL = L
+    end
+    local at = L.at or false
+    if frame.__pbWordsAt == at then return end
+    frame.__pbWordsAt = at
+    fs:ClearAllPoints()
+    for i = 1, words:GetNumPoints() do fs:SetPoint(words:GetPoint(i)) end
   end
 
   LayBands = function(L, force)
@@ -5370,6 +5419,8 @@ do
       paper:SetVertexColor(v, v, v, 1)
       paper:SetShown(mode ~= "none")
     end
+    -- A page's words (the bag's), as the list's (Parts.PageWords).
+    if wrap.__pbPage then Parts.PageWords(wrap) end
     local scroll = wrap._scroll
     local box = scroll and type(scroll.GetScrollChild) == "function" and scroll:GetScrollChild() or nil
     if not box then return end
@@ -5391,6 +5442,7 @@ do
   -- Light and Dark are the paper at each one's value; None is no sheet,
   -- the dark list. -> whether a sheet is laid.
   function Skin.PageGround(frame)
+    frame.__pbPage = true
     Parts.MessageGround(frame)
     return R.mode ~= "none"
   end
