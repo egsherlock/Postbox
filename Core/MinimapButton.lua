@@ -4811,8 +4811,8 @@ end
 --       draws it at an icon of `size`.
 -------------------------------------------------------------
 MB.CROSSFADE = Motion.CROSS
--- (The options list them by name, in the player's language: OptionsMinimap's
--- Kinds.MakeItems.)
+-- (The options list them in groups, the painted by name in the player's
+-- language: OptionsMinimap's NAMES.groups and Kinds.SortStyles.)
 MB.ICON_ORDER = { "letter", "letterclean", "sealed", "stamped", "stampedclean", "weathered", "bundle", "bundleclean",
   "open", "scroll", "seal", "parcel", "parcelclean", "mailbag", "satchel", "quill", "pillar", "pillarclean", "stone",
   "stoneclean", "wood", "woodclean", "gold", "goldclean", "flagdown", "flatletter", "blizzard", "postbox",

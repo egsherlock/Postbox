@@ -96,12 +96,13 @@ and auctions counted the moment they happen.**
 - **Expiry marker** (Options > Minimap): a heading of its own. Shape is
   one list (Off, or a shape, with Diamond and X new), Offset's X and Y
   share a row, and the preview shows the marker enlarged as you choose.
-- **Icon lists** (Options > Minimap, each kind's Icon): pictures only:
-  Same as New mail, the Group icons (for other characters' mail), then
-  Game's own (the game's own mail icon, on Retail and on WoW Forever)
-  first and every style from A to Z, Flag down among them, with Flat
-  letter and Minimal letter last. On WoW Forever, Retail's envelope is
-  among them too, as Retail envelope.
+- **Icon lists** (Options > Minimap, each kind's Icon): pictures only,
+  in groups with a heading each: Same as New mail and the Group icons
+  (for other characters' mail) first, then **Blizzard** (Game's own, the
+  game's own mail icon on Retail and on WoW Forever, with Retail
+  envelope right beside it on WoW Forever), **Flat** (Flat letter and
+  Minimal letter) and **Painted** (every other style from A to Z, Flag
+  down among them).
 - **Seven more icons for other characters' mail** (Options > Minimap >
   Mail on other characters > Icon): Letter for you, Two pillar boxes,
   Two mail sacks, Two letters, Two sealed letters, Two parcels and Open

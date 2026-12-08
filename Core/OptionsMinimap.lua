@@ -136,11 +136,18 @@ local NAMES = {
     retailenvelope = "OPT_MINIMAP_ICON_RETAIL" },
   clean = { letterclean = "letter", bundleclean = "bundle", parcelclean = "parcel", pillarclean = "pillar",
     stoneclean = "stone", woodclean = "wood", goldclean = "gold" },
-  -- The styles every list puts out of the order by name: Game's own (the
-  -- style id "blizzard": each game's own mail icon, MinimapButton's ICONS)
-  -- first, then the others by name, then the two flat ones last, in this
-  -- order.
-  last = { blizzard = -1, flatletter = 1, postbox = 2 },
+  -- The styles of every Icon list in three groups, in this order, each
+  -- under its heading: the game's own icons (the style id "blizzard":
+  -- each game's own mail icon, MinimapButton's ICONS; WoW Forever's
+  -- Retail envelope beside it), the two flat ones, then the painted: every
+  -- style not named here, by name. The named ones keep the order given.
+  -- The one place the grouping is set (Kinds.Group reads it); a group
+  -- with nothing in a list has no heading there.
+  groups = {
+    { head = "OPT_MINIMAP_ICON_HEAD_BLIZZARD", ids = { "blizzard", "retailenvelope" } },
+    { head = "OPT_MINIMAP_ICON_HEAD_FLAT", ids = { "flatletter", "postbox" } },
+    { head = "OPT_MINIMAP_ICON_HEAD_PAINTED" },
+  },
   -- The heading over a kind's own icons in its Icon list, saying what they
   -- are (Mail on other characters': Group icons); a kind not named here,
   -- should one get icons of its own, says "Its own icon".
@@ -277,9 +284,10 @@ end
 --
 -- A kind's icon is the first of its rows: ONE list per kind, each choice
 -- with its picture, in groups with quiet headings -- Same as New mail
--- first, then Its own icon (Mail on other characters') and the styles
--- (MB.KindIconChoices), Game's own first, then the styles by name with
--- Flat letter and Minimal letter last (Kinds.SortStyles) -- a choice this host
+-- first, then Its own icon (Mail on other characters': Group icons) and the
+-- styles (MB.KindIconChoices) in three groups, Blizzard (Game's own, and
+-- Retail envelope where it exists), Flat and Painted, the painted by name
+-- (NAMES.groups, Kinds.SortStyles) -- a choice this host
 -- cannot draw listed faint, its tooltip saying why, never left out. Closed,
 -- the list says its choice's words alone: the stage shows its picture.
 -------------------------------------------------------------
@@ -330,8 +338,8 @@ function Kinds.MakeItems(kind)
     local e = choices[i]
     if e.group ~= last then
       last = e.group
-      local head = (e.group == "art" and (NAMES.artHead[kind] or "OPT_MINIMAP_ICON_OWN"))
-        or (e.group == "style" and kind ~= "new" and "OPT_MINIMAP_ICON_TITLE") or nil
+      -- The styles' headings are their groups' (Kinds.SortStyles).
+      local head = (e.group == "art" and (NAMES.artHead[kind] or "OPT_MINIMAP_ICON_OWN")) or nil
       if head then items[#items + 1] = { heading = true, name = L[head] } end
     end
     local id, name
@@ -350,9 +358,30 @@ function Kinds.MakeItems(kind)
   return items, ids, byId
 end
 
--- A style's place in its list: by its name as the player's language says
--- it (its accented letters read plain, case aside), but Game's own first
--- and Flat letter and Minimal letter last, in that order (NAMES.last).
+-- A style's group (an index of NAMES.groups) and its place among the ids
+-- that group names (nil: by name), from one lookup made the first time.
+function Kinds.Group(id)
+  local by = Kinds.groupOf
+  if not by then
+    by = {}
+    for g = 1, #NAMES.groups do
+      local ids = NAMES.groups[g].ids
+      if ids then
+        for j = 1, #ids do by[ids[j]] = { g, j } end
+      else
+        Kinds.groupRest = g
+      end
+    end
+    Kinds.groupOf = by
+  end
+  local at = by[id]
+  if at then return at[1], at[2] end
+  return Kinds.groupRest, nil
+end
+
+-- A style's place in its list: its group first (NAMES.groups), then the
+-- place its group gives it, else its name as the player's language says it
+-- (its accented letters read plain, case aside).
 function Kinds.SortKey(item)
   local key = item.sortKey
   if not key then
@@ -363,15 +392,18 @@ function Kinds.SortKey(item)
 end
 
 function Kinds.Before(a, b)
-  local ra, rb = NAMES.last[a.entry.id] or 0, NAMES.last[b.entry.id] or 0
-  if ra ~= rb then return ra < rb end
+  local ga, pa = Kinds.Group(a.entry.id)
+  local gb, pb = Kinds.Group(b.entry.id)
+  if ga ~= gb then return ga < gb end
+  if pa and pb and pa ~= pb then return pa < pb end
   local ka, kb = Kinds.SortKey(a), Kinds.SortKey(b)
   if ka ~= kb then return ka < kb end
   return a.entry.id < b.entry.id
 end
 
 -- The styles of a list (its last run of items, MB.KindIconChoices' "style"
--- group) put in that order, once, as the list is made.
+-- group) put in that order, each group under its heading, once, as the
+-- list is made.
 function Kinds.SortStyles(items)
   local first
   for i = 1, #items do
@@ -384,8 +416,17 @@ function Kinds.SortStyles(items)
   if not first then return end
   local run = {}
   for i = first, #items do run[#run + 1] = items[i] end
+  for i = #items, first, -1 do items[i] = nil end
   table.sort(run, Kinds.Before)
-  for i = 1, #run do items[first + i - 1] = run[i] end
+  local shown
+  for i = 1, #run do
+    local g = Kinds.Group(run[i].entry.id)
+    if g ~= shown then
+      shown = g
+      items[#items + 1] = { heading = true, name = L[NAMES.groups[g].head] }
+    end
+    items[#items + 1] = run[i]
+  end
 end
 
 -- The owner's drawing of an item's art in the list (Dropdown's paintArt;
