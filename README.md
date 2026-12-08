@@ -536,7 +536,8 @@ icon steps aside.
   **Expiry marker** (Options > Minimap): **Shape** (Off, or dot, ring,
   square, diamond, bar, X, "!" or a triangle that fits its spot, which
   turns it on; a new setup starts on "!"),
-  its **Color**, its **Anchor** (any corner, side or the center of the
+  its **Color**, its **Size** (Small, Normal or Large, still growing with
+  the icon), its **Position** (any corner, side or the center of the
   icon) and its **Offset**, X and Y, a pixel at a time; the preview
   shows it enlarged as you choose. **Warn about expiring mail**
   (Options > General) says which mail counts. While it shows, the icon is

@@ -118,6 +118,8 @@ local NAMES = {
   shape = { dot = "OPT_MINIMAP_MARKER_DOT", ring = "OPT_MINIMAP_MARKER_RING", square = "OPT_MINIMAP_MARKER_SQUARE",
     diamond = "OPT_MINIMAP_MARKER_DIAMOND", bar = "OPT_MINIMAP_MARKER_BAR", x = "OPT_MINIMAP_MARKER_X",
     exclamation = "OPT_MINIMAP_MARKER_EXCLAMATION", triangle = "OPT_MINIMAP_MARKER_TRIANGLE" },
+  msize = { small = "OPT_MINIMAP_COUNTSIZE_SMALL", normal = "OPT_MINIMAP_COUNTSIZE_NORMAL",
+    large = "OPT_MINIMAP_COUNTSIZE_LARGE" },
   anchor = { TOPLEFT = "OPT_MINIMAP_ANCHOR_TL", TOP = "OPT_MINIMAP_ANCHOR_T", TOPRIGHT = "OPT_MINIMAP_ANCHOR_TR",
     LEFT = "OPT_MINIMAP_ANCHOR_L", CENTER = "OPT_MINIMAP_ANCHOR_C", RIGHT = "OPT_MINIMAP_ANCHOR_R",
     BOTTOMLEFT = "OPT_MINIMAP_ANCHOR_BL", BOTTOM = "OPT_MINIMAP_ANCHOR_B", BOTTOMRIGHT = "OPT_MINIMAP_ANCHOR_BR" },
@@ -1236,8 +1238,9 @@ end
 --
 -- One marker for the whole icon, whatever kind shows: Shape (Off, or the
 -- shape that turns it on; each item its shape in its color, drawn by
--- MinimapButton's own marker), Color, Anchor and Offset (X and Y on one
--- row), each writing what its control in the old card wrote. Shape greys with Warn
+-- MinimapButton's own marker), Color, Size, Position (Anchor until 2.1)
+-- and Offset (X and Y on one row), each writing what its control in the
+-- old card wrote (Size, new in 2.1, its own key). Shape greys with Warn
 -- about and Mail Memory (State.Warnings); the others too, and while the
 -- marker is off. A choice pointed at shows on the stage's icon, the loupe's
 -- enlarged, before it is picked.
@@ -1311,6 +1314,7 @@ function Expiry.Build(block, rows)
       local r, g, b = MB().GetMarkerCustom()
       return r and string.format("%.3f %.3f %.3f", r, g, b) or false
     end,
+    function() return MB().GetMarkerSize() end,
     function() return MB().GetMarkerCorner() end,
     function() return MB().GetMarkerX() end,
     function() return MB().GetMarkerY() end,
@@ -1340,11 +1344,25 @@ function Expiry.Build(block, rows)
       Expiry.After()
     end,
   })
+  -- Size: the words Count size uses, each step a share of the icon.
+  local sizes = {}
+  for _, id in ipairs((Icon and Icon.MARKER_SIZES) or {}) do
+    sizes[#sizes + 1] = { id = id, name = L[NAMES.msize[id]], what = "msize" }
+  end
+  local size = Expiry.Dropdown(block, L["OPT_MINIMAP_SIZEKIND_TITLE"], L["OPT_MINIMAP_MARKERSIZE_DESC"], {
+    items = sizes,
+    get = function() return MB().GetMarkerSize() end,
+    set = function(id)
+      MB().SetMarkerSize(id)
+      Expiry.After()
+    end,
+  })
   local corners = {}
   for _, id in ipairs((Icon and Icon.MARKER_CORNERS) or {}) do
     corners[#corners + 1] = { id = id, name = L[NAMES.anchor[id]], what = "corner" }
   end
-  local anchor = Expiry.Dropdown(block, L["OPT_MINIMAP_ANCHOR_TITLE"], L["OPT_MINIMAP_ANCHOR_DESC"], {
+  -- Position (Anchor until 2.1): the icon's own Position's word.
+  local anchor = Expiry.Dropdown(block, L["OPT_MINIMAP_POS_TITLE"], L["OPT_MINIMAP_ANCHOR_DESC"], {
     items = corners,
     get = function() return MB().GetMarkerCorner() end,
     set = function(id)
@@ -1365,7 +1383,7 @@ function Expiry.Build(block, rows)
     after = Stage.Repaint,
   })
   offset.entry.stage = "minimap"
-  Expiry.rows = { color, anchor, offset, ox, oy }
+  Expiry.rows = { color, size, anchor, offset, ox, oy }
   for i = 1, #Expiry.rows do
     local row = Expiry.rows[i]
     Rows.Why(row, "OPT_MINIMAP_WHY_WARN")
@@ -1375,7 +1393,7 @@ function Expiry.Build(block, rows)
   end
 end
 
--- Color, Anchor and the offsets: live while there is a marker to wear
+-- Color, Size, Position and the offsets: live while there is a marker to wear
 -- them (Shape is State.Warnings').
 function Expiry.State()
   local rows = Expiry.rows
@@ -1397,13 +1415,15 @@ function Expiry.ItemEnter(_, item)
   Stage.StopPlay()
   local o, m = Stage.o, Stage.mo
   Section.Clear(o)
-  m.on, m.shape, m.color, m.corner = nil, nil, nil, nil
+  m.on, m.shape, m.color, m.corner, m.size = nil, nil, nil, nil, nil
   if item.what == "shape" then
     if item.id == "off" then m.on = false else m.on, m.shape = true, item.id end
   elseif item.what == "mcolor" then
     m.color = item.id
   elseif item.what == "corner" then
     m.corner = item.id
+  elseif item.what == "msize" then
+    m.size = item.id
   end
   o.mark = m
   Stage.hover = true

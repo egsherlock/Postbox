@@ -94,8 +94,9 @@ and auctions counted the moment they happen.**
   line, Play shows each kind in turn, and the key before it shows or hides
   the expiry marker there.
 - **Expiry marker** (Options > Minimap): a heading of its own. Shape is
-  one list (Off, or a shape, with Diamond and X new), Offset's X and Y
-  share a row, and the preview shows the marker enlarged as you choose.
+  one list (Off, or a shape, with Diamond and X new), Size is new (Small,
+  Normal or Large), Anchor is now Position, Offset's X and Y share a row,
+  and the preview shows the marker enlarged as you choose.
 - **Icon lists** (Options > Minimap, each kind's Icon): pictures only,
   in groups with a heading each: Same as New mail and the Group icons
   (for other characters' mail) first, then **Blizzard** (Game's own, the

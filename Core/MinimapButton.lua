@@ -90,11 +90,12 @@ local DEFAULTS = {
   -- holds the shape it was made with: Exclamation since 2.1, Dot before),
   -- its colour ("red", "gold", "accent",
   -- "class", "white" or "custom", the colour in `markerHex`), the spot on
-  -- the icon it is anchored to (Anchor: a corner or the middle of a side,
-  -- "TOPRIGHT" .. "BOTTOM"; the key kept its old name, from when only three
-  -- corners were offered), and how far it is moved from there, in whole
-  -- screen pixels (Offset X and Offset Y, -20 to 20; +x right, +y up).
-  -- Section 1b.
+  -- the icon it stands on (Position, Anchor until 2.1: a corner or the
+  -- middle of a side, "TOPRIGHT" .. "BOTTOM"; the key kept its old name,
+  -- from when only three corners were offered), and how far it is moved
+  -- from there, in whole screen pixels (Offset X and Offset Y, -20 to 20;
+  -- +x right, +y up). Its Size (`markerSize`) is deliberately not seeded:
+  -- unset is Normal (MB.MARKER_SIZE_DIV). Section 1b.
   marker       = "exclamation",
   markerColor  = "red",
   markerCorner = "TOPRIGHT",
@@ -831,8 +832,9 @@ local MARKER_SHAPES = { dot = true, ring = true, square = true, diamond = true, 
   exclamation = true, triangle = true }
 MB.MARKER_SHAPES = { "dot", "ring", "square", "diamond", "bar", "x", "exclamation", "triangle" }
 
--- Anchor (`markerCorner`, the name it had when only three corners were
--- offered): the spot on the icon the marker is anchored to, one of the
+-- Position (`markerCorner`, the name it had when only three corners were
+-- offered; Anchor in the options until 2.1): the spot on the icon the
+-- marker is anchored to, one of the
 -- nine a frame is anchored by -- a corner, the middle of a side, or the
 -- centre. The bottom right is where the count sits; it is offered all the
 -- same. Each spot's side of the icon: x -1 the left, 1 the right, 0 the
@@ -855,7 +857,7 @@ local function MarkerCorner(prefs)
 end
 
 -- Offset X and Offset Y (`markerX`, `markerY`): how far the marker is moved
--- from its anchor, in whole screen pixels, so it stays as crisp as it is
+-- from its Position, in whole screen pixels, so it stays as crisp as it is
 -- anywhere else; +x is right, +y is up. A stored value outside the range (a
 -- hand edit) is held to it.
 local OFFSET_MAX = 20
@@ -869,6 +871,16 @@ local function MarkerOffset(v)
   if v < -OFFSET_MAX then return -OFFSET_MAX end
   return v
 end
+
+-- Size (`markerSize`): how big the marker is, as a share of the icon's
+-- side, so it still follows Icon size: Small a fifth, Normal a quarter (the
+-- size it always had), Large a third. Saved only when it is not Normal;
+-- unset or unknown reads as Normal, so a profile that never chose, a reset
+-- one and 2.0.0 (which never reads it) draw the marker as before. The one
+-- rule from the share to the marker's `d` is MB.MarkSide (below), read
+-- by PaintMark and MB.MarkSpill.
+MB.MARKER_SIZES = { "small", "normal", "large" }
+MB.MARKER_SIZE_DIV = { small = 5, normal = 4, large = 3 }
 
 -- Two settings choose a colour, from much the same list:
 --
@@ -1937,8 +1949,9 @@ end
 -- Every shape is a fill over a dark edge a screen pixel wider all round
 -- (black at 0.9, whatever the fill's colour), the edge that holds it over
 -- snow and over a cave alike, and every one is sized in whole screen pixels
--- from one number, `d`: a quarter of the icon, rounded, and never under 4,
--- the least that still reads as a round dot on a 16 px icon.
+-- from one number, `d`: a quarter of the icon (Size Normal; a fifth for
+-- Small, a third for Large: MB.MarkSide), rounded, and never under 4, the
+-- least that still reads as a round dot on a 16 px icon.
 --
 -- Where it stands is the art's, not the square's: each style's visible box
 -- (`spec.box`, measured from its art) over the rect the icon is drawn in.
@@ -2005,6 +2018,14 @@ local TRI_FILE = MEDIA .. "minimap-triangle.tga"
 local TILE_FILE = MEDIA .. "white8x8.tga"
 local DOT_MIN, DOT_CELL_MAX = 4, 21
 local DOT_EDGE_ALPHA = 0.9
+
+-- The marker's `d` in screen pixels for an icon `size` wide in the units of
+-- a frame whose screen pixel is `px`, at Size `msize` (an MB.MARKER_SIZES
+-- id; nil or unknown: Normal): the icon's side in pixels over the Size's
+-- share (MB.MARKER_SIZE_DIV), rounded, never under DOT_MIN.
+function MB.MarkSide(size, px, msize)
+  return math.max(DOT_MIN, math.floor(size / px / (MB.MARKER_SIZE_DIV[msize] or 4) + 0.5))
+end
 
 -- The strip's cell for a disc `d` pixels across, on its 512 x 64 file: it
 -- starts at d*d + d - 20 (the cells for 4 to d-1, each 2d + 2 texels wide,
@@ -2212,14 +2233,15 @@ end
 
 -- How far the marker reaches past the icon's top (positive) or below its
 -- foot (negative), in the units of a frame whose screen pixel is `px`, on
--- art `spec` drawn `size` wide, the offset aside; 0 where it stays within
--- them, and at a middle spot. The options' drawing centres a figure with
--- its marker by it.
-function MB.MarkSpill(shape, corner, size, px, spec)
+-- art `spec` drawn `size` wide, the offset aside, at Size `msize` (nil: the
+-- one chosen); 0 where it stays within them, and at a middle spot. The
+-- options' drawing centres a figure with its marker by it.
+function MB.MarkSpill(shape, corner, size, px, spec, msize)
   local ay = ANCHOR_Y[corner]
   if not ay or ay == 0 or not px or px <= 0 then return 0 end
   if not MARKER_SHAPES[shape] then shape = DEFAULTS.marker end
-  local d = math.max(DOT_MIN, math.floor(size / px / 4 + 0.5))
+  if msize == nil then msize = Settings().markerSize end
+  local d = MB.MarkSide(size, px, msize)
   local w, h = MarkGeometry(shape, d, corner)
   local iw = size / px
   local ih = iw * (spec and spec.aspect or 1)
@@ -2233,16 +2255,18 @@ end
 -- shape, Exclamation, top right); ox, oy: Offset X and Offset Y, in screen
 -- pixels (nil: none); color: a Color choice (nil: the one chosen); box:
 -- the art's visible box in the icon's rect, the style's `spec.box` (nil:
--- the rect itself). The rect is the icon texture's as drawn (its width and
--- height: the stock envelope is wider than tall). Built once (the
--- Exclamation's point, two more regions, the first time it is chosen);
--- sized and placed again only when the icon's size or drawn rect, its
--- anchor, the screen pixel (UI scale, the map's scale), its shape, its
--- spot, its offset or the art has changed. Under every
+-- the rect itself); msize: Size, an MB.MARKER_SIZES id (nil: Normal, so a
+-- caller passes the saved `markerSize` as it is). The rect is the icon
+-- texture's as drawn (its width and height: the stock envelope is wider
+-- than tall). Built once (the Exclamation's point, two more regions, the
+-- first time it is chosen); sized and placed again only when the icon's
+-- size or drawn rect, its anchor, the screen pixel (UI scale, the map's
+-- scale), its shape, its spot, its offset, its Size or the art has
+-- changed. Under every
 -- shape but the Exclamation it is two regions, __pbMark over __pbMarkEdge.
 local MARK_NO_BOX = { l = 0, r = 0, t = 0, b = 0 }
 
-local function PaintMark(holder, anchor, size, on, shape, corner, ox, oy, color, box)
+local function PaintMark(holder, anchor, size, on, shape, corner, ox, oy, color, box, msize)
   local dot = holder.__pbMark
   local point, pointEdge = holder.__pbMark2, holder.__pbMarkEdge2
   if not on then
@@ -2300,10 +2324,11 @@ local function PaintMark(holder, anchor, size, on, shape, corner, ox, oy, color,
   if ah <= 0 then ah = size end
   if dot.__pbSize ~= size or dot.__pbAnchor ~= anchor or dot.__pbPx ~= px or dot.__pbCorner ~= corner
     or dot.__pbX ~= ox or dot.__pbY ~= oy or dot.__pbBox ~= box
-    or dot.__pbW ~= aw or dot.__pbH ~= ah then
+    or dot.__pbW ~= aw or dot.__pbH ~= ah or dot.__pbMSize ~= msize then
     dot.__pbSize, dot.__pbAnchor, dot.__pbPx, dot.__pbCorner = size, anchor, px, corner
     dot.__pbX, dot.__pbY, dot.__pbBox, dot.__pbW, dot.__pbH = ox, oy, box, aw, ah
-    local d = math.max(DOT_MIN, math.floor(size / px / 4 + 0.5))
+    dot.__pbMSize = msize
+    local d = MB.MarkSide(size, px, msize)
     local w, h, stem, gap = MarkGeometry(shape, d, corner)
     -- Where it stands on the art, the "!" as a whole (MarkPlace).
     local x, y = MarkPlace(shape, corner, w, h, aw / px, ah / px, box)
@@ -2989,7 +3014,7 @@ ApplyEuiSkin = function()
     not (animate and k > wasK) and MB._CountMore())
   view.holder, view.anchor, view.side = overlay, anchor, side
   PaintMark(overlay, anchor, side, view.alert, MarkerShape(prefs), MarkerCorner(prefs),
-    prefs.markerX, prefs.markerY, MarkerColorMode(prefs), Kinds.Box(spec, ov))
+    prefs.markerX, prefs.markerY, MarkerColorMode(prefs), Kinds.Box(spec, ov), prefs.markerSize)
 
   euiSkin.applied = true
   if animate or cross then
@@ -3359,7 +3384,7 @@ local function ApplyLook(button)
     not (animate and k > wasK) and MB._CountMore())
   view.holder, view.anchor, view.side = over, ref, size
   PaintMark(over, ref, size, view.alert, MarkerShape(prefs), MarkerCorner(prefs),
-    prefs.markerX, prefs.markerY, MarkerColorMode(prefs), Kinds.Box(spec, ov))
+    prefs.markerX, prefs.markerY, MarkerColorMode(prefs), Kinds.Box(spec, ov), prefs.markerSize)
 
   Reposition(button)
   if animate or cross then
@@ -4388,7 +4413,7 @@ MB.Refresh = Refresh
 -- visibility depends on, captured at the moment the report is built.
 function MB.Diagnose()
   return string.format(
-    "runtime %s | suppressing %s | eui candidate %s applied %s tries %d fallback %s | own button %s | mail waiting %s | looks new %s here %s alts %s none %s | colors %s %s %s %s | now %s by %s | count %s %d%s | marker %s %s | %s %s %s %+d,%+d | glow %s",
+    "runtime %s | suppressing %s | eui candidate %s applied %s tries %d fallback %s | own button %s | mail waiting %s | looks new %s here %s alts %s none %s | colors %s %s %s %s | now %s by %s | count %s %d%s | marker %s %s | %s %s %s %s %+d,%+d | glow %s",
     tostring(runtimeActive), tostring(suppressing),
     tostring((EuiSkinCandidate())), tostring(euiSkin.applied),
     euiSkin.tries, tostring(euiSkin.fallback),
@@ -4398,7 +4423,8 @@ function MB.Diagnose()
     view.shown and Looks.Nearest(view.small, not view.bright, view.glow) or "hide", tostring(view.row),
     CountMode(), view.count, (view.more == "?" and "?") or (view.more and "+") or "",
     MarkerOn() and "on" or "off", view.alert and "SHOWING" or "quiet",
-    MarkerShape(), MarkerColorMode(), MarkerCorner(), MarkerOffset(Settings().markerX), MarkerOffset(Settings().markerY),
+    MarkerShape(), MarkerColorMode(), MarkerCorner(), MB.GetMarkerSize(),
+    MarkerOffset(Settings().markerX), MarkerOffset(Settings().markerY),
     GlowColorMode()) .. MB.PaintLog.Lines()
 end
 
@@ -4573,6 +4599,19 @@ function MB.GetMarkerCorner() return MarkerCorner() end
 function MB.SetMarkerCorner(corner)
   if not ANCHOR_X[corner] then return end
   Settings().markerCorner = corner
+  Refresh()
+end
+
+-- The marker's Size (MB.MARKER_SIZES; unset: "normal").
+function MB.GetMarkerSize()
+  local mode = Settings().markerSize
+  return MB.MARKER_SIZE_DIV[mode] and mode or "normal"
+end
+
+function MB.SetMarkerSize(mode)
+  if not MB.MARKER_SIZE_DIV[mode] then return end
+  -- Normal is the default: stored as nothing, as a reset leaves it.
+  Settings().markerSize = (mode ~= "normal") and mode or nil
   Refresh()
 end
 
@@ -5155,7 +5194,7 @@ end
 --       "small"), dim, glowOn (the look's parts, section 1b), color (an
 --       MB.COLORS id), glow (a GLOW_COLORS id), pulse (a level), entry (an
 --       MB.KindIconChoices entry), mark (a table: on, shape, color, corner,
---       x, y; each nil reads what is saved). `move`: from what this figure
+--       x, y, size; each nil reads what is saved). `move`: from what this figure
 --       showed last to this, as the map moves between kinds.
 --   MB.StopStage(fig)   every group of the figure stopped where it stands.
 --   MB.StageShape() -> "round" | "box", height   the map's outline as the
@@ -5375,7 +5414,8 @@ function MB.PaintStage(fig, kind, size, o, move)
   local on = m.on
   if on == nil then on = MarkerOn(prefs) end
   PaintMark(over, ref, size, on, m.shape or MarkerShape(prefs), m.corner or MarkerCorner(prefs),
-    m.x or prefs.markerX, m.y or prefs.markerY, m.color or MarkerColorMode(prefs), Kinds.Box(spec, ov))
+    m.x or prefs.markerX, m.y or prefs.markerY, m.color or MarkerColorMode(prefs), Kinds.Box(spec, ov),
+    m.size or prefs.markerSize)
   if animate or cross then
     local was = wasSpec or spec
     Kinds.Paint(fig.twins, was, wasOv, size, size * (was.aspect or 1), wasGray and true or false, wasR or 1,
