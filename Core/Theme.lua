@@ -6095,6 +6095,13 @@ Theme.AtlasSets = {
 --     master redrawn is measured again. Theme.SeatGlyph places by them.
 --     `downPx`, where given: whole screen pixels Theme.SeatGlyph sets the
 --     glyph under its ink's centred place (the search box's figures).
+--   `subPx`, where given: a part of a screen pixel Theme.SeatGlyph sets the
+--     glyph lower after it has chosen the glyph's whole pixel, so the glyph
+--     is left between two pixels and the client blends each row of its art
+--     half into the next: soft (the seat's notes). A `downPx` of a half
+--     would not do it: it is added before the rounding, so it lands on one
+--     whole pixel or the next, depending on where the window stands. Only
+--     the one-bag pouch asks for it, as a trial.
 --
 -- Sharpness. The art is 2 texels per UI unit. A texel snapping bias above 0
 -- "sharpens": the renderer picks a texel instead of blending texels (the API
@@ -6188,14 +6195,17 @@ do
     ["envelope-12"] = { file = MEDIA .. "glyph-envelope-12.tga", w = 12, h = 12, l = 0.0625, r = 0.8125, t = 0.0625, b = 0.8125, px = true },
     -- The one-bag button's pouch (the Mail tab's top row, after the sort),
     -- drawn in Phosphor bold's hand into the sort mark's rows (2 to 12),
-    -- seated by its ink as the sort mark is, and `downPx` 1: a screen pixel
-    -- under it. Its ink box is the mark's, but its top row is the pouch's
-    -- full mouth where the mark's is an arrow's one-pixel tip, so on the
-    -- same rows it read a pixel high beside the mark (seen in the game,
-    -- 2026-12-08, the Postbox, EllesmereUI and Blizzard looks): a pixel
-    -- down, its mouth is level with the mark's first bar.
+    -- seated by its ink as the sort mark is, and `subPx` 0.5: half a screen
+    -- pixel under it. Its ink box is the mark's, but its top row is the
+    -- pouch's full mouth where the mark's is an arrow's one-pixel tip, so
+    -- on the same rows it read a pixel high beside the mark (seen in the
+    -- game, 2026-12-08, the Postbox, EllesmereUI and Blizzard looks), and a
+    -- whole pixel down (`downPx` 1) read a pixel low. Half a pixel is a
+    -- trial, to be seen in the game (2026-12-08) before the art is redrawn:
+    -- it costs sharpness, every row of the pouch blended half into the
+    -- next, so its edges are soft where the mark's are crisp.
     pouch = { file = MEDIA .. "glyph-pouch-16.tga", w = 16, h = 16, l = 0.03125, r = 0.53125, t = 0.03125, b = 0.53125, px = true,
-      ink1 = { 3, 2, 13, 13 }, ink2 = { 3.5, 2, 13, 12.5 }, downPx = 1 },
+      ink1 = { 3, 2, 13, 13 }, ink2 = { 3.5, 2, 13, 12.5 }, subPx = 0.5 },
     ["groups-10"] = { file = MEDIA .. "glyph-groups-10.tga", w = 16, h = 12, l = 0, r = 1, t = 0, b = 0.75, px = true,
       ink = { 1, 15 } },
     ["recipients-10"] = { file = MEDIA .. "glyph-recipients-10.tga", w = 12, h = 12, l = 0, r = 0.75, t = 0, b = 0.75, px = true,
@@ -6492,7 +6502,9 @@ do
   --     every mark of the search bar half a pixel low and soft, its bars a
   --     grey row over a white one). On a cell whose middle is on the pixel
   --     grid, as a field's 24-unit cells are at one pixel a unit, the glyph
-  --     is on whole pixels, texel for texel.
+  --     is on whole pixels, texel for texel. The one exception asked for:
+  --     a glyph's `subPx` (Theme.GLYPHS), set under its whole pixel after
+  --     the rounding, left between two on purpose and soft that way.
   --     Where the room left over is an odd number of pixels, the odd pixel
   --     goes under the mark and before it: it sits high (as the figure's
   --     head beside the sort mark's top was judged in the game) and to the
@@ -6602,21 +6614,22 @@ do
         -- The glyph's left edge and top on whole screen pixels: its ink's
         -- middle on the middle of the cell's edges as drawn (each on its
         -- nearest pixel), the look's inner-box lean with it, `downPx`
-        -- under it, to the nearest whole pixel, a tie up and right. Then
-        -- the anchor from the cell's true middle, and PX.Put's quarter
-        -- pixel taken back.
+        -- under it, to the nearest whole pixel, a tie up and right; then
+        -- `subPx` under that pixel, left between two (the pouch's trial).
+        -- Then the anchor from the cell's true middle, and PX.Put's
+        -- quarter pixel taken back.
         local x = floor((floor(L + 0.5) + floor(R + 0.5)) / 2 + dx * p - (l + r) / 2 + 0.5)
-        local y = floor((floor(rowB + 0.5) + floor(rowT + 0.5)) / 2 + dy * p + (t + b) / 2 - (g.downPx or 0) + 0.5)
+        local y = floor((floor(rowB + 0.5) + floor(rowT + 0.5)) / 2 + dy * p + (t + b) / 2 - (g.downPx or 0) + 0.5) - (g.subPx or 0)
         dx = (x + w / 2 - (L + R) / 2 - PX.BIAS) / p
         dy = (y - h / 2 - (B + T) / 2 + PX.BIAS) / p
       else
         -- Its true place in pixels right and up of the cell's middle (the
         -- look's inner-box lean with it; `downPx`, whole screen pixels the
         -- glyph stands under that place, the figures'), to the nearest
-        -- whole pixel, a tie up and right; then PX.Put's quarter pixel
-        -- taken back.
+        -- whole pixel, a tie up and right, `subPx` under that; then
+        -- PX.Put's quarter pixel taken back.
         local x = floor(dx * p - ((l + r) / 2 - w / 2) + 0.5)
-        local y = floor((t + b) / 2 - h / 2 + dy * p - (g.downPx or 0) + 0.5)
+        local y = floor((t + b) / 2 - h / 2 + dy * p - (g.downPx or 0) + 0.5) - (g.subPx or 0)
         dx = (x - PX.BIAS) / p
         dy = (y + PX.BIAS) / p
       end
