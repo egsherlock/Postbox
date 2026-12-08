@@ -5720,14 +5720,15 @@ end
 -- with its mail to that mail's new place.
 function RV.SFChanged(panel)
   local filtered, anchor = panel._filtered, panel._selectAnchor
-  local at = anchor and filtered and filtered[anchor]
+  -- (A place on screen: what it holds, RV.Slot.)
+  local at = anchor and filtered and filtered[RV.Slot(panel, anchor)]
   if panel.MailListScroll then panel.MailListScroll:SetVerticalScroll(0) end
   CT.RefreshMailList(panel)
   if at and at ~= DIVIDER then
     panel._selectAnchor = nil
     for i = 1, #filtered do
       if filtered[i] == at then
-        panel._selectAnchor = i
+        panel._selectAnchor = RV.PlaceOf(panel, i)
         break
       end
     end
@@ -6017,8 +6018,11 @@ local function SelectRange(panel, row)
   if from > to then from, to = to, from end
   local filtered, done = panel._filtered, panel._filteredDone
   for position = from, to do
-    local at = filtered[position]
-    if at and not done[position] then SetSelected(panel, at, true, Fingerprint(at)) end
+    -- The places are the list's on screen: the line and the remembered
+    -- rows (k <= 0) pick nothing (RV.Slot).
+    local k = RV.Slot(panel, position)
+    local at = k > 0 and filtered[k]
+    if at and not done[k] then SetSelected(panel, at, true, Fingerprint(at)) end
   end
   panel._selectAnchor = row._rowIndex
   AfterSelectionChange(panel)
@@ -8995,10 +8999,15 @@ end
 -- gray, with Mail Memory's mark in the read dot's place, in the box's order
 -- whatever the sort.
 --
--- Neither is in panel._filtered: they stand past its end, the line one
--- entry and each row another (panel._remExtra), and only the virtualiser and
--- the list's height read them. So nothing that counts, sweeps, selects or
--- totals what is listed ever sees one. A remembered row is bound through
+-- Neither is in panel._filtered: they are entries of the list on screen
+-- only, the line one and each row another (panel._remExtra), and only the
+-- virtualiser and the list's height read them. So nothing that counts,
+-- sweeps, selects or totals what is listed ever sees one. They stand under
+-- the mail to collect and over the bar and its Done mail, which are always
+-- the list's last (panel._remAt, where the line stands: the bar's place in
+-- panel._filtered, or past its end with no bar). RV.Slot says what a place
+-- on screen holds and RV.PlaceOf where a mail of panel._filtered stands;
+-- every reader of a place goes through them. A remembered row is bound through
 -- BindRow by its own source (RV.REM, a negative index), names no inbox
 -- index, and so can be neither clicked, picked nor collected; pointing at it
 -- says why (RV.RemTip).
@@ -9016,6 +9025,27 @@ do
   RV.remShown = {}
   local shown = RV.remShown
   local function At(index) return shown[-index] end
+
+  -- The list on screen's place `i` -> what stands there: k > 0 the entry
+  -- panel._filtered[k] (a mail, or the bar), 0 the line, -r the r-th
+  -- remembered row under it (RV.REM's index). The line and its rows take
+  -- the places from panel._remAt on, and everything of panel._filtered from
+  -- there (the bar and its Done mail) stands after them. With no line every
+  -- place is its own entry.
+  function RV.Slot(panel, i)
+    local e = panel._remExtra or 0
+    if e <= 0 then return i end
+    local at = panel._remAt
+    if i < at then return i end
+    if i >= at + e then return i - e end
+    return at - i
+  end
+  -- The other way: panel._filtered's entry k -> its place on screen.
+  function RV.PlaceOf(panel, k)
+    local e = panel._remExtra or 0
+    if e > 0 and k >= panel._remAt then return k + e end
+    return k
+  end
 
   -- The source BindRow reads a remembered row through (as RV.LIVE and
   -- RV.SAMPLE): `index` is minus its place under the line.
@@ -9140,6 +9170,8 @@ do
     end
     if (query ~= "" or show) and #shown == 0 then return slotsMost end
     panel._remExtra = 1 + #shown
+    -- Over the bar and its Done mail, which end the list (RV.Slot).
+    panel._remAt = panel._dividerAt or (#panel._filtered + 1)
     -- The line's words, made again only when its number or its ink moved.
     local T = Th()
     local hex = T.InkHex("textSecondary")
@@ -13400,6 +13432,8 @@ function RV.GoToBar(panel)
   end
   local at = panel._dividerAt
   if not at then return end
+  -- Its place on screen, under the line and its rows (RV.Slot).
+  at = RV.PlaceOf(panel, at)
   local scroll = panel.MailListScroll
   local _, _, stride = RowMetrics()
   local listed = #((panel._preview and panel._pvList) or panel._filtered) + (panel._remExtra or 0)
@@ -13478,6 +13512,9 @@ function RV.BarAt(panel, compact, stride)
   end
   -- Hairline's height is its font's: the bar typed before it is read.
   if panel.Divider and RV.LookOf() ~= "notch" then RV.LineReady(panel.Divider, RV.LookOf(), compact) end
+  -- Its place on screen: under the line and the remembered rows, where
+  -- the list has them (RV.Slot).
+  if (panel._remExtra or 0) > 0 then at = RV.PlaceOf(panel, at) end
   local lift = stride - RV.BarSlotOf(compact)
   local rest = 0
   if not RV.Island(panel) then
@@ -13554,7 +13591,8 @@ function RV.RideMark(panel, folding)
     if RV.LookOf() == "notch" then
       to = view + RV.BarHeight(compact)
     else
-      to = top + max(0, view - (RV.ListHeight(at + (panel._remExtra or 0), stride) - lift - pad))
+      -- (The line and its rows stand over the bar: `at` counts them.)
+      to = top + max(0, view - (RV.ListHeight(at, stride) - lift - pad))
     end
     if math.abs(to - from) < 0.5 then return end
     panel._padRideTo = to - top
@@ -13755,10 +13793,12 @@ local function UpdateVisibleRows(panel)
     first = at
   end
   local last = first - 1
-  -- Past the list's last entry, the line and the mail remembered past it
-  -- (RV.RemList): entries the list's end adds, read here and nowhere else.
+  -- The line and the mail remembered past it (RV.RemList): entries the list
+  -- on screen adds, from place `remAt` on, over the bar and its Done mail
+  -- (RV.Slot says what each place from there holds).
   local listEnd = #filtered
   local entries = listEnd + ((historyView or away) and 0 or (panel._remExtra or 0))
+  local remAt = (entries > listEnd) and panel._remAt or (entries + 1)
   if viewport > 0 and not historyView and not away then
     local foot = offset + viewport
     if at and foot > split then
@@ -13805,13 +13845,15 @@ local function UpdateVisibleRows(panel)
   -- the island's one copy), so the bar in the list is Hairline's and Full
   -- row's only.
   for i = first, last do
-    if i > listEnd then
+    -- What place i holds (RV.Slot): itself, up to the line.
+    local k = i
+    if i >= remAt then k = RV.Slot(panel, i) end
+    if k <= 0 then
       -- The line, then each remembered row, bound through its own source
-      -- (RV.REM, minus its place under the line); after the bar, where the
-      -- list has one, so they stand its lift higher.
+      -- (RV.REM, minus its place under the line); over the bar, where the
+      -- list has one.
       local y = -((i - 1) * stride)
-      if at then y = y + lift end
-      if i == listEnd + 1 then
+      if k == 0 then
         RV.PlaceLine(panel, y, height)
       else
         used = used + 1
@@ -13820,9 +13862,9 @@ local function UpdateVisibleRows(panel)
         row:ClearAllPoints()
         row:SetPoint("TOPLEFT", panel.MailListChild, "TOPLEFT", 0, y)
         row:SetPoint("TOPRIGHT", panel.MailListChild, "TOPRIGHT", 0, y)
-        BindRow(panel, row, listEnd + 1 - i, i, compact, nil, nil, i + shade)
+        BindRow(panel, row, k, i, compact, nil, nil, nil)
       end
-    elseif filtered[i] == DIVIDER then
+    elseif filtered[k] == DIVIDER then
       -- At the top of its slot, the bar's own height: the copy at the foot
       -- is that height too, so it hands over without moving. Painted once
       -- the rows are placed (below): its fold sign reads its place off them.
@@ -13840,7 +13882,7 @@ local function UpdateVisibleRows(panel)
     -- A run's pass: the row that showed this mail a place lower comes up
     -- with it (RV.Follow); never into the first slot, whose row the list's
     -- walk measures with.
-    if skip and used > 1 then row = RV.Follow(panel, used, row, filtered[i], i, skip) end
+    if skip and used > 1 then row = RV.Follow(panel, used, row, filtered[k], i, skip) end
     -- Before the bind, and before the row is positioned: this is what gives a
     -- freshly built row its height, and what re-lays a pooled one the first time
     -- it is bound after the option changed.
@@ -13852,7 +13894,7 @@ local function UpdateVisibleRows(panel)
     row:ClearAllPoints()
     row:SetPoint("TOPLEFT", panel.MailListChild, "TOPLEFT", 0, y)
     row:SetPoint("TOPRIGHT", panel.MailListChild, "TOPRIGHT", 0, y)
-    BindRow(panel, row, filtered[i], i, compact, filteredDone[i], skip, (at and i > at) and (i + shade) or nil)
+    BindRow(panel, row, filtered[k], i, compact, filteredDone[k], skip, (at and i > at) and (i + shade) or nil)
     end
   end
   if lineWas and not panel._lineUp then panel.MoreLine:Hide() end
@@ -13920,8 +13962,9 @@ local function UpdateVisibleRows(panel)
     -- The line and the remembered rows are the list's too (none of them is
     -- finished mail).
     local n, rise = entries, at and lift or 0
-    -- Whether the list ends in finished mail (or the bar over it, folded).
-    local done = filteredDone[n] == true
+    -- Whether the list ends in finished mail (or the bar over it, folded),
+    -- by what its last place holds (RV.Slot).
+    local done = filteredDone[n >= remAt and RV.Slot(panel, n) or n] == true
     -- Done mail on the floor: the gap over the bar, `pad` units from the
     -- top of the bar's own slot, is the list's empty part too.
     local gap = (at and pad > 0) and pad or nil
@@ -13931,8 +13974,10 @@ local function UpdateVisibleRows(panel)
     -- as the gap over Done mail on the floor is when it is open; that last
     -- row, where the island stands, and anything under it, is the empty
     -- part under it, whole: no finished row shows (his F21 pick; it was as
-    -- faint as the finished mail it stands for). With the line or
-    -- remembered mail after it, its slot is a gap in the list.
+    -- faint as the finished mail it stands for). The line and the
+    -- remembered mail stand over the bar (RV.Slot), so nothing the inbox
+    -- lists comes after the island; anything that did would leave its slot
+    -- a gap in the list.
     -- On whole rows the island's row has its seam on its top edge, as every
     -- row has (`seam`: the gap is cut a seam short of it), so the part row
     -- over it ends on a line wherever the view's foot is. A ride (RV.RideStep)
@@ -14730,7 +14775,9 @@ function CT.RefreshMailList(panel)
   -- the list's words stand where it would stand open. And over the gap
   -- above Done mail on the floor, or its island folded (RV.FloorWords,
   -- answered by the pass just made).
-  panel.Empty:SetShown(emptyText ~= "" and (listed == 0 or (panel._dividerAt == 1 and (held or panel._floorWords == true))))
+  -- (The bar first on screen: no line over it, RV.Slot.)
+  panel.Empty:SetShown(emptyText ~= "" and (listed == 0 or (panel._dividerAt == 1 and RV.PlaceOf(panel, 1) == 1
+    and (held or panel._floorWords == true))))
   RV.PaintEmptyClear(panel, emptyFilter)
 
   UpdateBanner(panel, earned, spent)

@@ -35,8 +35,8 @@ and auctions counted the moment they happen.**
 - **All mail says what fits your bags** (Mail tab, All mail button;
   Options > Mail tab, Show free slots on All mail button): its right end
   reads "66 free", "fits 36 · 4 kept" or "bags full" before you click.
-- **See the mail past the game's 100** (Mail tab, foot of the list), and
-  in Mail Memory too.
+- **See the mail past the game's 100** (Mail tab, under the mail to
+  collect, over Done mail), and in Mail Memory too.
 - **New mail shows while the mailbox is open** (Mail tab): when the game
   says mail has arrived, the list picks it up on its own, with no need
   to close and open the mailbox again.

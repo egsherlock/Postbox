@@ -186,10 +186,11 @@ instead, or be deleted the moment Postbox empties it (**Done mail**,
   your backpack and bags, not the reagent bag or special bags, and follows
   your bags while the Mail tab is open. The button's tooltip says how many
   items a click takes.
-- **Past the 100 mails the game lists at a time**, the list ends with a
-  line such as `45 more mails · the game lists 100 at a time`, and under it
-  the mail Postbox already knows of, as gray rows you can read and search
-  but not click. They come out as the game lists them.
+- **Past the 100 mails the game lists at a time**, a line such as
+  `45 more mails · the game lists 100 at a time` follows the mail to
+  collect, and under it the mail Postbox already knows of, as gray rows you
+  can read and search but not click; Done mail stays at the foot. They come
+  out as the game lists them.
 - **If the game has not sent the mailbox's list** a few seconds after it
   opens, Postbox asks again and the title bar says "No list yet" until it
   comes.
