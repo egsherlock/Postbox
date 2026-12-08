@@ -7532,26 +7532,26 @@ function State.MinimapRows()
   if Pages.MinimapState then Pages.MinimapState() end
 end
 
--- The two warnings that follow Warn about, grey while it is Off or Mail
--- Memory, which the warnings are made from, is off, each saying what turns
--- it on. General's Chat line at login, a row outside Warn about's block:
--- Mail Memory's reason first, as the block would say it. The Minimap tab's Expiry marker, in the icon's block
--- (off, the block has it grey, saying to turn the icon on).
+-- The two expiring-mail warnings, each switched where it lives and grey
+-- only while Mail Memory, which the warnings are made from, is off, saying
+-- what turns it on: General's Chat line at login, a row outside Warn
+-- about's block, saying Mail Memory's reason as the block would; the
+-- Minimap tab's Expiry marker, in the icon's block, grey too while the icon
+-- is off (the block has it grey, saying to turn the icon on). Warn about
+-- greys neither: it says which mail they speak of.
 function State.Warnings()
   local UI, Icon = ns.MailboxUI, ns.MinimapButton
   local memory = UI.GetOption("mailMemory") and true or false
-  local warning = (UI.GetMemoryWarn and UI.GetMemoryWarn() or "any") ~= "off"
   local cells = S.warnCells
   if cells then
-    Rows.SetEnabled(cells.chat, memory and warning, (not memory and "OPT_MEMORY_WHY") or "OPT_WARN_WHY")
+    Rows.SetEnabled(cells.chat, memory, "OPT_MEMORY_WHY")
   end
   -- The marker's other rows, which grey with it and while it is off.
   if Pages.MarkerState then Pages.MarkerState() end
   local marker = S.markerCell
   if not marker then return end
   local icon = Icon and Icon.GetEnabled and Icon.GetEnabled() and true or false
-  Rows.SetEnabled(marker, memory and warning and icon, (not memory and "OPT_MINIMAP_WHY_MEMORY")
-    or (not warning and "OPT_MINIMAP_WHY_WARN") or "OPT_MINIMAP_WHY_SWITCH")
+  Rows.SetEnabled(marker, memory and icon, (not memory and "OPT_MINIMAP_WHY_MEMORY") or "OPT_MINIMAP_WHY_SWITCH")
 end
 
 -- Bar look, Bar says (and its Count), Bar icon, Bar color and Shadow color
@@ -7597,8 +7597,6 @@ function State.Memory()
   local on = ns.MailboxUI.GetOption("mailMemory") and true or false
   Rows.SetBlock(S.memoryBlock, on)
   Rows.SetBlock(S.warnBlock, on)
-  -- Character order says again why Warnings first is faint, where it is.
-  State.CharacterOrder()
   State.Warnings()
   State.MinimapRows()
   -- The minimap icon's rows read Mail Memory (Show the icon for): its look
@@ -9335,14 +9333,9 @@ end
 -- Character order: the order the character list (the Inbox button's, on
 -- the Mail tab and in Mail Memory's window) offers the characters in; a
 -- pick reorders an open list at once (UI.SetCharacterOrder). Warnings
--- first, the default, is the order it always had. While Warn about expiring
--- mail is Off there are no warnings to put first: Warnings first stays in
--- the list, faint, and a click on it changes nothing, and the row says why
--- without greying (State.CharacterOrder), as When to show on the Minimap
--- tab keeps its unusable choices (State.MinimapRows). A saved Warnings
--- first stays saved and shows in the box as it is, as a saved When to show
--- does; the list meanwhile is in the order it then has, by name
--- (MM.CharactersInOrder), and it is back by itself when the warnings are.
+-- first, the default, is the order it always had, the warnings by Warn
+-- about's rule (MM.CharactersInOrder). (Until 2.1 it was faint while Warn
+-- about was Off, which is gone: Postbox.lua, SettleWarnSwitches.)
 function State.CharacterOrderRow(col)
   local UI = ns.MailboxUI
   if not (UI and UI.GetCharacterOrder) then return end
@@ -9353,37 +9346,13 @@ function State.CharacterOrderRow(col)
     { id = "name", name = L["OPT_CHARACTER_ORDER_NAME"] },
     { id = "played", name = L["OPT_CHARACTER_ORDER_PLAYED"] },
   }
-  local cell = Rows.Dropdown(col, {
+  return Rows.Dropdown(col, {
     title = L["OPT_CHARACTER_ORDER_TITLE"],
-    text = L["OPT_CHARACTER_ORDER_DESC"] .. "\n\n" .. L["OPT_CHARACTER_ORDER_WARN_NOTE"],
+    text = L["OPT_CHARACTER_ORDER_DESC"],
     items = items,
     get = UI.GetCharacterOrder,
     set = function(id) UI.SetCharacterOrder(id) end,
   })
-  Rows.Why(cell, "OPT_WARN_WHY")
-  S.orderCell, S.orderWarnings = cell, items[1]
-  S.refresh[#S.refresh + 1] = State.CharacterOrder
-  return cell
-end
-
--- Whether Warn about expiring mail is anything but Off.
-function State.WarnOn()
-  local UI = ns.MailboxUI
-  return ((UI and UI.GetMemoryWarn and UI.GetMemoryWarn()) or "any") ~= "off"
-end
-
--- Character order for Warn about expiring mail as it is now: Warnings
--- first faint while it is Off (its list draws it so on each open), and the
--- row's text leading with what turns it on; while Mail Memory's block has
--- the row grey, the block's reason stands (Rows.Say). The box painted from
--- `get`.
-function State.CharacterOrder()
-  local cell, warnings = S.orderCell, S.orderWarnings
-  if not (cell and warnings) then return end
-  local on = State.WarnOn()
-  warnings.off = not on
-  Rows.Say(cell, on and not cell.blockOff)
-  Rows.PaintDropdown(cell)
 end
 
 -- Text weight, under Text style, in either Mode: Regular or Bold, applied
@@ -9561,18 +9530,6 @@ end
 -- The Minimap tab (Pages.minimap) is built by Core/OptionsMinimap.lua,
 -- loaded after this file, through Panel.Inner (the end of this file).
 
--- The way to the marker (General's Minimap marker row, its button,
--- Pages.Alerts): the Minimap tab, and the marker's row (Expiry marker,
--- under Icon) marked as the options search marks what it found
--- (Find.Mark), on a grey row too.
-function Pages.OpenMarker()
-  -- Not a search pick: the last pick's debug record is not this mark's.
-  S.findRec = nil
-  Panel.SelectTab("minimap")
-  local row = S.markerCell
-  if row then Find.Mark(row) end
-end
-
 -- The Minimap tab's rows that grey with another setting (S.mmRows,
 -- State.MinimapRows).
 function Pages.MinimapRows()
@@ -9648,60 +9605,54 @@ function Pages.general(col)
 end
 
 -- Alerts, on General between Memory and history and Characters, under one
--- heading: what tells you about mail.
--- Warn about first -- the one rule for both expiring-mail warnings, made
--- from Mail Memory and grey with it (its block). Then Sound on new mail,
--- chosen from Postbox's own, the game's and other addons' (State.ToneItems)
--- and heard from the button beside it, and under it Sound on a sale, the
--- same list and the game's loot coins. Then Minimap marker: a row whose
--- button opens the Minimap tab at the marker that follows Warn about too
--- (Pages.OpenMarker), live whatever greys here. Then Chat line at login,
--- the line in chat that follows Warn about (MailMemory.lua, MM.Warns), read
--- at the next login: a row outside Warn about's block, greying for Mail
--- Memory off or Warn about Off (State.Warnings) and saying what turns it
--- on. (Flash on new mail stood beside it until 2.1: the arrival's swell is
--- now part of New mail's glow on the Minimap tab.) Then Progress line, the
--- mailbox window's own signal while All mail works. The sound needs no
--- Mail Memory, so the heading stays live with it. The inspector shows their words alone, under
--- General's cards, as every General text.
+-- heading: what tells you about mail. Progress line first, the mailbox
+-- window's own signal while All mail works. Then Chat line at login, the
+-- line in chat about expiring mail read at the next login, switched by its
+-- tick alone: a row outside Warn about's block, grey only while Mail Memory
+-- is off, saying so (State.Warnings). Then Sound on new mail, chosen from
+-- Postbox's own, the game's and other addons' (State.ToneItems) and heard
+-- from the button beside it, and under it Sound on a sale, the same list
+-- and the game's loot coins. Then Warn about expiring mail, which mail the
+-- warnings speak of (the chat line, the Minimap tab's Expiry marker and the
+-- minimap icon tooltip's words), made from Mail Memory and grey with it
+-- (its block); it switches nothing. Last, a quiet line saying the minimap
+-- icon's own alerts are on the Minimap tab, whose name in it opens the tab
+-- (State.AlertsNote). (Until 2.1 Warn about led with an Off that silenced
+-- every warning, an Expiry marker row opened the Minimap tab at the
+-- marker, and Flash on new mail stood beside the chat line.) The sounds
+-- need no Mail Memory, so the heading stays live with it. The inspector
+-- shows their words alone, under General's cards, as every General text.
 function Pages.Alerts(col)
   Rows.Group(col, L["OPT_ALERTS_TAB"])
-  -- The rest Mail Memory's switch governs: the expiring-mail warnings.
-  local block = Rows.Block(col, "OPT_MEMORY_WHY")
-  S.warnBlock = block
 
-  -- Warn about: nothing, mail to be deleted, or that and mail to be sent
-  -- back (its ids are the old warning's, so a saved choice carries over:
-  -- MailboxUI.GetMemoryWarn). Its longest value fits its box in English,
-  -- French, Spanish and Chinese; in German and Russian it is cut short, as
-  -- any dropdown's is, and said whole on hover (Rows.Fit).
-  local function Warned()
-    State.Warnings()
-    -- The marker, on the Minimap tab, and its look grey with Warn about too.
-    State.MinimapRows()
-    -- Character order's Warnings first is faint while there are no
-    -- warnings, and an open character list takes the order it now has.
-    State.CharacterOrder()
-    local MM = ns.MailMemory
-    if MM and type(MM.ReloadPicker) == "function" then MM.ReloadPicker() end
-    local Icon = ns.MinimapButton
-    if Icon and Icon.Refresh then Icon.Refresh() end
-    Ctx.Repaint()
-  end
-  Rows.Dropdown(block, {
-    title = L["OPT_WARN_TITLE"], text = L["OPT_WARN_DESC"] .. "\n\n" .. L["OPT_WARN_MORE"],
-    items = {
-      { id = "off",     name = L["OPT_ALERT_OFF"] },
-      { id = "deleted", name = L["OPT_WARN_DELETED"] },
-      { id = "any",     name = L["OPT_WARN_ANY"] },
-    },
-    get = function() return ns.MailboxUI.GetMemoryWarn and ns.MailboxUI.GetMemoryWarn() or "any" end,
-    set = function(id)
-      if ns.MailboxUI.SetMemoryWarn then ns.MailboxUI.SetMemoryWarn(id) end
-      Warned()
+  -- Progress line, first: the line under the mailbox window's title bar
+  -- while All mail works (MailboxUI, UI.RunLineBegin), here since 2.1's
+  -- alphas had it under Mail tab > Collecting, as it is a signal of the
+  -- window's. The same saved value (runLine),
+  -- so nobody's choice moves; Reset this tab finds it here by its getter.
+  -- Read at the start of each run; switched off mid-run, the line on
+  -- screen goes at once.
+  Rows.Check(col, {
+    title = L["OPT_RUN_LINE_TITLE"], text = L["OPT_RUN_LINE_DESC"],
+    get = function() return ns.MailboxUI.GetOption("runLine") end,
+    set = function(on)
+      ns.MailboxUI.SetOption("runLine", on)
+      if not on and ns.MailboxUI.RunLineDrop then ns.MailboxUI.RunLineDrop(true) end
     end,
   })
-  Rows.EndBlock(block)
+
+  local chat = Rows.Check(col, {
+    title = L["OPT_WARN_CHAT_TITLE"], text = L["OPT_WARN_CHAT_DESC"],
+    get = function() return ns.MailboxUI.GetOption("warnAtLogin") end,
+    set = function(on)
+      ns.MailboxUI.SetOption("warnAtLogin", on)
+      -- The minimap icon tooltip's warning words show while either
+      -- warning is on (MinimapButton, TIP.Warned): read as each showing
+      -- begins, so nothing to repaint.
+    end,
+  })
+  Rows.Why(chat, "OPT_MEMORY_WHY")
+  S.warnCells = { chat = chat }
 
   local sound = Rows.Dropdown(col, {
     title = L["OPT_ALERT_SOUND_TITLE"], text = L["OPT_ALERT_SOUND_DESC"] .. "\n\n" .. L["OPT_SOUND_MORE"],
@@ -9740,44 +9691,87 @@ function Pages.Alerts(col)
   Rows.Play(sale, "sale")
   S.saleCell = sale
 
-  -- Where the marker that follows Warn about is set: a row named as the
-  -- marker's own row is on the Minimap tab, its button where a dropdown
-  -- stands and as wide as one, which opens that tab at the marker's row
-  -- (Pages.OpenMarker); its mark a return arrow after the words (the
-  -- expiry marks' arrow, mirrored). Outside Warn about's block, so it stays live
-  -- whatever greys here; in the options search as every row is.
-  local tab = L["OPT_MINIMAP_HEADING"]
-  local group = L["OPT_MINIMAP_GROUP_EXPIRY"]
-  Rows.Button(col, {
-    title = group, text = string.format(L["OPT_MARKER_OPEN_DESC"], tab, group),
-    caption = L["OPT_MARKER_OPEN"], glyph = "expiry-back", glyphAfter = true, mirror = true, minWidth = DD_W,
-    onClick = Pages.OpenMarker,
-  })
+  -- The rest Mail Memory's switch governs: Warn about.
+  local block = Rows.Block(col, "OPT_MEMORY_WHY")
+  S.warnBlock = block
 
-  local chat = Rows.Check(col, {
-    title = L["OPT_WARN_CHAT_TITLE"], text = L["OPT_WARN_CHAT_DESC"],
-    get = function() return ns.MailboxUI.GetOption("warnAtLogin") end,
-    set = function(on) ns.MailboxUI.SetOption("warnAtLogin", on) end,
-  })
-  Rows.Why(chat, "OPT_MEMORY_WHY")
-  Rows.Why(chat, "OPT_WARN_WHY")
-  S.warnCells = { chat = chat }
-
-  -- Progress line, last: the line under the mailbox window's title bar
-  -- while All mail works (MailboxUI, UI.RunLineBegin), here since 2.1's
-  -- alphas had it under Mail tab > Collecting, as it is a signal of the
-  -- window's. The same saved value (runLine),
-  -- so nobody's choice moves; Reset this tab finds it here by its getter.
-  -- Read at the start of each run; switched off mid-run, the line on
-  -- screen goes at once.
-  Rows.Check(col, {
-    title = L["OPT_RUN_LINE_TITLE"], text = L["OPT_RUN_LINE_DESC"],
-    get = function() return ns.MailboxUI.GetOption("runLine") end,
-    set = function(on)
-      ns.MailboxUI.SetOption("runLine", on)
-      if not on and ns.MailboxUI.RunLineDrop then ns.MailboxUI.RunLineDrop(true) end
+  -- Warn about: mail to be deleted, or that and mail to be sent back (its
+  -- ids are the old warning's, so a saved choice carries over; a saved
+  -- "off" reads as the second: MailboxUI.GetMemoryWarn). Its longest value
+  -- fits its box in English, French, Spanish and Chinese; in German and
+  -- Russian it is cut short, as any dropdown's is, and said whole on hover
+  -- (Rows.Fit). A pick changes which mail the marker and the tooltip warn
+  -- of, and the order an open character list has under Warnings first
+  -- (MM.CharactersInOrder, its Deleted order).
+  Rows.Dropdown(block, {
+    title = L["OPT_WARN_TITLE"], text = L["OPT_WARN_DESC"] .. "\n\n" .. L["OPT_WARN_MORE"],
+    items = {
+      { id = "deleted", name = L["OPT_WARN_DELETED"] },
+      { id = "any",     name = L["OPT_WARN_ANY"] },
+    },
+    get = function() return ns.MailboxUI.GetMemoryWarn and ns.MailboxUI.GetMemoryWarn() or "any" end,
+    set = function(id)
+      if ns.MailboxUI.SetMemoryWarn then ns.MailboxUI.SetMemoryWarn(id) end
+      local MM = ns.MailMemory
+      if MM and type(MM.ReloadPicker) == "function" then MM.ReloadPicker() end
+      local Icon = ns.MinimapButton
+      if Icon and Icon.Refresh then Icon.Refresh() end
+      Ctx.Repaint()
     end,
   })
+  Rows.EndBlock(block)
+
+  -- Under the last row, one quiet line, as the Minimap tab's EllesmereUI
+  -- line is (Rows.Note: never grey, not in Find a setting): the minimap
+  -- icon's own alerts, New mail's glow and the Expiry marker, are set on
+  -- the Minimap tab. The tab's name in it is a link, drawn as What's new's
+  -- places are (State.AlertsNote); a click on it opens the tab
+  -- (Panel.Reveal). Its inspector says the line, plain.
+  local plain = string.format(L["OPT_ALERTS_MINIMAP_NOTE"], L["OPT_MINIMAP_HEADING"])
+  local note = Rows.Note(col, plain, plain, nil)
+  S.alertsNote = note
+  if type(note.SetHyperlinksEnabled) == "function" then
+    note:SetHyperlinksEnabled(true)
+    note:SetScript("OnHyperlinkEnter", State.AlertsNoteEnter)
+    note:SetScript("OnHyperlinkLeave", State.AlertsNoteLeave)
+    note:SetScript("OnHyperlinkClick", State.AlertsNoteClick)
+    -- Its link's tone as the look now has it, each time General shows.
+    note:HookScript("OnShow", State.AlertsNoteRest)
+    S.refresh[#S.refresh + 1] = State.AlertsNoteRest
+    State.AlertsNote(false)
+  end
+end
+
+-- The Alerts line's text (Pages.Alerts): its words in the note's own gray,
+-- the Minimap tab's name in What's new's link tone (WN.LinkInk), at rest or
+-- (`hot`) under the pointer. Set only where it changed: the row's own fit
+-- (Rows.Fit, its kind "note") lays it out from `nameText`. Made at a
+-- General show, a refresh and the pointer's enter and leave of the link,
+-- never per frame.
+function State.AlertsNote(hot)
+  local note = S.alertsNote
+  if not note then return end
+  local WN = ns.WhatsNew
+  local r, g, b
+  if WN and type(WN.LinkInk) == "function" then r, g, b = WN.LinkInk(hot) end
+  if not r then r, g, b = ns.Theme.Ink("accent") end
+  local link = string.format("|cff%02x%02x%02x|Hpostbox:options:minimap|h%s|h|r", math.floor(r * 255 + 0.5),
+    math.floor(g * 255 + 0.5), math.floor(b * 255 + 0.5), L["OPT_MINIMAP_HEADING"])
+  local text = string.format(L["OPT_ALERTS_MINIMAP_NOTE"], link)
+  if note.nameText == text then return end
+  note.nameText = text
+  note.Name:SetText(text)
+end
+
+function State.AlertsNoteRest() State.AlertsNote(false) end
+function State.AlertsNoteEnter() State.AlertsNote(true) end
+function State.AlertsNoteLeave() State.AlertsNote(false) end
+
+-- The link clicked: the Minimap tab, as What's new's place naming a tab
+-- alone opens it (Panel.Reveal, no row).
+function State.AlertsNoteClick()
+  State.AlertsNote(false)
+  Panel.Reveal("minimap")
 end
 
 -------------------------------------------------------------

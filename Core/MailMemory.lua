@@ -1140,8 +1140,10 @@ local function Holds(mail, now)
 end
 
 -- The warnings' rule, in one place: Warn about (MailboxUI.GetMemoryWarn)
--- drives both warnings, the line in chat at login and the minimap marker,
--- and both read it here (MM.Warns). Three decisions, each a line below:
+-- says which mail every warning speaks of -- the line in chat at login, the
+-- minimap marker and the minimap icon tooltip's words, each switched where
+-- it lives -- and all read it here (MM.Warns). Three decisions, each a
+-- line below:
 --   * Which mail counts: only mail holding gold or items, or a C.O.D.
 --     (Counts). An unread letter that holds nothing is still waiting (Holds)
 --     and still amber in the rows, but it is not worth a warning.
@@ -1151,7 +1153,8 @@ end
 --     its time runs out (`gone`, the bin), or whose fate the record cannot
 --     say (saved before 1.60); "any", that and mail going back
 --     to its sender (the arrow) or long unopened on its way (`warn`); "off",
---     nothing.
+--     nothing (asked by a warning that is switched off: the marker's
+--     Evaluate, the tooltip's TIP.Warned).
 local function Counts(mail)
   return (mail.items or 0) > 0 or (mail.money or 0) > 0 or (mail.cod or 0) > 0
 end
@@ -8616,13 +8619,12 @@ do
     local all = MM.Characters()
     local UI = ns.MailboxUI
     local order = UI and type(UI.GetCharacterOrder) == "function" and UI.GetCharacterOrder() or "warnings"
-    -- Warnings first while Warn about expiring mail is Off: its own next
-    -- rule, by name then realm (MM.Characters' sort without st.warn), which
-    -- is Name's. The saved choice is kept and comes back with the warnings.
-    -- Under Deleted, the warnings it gives lead (ORDERS.deleted).
-    if order == "warnings" and UI and type(UI.GetMemoryWarn) == "function" then
-      local mode = UI.GetMemoryWarn()
-      if mode == "off" then order = "name" elseif mode == "deleted" then order = "deleted" end
+    -- Warnings first under Deleted: the warnings it gives lead
+    -- (ORDERS.deleted). (Until 2.1 Warn about's Off sorted it by name; a
+    -- player on Off had it written as Name once: Postbox.lua,
+    -- SettleWarnSwitches.)
+    if order == "warnings" and UI and type(UI.GetMemoryWarn) == "function" and UI.GetMemoryWarn() == "deleted" then
+      order = "deleted"
     end
     local sortBy = ORDERS[order]
     if not sortBy then return all end
@@ -12576,11 +12578,11 @@ if bus then
         NoteArrival(realm, name, snap and snap.seenAt, not named)
       end
 
-      -- Warn about's rule (MM.Warns), and Chat line at login.
+      -- Chat line at login, its own switch, and Warn about's rule for
+      -- which mail it names (MM.Warns).
       local UI = ns.MailboxUI
-      local mode = UI and type(UI.GetMemoryWarn) == "function" and UI.GetMemoryWarn() or "any"
-      if mode == "off" then return end
       if UI and type(UI.GetOption) == "function" and not UI.GetOption("warnAtLogin") then return end
+      local mode = UI and type(UI.GetMemoryWarn) == "function" and UI.GetMemoryWarn() or "any"
       local warned = MM.Warnings(mode)
       if #warned == 0 then return end
       local parts = {}

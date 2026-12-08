@@ -1401,8 +1401,9 @@ MB._fresh = { lit = false, shown = false, mine = 0, all = 0, count = 0, more = f
   row = "none", new = false, quiet = false,
   full = false, bright = false, glow = false, small = false }
 
--- Warn about (General, Expiring mail): what the marker warns of, by the
--- rule the chat line at login follows too (MailMemory.lua, MM.Warns).
+-- Warn about (General, Alerts): which mail the marker warns of, by the
+-- rule the chat line at login follows too (MailMemory.lua, MM.Warns). The
+-- marker itself is switched by its Shape alone (MarkerOn).
 local function WarnMode()
   local UI = ns.MailboxUI
   return UI and type(UI.GetMemoryWarn) == "function" and UI.GetMemoryWarn() or "any"
@@ -4020,7 +4021,7 @@ local TIP = {
   seen = {},           -- the one-field snapshot MailMemory.AgeText reads
   quietSeen = {},      -- the same, for how long ago New mail was quieted
   altSeen = {},        -- the same, for another character's line (TIP.AltSeen)
-  mode = "any",        -- Warn about, read as each showing begins (TIP.WarningText)
+  mode = "any",        -- Warn about, read as each showing begins (TIP.Warned, TIP.WarningText)
 }
 
 -- `tone`: a palette token for the whole line ("warning"), inked for the
@@ -4060,9 +4061,21 @@ function TIP.Senders(groups)
   if #groups > shown then TIP.More(#groups - shown, true) end
 end
 
+-- Warn about's choice while either warning is on -- the chat line at login
+-- ticked (MailboxUI's warnAtLogin) or the marker's Shape not Off
+-- (MarkerOn) -- else "off": the tooltip's words have no switch of their
+-- own, and say nothing once both warnings are switched off. Read once a
+-- showing.
+function TIP.Warned()
+  local UI = ns.MailboxUI
+  local chat = UI and type(UI.GetOption) == "function" and UI.GetOption("warnAtLogin")
+  if not (chat or MarkerOn()) then return "off" end
+  return WarnMode()
+end
+
 -- A character's warning, in words, by Warn about's rule (MM.Warns, read
 -- once a showing into TIP.mode), as the marker and the login line have it:
--- nothing while it is Off; under Deleted, only mail that would
+-- nothing while both are off (TIP.Warned); under Deleted, only mail that would
 -- be, in the login line's words for it (`goneText`); otherwise `text`.
 function TIP.WarningText(Memory, st)
   local warns = Memory and Memory.Warns
@@ -4214,8 +4227,8 @@ ShowTooltip = function(button, hostMode)
   -- warning tone; the Characters list below is the other characters'.
   local me = memoryOn and TIP.Me(Memory) or nil
   -- Warn about, once for the whole tooltip: its warnings say what the
-  -- marker and the login line say (TIP.WarningText).
-  TIP.mode = WarnMode()
+  -- marker and the login line say (TIP.WarningText), while either is on.
+  TIP.mode = TIP.Warned()
   local myWarning = me and TIP.WarningText(Memory, me) or nil
   if state or view.lit or myWarning then TIP.Heading(Memory, me) end
 

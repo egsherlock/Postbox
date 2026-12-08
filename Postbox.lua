@@ -559,6 +559,48 @@ local function SettleHistoryShape(fresh, savedBy)
   db[HISTORY_SHAPE] = 2
 end
 
+-- 2.1: each expiring-mail warning is switched where it lives -- Chat line
+-- at login by its tick, the minimap marker by its Shape -- and Warn about
+-- expiring mail only says which mail counts (Core/MailboxUI.lua,
+-- GetMemoryWarn). Until now its Off silenced both, and the minimap icon
+-- tooltip's warning words, and put Character order's Warnings first by
+-- name. A player on Off sees after the update what they saw before: their
+-- chat line and marker switched off, each as its own row writes it, and
+-- Warnings first written as Name; the tooltip's words follow the two
+-- (MinimapButton, TIP.Warned). memoryWarn itself stays "off", so 2.0.0
+-- reads the profile as before: these are all 2.0.0's keys, with the same
+-- meaning there. Everyone else has nothing written.
+-- Its own mark at the root, written after the work and kept through Reset
+-- everything (CENSUS_KEEP); and done again at the first load after an
+-- older Postbox saved these (`savedBy` before 2.1), where Off silenced
+-- everything again. Doing it again changes nothing. `fresh`: no saved
+-- variables, so nothing to carry; `savedBy`: SavedByRelease's answer, read
+-- before this load stamped it.
+local WARN_SWITCHES = "warnSwitches"
+
+local function SettleWarnSwitches(fresh, savedBy)
+  local db = PostboxDB
+  if type(db) ~= "table" then return end
+  if db[WARN_SWITCHES] ~= nil and not (savedBy and savedBy < RELEASE_210) then return end
+  local profile = db.profile
+  if not fresh and type(profile) == "table" and profile.memoryWarn == "off" then
+    local UI, MB, Store = ns.MailboxUI, ns.MinimapButton, ns.Store
+    if not (UI and type(UI.GetOption) == "function" and type(UI.SetOption) == "function"
+        and type(UI.GetCharacterOrder) == "function" and MB and type(MB.GetMarkerOn) == "function"
+        and Store and type(Store.EnsurePath) == "function") then
+      return
+    end
+    -- Chat line at login unticked, through its own setter (which forgets
+    -- what the settings memo read).
+    if UI.GetOption("warnAtLogin") then UI.SetOption("warnAtLogin", false) end
+    -- The marker off, as Shape's Off writes it where it was on.
+    if MB.GetMarkerOn() then Store.EnsurePath("profile.minimap").expiry = "off" end
+    -- Warnings first (chosen, or the default) as the Name it sorted by.
+    if UI.GetCharacterOrder() == "warnings" then profile.characterOrder = "name" end
+  end
+  db[WARN_SWITCHES] = "2.1"
+end
+
 -------------------------------------------------------------
 -- 5. Error capture
 --
@@ -3757,7 +3799,7 @@ ns.Events.Register("ADDON_LOADED", function(_, loadedAddon)
   -- Each settled once, as Upgrade runs its steps: one that fails is
   -- reported, and the rest of the setup below goes on.
   for _, settle in ipairs({ SettleGridDefault, SettleGroupOrder, SettleGridShown, SettleHiddenRecipients,
-      SettleAttachHover, SettleHistoryShape }) do
+      SettleAttachHover, SettleHistoryShape, SettleWarnSwitches }) do
     local ok, err = pcall(settle, ns.freshInstall, savedBy)
     if not ok then NoteError(err) end
     if not ok and type(geterrorhandler) == "function" then

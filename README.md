@@ -339,8 +339,7 @@ returned to one of your characters since then is listed on top, so you
 know what is waiting there. Mail that came since you last looked glows softly as the window opens, then fades. Hover a mail to see what it holds. A character you no longer play can be hidden (right-click
 it in the list, or tick it under Options > General > Characters > **Hidden
 characters**), and **Character order** above it sets the list's order:
-Warnings first (while Warn about expiring mail is on), Expiring soonest,
-Most mail, Name or Last played.
+Warnings first, Expiring soonest, Most mail, Name or Last played.
 
 - **Arrivals are detected, not guessed:** the game's new-mail signal, the
   unread flag, and the auction house's own sold / expired / bought notices.
@@ -383,13 +382,13 @@ Most mail, Name or Last played.
 - **Warnings** name any character with mail holding gold or items (or a
   C.O.D.) under three days (one for C.O.D.) from expiring, or with mail
   known to be on its way and no mailbox visit in over three weeks, the
-  character you're on included. One choice, **Warn about expiring mail** (Options >
-  General), sets what both warnings cover: **Deleted**,
-  **Deleted or sent back**, or **Off** (mail last seen
-  before 1.60 counts as possibly deleted, to be safe). They come as a
-  line in chat at login (**Chat line at login**) and as the minimap icon's
-  marker (**Expiry marker**, on the Minimap tab); the minimap
-  tooltip names them too.
+  character you're on included. They come as a line in chat at login
+  (**Chat line at login**, Options > General > Alerts, its own tick) and as
+  the minimap icon's marker (**Expiry marker**, on the Minimap tab, switched
+  by its Shape); while either is on, the minimap tooltip names them too.
+  One choice, **Warn about expiring mail** (Options > General > Alerts),
+  sets which mail they cover: **Deleted** or **Deleted or sent back** (mail
+  last seen before 1.60 counts as possibly deleted, to be safe).
 - **Mail in your mailboxes,** a card across the top of the options'
   General tab, lists each character's box as it was last seen (mail, gold,
   the soonest to expire with its arrow or bin, and how long ago), with a
@@ -566,8 +565,7 @@ icon steps aside.
   preview, and under it what the setting you point at does. A grayed-out
   setting says what turns it on. What
   needs Mail Memory (Mail waiting here, Mail on other characters, Count
-  on icon, the marker) is grayed out while it is off, and the marker also
-  while Warn about expiring mail is Off.
+  on icon, the marker) is grayed out while it is off.
 - Two dozen hand-painted styles from 16 to 40 px. **Anchor** (Options >
   Minimap > Icon) is what the icon hangs on: **Blizzard's default** (where
   the game keeps its mail icon), **Inside Minimap** or **Outside Minimap**
@@ -604,11 +602,10 @@ to it, and a panel beside it that explains whatever you point at and shows
 it. **General** comes first: every character's mail and your last 7 days on
 cards across the top, with **Mail Memory**, **Character Groups** and
 **Manage Recipients** beside them; under them **Memory and history**
-(Remember mailboxes, Keep History for, History holds), **Alerts** (Warn
-about expiring mail, **Sound on new mail**, **Sound on a sale**, Expiry
-marker, whose button
-opens the Minimap tab at the marker, Chat line at login and Progress
-line)
+(Remember mailboxes, Keep History for, History holds), **Alerts**
+(Progress line, Chat line at login, **Sound on new mail**, **Sound on a
+sale** and Warn about expiring mail, then a line saying the minimap icon's
+own alerts are on the Minimap tab, whose name in it opens that tab)
 and **Characters** (Class icons, Character order, Hidden characters). The
 sound is one of Postbox's own (nine soft sounds made for it, and four of
 a cash register: Ker-ching, Quick ker-ching, Cash register and Register

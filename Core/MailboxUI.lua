@@ -686,6 +686,9 @@ local CENSUS_KEEP = {
   -- And that an install from before Fan out was the default kept the
   -- tooltip it had (Postbox.lua, 4b), for the same reason.
   attachHover = true,
+  -- And that a player on Warn about's old Off had the warnings it silenced
+  -- switched off where they live (Postbox.lua, 4b), for the same reason.
+  warnSwitches = true,
 }
 
 -- Clears everything but the census, tells the modules that remember what
@@ -1837,15 +1840,21 @@ function UI.SetShowRecipientPin(on)
   if on then profile.showRecipientPin = nil else profile.showRecipientPin = false end
 end
 
--- Warn about: what the expiring-mail warnings speak of, both of them -- the
--- line in chat at login and the minimap marker (Core/MailMemory.lua,
--- MM.Warns, holds the rule): "any" (the default: mail to be deleted or sent
--- back, or long unopened on its way), "deleted" (only mail the server
--- deletes, holding gold or items), or "off". Stored only when it is not
--- "any". (1.50's switch, profile.mailWarnings, spoke of the chat line alone
--- and is carried over at load as warnAtLogin: Postbox.lua.) Read at login
--- and when the minimap icon is worked out again: a few lookups, no memo.
-local MEMORY_WARN = { off = true, deleted = true, any = true }
+-- Warn about: which mail the expiring-mail warnings speak of, all of them --
+-- the line in chat at login, the minimap marker and the minimap icon
+-- tooltip's words (Core/MailMemory.lua, MM.Warns, holds the rule): "any"
+-- (the default: mail to be deleted or sent back, or long unopened on its
+-- way) or "deleted" (only mail the server deletes, holding gold or items).
+-- Stored only when it is not "any". Each warning is switched where it
+-- lives (Chat line at login's tick, the marker's Shape); until 2.1 a third
+-- choice, "off", silenced them all from here. A saved "off" stays saved, so
+-- 2.0.0 reads the profile as before, and reads here as "any": the step at
+-- load that came with 2.1 (Postbox.lua, SettleWarnSwitches) has switched
+-- that player's chat line and marker off, which is what "off" showed.
+-- (1.50's switch, profile.mailWarnings, spoke of the chat line alone and
+-- is carried over at load as warnAtLogin: Postbox.lua.) Read at login and
+-- when the minimap icon is worked out again: a few lookups, no memo.
+local MEMORY_WARN = { deleted = true, any = true }
 function UI.GetMemoryWarn()
   local profile = ns.Store and ns.Store.Get and ns.Store.Get("profile")
   if type(profile) ~= "table" then return "any" end

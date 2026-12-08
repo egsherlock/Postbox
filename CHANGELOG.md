@@ -75,6 +75,22 @@ and auctions counted the moment they happen.**
 - **Other addons can fill the Send tab for you**, and you still press
   Send. For addon authors: PostboxAPI, on GitHub.
 
+### Alerts
+
+- **Each expiring-mail warning has its own switch** (Options > General >
+  Alerts, and Options > Minimap > Expiry marker): Chat line at login by
+  its tick, the Expiry marker by its Shape. Warn about expiring mail says
+  which mail they speak of, Deleted or Deleted or sent back, and grays
+  nothing on the Minimap tab. If you had it on Off, your chat line and
+  marker stay off, as you had them.
+- **Alerts in a new order** (Options > General > Alerts): Progress line,
+  Chat line at login, the two sounds, Warn about expiring mail, then a
+  line under them saying the minimap icon's alerts are on the Minimap tab;
+  click the tab's name to go there.
+- Also: Warnings first (Options > General > Character order) always puts
+  the warnings first; the minimap icon's tooltip names expiring mail while
+  either warning is on.
+
 ### Minimap icon
 
 - **When it shows** (Options > Minimap): New mail, Mail waiting here, Mail

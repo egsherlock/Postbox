@@ -1246,9 +1246,10 @@ end
 -- shape that turns it on; each item its shape in its color, drawn by
 -- MinimapButton's own marker), Color, Size, Position (Anchor until 2.1)
 -- and Offset (X and Y on one row), each writing what its control in the
--- old card wrote (Size, new in 2.1, its own key). Shape greys with Warn
--- about and Mail Memory (State.Warnings); the others too, and while the
--- marker is off. A choice pointed at shows on the stage's icon, the loupe's
+-- old card wrote (Size, new in 2.1, its own key). Shape alone switches
+-- the marker, and greys only with Mail Memory and the icon
+-- (State.Warnings); the others too, and while the marker is off. Which mail
+-- it warns of is Warn about's, on General, which greys nothing here. A choice pointed at shows on the stage's icon, the loupe's
 -- enlarged, before it is picked.
 -------------------------------------------------------------
 Expiry.OFF = { blank = true }
@@ -1308,7 +1309,6 @@ function Expiry.Build(block, rows)
   local shape = Expiry.Dropdown(block, L["OPT_MINIMAP_MARKER_TITLE"], L["OPT_MINIMAP_EXPIRY_DESC"], {
     items = shapes, artLeft = true, paintArt = Expiry.PaintShape, get = Expiry.GetShape, set = Expiry.SetShape,
   })
-  Rows.Why(shape, "OPT_MINIMAP_WHY_WARN")
   Rows.Why(shape, "OPT_MINIMAP_WHY_MEMORY")
   Rows.Why(shape, "OPT_MINIMAP_WHY_SWITCH")
   -- Reset this tab finds every marker setting, its Custom color too.
@@ -1392,7 +1392,6 @@ function Expiry.Build(block, rows)
   Expiry.rows = { color, size, anchor, offset, ox, oy }
   for i = 1, #Expiry.rows do
     local row = Expiry.rows[i]
-    Rows.Why(row, "OPT_MINIMAP_WHY_WARN")
     Rows.Why(row, "OPT_MINIMAP_WHY_MEMORY")
     Rows.Why(row, "OPT_MINIMAP_WHY_SWITCH")
     Rows.Why(row, "OPT_MINIMAP_WHY_SHAPE")
@@ -1407,11 +1406,10 @@ function Expiry.State()
   local Icon, UI = MB(), ns.MailboxUI
   local icon = Icon.GetEnabled() and true or false
   local memory = UI.GetOption("mailMemory") and true or false
-  local warning = (UI.GetMemoryWarn and UI.GetMemoryWarn() or "any") ~= "off"
   local marked = Icon.GetMarkerOn() and true or false
-  local why = (not memory and "OPT_MINIMAP_WHY_MEMORY") or (not warning and "OPT_MINIMAP_WHY_WARN")
-    or (not marked and "OPT_MINIMAP_WHY_SHAPE") or "OPT_MINIMAP_WHY_SWITCH"
-  local on = icon and memory and warning and marked
+  local why = (not memory and "OPT_MINIMAP_WHY_MEMORY") or (not marked and "OPT_MINIMAP_WHY_SHAPE")
+    or "OPT_MINIMAP_WHY_SWITCH"
+  local on = icon and memory and marked
   for i = 1, #rows do Rows.SetEnabled(rows[i], on, why) end
 end
 
@@ -2313,7 +2311,7 @@ function Pages.MinimapState()
   Stage.Paint()
 end
 
--- The marker's rows after Warn about or Mail Memory moved (State.Warnings).
+-- The marker's rows after its Shape or Mail Memory moved (State.Warnings).
 function Pages.MarkerState()
   Expiry.State()
 end

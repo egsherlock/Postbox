@@ -187,11 +187,7 @@ end
 -- Painted on every open: the accent, the look or the mode may have moved.
 function WIN.PaintHeadings(f)
   local T = ns.Theme
-  local tr, tg, tb, mr, mg, mb
-  if T.AccentIsGrey and T.BrandTones and T.AccentIsGrey() then
-    tr, tg, tb, mr, mg, mb = T.BrandTones()
-  end
-  local light = T.IsLight and T.IsLight()
+  local tr, tg, tb, mr, mg, mb, light = PLACE.Base()
   local items = f.Items
   for i = 1, #items do
     local item = items[i]
@@ -208,8 +204,20 @@ function WIN.PaintHeadings(f)
       end
     end
   end
-  -- What the places that link are toned from (PLACE.Paint): the headings'
-  -- ink and their rules' mark, as just painted.
+end
+
+-- The headings' inks (WIN.PaintHeadings): the gold's text and mark tones
+-- where the accent is a grey (nil otherwise), and whether the palette is
+-- light. On the way, what the places that link are toned from
+-- (PLACE.Tones): the headings' ink and their rules' mark, as painted with
+-- these.
+function PLACE.Base()
+  local T = ns.Theme
+  local tr, tg, tb, mr, mg, mb
+  if T.AccentIsGrey and T.BrandTones and T.AccentIsGrey() then
+    tr, tg, tb, mr, mg, mb = T.BrandTones()
+  end
+  local light = T.IsLight and T.IsLight()
   local P = PLACE
   if tr and not light then
     P.hr, P.hg, P.hb = tr, tg, tb
@@ -222,6 +230,7 @@ function WIN.PaintHeadings(f)
     P.mr, P.mg, P.mb = T.GetAccentTone("mark")
   end
   P.light = light and true or false
+  return tr, tg, tb, mr, mg, mb, light
 end
 
 -------------------------------------------------------------
@@ -655,12 +664,11 @@ end
 
 -- Every open, before the layout: each place's text in the inks of the
 -- look as it is now (the headings', WIN.PaintHeadings).
-function PLACE.Paint(f)
-  local T, P = ns.Theme, PLACE
-  local ink = T.InkHex("textPrimary") or "ffffff"
-  -- The links' tones, once an open: on a light palette the rules' mark at
-  -- rest and the headings' ink under the pointer; else the headings' ink
-  -- toned as LINK and LINK_HOVER are from the gold.
+-- The links' tones, from what PLACE.Base found: on a light palette the
+-- rules' mark at rest and the headings' ink under the pointer; else the
+-- headings' ink toned as LINK and LINK_HOVER are from the gold.
+function PLACE.Tones()
+  local P = PLACE
   if P.light then
     P.r, P.g, P.b = P.mr, P.mg, P.mb
     P.hoverR, P.hoverG, P.hoverB = P.hr, P.hg, P.hb
@@ -668,6 +676,26 @@ function PLACE.Paint(f)
     P.r, P.g, P.b = P.Tone(P.hr, P.hg, P.hb, P.LINK)
     P.hoverR, P.hoverG, P.hoverB = P.Tone(P.hr, P.hg, P.hb, P.LINK_HOVER)
   end
+end
+
+-- r, g, b of a link in the look as it is now, at rest or (`hot`) under the
+-- pointer: the tones the places take, for a link drawn elsewhere (the
+-- options' line under General's Alerts, OptionsPanel's State.AlertsNote).
+-- Worked out afresh at each ask; nothing is kept but PLACE's own fields,
+-- which the window paints again at its every open.
+function WN.LinkInk(hot)
+  local P = PLACE
+  PLACE.Base()
+  PLACE.Tones()
+  if hot then return P.hoverR, P.hoverG, P.hoverB end
+  return P.r, P.g, P.b
+end
+
+function PLACE.Paint(f)
+  local T, P = ns.Theme, PLACE
+  local ink = T.InkHex("textPrimary") or "ffffff"
+  -- The links' tones, once an open.
+  PLACE.Tones()
   f.Page.__hot = nil
   local items = f.Items
   for i = 1, #items do
