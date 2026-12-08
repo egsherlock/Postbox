@@ -3229,7 +3229,9 @@ end
 --                    and night) that the game raised higher than that,
 --                    which then keep the top and their clicks. Only our
 --                    own button's level is set; no other frame is read,
---                    moved or re-levelled.
+--                    moved or re-levelled. An Offset that pulls the icon's
+--                    middle back over the map (MB.PastEdge false) gives it
+--                    ICON_LEVEL, as inside: over the map's pins and layers.
 --   Offset           `placeX`, `placeY`, map units from that spot (and
 --                    from the game's mail frame on Blizzard's default),
 --                    PLACE_MIN to PLACE_MAX; none on Anywhere on screen,
@@ -3330,6 +3332,19 @@ function MB.NearRing(minimap, dx, dy)
   return (dout < din) and "OUTSIDE" or "INSIDE"
 end
 
+-- Whether x, y (map units from the minimap's middle) lies past the map's
+-- own edge, the outline RimPoint reaches: a round map's circle, or a box's
+-- sides. Run only where an Offset moves an Outside icon (Reposition).
+function MB.PastEdge(minimap, x, y)
+  local radius = MB.Num(minimap:GetWidth(), 140) / 2
+  local outline, height = MinimapOutline()
+  if outline == "box" then
+    local up = radius * height
+    return x > radius or x < -radius or y > up or y < -up
+  end
+  return x * x + y * y > radius * radius
+end
+
 -- The button's level (MB.ICON_LEVEL) and, over its art holder, the frame
 -- the marker and the count stand on (Build). `low`: Outside Minimap's,
 -- OUTER_LEVEL over the map's own (section 4, above).
@@ -3380,8 +3395,12 @@ local function Reposition(button)
     end
   else
     x, y = RimOffset(minimap, prefs)
-    if px ~= 0 or py ~= 0 then x, y = x + px, y + py end
     low = prefs.ring == "outer" and prefs.position ~= "BLIZZARD"
+    if px ~= 0 or py ~= 0 then
+      x, y = x + px, y + py
+      -- Outside, an Offset back over the map: the usual level there.
+      if low then low = MB.PastEdge(minimap, x, y) end
+    end
   end
 
   button:ClearAllPoints()
