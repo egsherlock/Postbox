@@ -259,7 +259,8 @@ and auctions counted the moment they happen.**
   name can no longer be pinned.
 - Mail tab, Blizzard look: every row of the list sits on parchment with
   Done mail folded or open, the open Done bar fills its row edge to edge,
-  and the closed Done button sits in the middle of the bottom row.
+  and the closed Done button sits over the list's own rows and their lines
+  at any window height, with no row or line of its own.
 - Mail tab, Blizzard look: the closed Done button stays at the bottom of
   the list at any window height and UI scale, as in the other looks, and
   Done mail opened ends there too, with no empty parchment under it.

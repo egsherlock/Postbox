@@ -12469,11 +12469,11 @@ end
 
 -- The list's floor is the view's own foot in every look, on whole rows too
 -- (s42): the island stands there and Done mail rests on it at any height
--- the window is dragged to. On whole rows the island's row is a whole row
--- standing on that foot, over the rows laid from the top: where the view
--- holds part of a row more, that part row is the one over the island's
--- (closed), or the gap over the bar (open), cut where the island's row or
--- the bar begins (Theme.ListGround lays the gap's paper from its top).
+-- the window is dragged to. On whole rows the closed island stands on that
+-- foot over the rows laid from the top, whatever part of a row the foot
+-- cuts (his G31 pick: the real rows behind it, no row of its own); opened,
+-- the part row is the gap over the bar, cut where the bar begins
+-- (Theme.ListGround lays the gap's paper from its top).
 
 function RV.WordsOf()
   local UI = ns.MailboxUI
@@ -13990,43 +13990,28 @@ local function UpdateVisibleRows(panel)
     -- top of the bar's own slot, is the list's empty part too.
     local gap = (at and pad > 0) and pad or nil
     -- The bar standing as the island at the foot leaves its own slot empty.
-    -- With nothing listed after it, the room from that slot down to the
-    -- island's row on the view's foot is the list's empty part over it,
-    -- as the gap over Done mail on the floor is when it is open; that last
-    -- row, where the island stands, and anything under it, is the empty
-    -- part under it, whole: no finished row shows (his F21 pick; it was as
-    -- faint as the finished mail it stands for). The line and the
-    -- remembered mail stand over the bar (RV.Slot), so nothing the inbox
-    -- lists comes after the island; anything that did would leave its slot
-    -- a gap in the list.
-    -- On whole rows the island's row has its seam on its top edge, as every
-    -- row has (`seam`: the gap is cut a seam short of it), so the part row
-    -- over it ends on a line wherever the view's foot is. A ride (RV.RideStep)
-    -- that has the bar standing at the foot as the island (its place under
-    -- its stand, DN.Update's) lays the ground as at rest, its letters all
-    -- under the view: the island's row and its seam stay where they are
-    -- through a fold and an unfold, not the rows laid from the top under it.
-    local seam
+    -- With nothing listed after it, the list ends on the mail over the bar
+    -- and the island stands over the empty rows under that mail: the real
+    -- rows, on their pitch from the top down to the view's foot, each with
+    -- its line, whole (no finished row shows: his F21 pick), wherever the
+    -- foot cuts the last (his G31 pick: no row of the island's own). The
+    -- line and the remembered mail stand over the bar (RV.Slot), so nothing
+    -- the inbox lists comes after the island; anything that did would leave
+    -- its slot a gap in the list.
+    -- A ride (RV.RideStep) that has the bar standing at the foot as the
+    -- island (its place under its stand, DN.Update's) lays the ground as at
+    -- rest, its letters all under the view, so no line moves under the
+    -- island through a fold and an unfold.
     if isle and not historyView and not away then
-      -- (The island's slot: the pitch less what the rows after it rise.)
-      local slot = stride - lift
-      local from = (at - 1) * stride
-      gap = slot
       if entries == at then
-        gap = max(0, viewport - height - from)
-        rise = rise + slot - gap
-        -- No finished row shows under the folded island: its row and the
-        -- rest of the empty paper whole (his F21 pick).
-        done = false
-        if gap <= 0 then gap = nil else seam = true end
+        n, rise, done, gap = at - 1, 0, false, nil
       else
-        rise = rise + slot - gap
+        -- (The island's slot: the pitch less what the rows after it rise.)
+        gap = stride - lift
       end
     elseif at and (panel._padRide or panel._sinking) and offset < 0.5 and RV.Grid()
         and (at - 1) * stride + pad > viewport - height then
-      gap = max(0, viewport - height - (at - 1) * stride)
-      n, rise, done = at, stride - gap, false
-      if gap <= 0 then gap = nil else seam = true end
+      n, rise, done, gap = at - 1, 0, false, nil
     end
     if historyView then
       n, rise, done = #panel._history, 0, false
@@ -14034,7 +14019,7 @@ local function UpdateVisibleRows(panel)
       n, rise, done = panel._avRows and #panel._avRows or 0, 0, false
     end
     listGround(scroll, panel.MailListChild, n, panel._rowStride, rise, ROW_GAP, panel.Empty, done,
-      gap and at - 1, gap, panel.MailListChild:GetHeight(), seam)
+      gap and at - 1, gap, panel.MailListChild:GetHeight())
   end
   -- The list's words over a gap at the top (RV.FloorWords).
   if at == 1 or panel._floorWords ~= nil then RV.FloorWords(panel, at, isle, pad - offset) end
