@@ -9724,29 +9724,40 @@ function Pages.Alerts(col)
   -- Under the last row, one quiet line, as the Minimap tab's EllesmereUI
   -- line is (Rows.Note: never grey, not in Find a setting): the minimap
   -- icon's own alerts, New mail's glow and the Expiry marker, are set on
-  -- the Minimap tab. The tab's name in it is a link, drawn as What's new's
-  -- places are (State.AlertsNote); a click on it opens the tab
+  -- the Minimap tab. The tab's name in it is drawn as What's new's places
+  -- are (State.AlertsNote), and a click anywhere on the line opens the tab
   -- (Panel.Reveal). Its inspector says the line, plain.
+  --
+  -- The click is a button of its own over the whole row: the words are
+  -- laid out in the row's room, not their own width (Rows.Fit), so the row
+  -- is the one target that is where it looks. A link in the text (the row
+  -- taking OnHyperlinkClick) drew and
+  -- did nothing in the game, on a row that passes its clicks on so the
+  -- panel drags from it (Rows.Cell); a button leans on none of the
+  -- client's link handling. It is the row's control: the row's wash and
+  -- inspector under the pointer as any control's (Rows.ControlEnter), and
+  -- the tab's name lit.
   local plain = string.format(L["OPT_ALERTS_MINIMAP_NOTE"], L["OPT_MINIMAP_HEADING"])
   local note = Rows.Note(col, plain, plain, nil)
   S.alertsNote = note
-  if type(note.SetHyperlinksEnabled) == "function" then
-    note:SetHyperlinksEnabled(true)
-    note:SetScript("OnHyperlinkEnter", State.AlertsNoteEnter)
-    note:SetScript("OnHyperlinkLeave", State.AlertsNoteLeave)
-    note:SetScript("OnHyperlinkClick", State.AlertsNoteClick)
-    -- Its link's tone as the look now has it, each time General shows.
-    note:HookScript("OnShow", State.AlertsNoteRest)
-    S.refresh[#S.refresh + 1] = State.AlertsNoteRest
-    State.AlertsNote(false)
-  end
+  local hit = CreateFrame("Button", nil, note)
+  hit:SetAllPoints(note)
+  hit.__pbCell = note
+  hit:SetScript("OnEnter", State.AlertsNoteEnter)
+  hit:SetScript("OnLeave", State.AlertsNoteLeave)
+  hit:SetScript("OnClick", State.AlertsNoteClick)
+  note.Hit = hit
+  -- The name's tone as the look now has it, each time General shows.
+  note:HookScript("OnShow", State.AlertsNoteRest)
+  S.refresh[#S.refresh + 1] = State.AlertsNoteRest
+  State.AlertsNote(false)
 end
 
 -- The Alerts line's text (Pages.Alerts): its words in the note's own gray,
 -- the Minimap tab's name in What's new's link tone (WN.LinkInk), at rest or
 -- (`hot`) under the pointer. Set only where it changed: the row's own fit
 -- (Rows.Fit, its kind "note") lays it out from `nameText`. Made at a
--- General show, a refresh and the pointer's enter and leave of the link,
+-- General show, a refresh and the pointer's enter and leave of the line,
 -- never per frame.
 function State.AlertsNote(hot)
   local note = S.alertsNote
@@ -9755,7 +9766,7 @@ function State.AlertsNote(hot)
   local r, g, b
   if WN and type(WN.LinkInk) == "function" then r, g, b = WN.LinkInk(hot) end
   if not r then r, g, b = ns.Theme.Ink("accent") end
-  local link = string.format("|cff%02x%02x%02x|Hpostbox:options:minimap|h%s|h|r", math.floor(r * 255 + 0.5),
+  local link = string.format("|cff%02x%02x%02x%s|r", math.floor(r * 255 + 0.5),
     math.floor(g * 255 + 0.5), math.floor(b * 255 + 0.5), L["OPT_MINIMAP_HEADING"])
   local text = string.format(L["OPT_ALERTS_MINIMAP_NOTE"], link)
   if note.nameText == text then return end
@@ -9764,10 +9775,20 @@ function State.AlertsNote(hot)
 end
 
 function State.AlertsNoteRest() State.AlertsNote(false) end
-function State.AlertsNoteEnter() State.AlertsNote(true) end
-function State.AlertsNoteLeave() State.AlertsNote(false) end
 
--- The link clicked: the Minimap tab, as What's new's place naming a tab
+-- The pointer on the line, and off it (the button over the row,
+-- Pages.Alerts): the row's own hover, and the tab's name lit.
+function State.AlertsNoteEnter(self)
+  Rows.ControlEnter(self)
+  State.AlertsNote(true)
+end
+
+function State.AlertsNoteLeave(self)
+  Rows.ControlLeave(self)
+  State.AlertsNote(false)
+end
+
+-- The line clicked: the Minimap tab, as What's new's place naming a tab
 -- alone opens it (Panel.Reveal, no row).
 function State.AlertsNoteClick()
   State.AlertsNote(false)

@@ -84,7 +84,7 @@ and auctions counted the moment they happen.**
 - **Alerts in a new order** (Options > General > Alerts): Progress line,
   Chat line at login, the two sounds, Warn about expiring mail, then a
   line under them saying the minimap icon's alerts are on the Minimap tab;
-  click the tab's name to go there.
+  click the line to go there.
 - Also: Warnings first (Options > General > Character order) always puts
   the warnings first; the minimap icon's tooltip names expiring mail while
   either warning is on.

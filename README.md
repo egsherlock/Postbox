@@ -605,7 +605,7 @@ cards across the top, with **Mail Memory**, **Character Groups** and
 (Remember mailboxes, Keep History for, History holds), **Alerts**
 (Progress line, Chat line at login, **Sound on new mail**, **Sound on a
 sale** and Warn about expiring mail, then a line saying the minimap icon's
-own alerts are on the Minimap tab, whose name in it opens that tab)
+own alerts are on the Minimap tab; a click on the line opens that tab)
 and **Characters** (Class icons, Character order, Hidden characters). The
 sound is one of Postbox's own (nine soft sounds made for it, and four of
 a cash register: Ker-ching, Quick ker-ching, Cash register and Register

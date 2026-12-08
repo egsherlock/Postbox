@@ -90,7 +90,7 @@ local K = {
   CTX_TOP = 11,
   MAP_H = 178, MAP = 140, MAP_X = 109, MAP_Y = 106, WORLD_W = 560, DOTS = 64, DOT = 2,
   FOCUS_PAD = 4, LOUPE_H = 104, LOUPE_IN = 8, LINK_MIN = 14, CAP_TOP = 5, FOOT = 4,
-  KEY = 22, KEY_GAP = 4, HEAD_GAP = 8, STEP = 3.2,
+  KEY = 22, KEY_GAP = 4, HEAD_GAP = 8, STEP = 4.5, STEP_NEW = 6.5,
   HALF_W = 162, HALF_CONTROL = 118,
   -- The minimap's own average value, as the tiles stand on; the world
   -- round the map piece, darker, under the world's art.
@@ -1644,8 +1644,10 @@ end
 -- Play, the key at the line's right end, off at every open: each kind
 -- in turn, New mail, Mail waiting here, Mail on other characters, Nothing
 -- waiting, then back the other way to New mail and on again, each end
--- once a pass, STEP seconds each, moving from one to the next as the map
--- does (MinimapButton's Motion), so the change shows both ways. An
+-- once a pass, STEP seconds each and New mail STEP_NEW (Stage.Wait: its
+-- arrival takes up to 2.95 s before its glow breathes, and 3.2 s for
+-- every kind left no time to see it), moving from one to the next as the
+-- map does (MinimapButton's Motion), so the change shows both ways. An
 -- unticked Mail waiting here or Mail on other characters is passed over
 -- either way, as the map passes it; an unticked Nothing
 -- waiting's turn is the empty map, its name gray. It changes no setting
@@ -1933,7 +1935,8 @@ function Ctx.minimap(card)
   Stage.markEntry.offText = Rows.WhyText(Stage.markEntry.text, "OPT_MINIMAP_WHY_SHAPE")
   Stage.markEntry.why = { OPT_MINIMAP_WHY_SHAPE = Stage.markEntry.offText }
   Rows.WhyKeep(Stage.markEntry)
-  -- Play's clock: one Alpha of 1 to 1 on a frame of its own, STEP long.
+  -- Play's clock: one Alpha of 1 to 1 on a frame of its own, as long as
+  -- the kind on the stage is held (Stage.Wait).
   local clock = CreateFrame("Frame", nil, f)
   clock:SetSize(1, 1)
   clock:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
@@ -1943,7 +1946,7 @@ function Ctx.minimap(card)
   hold:SetToAlpha(1)
   hold:SetDuration(K.STEP)
   tick:SetScript("OnFinished", Stage.Step)
-  Stage.tick = tick
+  Stage.tick, Stage.hold = tick, hold
   f.Paint = Stage.Paint
   f.Stop = Stage.Stop
   f:SetScript("OnHide", Stage.Stop)
@@ -2216,13 +2219,21 @@ function Stage.Next(at, dir)
   return 1, 1
 end
 
+-- Play's clock set going for the kind now on the stage: STEP seconds, and
+-- STEP_NEW for New mail, whose arrival (the icon, a rest, the glow and its
+-- swell) is over only then with a breath or two of its pulse to see.
+function Stage.Wait()
+  Stage.hold:SetDuration(KINDS[Stage.at] == "new" and K.STEP_NEW or K.STEP)
+  Stage.tick:Play()
+end
+
 function Stage.Play()
   local Icon = MB()
   if not (Stage.frame and Stage.frame:IsVisible() and Icon and Icon.GetEnabled()) then return end
   Section.Unhover()
   Stage.playing, Stage.at, Stage.dir = true, 1, 1
   Stage.Paint(true)
-  Stage.tick:Play()
+  Stage.Wait()
 end
 
 -- Play's clock ran out: the next kind, moving, and the clock again.
@@ -2230,7 +2241,7 @@ function Stage.Step()
   if not Stage.playing then return end
   Stage.at, Stage.dir = Stage.Next(Stage.at, Stage.dir)
   Stage.Paint(true)
-  if Stage.playing then Stage.tick:Play() end
+  if Stage.playing then Stage.Wait() end
 end
 
 -- Play stopped: the clock and the motion where they stand, and the kind
