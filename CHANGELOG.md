@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.1.1
+
+### Fixed
+
+- Options > Mail tab: the Preview's sold auctions follow AH Sold icon
+  (the item that sold, or the gold coin). They always showed the coin.
+
 ## 2.1.0
 
 **Your mail as one bag, a minimap icon you set up for each kind of mail,

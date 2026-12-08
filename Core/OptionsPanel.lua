@@ -3108,12 +3108,15 @@ do
       row.iconSize = size
       row.Icon:SetSize(size, size)
     end
-    -- What it holds wears its own icon and mark; a sale, the coin, and
-    -- names what it sold.
+    -- What it holds wears its own icon and mark. A sale names what it sold
+    -- and wears that item's icon or the coin, by AH Sold icon, as the
+    -- window's own rows do (CollectTab, RV.SoldShowsItem); a won auction
+    -- with nothing left to hold, the coin.
     local item = (m.items or 0) > 0
     local name, link
     if m.item then name, link = SampleItem(MW.Good(m)) end
-    row.Icon:SetTexture(item and MW.Icon(MW.Good(m)) or (m.kind and MW.COIN) or MW.LETTER)
+    local sold = not item and m.kind == "sold" and m.item and ns.MailboxUI.GetOption("soldItemIcon")
+    row.Icon:SetTexture((item or sold) and MW.Icon(MW.Good(m)) or (m.kind and MW.COIN) or MW.LETTER)
     local mark = item and R and R.QualityMark and R.QualityMark(link) or nil
     local subject
     if m.subject then
@@ -8346,6 +8349,8 @@ function Pages.mail(col)
       local AR = ns.Arrange
       if AR and AR.SetSoldIcon then AR.SetSoldIcon(id) end
       ArrangeFollows()
+      -- The Preview's sold mail wears it too (MW.PlaceRow).
+      Ctx.Repaint()
     end,
   })
 
