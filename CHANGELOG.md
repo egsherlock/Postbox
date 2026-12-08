@@ -179,6 +179,8 @@ and auctions counted the moment they happen.**
 - Mail tab: right after you take a mail, the list no longer says more
   mail is waiting, and the Inbox count, All mail and the minimap icon no
   longer count the mail you just took.
+- Mail tab, Blizzard look: a lit sort button no longer glows past the
+  edge of the search box.
 - Your bags: using an item should no longer be blocked after a mailbox
   visit.
 - Minimap icon: it no longer blinks out, and other addons' map pins
