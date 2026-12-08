@@ -4281,6 +4281,9 @@ do
     cb:SetChecked(ok and on and true or false)
     return cb
   end
+  -- For a cell built by a page of its own (Options > Minimap's Lock
+  -- position, a pair's cell beside Reset position).
+  Rows.AddCheck = AddCheck
 
   -- spec: title, text, get, set [, after(on)] [, master] [, entryTitle]
   function Rows.Check(col, spec)

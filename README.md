@@ -567,9 +567,9 @@ icon steps aside.
   the game keeps its mail icon), **Inside Minimap** or **Outside Minimap**
   (its **Position** a corner, or Custom where you Shift-dragged it), or
   **Anywhere on screen**. **Offset**, X and Y, moves it from there, and
-  **Reset**, beside Lock position, puts it back inside the minimap at the
-  top right. Point at an Anchor or a Position and the preview shows it
-  there. Shift-drag rides the minimap's edge, inside or outside; pull it
+  **Reset position**, beside Lock position, puts it back inside the
+  minimap at the top right. Point at an Anchor or a Position and the
+  preview shows it there. Shift-drag rides the minimap's edge, inside or outside; pull it
   away and it goes anywhere on screen (Ctrl-click locks it).
 - **Its tooltip** shows your own mailbox first: **In the mailbox**, the
   number your mailbox will show, then **Waiting** with its senders, **Not

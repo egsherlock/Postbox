@@ -1452,8 +1452,6 @@ end
 -- and the ring it rides dotted on the map. Not on EllesmereUI's button,
 -- which they place (Pages.minimap leaves these rows out there).
 -------------------------------------------------------------
-Place.RESET_OPTS = { minWidth = 64 }
-
 -- A setting of the place written: the rows, their gray and the stage.
 function Place.After()
   Section.Unhover()
@@ -1530,37 +1528,53 @@ function Place.Build(block, MovedTo)
   })
   offset.entry.stage = "minimap"
   for _, row in ipairs({ offset, ox, oy }) do Rows.Why(row, "OPT_MINIMAP_WHY_OFFSET_FREE") end
-  local lock = Rows.Check(block, {
-    title = L["OPT_MINIMAP_LOCK_TITLE"], text = L["OPT_MINIMAP_LOCK_DESC"],
+  -- The last row in two cells, as a pair's (the Alerts tab's Chat line at
+  -- login | Flash on new mail): Lock position, its name at the row's left
+  -- and its box at its cell's right edge, then a hairline, then Reset
+  -- position standing where every list of the tab stands (DD_W wide,
+  -- CONTROL_R in from the row's right, the house button's height), in a
+  -- cell of its own that lights and says its words.
+  local row = Rows.New(block, I.ROW_H)
+  local colW = I.DD_W + 2 * I.CONTROL_R
+  local cell = CreateFrame("Frame", nil, row)
+  cell:SetPoint("TOPRIGHT", row, "TOPRIGHT", 0, 0)
+  cell:SetSize(colW, I.ROW_H)
+  local lock = CreateFrame("Frame", nil, row)
+  lock:SetPoint("TOPLEFT", row, "TOPLEFT", 0, 0)
+  lock:SetPoint("BOTTOMRIGHT", cell, "BOTTOMLEFT", 0, 0)
+  Rows.Cell(block, lock, I.ROW_W - colW, L["OPT_MINIMAP_LOCK_TITLE"], L["OPT_MINIMAP_LOCK_DESC"])
+  Rows.AddCheck(lock, {
     get = function() return MB().GetLocked() end,
     set = function(on) MB().SetLocked(on) end,
   })
   lock.entry.stage = "minimap"
-  -- Reset, before the box: the house's button, its words the house's
-  -- Reset; pointed at, its own words in the inspector, the row lit.
-  local reset = ns.Theme.CreateButton(nil, lock)
-  reset:SetHeight(I.BUTTON_H)
-  reset:SetText(L["BTN_RESET"])
-  reset:SetPoint("RIGHT", lock, "RIGHT", -(I.CONTROL_R + I.CHECK_H + I.NAME_GAP), 0)
+  local mid = row:CreateTexture(nil, "BORDER")
+  mid:SetWidth(1)
+  mid:SetPoint("TOPLEFT", cell, "TOPLEFT", 0, 0)
+  mid:SetPoint("BOTTOMLEFT", cell, "BOTTOMLEFT", 0, 0)
+  ns.Theme.FillChrome(mid, I.HAIR_A)
+  Rows.Cell(block, cell, colW, L["OPT_MINIMAP_RESET_PLACE_TITLE"], L["OPT_MINIMAP_RESET_PLACE_DESC"])
+  -- Its name is the button's words (Find a setting lists it by it); the
+  -- cell lays nothing of its own (Rows.Fit).
+  cell.Name:Hide()
+  cell.fitSelf = Place.NoFit
+  cell.entry.stage = "minimap"
+  local reset = ns.Theme.CreateButton(nil, cell)
+  reset:SetSize(I.DD_W, I.BUTTON_H)
+  reset:SetPoint("RIGHT", cell, "RIGHT", -I.CONTROL_R, 0)
+  reset:SetText(L["OPT_MINIMAP_RESET_PLACE_TITLE"])
   if reset.SetMotionScriptsWhileDisabled then reset:SetMotionScriptsWhileDisabled(true) end
-  reset.__pbCell = lock
-  reset.__pbEntry = I.Entry(L["BTN_RESET"], L["OPT_MINIMAP_RESET_PLACE_DESC"])
-  reset.__pbEntry.stage = "minimap"
+  reset.__pbCell = cell
   reset:SetScript("OnEnter", Rows.ControlEnter)
   reset:SetScript("OnLeave", Rows.ControlLeave)
   reset:SetScript("OnClick", Place.Reset)
-  Place.rows = { anchor = anchor, position = position, offset = offset, ox = ox, oy = oy, lock = lock, reset = reset }
-  Place.Fit()
+  -- Grays with the block as a row's control does (Rows.SetEnabled).
+  cell.control, cell.controlW = reset, I.DD_W
+  Place.rows = { anchor = anchor, position = position, offset = offset, ox = ox, oy = oy, lock = lock, reset = reset,
+    resetCell = cell }
 end
 
--- Reset's width from its words, and the room the row's name keeps clear
--- of it and the box (Rows.Fit).
-function Place.Fit()
-  local rows = Place.rows
-  if not rows then return end
-  local w = ns.Theme.SizeToText(rows.reset, Place.RESET_OPTS)
-  rows.lock.controlW = I.CHECK_H + I.NAME_GAP + w
-end
+function Place.NoFit() end
 
 function Place.Reset()
   local Icon = MB()
@@ -1585,7 +1599,6 @@ function Place.State()
   Rows.PaintSlider(rows.oy)
   rows.lock.control:SetChecked(Icon.GetLocked() and true or false)
   rows.reset:SetEnabled(on)
-  Place.Fit()
   if not on then return end
   local anchor = Icon.GetAnchor()
   local ring = anchor == "INSIDE" or anchor == "OUTSIDE"
