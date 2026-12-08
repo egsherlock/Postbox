@@ -4450,8 +4450,15 @@ function Alt.Done(returned, status, n, _, unsure)
   Alt.want.onStep = nil
   if M then M.actAt = GetTime() end
   returned, n = tonumber(returned) or 0, tonumber(n) or 0
+  -- What went is added to the visit's count of mail sent back by hand
+  -- (MailboxUI's UI.NoteMarked), which a sweep that ended says as its
+  -- outcome, "Returned: 5" after two single returns; one that stopped says
+  -- why below, and its count waits for the next.
+  local UI = ns.MailboxUI
+  local tally = UI and type(UI.NoteMarked) == "function"
+  if tally then UI.NoteMarked(returned, 0, status ~= "done") end
   if status == "done" then
-    P.StatusOutcome(L0("STATUS_RETURNED_N", returned))
+    if not tally then P.StatusOutcome(L0("STATUS_RETURNED_N", returned)) end
   elseif status == "closed" then
     P.StatusMailboxClosed()
   elseif status == "timeout" then

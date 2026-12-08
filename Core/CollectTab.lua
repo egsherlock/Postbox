@@ -9765,7 +9765,8 @@ end
 -- row is its mark: a click anywhere on it or its icon does what its mark
 -- shows (his f89 F02 pick, "mark"), returning a mail that wears the arrow
 -- and deleting finished mail, whose x it wears; a row that can do neither
--- does nothing and its tooltip says why. No mail wears both: Return needs
+-- does nothing, its tooltip says why, and a click there makes the tooltip
+-- the reason alone (M.Why). No mail wears both: Return needs
 -- something in it, finished mail holds nothing. Nothing collects, the fan
 -- does not open, and "Left-click opens a mail" does not swap anything. A
 -- right-click is the row's own right-click, as with no marks (reading the
@@ -9868,12 +9869,18 @@ do
   end
 
   -- A return's answer: said where it went wrong, and the list as the inbox
-  -- now is. The reading view's Return and a row's arrow both end here.
+  -- now is. The reading view's Return and a row's arrow both end here. One
+  -- that went is counted for the visit, and the title bar says the count
+  -- (MailboxUI's UI.NoteMarked); "moved", "busy" and "unavailable" add
+  -- nothing and say nothing.
   function RV.Returned(panel, status)
     if status == "closed" then
       StatusMailboxClosed()
     elseif status == "timeout" then
       ns.Print(L()["MSG_MAIL_TIMEOUT"])
+    elseif status == "done" then
+      local UI = ns.MailboxUI
+      if UI and UI.NoteMarked then UI.NoteMarked(1, 0) end
     end
     RequestRefresh(panel)
   end
@@ -10459,7 +10466,7 @@ do
   -- A click does what the row's mark shows (his f89 F02 pick): it returns
   -- what wears the arrow (the arrow's own return) and deletes finished
   -- mail (the x's own delete, DeleteOneMail, with M.Calm); a row that can
-  -- do neither does nothing, and "Left-click opens a mail" does not swap
+  -- do neither does nothing but say why (M.Why), and "Left-click opens a mail" does not swap
   -- them. A right-click puts the marks away (M.Drop) and is then the row's
   -- own (false: ActivateRow goes on as with no marks), on every kind of
   -- row, with or without Shift or Ctrl; it never returns or deletes. Shift-
@@ -10500,6 +10507,8 @@ do
         end
       elseif row._mkKind == "back" then
         M.ReturnRow(row)
+      else
+        M.Why(row, index)
       end
     end
     return true
@@ -10744,16 +10753,50 @@ do
     end
   end
 
-  -- The faded x's tooltip: Delete in gray, and why not.
+  -- The faded x's tooltip: Delete in gray, and why not (M.FadedLines).
   function M.FadedEnter(self, row)
     local T = Th()
     T.StyleMailRow(row, row._rowIndex, true)
     M.Light(row)
     T.TipBegin(self)
+    M.FadedLines(T, row)
+    GameTooltip:Show()
+  end
+
+  -- The faded x's two lines: Delete in the third gray, then the reason.
+  function M.FadedLines(T, row)
     local r, g, b = T.Ink("textDisabled")
     T.TipTitle(DeleteLabel(), r, g, b)
     T.TipLine(L()[RV.FadedReason(row.tipKind)])
-    GameTooltip:Show()
+  end
+
+  -- A left click on a row that can be neither returned nor deleted, with
+  -- the marks showing (M.Click): the row's tooltip is built again as the
+  -- short one, the reason alone, where the click was made -- the faded x's
+  -- own two lines (M.FadedLines), or, on an unread letter with nothing in
+  -- it, its line (MARKS_NONE_UNREAD). Owned by the frame under the pointer
+  -- (the row, or its icon), placed as the row's tooltip is, so it goes when
+  -- the pointer leaves and the row's own comes back at the next enter. Not
+  -- in the calm after a mark's return or delete (M.Calm) or while a run
+  -- goes: those clicks do nothing on purpose and say nothing. One tooltip
+  -- built per click; nothing kept, no timer.
+  function M.Why(row, index)
+    if M.Calm() or CT.IsRunning() then return end
+    local T = Th()
+    local owner = RV.ptr
+    if not (owner and owner.__pbTipRow == row) then owner = row end
+    if row._mkKind == "faded" then
+      T.TipRow(owner)
+      M.FadedLines(T, row)
+    else
+      local _, _, _, _, money, _, _, itemCount, wasRead = GetInboxHeaderInfo(index)
+      if wasRead or (tonumber(money) or 0) > 0 or (tonumber(itemCount) or 0) > 0 then return end
+      local said = RawKey("MARKS_NONE_UNREAD")
+      if not said then return end
+      T.TipRow(owner)
+      T.TipTitle(said)
+    end
+    T.TipRowShow(owner)
   end
 
   -- The marks chip in the title bar, a unit after the cog key, while the
@@ -15088,17 +15131,25 @@ function DeleteOneMail(panel, index, fingerprint, stamp, held, item)
     Mail().DeleteMail(index, function(status) RV.Deleted(panel, status) end, fingerprint, stamp, item)
     return
   end
-  Mail().DeleteMails({ index }, function(_, status) RV.Deleted(panel, status) end,
+  Mail().DeleteMails({ index }, function(deleted, status) RV.Deleted(panel, status, deleted) end,
     { [index] = fingerprint }, stamp)
 end
 
 -- A single delete's answer: said where it went wrong, and the list as the
--- inbox now is.
-function RV.Deleted(panel, status)
+-- inbox now is. A delete of finished mail that went (`deleted`, the
+-- sweep's count, 1) is counted for the visit and the title bar says the
+-- count (MailboxUI's UI.NoteMarked); one the sweep skipped (done, 0), any
+-- other answer, and the reading view's delete of mail that still holds
+-- something (no count: the game may yet refuse it, RV.DeleteWatch) add
+-- nothing.
+function RV.Deleted(panel, status, deleted)
   if status == "closed" then
     StatusMailboxClosed()
   elseif status == "timeout" then
     ns.Print(L()["MSG_MAIL_TIMEOUT"])
+  elseif status == "done" and (tonumber(deleted) or 0) > 0 then
+    local UI = ns.MailboxUI
+    if UI and UI.NoteMarked then UI.NoteMarked(0, deleted) end
   end
   RequestRefresh(panel)
   RV.DeleteWatch.Answer(panel, status)
@@ -16360,6 +16411,9 @@ local function BeginRun(panel, queue, ids, subset, others, only)
   Run.Shares(only, planned)
   local UI = ns.MailboxUI
   if UI and UI.RunLineBegin then UI.RunLineBegin(Run.unitTotal, 2) end
+  -- The visit's count of mail sent back or deleted by hand starts again,
+  -- as the run's line takes the last outcome off (UI.NoteMarked).
+  if UI and UI.TallyReset then UI.TallyReset() end
   CT.RefreshRunStatus()
   -- Recorded whole while recording is on (Postbox.lua, 5b), from here to
   -- FinishRun or StopRun.

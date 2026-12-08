@@ -25,6 +25,10 @@ and auctions counted the moment they happen.**
 
 - **Return and Delete with Alt** (Options > Mail tab): hold Alt and click
   a mail to send it back, or to delete Done mail.
+- **Return and Delete with Alt says why, and counts** (Mail tab): a click
+  on mail that can be neither, such as auction mail, says why in its
+  tooltip, and the title bar counts what you send back and delete
+  ("Returned: 3 · Deleted: 2").
 - **All mail button takes** (Options > Mail tab): choose which kinds of
   mail All mail collects: Auction house, The game, My alts, Other players.
 - **Letters open to read** (Mail tab): a click on an unread letter with

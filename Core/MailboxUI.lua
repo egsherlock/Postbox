@@ -2797,7 +2797,9 @@ local status = {
   -- them: after whatever else it says (sentTail), or on its own
   -- (sentAlone). Made once per send; nil before the first.
   sent = 0, sentTail = nil, sentAlone = nil,
-  rendered = "",              -- what we last put on the label
+  -- The mails sent back and deleted by hand this visit (UI.NoteMarked).
+  returned = 0, deleted = 0,
+  rendered = "",             -- what we last put on the label
   full = "",                  -- the whole line it stands for (section 3a: rendered can say less)
 }
 
@@ -3296,6 +3298,7 @@ function UI.ClearStatus()
   status.outcome, status.outcomeTone, status.outcomeKind = nil, nil, nil
   status.kept = nil
   status.sent, status.sentTail, status.sentAlone = 0, nil, nil
+  status.returned, status.deleted = 0, 0
   -- The run's line too, at once, whatever it was doing (3b).
   UI.RunLineDrop(true)
   RenderStatus()
@@ -3316,6 +3319,40 @@ function UI.NoteSent()
   if theme and theme.Colorize then said = theme.Colorize("positive", said, "strip") end
   status.sentAlone, status.sentTail = said, " \194\183 " .. said
   RenderStatus()
+end
+
+-- Mail sent back or deleted by hand at a mailbox (CollectTab's RV.Returned
+-- and RV.Deleted: a row's Return and Delete with Alt, the reading view's
+-- Return and its Delete of finished mail; BagView's "Return these mails"
+-- adds its whole sweep): counted for the visit and said as the outcome,
+-- "Returned: 3 · Deleted: 2", each part only where it is not 0 ("Returned:
+-- 0" where both are, as the bag's sweep has always said an empty one). The
+-- counts start again where every outcome does: a run starting
+-- (UI.TallyReset, from CollectTab's BeginRun) and the mailbox opening or
+-- closing (UI.ClearStatus). `quiet`: counted, the line left as it is (a
+-- sweep that stopped says so itself); and while a collect run goes, its
+-- line stays and the count waits under it. Two numbers on the status table; one string
+-- built per answer.
+function UI.NoteMarked(returned, deleted, quiet)
+  local r = status.returned + (tonumber(returned) or 0)
+  local d = status.deleted + (tonumber(deleted) or 0)
+  status.returned, status.deleted = r, d
+  if quiet then return end
+  local collect = ns.CollectTab
+  if collect and type(collect.IsRunning) == "function" and collect.IsRunning() then return end
+  local text
+  if r > 0 or d == 0 then text = LF("STATUS_RETURNED_N", r) end
+  if d > 0 then
+    local said = LF("STATUS_DELETED_N", d)
+    text = text and (text .. " \194\183 " .. said) or said
+  end
+  UI.SetStatusOutcome(text)
+end
+
+-- A run starts: the visit's count of mail sent back or deleted by hand
+-- starts again, as the run's activity takes the outcome off the line.
+function UI.TallyReset()
+  status.returned, status.deleted = 0, 0
 end
 
 -- The domain's bags-full state (Core/MailService.lua, "Bags full") was set,

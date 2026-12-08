@@ -112,7 +112,11 @@ instead, or be deleted the moment Postbox empties it (**Done mail**,
   only be taken). While the marks show, a click anywhere on a row does
   what its mark shows (the arrow sends that mail back, the x deletes
   Done mail) and a right-click opens the mail as usual and puts the
-  marks away; the row lights to say which. Double-tap Alt to keep them on (a small chip in the title
+  marks away; the row lights to say which. A click on mail that can be
+  neither, such as auction mail, says why in its tooltip, and the title
+  bar counts what you send back and delete ("Returned: 3 · Deleted: 2",
+  the one bag's returns included) until you next collect or close the
+  mailbox. Double-tap Alt to keep them on (a small chip in the title
   bar and a line along the top of the list say so); one tap, or a click
   on the chip, ends it. Alt does nothing while you are typing, and a
   click acts only once the marks are fully showing. **Return and Delete
