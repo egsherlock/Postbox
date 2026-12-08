@@ -29,9 +29,10 @@ local _, ns = ...
 -- (the stage shows the picture; Color and Glow keep their color's square,
 -- as every color list of the options does); a row the kind cannot use is
 -- gray and says why. Then Icon: Count on icon, Count size, and Size,
--- Position and Lock on Postbox's own button or EllesmereUI's line on
--- theirs. Last, Expiry marker: Shape (Off, or the shape that turns it on),
--- Color, Anchor and Offset.
+-- Anchor, Position, Offset and Lock (with Reset beside it, Place) on
+-- Postbox's own button or EllesmereUI's line on theirs. Last, Expiry
+-- marker: Shape (Off, or the shape that turns it on), Color, Size,
+-- Position and Offset.
 --
 -- Beside them the stage (Stage): one scene on a soft, blurred ground --
 -- a minimap, round or square as the player's is, with the selected kind's
@@ -75,7 +76,11 @@ local S, Rows, Ctx, Insp, Pages, State, Tip = I.S, I.Rows, I.Ctx, I.Insp, I.Page
 -- their gap and the heading's gap before them (the Mail tab's, between
 -- Preview and Test mail), and Play's step (one Steady breath,
 -- MinimapButton's PULSE_SPEC). The world round the map: 4 maps across
--- (Media/minimap-stage-world.tga, the map at its middle).
+-- (Media/minimap-stage-world.tga, the map at its middle). The map's room
+-- is 28 taller than the map needs since 2.1 (f146's M33), its middle
+-- lower, so the game's own spot over the map (WoW Forever's) shows with
+-- room; the dots of a ring pointed at (Stage.PaintRing), DOTS of them,
+-- DOT across.
 -- The Offset rows (M23): each slider's part of the row, X and Y side by
 -- side at its right.
 local K = {
@@ -83,7 +88,7 @@ local K = {
   TILE_TOP = 4, CAP_GAP = 5, CAP_FOOT = 6, RING = 2,
   FACE_MARK = 40, KEY_MARK = 13,
   CTX_TOP = 11,
-  MAP_H = 150, MAP = 140, MAP_X = 109, MAP_Y = 78, WORLD_W = 560,
+  MAP_H = 178, MAP = 140, MAP_X = 109, MAP_Y = 106, WORLD_W = 560, DOTS = 64, DOT = 2,
   FOCUS_PAD = 4, LOUPE_H = 104, LOUPE_IN = 8, LINK_MIN = 14, CAP_TOP = 5, FOOT = 4,
   KEY = 22, KEY_GAP = 4, HEAD_GAP = 8, STEP = 3.2,
   HALF_W = 162, HALF_CONTROL = 118,
@@ -168,7 +173,7 @@ local NAMES = {
 }
 
 -- The sections of this file, declared together so each reaches the others.
-local Draw, Kinds, Section, Expiry, Stage = {}, {}, {}, {}, {}
+local Draw, Kinds, Section, Expiry, Stage, Place = {}, {}, {}, {}, {}, {}
 
 local function MB() return ns.MinimapButton end
 
@@ -1149,6 +1154,7 @@ end
 -- and on its tile: the size, color, glow, pulse or icon it would give.
 function Section.Clear(o)
   o.size, o.dim, o.glowOn, o.color, o.glow, o.pulse, o.entry, o.mark = nil, nil, nil, nil, nil, nil, nil, nil
+  o.anchor, o.corner = nil, nil
 end
 
 function Section.ItemEnter(listRow, item)
@@ -1431,6 +1437,166 @@ function Expiry.ItemEnter(_, item)
 end
 
 -------------------------------------------------------------
+-- Place: where Postbox's own icon hangs, in the Icon section
+--
+-- Anchor (what it hangs on: Blizzard's default, Inside Minimap, Outside
+-- Minimap, Anywhere on screen), Position (a corner of the minimap or
+-- Custom, inside or outside its edge as Anchor says), Offset (X and Y on
+-- one row, as the marker's: the icon moved from that spot), and Lock
+-- position with Reset beside its box. MinimapButton section 4 says what
+-- each writes; the last thing touched decides the spot. Position is gray
+-- on Blizzard's default and Anywhere on screen, showing the corner it
+-- goes back to; Offset gray on Anywhere on screen, where the drag is the
+-- place. An Anchor or Position pointed at in its open list shows on the
+-- stage, the loupe with it, before it is picked: the icon at that place,
+-- and the ring it rides dotted on the map. Not on EllesmereUI's button,
+-- which they place (Pages.minimap leaves these rows out there).
+-------------------------------------------------------------
+Place.RESET_OPTS = { minWidth = 64 }
+
+-- A setting of the place written: the rows, their gray and the stage.
+function Place.After()
+  Section.Unhover()
+  State.MinimapRows()
+end
+
+-- An Anchor or Position choice pointed at: the stage's icon there.
+function Place.ItemEnter(_, item)
+  if not item then return end
+  Stage.StopPlay()
+  local o = Stage.o
+  Section.Clear(o)
+  if item.what == "anchor" then o.anchor = item.id else o.corner = item.id end
+  Stage.hover = true
+  Stage.Paint()
+end
+
+function Place.Build(block, MovedTo)
+  local Icon = MB()
+  local anchors = {
+    BLIZZARD = "OPT_MINIMAP_POS_BLIZZARD", INSIDE = "OPT_MINIMAP_ANCHOR_INSIDE",
+    OUTSIDE = "OPT_MINIMAP_ANCHOR_OUTSIDE", FREE = "OPT_MINIMAP_POS_FREE",
+  }
+  local items = {}
+  for _, id in ipairs((Icon and Icon.ANCHORS) or {}) do
+    items[#items + 1] = { id = id, name = L[anchors[id]], what = "anchor" }
+  end
+  local anchor = Rows.Dropdown(block, {
+    title = L["OPT_MINIMAP_ANCHOR_TITLE"], text = L["OPT_MINIMAP_ICONANCHOR_DESC"], items = items,
+    onItemEnter = Place.ItemEnter, onItemLeave = Section.ItemLeave,
+    get = function() return MB().GetAnchor() end,
+    set = function(id)
+      MB().SetAnchor(id)
+      Place.After()
+    end,
+  })
+  anchor.onList = Section.ListShown
+  anchor.entry.stage = "minimap"
+  -- Where it was moved to (MovedTo) is the tab's too, so the tab's reset
+  -- puts it back with the Anchor, as Reset settings does.
+  anchor.moreGet = MovedTo
+  local corners = {
+    TOPRIGHT = "OPT_MINIMAP_POS_TR", TOPLEFT = "OPT_MINIMAP_POS_TL", BOTTOMRIGHT = "OPT_MINIMAP_POS_BR",
+    BOTTOMLEFT = "OPT_MINIMAP_POS_BL", CUSTOM = "OPT_MINIMAP_POS_CUSTOM",
+  }
+  items = {}
+  for _, id in ipairs((Icon and Icon.PLACE_CORNERS) or {}) do
+    items[#items + 1] = { id = id, name = L[corners[id]], what = "corner" }
+  end
+  local position = Rows.Dropdown(block, {
+    title = L["OPT_MINIMAP_POS_TITLE"], text = L["OPT_MINIMAP_POS_DESC"], items = items,
+    onItemEnter = Place.ItemEnter, onItemLeave = Section.ItemLeave,
+    get = function() return MB().GetPlaceCorner() end,
+    set = function(id)
+      MB().SetPosition(id)
+      Place.After()
+    end,
+  })
+  position.onList = Section.ListShown
+  position.entry.stage = "minimap"
+  Rows.Why(position, "OPT_MINIMAP_WHY_PLACE_GAME")
+  Rows.Why(position, "OPT_MINIMAP_WHY_PLACE_FREE")
+  local lo, hi = (Icon and Icon.PLACE_MIN) or -40, (Icon and Icon.PLACE_MAX) or 40
+  local offset, ox, oy = Section.Offset(block, L["OPT_MINIMAP_OFFSET_TITLE"], L["OPT_MINIMAP_PLACEOFFSET_DESC"], {
+    min = lo, max = hi,
+    get = function() return MB().GetPlaceX() end,
+    set = function(v) MB().SetPlaceX(v) end,
+    after = Stage.Repaint,
+  }, {
+    min = lo, max = hi,
+    get = function() return MB().GetPlaceY() end,
+    set = function(v) MB().SetPlaceY(v) end,
+    after = Stage.Repaint,
+  })
+  offset.entry.stage = "minimap"
+  for _, row in ipairs({ offset, ox, oy }) do Rows.Why(row, "OPT_MINIMAP_WHY_OFFSET_FREE") end
+  local lock = Rows.Check(block, {
+    title = L["OPT_MINIMAP_LOCK_TITLE"], text = L["OPT_MINIMAP_LOCK_DESC"],
+    get = function() return MB().GetLocked() end,
+    set = function(on) MB().SetLocked(on) end,
+  })
+  lock.entry.stage = "minimap"
+  -- Reset, before the box: the house's button, its words the house's
+  -- Reset; pointed at, its own words in the inspector, the row lit.
+  local reset = ns.Theme.CreateButton(nil, lock)
+  reset:SetHeight(I.BUTTON_H)
+  reset:SetText(L["BTN_RESET"])
+  reset:SetPoint("RIGHT", lock, "RIGHT", -(I.CONTROL_R + I.CHECK_H + I.NAME_GAP), 0)
+  if reset.SetMotionScriptsWhileDisabled then reset:SetMotionScriptsWhileDisabled(true) end
+  reset.__pbCell = lock
+  reset.__pbEntry = I.Entry(L["BTN_RESET"], L["OPT_MINIMAP_RESET_PLACE_DESC"])
+  reset.__pbEntry.stage = "minimap"
+  reset:SetScript("OnEnter", Rows.ControlEnter)
+  reset:SetScript("OnLeave", Rows.ControlLeave)
+  reset:SetScript("OnClick", Place.Reset)
+  Place.rows = { anchor = anchor, position = position, offset = offset, ox = ox, oy = oy, lock = lock, reset = reset }
+  Place.Fit()
+end
+
+-- Reset's width from its words, and the room the row's name keeps clear
+-- of it and the box (Rows.Fit).
+function Place.Fit()
+  local rows = Place.rows
+  if not rows then return end
+  local w = ns.Theme.SizeToText(rows.reset, Place.RESET_OPTS)
+  rows.lock.controlW = I.CHECK_H + I.NAME_GAP + w
+end
+
+function Place.Reset()
+  local Icon = MB()
+  if not Icon then return end
+  Icon.ResetPlace()
+  Place.After()
+end
+
+-- Position live on the minimap's rings, Offset everywhere but Anywhere on
+-- screen, each saying why where it is gray; Reset with the switch (the
+-- block grays the rows themselves while the icon is off).
+function Place.State()
+  local rows = Place.rows
+  if not rows then return end
+  local Icon = MB()
+  local on = Icon.GetEnabled() and true or false
+  -- Each says what is saved now: one row's pick, Reset or a drag moves
+  -- the others.
+  Rows.PaintDropdown(rows.anchor)
+  Rows.PaintDropdown(rows.position)
+  Rows.PaintSlider(rows.ox)
+  Rows.PaintSlider(rows.oy)
+  rows.lock.control:SetChecked(Icon.GetLocked() and true or false)
+  rows.reset:SetEnabled(on)
+  Place.Fit()
+  if not on then return end
+  local anchor = Icon.GetAnchor()
+  local ring = anchor == "INSIDE" or anchor == "OUTSIDE"
+  Rows.SetEnabled(rows.position, ring, anchor == "FREE" and "OPT_MINIMAP_WHY_PLACE_FREE" or "OPT_MINIMAP_WHY_PLACE_GAME")
+  local free = anchor == "FREE"
+  Rows.SetEnabled(rows.offset, not free, "OPT_MINIMAP_WHY_OFFSET_FREE")
+  Rows.SetEnabled(rows.ox, not free, "OPT_MINIMAP_WHY_OFFSET_FREE")
+  Rows.SetEnabled(rows.oy, not free, "OPT_MINIMAP_WHY_OFFSET_FREE")
+end
+
+-------------------------------------------------------------
 -- Stage: the selected kind on a minimap, and in a loupe
 --
 -- At the inspector's top, its full width, one scene (Postbox's own
@@ -1653,6 +1819,16 @@ function Ctx.minimap(card)
   vignette:SetAllPoints(box)
   vignette:SetTexture(K.VIGNETTE_FILE)
   Stage.map, Stage.mapScene = box, scene
+  -- The ring an Anchor or Position pointed at rides, dotted on the map,
+  -- under the icon (Stage.PaintRing); made once, shown only then.
+  Stage.dots = {}
+  for i = 1, K.DOTS do
+    local dot = scene:CreateTexture(nil, "BORDER", nil, 1)
+    dot:SetSize(K.DOT, K.DOT)
+    dot:SetColorTexture(0.94, 0.94, 0.93, 0.9)
+    dot:Hide()
+    Stage.dots[i] = dot
+  end
   Draw.Chrome(Draw.Ring(box, 1, "OVERLAY", 7), 0.45)
   -- Over the map: the box round the icon's place, and the hairline from it
   -- down to the loupe (light, with a dark edge beside it).
@@ -1765,9 +1941,49 @@ end
 -- not running), kept for every paint between.
 function Stage.Locate(size)
   local Icon = MB()
+  local o = Stage.o
+  local live = Stage.hover and not Stage.playing
   Stage.wantOutline, Stage.wantHeight = Icon.StageShape()
-  Stage.wantX, Stage.wantY = Icon.StagePoint(size)
+  Stage.wantX, Stage.wantY = Icon.StagePoint(size, live and o.anchor or nil, live and o.corner or nil)
   Stage.wantSize = size
+end
+
+-- Whether an Anchor or Position is pointed at (Place.ItemEnter): the place
+-- is read again for it, and back from what is saved when it goes.
+function Stage.PlaceHover()
+  local o = Stage.o
+  return Stage.hover and not Stage.playing and (o.anchor ~= nil or o.corner ~= nil)
+end
+
+-- The ring the icon would ride, dotted on the map while an Anchor or
+-- Position is pointed at (its own ring, or the saved one for a Position),
+-- laid again only when the ring, the map's outline or the icon's size
+-- moved; hidden otherwise.
+function Stage.PaintRing(size)
+  local dots = Stage.dots
+  if not dots then return end
+  local ring = nil
+  if Stage.PlaceHover() then
+    local o = Stage.o
+    ring = o.anchor or (o.corner and MB().GetAnchor())
+    if ring ~= "INSIDE" and ring ~= "OUTSIDE" then ring = nil end
+  end
+  if ring and (Stage.ringLaid ~= ring or Stage.ringOutline ~= Stage.wantOutline or Stage.ringHeight ~= Stage.wantHeight
+      or Stage.ringSize ~= size) then
+    Stage.ringLaid, Stage.ringOutline, Stage.ringHeight, Stage.ringSize = ring, Stage.wantOutline, Stage.wantHeight, size
+    local Icon = MB()
+    local outer = ring == "OUTSIDE"
+    local R, n = Icon.STAGE_RADIUS, #dots
+    for i = 1, n do
+      local x, y = Icon.RimPoint(R, (i - 1) * 360 / n, Stage.wantOutline, Stage.wantHeight or 1, size, outer, 0)
+      local dot = dots[i]
+      dot:ClearAllPoints()
+      dot:SetPoint("CENTER", Stage.mapScene, "CENTER", math.floor(x + 0.5), math.floor(y + 0.5))
+    end
+  end
+  if Stage.ringOn == ring then return end
+  Stage.ringOn = ring
+  for i = 1, #dots do dots[i]:SetShown(ring ~= nil) end
 end
 
 -- Where the icon stands on the scene's map, held inside the scene's room
@@ -1913,8 +2129,9 @@ function Stage.Paint(move)
   f:SetAlpha(on and 1 or 0.4)
   local size = Icon.GetDrawnSize() or 20
   if size <= 0 then size = 20 end
-  if not (Stage.hover or Stage.playing) then Stage.Locate(size) end
+  if not (Stage.hover or Stage.playing) or Stage.PlaceHover() then Stage.Locate(size) end
   Stage.Place(size)
+  Stage.PaintRing(size)
   Stage.PlaceHead()
   local kind = Stage.playing and KINDS[Stage.at] or S.mmKind or "new"
   local o = Stage.Reading()
@@ -2069,6 +2286,7 @@ function Pages.MinimapState()
   Section.PaintAll()
   Section.State()
   Expiry.State()
+  Place.State()
   Kinds.PaintAll()
   Kinds.PaintSelected()
   Stage.Paint()
@@ -2129,13 +2347,15 @@ function Pages.minimap(col)
   -- and one quiet line says so in their place.
   Rows.Group(block, L["OPT_MINIMAP_GROUP_ICON"])
   -- Where the icon was moved to, besides the choice: the spot on the rim a
-  -- shift-drag left (Custom) and the one on screen (Anywhere on screen).
-  -- Read only by Reset this tab (TabReset.Units).
+  -- shift-drag left (Custom), the one on screen (Anywhere on screen), the
+  -- ring it rides (Outside Minimap) and its Offset. Read only by Reset this
+  -- tab (TabReset.Units).
   local function MovedTo()
     local store = ns.Store
     local prefs = store and store.Get and store.Get("profile.minimap")
     if type(prefs) ~= "table" then return nil end
-    return tostring(prefs.angle) .. "|" .. tostring(prefs.offsetX) .. "|" .. tostring(prefs.offsetY)
+    return tostring(prefs.angle) .. "|" .. tostring(prefs.offsetX) .. "|" .. tostring(prefs.offsetY) .. "|"
+      .. tostring(prefs.ring) .. "|" .. tostring(prefs.placeX) .. "|" .. tostring(prefs.placeY)
   end
   -- The glow, pulse and shadow every kind falls back to are the tab's
   -- settings too, though no row shows them now (each kind's rows show what
@@ -2224,37 +2444,10 @@ function Pages.minimap(col)
       end,
     })
     sizeRow.entry.stage = "minimap"
-    -- Every placement in ONE list -- a mode checkbox beside a position list
-    -- gave two controls authority over one fact, and they contradicted
-    -- each other the moment shift-drag moved the icon. Blizzard default
-    -- leads: it is where the stock indicator lives. A fresh install starts
-    -- in the top-right corner (MinimapButton's DEFAULTS.position), and
-    -- picking that corner again is the way back to it after a shift-drag.
-    local placeRow = Rows.Dropdown(block, {
-      title = L["OPT_MINIMAP_POS_TITLE"], text = L["OPT_MINIMAP_POS_DESC"],
-      items = {
-        { id = "BLIZZARD",    name = L["OPT_MINIMAP_POS_BLIZZARD"] },
-        { id = "TOPRIGHT",    name = L["OPT_MINIMAP_POS_TR"] },
-        { id = "TOPLEFT",     name = L["OPT_MINIMAP_POS_TL"] },
-        { id = "BOTTOMRIGHT", name = L["OPT_MINIMAP_POS_BR"] },
-        { id = "BOTTOMLEFT",  name = L["OPT_MINIMAP_POS_BL"] },
-        { id = "CUSTOM",      name = L["OPT_MINIMAP_POS_CUSTOM"] },
-        { id = "FREE",        name = L["OPT_MINIMAP_POS_FREE"] },
-      },
-      get = function() return ns.MinimapButton and ns.MinimapButton.GetPosition() end,
-      set = function(id) if ns.MinimapButton then ns.MinimapButton.SetPosition(id) end end,
-    })
-    placeRow.entry.stage = "minimap"
-    -- Where it was moved to (MovedTo) is the tab's too, so the tab's reset
-    -- puts it back with Position, as Reset settings does, and a later pick
-    -- of either choice starts from the default spot.
-    placeRow.moreGet = MovedTo
-    local lock = Rows.Check(block, {
-      title = L["OPT_MINIMAP_LOCK_TITLE"], text = L["OPT_MINIMAP_LOCK_DESC"],
-      get = function() return ns.MinimapButton and ns.MinimapButton.GetLocked() end,
-      set = function(on) if ns.MinimapButton then ns.MinimapButton.SetLocked(on) end end,
-    })
-    lock.entry.stage = "minimap"
+    -- Where it hangs: Anchor, Position, Offset, Lock position with Reset
+    -- (Place). A fresh install starts Inside Minimap at Top right
+    -- (MinimapButton's DEFAULTS.position); Reset is the way back to it.
+    Place.Build(block, MovedTo)
   end
 
   -- Expiry marker: its own heading, the marker being one for the whole

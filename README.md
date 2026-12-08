@@ -555,14 +555,22 @@ icon steps aside.
   glow's color when mail arrives.
 - **The Minimap tab** reads in three groups (When it shows: the four
   tiles and the selected kind's rows; Icon: Count on icon, Count size,
-  and Icon size, Position and Lock position; Expiry marker). Beside them the
+  and Icon size, Anchor, Position, Offset and Lock position; Expiry
+  marker). Beside them the
   preview, and under it what the setting you point at does. A grayed-out
   setting says what turns it on. What
   needs Mail Memory (Mail waiting here, Mail on other characters, Count
   on icon, the marker) is grayed out while it is off, and the marker also
   while Warn about expiring mail is Off.
-- Two dozen hand-painted styles from 16 to 40 px, on the minimap's rim or
-  anywhere on screen (Shift-drag; Ctrl-click locks it).
+- Two dozen hand-painted styles from 16 to 40 px. **Anchor** (Options >
+  Minimap > Icon) is what the icon hangs on: **Blizzard's default** (where
+  the game keeps its mail icon), **Inside Minimap** or **Outside Minimap**
+  (its **Position** a corner, or Custom where you Shift-dragged it), or
+  **Anywhere on screen**. **Offset**, X and Y, moves it from there, and
+  **Reset**, beside Lock position, puts it back inside the minimap at the
+  top right. Point at an Anchor or a Position and the preview shows it
+  there. Shift-drag rides the minimap's edge, inside or outside; pull it
+  away and it goes anywhere on screen (Ctrl-click locks it).
 - **Its tooltip** shows your own mailbox first: **In the mailbox**, the
   number your mailbox will show, then **Waiting** with its senders, **Not
   listed by the game yet** for the part of it past the 100 mails the game

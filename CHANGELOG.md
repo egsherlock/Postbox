@@ -88,6 +88,13 @@ and auctions counted the moment they happen.**
   own painted colors.
 - **Snooze mark** (Options > Minimap > Nothing waiting, beside Icon): a
   small zZ on whatever icon Nothing waiting wears.
+- **Placing the icon** (Options > Minimap > Icon): Anchor (Blizzard's
+  default, Inside Minimap, Outside Minimap or Anywhere on screen),
+  Position (a corner, or Custom) and Offset to nudge it from there. Reset,
+  beside Lock position, puts it back inside the minimap at the top right.
+  Point at an Anchor or a Position and the preview shows it there.
+  Shift-drag rides the minimap's edge inside or outside; pull it away and
+  it goes anywhere on screen. Your icon stays where it is.
 - **The preview** (Options > Minimap, beside the settings): your icon at
   its real size and place on a minimap shaped like yours, round or square,
   with an enlarged view under it level with its settings. On its Preview

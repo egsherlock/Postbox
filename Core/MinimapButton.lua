@@ -49,6 +49,11 @@ local DEFAULTS = {
                          -- glance. Blizzard's own spot stays one pick away.
   angle    = 45,     -- degrees, 0 = east, CCW; used when position is CUSTOM,
                      -- and kept in step with the corner presets otherwise
+  -- (2.1, deliberately not seeded, so nothing saved moves and 2.0.0 reads
+  -- a 2.1 profile as it reads its own: `ring`, "outer" while the icon
+  -- rides outside the minimap's edge (Anchor: Outside Minimap), never
+  -- written otherwise; `placeX`, `placeY`, the Offset in map units from
+  -- where Anchor and Position put it, nil while 0. Section 4.)
   -- (`accent`, Accent tint until 2026-10-16, is read by nothing: the
   -- Minimal letter is drawn white, and Glow color carries the accent.)
   -- Pulse Steady: the styled icon should look its best the moment the
@@ -111,7 +116,11 @@ local DEFAULTS = {
   -- seeded default would hide.
 }
 
--- ONE dropdown, every placement, no second control to contradict it:
+-- The saved placements, as one key (`position`) has held them since 1.x.
+-- Until 2.1 one dropdown offered them all; 2.1 shows them as Anchor
+-- (Blizzard's default, Inside or Outside Minimap, Anywhere on screen) and
+-- Position (a corner, or Custom), read from the same key (MB.AnchorOf,
+-- section 4), so nothing saved moves:
 --
 --   BLIZZARD     exactly where the default mail indicator sits -- restyle
 --                without moving anything.
@@ -122,9 +131,11 @@ local DEFAULTS = {
 --                `offsetY` from the minimap centre -- still anchored to the
 --                minimap, so it follows the map through moves and scale).
 --
--- Shift-drag keeps the dropdown honest instead of fighting it: dragging in
--- any rim mode turns the position into CUSTOM, dragging in FREE stays FREE,
--- and the options panel's controls are refreshed on drag-stop. This is a
+-- Shift-drag keeps the rows honest instead of fighting them: dragging on a
+-- ring turns the position into CUSTOM on the ring nearer the pointer,
+-- pulled off both it goes FREE, dragging in FREE (or from BLIZZARD) is
+-- FREE (OnDragUpdate), and the options panel's controls are refreshed on
+-- drag-stop. This is a
 -- MAIL INDICATOR in every mode; the spread of modes exists because a
 -- player's ideal spot for it is not ours to decide.
 local POSITION_ANGLES = {
@@ -3191,6 +3202,76 @@ local function CurrentAngle()
   return tonumber(prefs.angle) or DEFAULTS.angle
 end
 
+-- Where the icon hangs (2.1, Options > Minimap: Anchor, Position, Offset).
+-- Anchor is read from what 2.0 already saved, plus one key: BLIZZARD and
+-- FREE are their positions; every other position is the minimap, inside
+-- its edge, or outside it where `ring` is "outer". So a profile from
+-- before reads Inside Minimap at the corner or angle it had, and 2.0.0
+-- reads a 2.1 profile's Outside as Inside at the same angle.
+--
+--   Inside Minimap   MB.RimPoint's rule: the icon's middle half its side
+--                    plus 2 in from the map's edge, on the ray at `angle`.
+--   Outside Minimap  the same ray, the icon's middle half its side plus 2
+--                    past the ring's outer edge: on a round map the
+--                    game's ring art reaches RIM_BAND of the radius past
+--                    the map's own edge (measured on WoW Forever, along
+--                    five rays of a screenshot: the map's edge 113 px from
+--                    the middle, the ring's outer edge 123.5, a band of
+--                    0.093; Retail's is not measured and takes the same
+--                    share); a box (ElvUI's,
+--                    EllesmereUI's) has no band. Outside, the button
+--                    stands OUTER_LEVEL over the minimap's own level, not
+--                    ICON_LEVEL: still over the map's frame, which takes
+--                    the mouse over its whole square (the four corners
+--                    outside lie inside it), so the icon keeps its hover,
+--                    clicks and Shift-drag; and under any of the game's
+--                    buttons on the ring (tracking, zoom, WoW Forever's day
+--                    and night) that the game raised higher than that,
+--                    which then keep the top and their clicks. Only our
+--                    own button's level is set; no other frame is read,
+--                    moved or re-levelled.
+--   Offset           `placeX`, `placeY`, map units from that spot (and
+--                    from the game's mail frame on Blizzard's default),
+--                    PLACE_MIN to PLACE_MAX; none on Anywhere on screen,
+--                    where the drag is the place. A drag sets it back to 0.
+MB.RIM_BAND, MB.OUTER_LEVEL = 0.09, 1
+MB.PLACE_MIN, MB.PLACE_MAX = -40, 40
+MB.ANCHORS = { "BLIZZARD", "INSIDE", "OUTSIDE", "FREE" }
+MB.PLACE_CORNERS = { "TOPRIGHT", "TOPLEFT", "BOTTOMRIGHT", "BOTTOMLEFT", "CUSTOM" }
+
+-- An Offset as it is drawn: a whole number in the range, 0 for anything
+-- else (nil, unset).
+function MB.PlaceOffset(v)
+  v = tonumber(v)
+  if not v or v ~= v then return 0 end
+  v = math.floor(v + 0.5)
+  if v < MB.PLACE_MIN then return MB.PLACE_MIN end
+  if v > MB.PLACE_MAX then return MB.PLACE_MAX end
+  return v
+end
+
+-- The Anchor `prefs` (the saved settings, read as they are) stand for.
+function MB.AnchorOf(prefs)
+  local position = prefs.position
+  if position == "DETACHED" or prefs.detached == true then return "FREE" end
+  if position == "BLIZZARD" or position == "FREE" then return position end
+  return prefs.ring == "outer" and "OUTSIDE" or "INSIDE"
+end
+
+-- The corner preset at `angle`, else CUSTOM.
+function MB.CornerOf(angle)
+  for i = 1, 4 do
+    local id = MB.PLACE_CORNERS[i]
+    if POSITION_ANGLES[id] == angle then return id end
+  end
+  return "CUSTOM"
+end
+
+-- How far the ring's art reaches past a map of `radius` in `outline`.
+function MB.RimBand(radius, outline)
+  return (outline ~= "box") and radius * MB.RIM_BAND or 0
+end
+
 -- The rim point for the current angle: the ray from the minimap centre out to
 -- the rim -- the circle's radius, or for a box the ray's exit through it (the
 -- nearer of the side and the top/bottom it is heading for; for a square that
@@ -3199,8 +3280,9 @@ end
 -- not an addon launcher riding the edge.
 -- The same rule as a pure function, for a map of `radius` (the options'
 -- preview draws one, MB.StagePoint): `angle` in degrees, the outline as
--- MinimapOutline gives it, the icon's side `size`.
-function MB.RimPoint(radius, angle, outline, height, size)
+-- MinimapOutline gives it, the icon's side `size`. `outer`: Outside
+-- Minimap's ring, the same ray past the edge and `band` (MB.RimBand).
+function MB.RimPoint(radius, angle, outline, height, size, outer, band)
   local radians = math.rad(angle)
   local cos, sin = math.cos(radians), math.sin(radians)
 
@@ -3212,20 +3294,48 @@ function MB.RimPoint(radius, angle, outline, height, size)
     reach = math.min(across, up)
   end
 
-  reach = math.max(0, reach - (size / 2 + 2))
+  if outer then
+    reach = reach + (band or 0) + (size / 2 + 2)
+  else
+    reach = math.max(0, reach - (size / 2 + 2))
+  end
   return cos * reach, sin * reach
 end
 
-local function RimOffset(minimap)
+-- `prefs`: the settings where the caller holds them (a Reposition runs on
+-- every repaint; reading them again costs a store walk).
+local function RimOffset(minimap, prefs)
   local radius = MB.Num(minimap:GetWidth(), 140) / 2
   local outline, height = MinimapOutline()
+  if (prefs or Settings()).ring == "outer" then
+    return MB.RimPoint(radius, CurrentAngle(), outline, height, IconSize(), true, MB.RimBand(radius, outline))
+  end
   return MB.RimPoint(radius, CurrentAngle(), outline, height, IconSize())
 end
 
+-- Which ring the point dx, dy (map units from the minimap's middle) is
+-- nearer, the icon's middle on each at that angle: "INSIDE" or "OUTSIDE",
+-- or nil where it is farther than the icon's side from both (a drag there
+-- lets the icon go free). Run only while a drag lasts.
+function MB.NearRing(minimap, dx, dy)
+  local radius = MB.Num(minimap:GetWidth(), 140) / 2
+  local outline, height = MinimapOutline()
+  local size = IconSize()
+  local angle = math.deg(math.atan2(dy, dx)) % 360
+  local ix, iy = MB.RimPoint(radius, angle, outline, height, size)
+  local ox, oy = MB.RimPoint(radius, angle, outline, height, size, true, MB.RimBand(radius, outline))
+  local din = (dx - ix) * (dx - ix) + (dy - iy) * (dy - iy)
+  local dout = (dx - ox) * (dx - ox) + (dy - oy) * (dy - oy)
+  if math.min(din, dout) > size * size then return nil end
+  return (dout < din) and "OUTSIDE" or "INSIDE"
+end
+
 -- The button's level (MB.ICON_LEVEL) and, over its art holder, the frame
--- the marker and the count stand on (Build).
-local function Lift(button, minimap)
-  local want = MB.Num(minimap:GetFrameLevel(), 2) + MB.ICON_LEVEL
+-- the marker and the count stand on (Build). `low`: Outside Minimap's,
+-- OUTER_LEVEL over the map's own (section 4, above).
+local function Lift(button, minimap, low)
+  local want = MB.Num(minimap:GetFrameLevel(), 2)
+  want = want + (low and MB.OUTER_LEVEL or MB.ICON_LEVEL)
   button:SetFrameLevel(want)
   local level = MB.Num(button:GetFrameLevel(), want)
   if button.art then button.art:SetFrameLevel(level + 1) end
@@ -3237,6 +3347,12 @@ local function Reposition(button)
   if not (button and minimap) then return end
 
   local prefs = NormalizeSettings(Settings())
+  -- The Offset (section 4): from the spot Anchor and Position give, none
+  -- on Anywhere on screen. Unset (every profile until one is set), 0.
+  local px, py = 0, 0
+  if prefs.placeX ~= nil or prefs.placeY ~= nil then
+    px, py = MB.PlaceOffset(prefs.placeX), MB.PlaceOffset(prefs.placeY)
+  end
 
   -- BLIZZARD: sit exactly where the default indicator sits, by anchoring to
   -- it -- the host UI keeps owning WHERE mail shows and we only own how it
@@ -3247,42 +3363,30 @@ local function Reposition(button)
     local mail = DefaultIndicator()
     if mail then
       button:ClearAllPoints()
-      button:SetPoint("CENTER", mail, "CENTER", 0, 0)
+      button:SetPoint("CENTER", mail, "CENTER", px, py)
       Lift(button, minimap)
       return
     end
   end
 
-  local x, y
+  local x, y, low
   if prefs.position == "FREE" then
     x, y = tonumber(prefs.offsetX), tonumber(prefs.offsetY)
     if not (x and y) then
       -- First switch to FREE: hold the exact spot the icon already
       -- occupies, so the mode change moves nothing until the player drags.
-      x, y = RimOffset(minimap)
+      x, y = RimOffset(minimap, prefs)
       prefs.offsetX, prefs.offsetY = x, y
     end
   else
-    x, y = RimOffset(minimap)
+    x, y = RimOffset(minimap, prefs)
+    if px ~= 0 or py ~= 0 then x, y = x + px, y + py end
+    low = prefs.ring == "outer" and prefs.position ~= "BLIZZARD"
   end
 
   button:ClearAllPoints()
   button:SetPoint("CENTER", minimap, "CENTER", x, y)
-  Lift(button, minimap)
-end
-
-local function AngleFromCursor()
-  local minimap = _G.Minimap
-  local centerX, centerY = minimap:GetCenter()
-  centerX, centerY = MB.Num(centerX, nil), MB.Num(centerY, nil)
-  if not (centerX and centerY) then return nil end
-  local scale = MB.Num(minimap:GetEffectiveScale(), nil)
-  if not scale or scale == 0 then return nil end
-  local cursorX, cursorY = GetCursorPosition()
-  local dx = cursorX / scale - centerX
-  local dy = cursorY / scale - centerY
-  if dx == 0 and dy == 0 then return nil end
-  return math.deg(math.atan2(dy, dx)) % 360
+  Lift(button, minimap, low)
 end
 
 -------------------------------------------------------------
@@ -3979,31 +4083,42 @@ ShowTooltip = function(button, hostMode)
   GameTooltip:Show()
 end
 
+-- A shift-drag (2.1). Begun on a ring (Inside or Outside Minimap, any
+-- Position: OnDragStart's __pbRide), the icon rides whichever ring the
+-- pointer is nearer, Position Custom at its angle and Anchor following
+-- the ring; pulled farther than the icon's side from both it goes free
+-- (Anywhere on screen), and back near one before the drop it rides it
+-- again. Begun on Anywhere on screen or Blizzard's default, it goes free
+-- and follows the pointer. Free, the spot is kept in minimap-relative
+-- coordinates so it keeps riding the map through scale and position
+-- changes. Saved live, so the drop leaves it exactly where it looks.
 local function OnDragUpdate(button)
   local prefs = NormalizeSettings(Settings())
+  local minimap = _G.Minimap
+  local centerX, centerY = minimap:GetCenter()
+  centerX, centerY = MB.Num(centerX, nil), MB.Num(centerY, nil)
+  local scale = MB.Num(minimap:GetEffectiveScale(), nil)
+  if not (centerX and centerY) or not scale or scale == 0 then return end
+  local cursorX, cursorY = GetCursorPosition()
+  local dx, dy = cursorX / scale - centerX, cursorY / scale - centerY
 
-  -- FREE: the icon follows the cursor itself, in minimap-relative
-  -- coordinates so it keeps riding the map through scale and position
-  -- changes. Saved live, same as the rim drag.
-  if prefs.position == "FREE" then
-    local minimap = _G.Minimap
-    local centerX, centerY = minimap:GetCenter()
-    centerX, centerY = MB.Num(centerX, nil), MB.Num(centerY, nil)
-    local scale = MB.Num(minimap:GetEffectiveScale(), nil)
-    if not (centerX and centerY) or not scale or scale == 0 then return end
-    local cursorX, cursorY = GetCursorPosition()
-    prefs.offsetX = cursorX / scale - centerX
-    prefs.offsetY = cursorY / scale - centerY
-    Reposition(button)
-    return
+  if button.__pbRide then
+    local ring = MB.NearRing(minimap, dx, dy)
+    if ring then
+      if dx ~= 0 or dy ~= 0 then
+        prefs.position = "CUSTOM"
+        prefs.angle = math.deg(math.atan2(dy, dx)) % 360
+      end
+      prefs.ring = (ring == "OUTSIDE") and "outer" or nil
+      prefs.offsetX, prefs.offsetY = nil, nil
+      Reposition(button)
+      return
+    end
   end
 
-  local angle = AngleFromCursor()
-  if angle then
-    prefs.position = "CUSTOM"
-    prefs.angle = angle
-    Reposition(button)
-  end
+  prefs.position, prefs.ring = "FREE", nil
+  prefs.offsetX, prefs.offsetY = dx, dy
+  Reposition(button)
 end
 
 local function Build()
@@ -4175,9 +4290,15 @@ local function Build()
   -- never smear the position, and a locked icon ignores even shift. The
   -- angle is saved live, so releasing the button anywhere leaves the icon
   -- exactly where it looks.
+  -- A drag rides the rings only when it starts on one (OnDragUpdate), and
+  -- sets the Offset back to 0, so the icon stands under the pointer from
+  -- its first step to the drop.
   button:SetScript("OnDragStart", function(self)
     if not IsShiftKeyDown() then return end
-    if Settings().lock then return end
+    local prefs = NormalizeSettings(Settings())
+    if prefs.lock then return end
+    self.__pbRide = prefs.position ~= "FREE" and prefs.position ~= "BLIZZARD"
+    prefs.placeX, prefs.placeY = nil, nil
     self:SetScript("OnUpdate", OnDragUpdate)
   end)
   button:SetScript("OnDragStop", function(self)
@@ -4440,7 +4561,17 @@ function MB.Diagnose()
     MarkerOn() and "on" or "off", view.alert and "SHOWING" or "quiet",
     MarkerShape(), MarkerColorMode(), MarkerCorner(), MB.GetMarkerSize(),
     MarkerOffset(Settings().markerX), MarkerOffset(Settings().markerY),
-    GlowColorMode()) .. MB.PaintLog.Lines()
+    GlowColorMode()) .. MB.PlaceLine() .. MB.PaintLog.Lines()
+end
+
+-- /postbox debug's place: the Anchor, the position and angle saved, the
+-- ring, the Offset, and the free spot (map units from the middle).
+function MB.PlaceLine()
+  local prefs = Settings()
+  local fx, fy = tonumber(prefs.offsetX), tonumber(prefs.offsetY)
+  return string.format(" | place %s %s %s ring %s offset %+d,%+d free %s", MB.GetAnchor(), tostring(prefs.position),
+    tostring(prefs.angle), tostring(prefs.ring or "inner"), MB.GetPlaceX(), MB.GetPlaceY(),
+    (fx and fy) and string.format("%.1f,%.1f", fx, fy) or "-")
 end
 
 -- Called by Skin_EllesmereUI.RefreshAccents so an accent retune repaints a
@@ -5215,12 +5346,17 @@ end
 --   MB.StageShape() -> "round" | "box", height   the map's outline as the
 --       player's minimap has it (MinimapOutline: ElvUI's or EllesmereUI's
 --       square or 4:3 map, else round, as the game's own is).
---   MB.StagePoint(size) -> dx, dy   where the icon stands from the middle of
+--   MB.StagePoint(size[, anchor[, corner]]) -> dx, dy   where the icon
+--       stands from the middle of
 --       a map 140 units across, +x right, +y up, worked out from what is
 --       saved, never read back from a frame: on Postbox's own button its
---       Position by RimOffset's rule (MB.RimPoint), Anywhere on screen its
---       saved offset, Blizzard's default the stock spot (STAGE_BLIZZARD,
---       drawn, not measured: the frame may be moved by a UI); on
+--       Anchor and Position by RimOffset's rule (MB.RimPoint; Outside past
+--       the map's art, whose ring reaches its edge) and its Offset,
+--       Anywhere on screen its saved offset, Blizzard's default the stock
+--       spot and its Offset (STAGE_BLIZZARD_FOREVER, measured, on WoW
+--       Forever; STAGE_BLIZZARD, drawn, on Retail: the frame may be moved
+--       by a UI). `anchor` (an MB.ANCHORS id) and `corner` (a Position),
+--       a choice pointed at in the options, in place of the saved one; on
 --       EllesmereUI's button where their Mail Position puts it (their
 --       profile, as MinimapOutline reads it): a corner of the map's box and
 --       their offsets, or their row of buttons by the map (its first place,
@@ -5231,12 +5367,16 @@ end
 MB.STAGE_COUNT = { off = 0, me = 3, all = 12 }
 MB.STAGE_MARK = {}
 MB.STAGE_RADIUS, MB.STAGE_BLIZZARD = 70, { -58, 60 }
+-- WoW Forever's own spot, measured on his screenshot with Postbox off (the
+-- ring's outer edge fitted as the stage map's edge); Retail's is not
+-- measured and stays the drawn one above.
+MB.STAGE_BLIZZARD_FOREVER = { -40, 82 }
 
 function MB.StageShape()
   return MinimapOutline()
 end
 
-function MB.StagePoint(size)
+function MB.StagePoint(size, anchor, corner)
   local R = MB.STAGE_RADIUS
   local outline, height = MinimapOutline()
   local tall = (outline == "box") and R * height or R
@@ -5258,14 +5398,32 @@ function MB.StagePoint(size)
     return sx * (R - half), sy * (tall + half)
   end
   local prefs = Settings()
-  local position = prefs.position
-  if position == "DETACHED" or prefs.detached == true then position = "FREE" end
-  if position == "BLIZZARD" then return MB.STAGE_BLIZZARD[1], MB.STAGE_BLIZZARD[2] end
-  if position == "FREE" then
-    local x, y = tonumber(prefs.offsetX), tonumber(prefs.offsetY)
-    if x and y then return x, y end
+  local saved = MB.AnchorOf(prefs)
+  anchor = anchor or saved
+  local px, py = MB.PlaceOffset(prefs.placeX), MB.PlaceOffset(prefs.placeY)
+  local x, y
+  if anchor == "FREE" then
+    -- Its saved spot, kept only while it is the Anchor; else where the
+    -- icon stands now, as choosing it holds (MB.SetAnchor).
+    x, y = tonumber(prefs.offsetX), tonumber(prefs.offsetY)
+    if saved == "FREE" and x and y then return x, y end
+    if saved == "FREE" or saved == "BLIZZARD" then return MB.RimPoint(R, CurrentAngle(), outline, height, size) end
+    anchor = saved
   end
-  return MB.RimPoint(R, CurrentAngle(), outline, height, size)
+  if anchor == "BLIZZARD" then
+    local spot = ns.IsForever and MB.STAGE_BLIZZARD_FOREVER or MB.STAGE_BLIZZARD
+    x, y = spot[1], spot[2]
+  else
+    local angle = corner and POSITION_ANGLES[corner] or CurrentAngle()
+    if anchor == "OUTSIDE" then
+      -- The stage's map art carries its ring to its edge: no band past it.
+      x, y = MB.RimPoint(R, angle, outline, height, size, true, 0)
+    else
+      x, y = MB.RimPoint(R, angle, outline, height, size)
+    end
+  end
+  if px ~= 0 or py ~= 0 then x, y = x + px, y + py end
+  return x, y
 end
 
 function MB.StageFigure(parent)
@@ -5461,6 +5619,81 @@ function MB.SetPosition(position)
   if position ~= "FREE" then
     prefs.offsetX, prefs.offsetY = nil, nil
   end
+  Refresh()
+end
+
+-- Options > Minimap, the Icon section (2.1): Anchor, Position, Offset and
+-- Reset (section 4 says what each place is). Each writes only what 2.0
+-- wrote, and `ring`, `placeX`, `placeY`.
+function MB.GetAnchor()
+  return MB.AnchorOf(NormalizeSettings(Settings()))
+end
+
+-- Blizzard's default and Anywhere on screen are their positions, as the
+-- old list's choices were. Inside and Outside Minimap: the corner the
+-- saved angle stands at, else Custom there; Outside alone writes `ring`.
+-- Anywhere on screen starts where the icon stands (Reposition holds it,
+-- from Blizzard's default at the rim's spot as before).
+function MB.SetAnchor(id)
+  local prefs = NormalizeSettings(Settings())
+  local was = MB.AnchorOf(prefs)
+  if id == "BLIZZARD" then
+    prefs.position, prefs.ring = "BLIZZARD", nil
+    prefs.offsetX, prefs.offsetY = nil, nil
+  elseif id == "INSIDE" or id == "OUTSIDE" then
+    prefs.position = MB.GetPlaceCorner()
+    prefs.ring = (id == "OUTSIDE") and "outer" or nil
+    prefs.offsetX, prefs.offsetY = nil, nil
+  elseif id == "FREE" then
+    if was ~= "FREE" then
+      local minimap = _G.Minimap
+      if minimap and was ~= "BLIZZARD" and not (tonumber(prefs.offsetX) and tonumber(prefs.offsetY)) then
+        local x, y = RimOffset(minimap, prefs)
+        local px, py = MB.PlaceOffset(prefs.placeX), MB.PlaceOffset(prefs.placeY)
+        prefs.offsetX, prefs.offsetY = x + px, y + py
+      end
+      prefs.position, prefs.ring = "FREE", nil
+    end
+  else
+    return
+  end
+  Refresh()
+end
+
+-- Position: the corner or Custom the icon stands at on its ring; on
+-- Blizzard's default and Anywhere on screen, the one it goes back to.
+function MB.GetPlaceCorner()
+  local prefs = NormalizeSettings(Settings())
+  local position = prefs.position
+  if POSITION_ANGLES[position] or position == "CUSTOM" then return position end
+  return MB.CornerOf(tonumber(prefs.angle) or DEFAULTS.angle)
+end
+
+function MB.GetPlaceX() return MB.PlaceOffset(Settings().placeX) end
+function MB.GetPlaceY() return MB.PlaceOffset(Settings().placeY) end
+
+-- 0 is stored as nothing, as a reset leaves it.
+function MB.SetPlaceX(v)
+  if tonumber(v) == nil then return end
+  v = MB.PlaceOffset(v)
+  Settings().placeX = (v ~= 0) and v or nil
+  Refresh()
+end
+
+function MB.SetPlaceY(v)
+  if tonumber(v) == nil then return end
+  v = MB.PlaceOffset(v)
+  Settings().placeY = (v ~= 0) and v or nil
+  Refresh()
+end
+
+-- Reset, beside Lock position: the starting place (Inside Minimap, Top
+-- right: DEFAULTS), the Offset, the outer ring and any dragged spot
+-- cleared. Lock position stays as it is: a locked icon is still put back.
+function MB.ResetPlace()
+  local prefs = NormalizeSettings(Settings())
+  prefs.position, prefs.angle = DEFAULTS.position, DEFAULTS.angle
+  prefs.ring, prefs.placeX, prefs.placeY, prefs.offsetX, prefs.offsetY = nil, nil, nil, nil, nil
   Refresh()
 end
 
