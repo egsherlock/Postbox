@@ -555,8 +555,10 @@ icon steps aside.
   smaller to fit, the same size for every number with as many digits) in
   a **Count size** of Small, Normal or Large. A kind's **Glow** is gold,
   your accent, your class color, white or any color you pick, and its
-  **Pulse** Off (the glow on and still), Gentle, Medium or Strong, each kind its own. **Flash on new mail** (Options > General) swells a halo in the
-  glow's color when mail arrives.
+  **Pulse** Off (the glow on and still), Gentle, Medium or Strong, each kind its own. When mail arrives, the
+  icon changes first, then New mail's glow comes up with one soft swell and breathes at its Pulse; more mail
+  while it shows swells it again. With New mail's Pulse Off, or no glow, the icon stays still. Going back,
+  the glow fades from where its pulse is before the icon changes.
 - **The Minimap tab** reads in three groups (When it shows: the four
   tiles and the selected kind's rows; Icon: Count on icon, Count size,
   and Icon size, Anchor, Position, Offset and Lock position; Expiry
@@ -605,8 +607,8 @@ cards across the top, with **Mail Memory**, **Character Groups** and
 (Remember mailboxes, Keep History for, History holds), **Alerts** (Warn
 about expiring mail, **Sound on new mail**, **Sound on a sale**, Expiry
 marker, whose button
-opens the Minimap tab at the marker, Chat line at login, Flash on new mail
-and Progress line)
+opens the Minimap tab at the marker, Chat line at login and Progress
+line)
 and **Characters** (Class icons, Character order, Hidden characters). The
 sound is one of Postbox's own (nine soft sounds made for it, and four of
 a cash register: Ker-ching, Quick ker-ching, Cash register and Register

@@ -68,15 +68,17 @@ local DEFAULTS = {
   -- tick away for a busy map.
   shadow   = false,
   pulse    = "steady", -- the glow's slow breathe; shadows never pulse
-  -- Arrival notification. Both off by default: a sound and a moving icon
-  -- are the two things an addon can do that a player cannot ignore, so
-  -- they are asked for rather than assumed. The sound is a choice
-  -- (`alertTone`, MB.ALERT_TONES), deliberately not seeded here: an unset
-  -- one is read from the switch it replaced, `alertSound` (on: the mail
-  -- chime), which a seeded default would hide. Sound on a sale (`saleTone`)
-  -- is not seeded either: unset, it is the game's loot coins while that
-  -- sound plays something and Off while it is Off (SaleTone).
-  alertFlash = false,
+  -- Arrival notification: the sound, off by default, since a sound is the
+  -- one thing an addon can do that a player cannot ignore, so it is asked
+  -- for rather than assumed. It is a choice (`alertTone`, MB.ALERT_TONES),
+  -- deliberately not seeded here: an unset one is read from the switch it
+  -- replaced, `alertSound` (on: the mail chime), which a seeded default
+  -- would hide. Sound on a sale (`saleTone`) is not seeded either: unset, it
+  -- is the game's loot coins while that sound plays something and Off while
+  -- it is Off (SaleTone). (`alertFlash`, Flash on new mail until 2.1, is no
+  -- longer seeded or read: the arrival's swell is part of New mail's glow,
+  -- Motion.Swell. A saved one is left where it is, so 2.0.0 reads a 2.1
+  -- profile as its own.)
   lock     = false,  -- swallow shift-drag entirely: no accidental nudges
   -- For each kind of mail (section 1b): a look for each of four kinds,
   -- `lookNew`, `lookHere`, `lookAlts` and `lookNone`, deliberately not
@@ -1731,26 +1733,59 @@ function MB._CountMore()
   return (view.full or view.bigSmall) and not view.quiet and (more == true or more == "?") and more or false
 end
 
--- The grow (f88's Soft): with mail the small icon grows to full size in
--- 0.9 s, eased in and out, its color warming in 0.15 s behind it over
--- 0.75 s and the glow from 0.35 s over 0.8 s, the pulse taking over after;
--- back, the color goes first (0.7 s), the size in 1.1 s eased, the glow
--- gone by 0.45 s. Pointed at, the small icon lifts in 0.2 s and settles
--- back the same. Animation groups on Postbox's own regions only, built
--- once per host, played only for the moment a look changes: nothing runs
--- in Lua while one plays, and nothing at all at rest.
+-- The grow (f88's Soft) and its calm order (2.1): with mail the small icon
+-- grows to full size in 0.9 s, eased in and out, its color warming in
+-- 0.15 s behind it over 0.75 s; then a rest (REST, 0.25 s), and only then
+-- the glow comes up (0.7 s), its pulse starting from full, where the glow
+-- then stands. Back, the glow eases out first (0.45 s) from wherever its
+-- pulse has it, never from full, and the icon follows: its color goes
+-- 0.25 s later (LEAVE) over 0.7 s, and its size in 1.35 s, eased, so it
+-- has barely begun to move by then. (The shrink starts with the glow,
+-- slowly, where the color waits on a hold: an Alpha held in an earlier
+-- order of its group is the house's proven pattern, but a Scale held so
+-- may stay applied under the next one, which nothing headless can tell.)
+-- One kind taking over from another at the same size cross-fades in 0.2 s
+-- in the same order. Pointed at, the small icon lifts in 0.2 s and
+-- settles back the same. Animation groups on Postbox's own regions only,
+-- built once per host, played only for the moment a look changes: nothing
+-- runs in Lua while one plays, and nothing at all at rest.
+--
+-- The arrival's swell (Motion.Swell, MB.SWELL), part of New mail's look:
+-- when mail arrives and the icon then shows New mail with its glow on and
+-- its Pulse not Off, the glow comes up with a halo of its own light
+-- swelling out behind it, once, and the pulse waits for the halo to fade.
+-- Over a glow already breathing (more mail while New mail shows) the halo
+-- swells on top and the pulse goes on under it. Never for any other change
+-- (MB.NotifyArrival, Motion.Take).
 --
 -- A motion (`mv`) is a frame that is scaled (`frame`: our art holder, or
 -- the stand-in on EllesmereUI's button), the art in its new look
 -- (`icon`), its old look over it fading out (`twin`), the glow and its
--- pulse. The look it ends on is painted first, static, by the caller; the
--- groups then run from the old look to it, so a group stopped part way
--- leaves the new look standing. `done` runs once every group is over.
+-- pulse, and the arrival's halo (`halo`, `swell`: Motion.Halo). The look
+-- it ends on is painted first, static, by the caller; the groups then run
+-- from the old look to it, so a group stopped part way leaves the new look
+-- standing. `done` runs once every group is over (the halo's is its own).
+
+-- The arrival's swell, its numbers in one place: a halo of the glow's own
+-- art and color, behind it, `from` to `to` times the glow's size as it
+-- runs (about the glow's own size when brightest); it comes up with the
+-- glow, over the glow's 0.7 s (Motion.GLOW_IN), from nothing to `peak`,
+-- then fades over `fall` seconds as it keeps spreading. Once. (Flash on
+-- new mail, which it replaces, swelled twice, to 0.8 and to 1.56 times
+-- the glow, over 3.6 s.)
+MB.SWELL = { peak = 0.55, from = 0.85, to = 1.28, fall = 1.1 }
+
 local Motion = {}
 do
   local GROW, SHRINK, LIFT = 0.9, 1.1, 0.2
   local IN_HOLD, IN_FADE, OUT_FADE = 0.15, 0.75, 0.7
-  local GLOW_HOLD, GLOW_IN, GLOW_OUT = 0.35, 0.8, 0.45
+  local GLOW_IN, GLOW_OUT = 0.7, 0.45
+  -- The calm order: the rest between the icon's change and its glow
+  -- coming up, and how far the icon trails the glow easing out.
+  local REST, LEAVE = 0.25, 0.25
+  -- A glow left part way (its pulse set to another pace, or its fade cut
+  -- short), eased back to full before its pulse starts again.
+  local SETTLE = 0.3
   -- An ordered hold of no length.
   local NO_HOLD = 0.01
 
@@ -1758,7 +1793,27 @@ do
   -- over from another, section 1d): the old look over the new, fading out
   -- as the new fades in, with no hold. One constant.
   local CROSS = 0.2
-  Motion.CROSS = CROSS
+  Motion.CROSS, Motion.NO_HOLD, Motion.GLOW_IN = CROSS, NO_HOLD, GLOW_IN
+
+  -- One arrival, one swell: one inside REPEAT seconds of the last is the
+  -- same mail's echo (MB.NotifyArrival). `wantAt`: an arrival waiting for
+  -- the icon to show it (Motion.Take); `lastAt`: the last swell played.
+  Motion.REPEAT = 20
+  Motion.wantAt, Motion.lastAt = nil, nil
+
+  local function Now()
+    return type(GetTime) == "function" and GetTime() or nil
+  end
+
+  -- The client's IN_OUT as modelled here, a quadratic each half: near
+  -- enough to read where a fade or a pulse stands (Motion.GlowNow).
+  function Motion.Ease(x)
+    if x <= 0 then return 0 end
+    if x >= 1 then return 1 end
+    if x < 0.5 then return 2 * x * x end
+    x = 1 - x
+    return 1 - 2 * x * x
+  end
 
   -- A group of two alphas in order on `region`: a hold, then the fade.
   local function Fade(region, mv)
@@ -1786,12 +1841,19 @@ do
     g.fade:SetDuration(dur)
   end
 
+  -- The glow's fade, with where and when it runs kept for Motion.GlowNow.
+  local function GlowSet(mv, from, to, hold, dur)
+    Set(mv.glowFade, from, to, hold, dur)
+    mv.gFrom, mv.gTo, mv.gHold, mv.gDur, mv.gAt = from, to, math.max(NO_HOLD, hold), dur, Now()
+  end
+
   -- `set`, `twins`: the texture sets the new look and the old one are drawn
   -- on (Kinds.Set): the main texture and any layer.
   function Motion.Build(frame, set, twins, glow, pulse, done)
     local icon, twin = set.main, twins.main
     local mv = { frame = frame, icon = icon, twin = twin, glow = glow, pulse = pulse, done = done,
-      set = set, twins = twins, layerFades = {}, live = 0, wantPulse = false, glowOut = false }
+      set = set, twins = twins, layerFades = {}, live = 0, wantPulse = false, glowOut = false,
+      halo = false, swell = false, swellPulse = false, swellShow = 0, gw = 0, gh = 0 }
     local grow = frame:CreateAnimationGroup()
     local scale = grow:CreateAnimation("Scale")
     if scale.SetOrigin then scale:SetOrigin("CENTER", 0, 0) end
@@ -1808,13 +1870,54 @@ do
     return mv
   end
 
-  -- Whether a motion is running, and the glow's part of one.
+  -- The arrival's halo of `mv` (BuildAlertHalo): its texture and its swell.
+  function Motion.Halo(mv, halo, swell)
+    mv.halo, mv.swell = halo, swell
+    swell.__pbMv = mv
+  end
+
+  -- Whether a motion is running, and the glow's part of one (its fade, or
+  -- its pulse waiting for the arrival's swell to fade).
   function Motion.Busy(mv) return mv ~= nil and mv.live > 0 end
-  function Motion.GlowBusy(mv) return mv ~= nil and mv.glowFade:IsPlaying() end
+  function Motion.GlowBusy(mv) return mv ~= nil and (mv.glowFade:IsPlaying() or mv.swellPulse) end
+
+  -- The pulse started, and its clock with it (Motion.GlowNow).
+  function Motion.Pulse(mv)
+    mv.pAt = Now()
+    mv.pulse:Play()
+  end
+
+  -- Where the glow of `mv` stands now, 0 to 1, from Postbox's own record of
+  -- what it set playing (never read back from the client): a fade by its
+  -- from, to, hold and length, the pulse by its pace and when it started
+  -- (BOUNCE: down `d` seconds, back up `d`), each eased as Motion.Ease; at
+  -- rest, its own alpha; hidden, 0. Asked only as a look changes, so a glow
+  -- leaving or settling starts where it stands.
+  function Motion.GlowNow(mv)
+    local glow = mv.glow
+    if not glow:IsShown() then return 0 end
+    local now = Now()
+    if now and mv.gAt and mv.glowFade:IsPlaying() then
+      local t = now - mv.gAt - mv.gHold
+      if t <= 0 then return mv.gFrom end
+      if t >= mv.gDur then return mv.gTo end
+      return mv.gFrom + (mv.gTo - mv.gFrom) * Motion.Ease(t / mv.gDur)
+    end
+    local pulse = mv.pulse
+    if now and mv.pAt and pulse:IsPlaying() then
+      local spec = MB.PULSE_SPEC[pulse.__pbLvl] or MB.PULSE_SPEC.steady
+      local d = spec.d
+      local t = (now - mv.pAt) % (2 * d)
+      local x = (t <= d) and (t / d) or (2 - t / d)
+      return 1 + (spec.to - 1) * Motion.Ease(x)
+    end
+    return glow:GetAlpha() or 1
+  end
 
   -- A group of `mv` is over: the twin goes once its fade is, the glow
-  -- hands on to its pulse (or goes, faded out), and the last one runs
-  -- `done`.
+  -- hands on to its pulse (or goes, faded out) -- unless the arrival's
+  -- swell is still fading, whose end starts it (Motion.SwellOver) -- and
+  -- the last one runs `done`.
   function Motion.Over(mv, g)
     if not g.__pbLive then return end
     g.__pbLive = false
@@ -1822,8 +1925,8 @@ do
     if g == mv.glowFade then
       if mv.glowOut then
         mv.glow:Hide()
-      elseif mv.wantPulse and not mv.pulse:IsPlaying() then
-        mv.pulse:Play()
+      elseif mv.wantPulse and not mv.swellPulse and not mv.pulse:IsPlaying() then
+        Motion.Pulse(mv)
       end
     end
     mv.live = mv.live - 1
@@ -1831,6 +1934,18 @@ do
     mv.live = 0
     if mv.snap ~= nil and mv.icon.SetSnapToPixelGrid then Motion.Snap(mv, mv.snap) end
     if mv.done then mv.done() end
+  end
+
+  -- The arrival's swell is over (finished, or stopped): a pulse that waited
+  -- for it starts, from full, where the glow stands under it.
+  function Motion.SwellOver(mv)
+    if not mv then return end
+    mv.swelling = false
+    if not mv.swellPulse then return end
+    mv.swellPulse = false
+    if mv.wantPulse and not mv.glowFade:IsPlaying() and mv.glow:IsShown() and not mv.pulse:IsPlaying() then
+      Motion.Pulse(mv)
+    end
   end
 
   -- Pixel snapping on every texture of both sets.
@@ -1871,14 +1986,78 @@ do
   end
 
   -- Every group of `mv` stopped where it stands; the look the caller
-  -- paints next stands.
+  -- paints next stands, and the caller decides the pulse (a glow cut short
+  -- starts none of its own). The arrival's halo, once seen, fades on.
   function Motion.Stop(mv)
-    if not mv or mv.live <= 0 then return end
+    if not mv then return end
+    mv.wantPulse = false
+    if mv.live <= 0 then return end
     Halt(mv, mv.grow)
     Halt(mv, mv.iconFade)
     Halt(mv, mv.twinFade)
     Halt(mv, mv.glowFade)
     for _, g in pairs(mv.layerFades) do Halt(mv, g) end
+  end
+
+  -- The arrival's swell stopped too (the options' stage put away).
+  function Motion.Quiet(mv)
+    Motion.Stop(mv)
+    if mv and mv.swell and mv.swell:IsPlaying() then
+      mv.swellPulse = false
+      mv.swell:Stop()
+    end
+  end
+
+  -- The arrival's swell on `mv`, `delay` seconds from now, in r, g, b: the
+  -- halo sized as the glow is (mv.gw, mv.gh, set by the painter), unseen
+  -- through the delay. One already seen plays on, never restarted (a
+  -- restart would jump); one still waiting waits for this one instead.
+  -- False where the host has no halo.
+  function Motion.Swell(mv, delay, r, g, b)
+    local halo, swell = mv.halo, mv.swell
+    if not (halo and swell) then return false end
+    local now = Now() or 0
+    if swell:IsPlaying() then
+      if now >= mv.swellShow then return true end
+      swell:Stop()
+    end
+    local d = math.max(NO_HOLD, delay or 0)
+    halo:SetSize(mv.gw, mv.gh)
+    if r then halo:SetVertexColor(r, g, b) end
+    halo:SetAlpha(0)
+    swell.hold:SetDuration(d)
+    swell.spread.grow:SetStartDelay(d)
+    if swell.__pbHide then halo:Show() end
+    mv.swelling, mv.swellShow = true, now + d
+    swell:Play()
+    swell.spread:Play()
+    return true
+  end
+
+  -- An arrival waiting for the icon to show it (Motion.wantAt), taken by
+  -- the one swell that does: true once, inside REPEAT seconds of it; one
+  -- older than that is let go.
+  function Motion.Take()
+    local at = Motion.wantAt
+    if not at then return false end
+    Motion.wantAt = nil
+    local now = Now()
+    if not now or now - at > Motion.REPEAT then return false end
+    Motion.lastAt = now
+    return true
+  end
+
+  -- A glow that stays lit but was left part way (its pulse set to another
+  -- pace, or its fade cut short; `a0`, Motion.GlowNow before the change):
+  -- eased from where it stood back to full, its pulse after. False where
+  -- it stands at full, still breathes, or is not up.
+  function Motion.Settle(mv, a0, pulseOn)
+    if not a0 or a0 >= 0.99 or mv.pulse:IsPlaying() or not mv.glow:IsShown() then return false end
+    mv.glowOut, mv.wantPulse = false, pulseOn and true or false
+    mv.glow:SetAlpha(1)
+    GlowSet(mv, a0, 1, NO_HOLD, SETTLE)
+    Start(mv, mv.glowFade)
+    return true
   end
 
   -- A layer of `set` that is worn now, faded from `from` to `to`.
@@ -1895,22 +2074,31 @@ do
   -- its main texture shown here, `twinGray` its gray) fading out from
   -- `twinAlpha`, the new one fading in to `iconAlpha`; `glow`: "in", "out"
   -- or nil; `pulse`: whether the pulse takes over from a glow that came in;
-  -- `quick`: the crossfade (CROSS, no hold) of a look that keeps its size.
-  function Motion.Play(mv, fromK, toK, cross, twinGray, twinAlpha, iconAlpha, glow, pulse, quick)
+  -- `quick`: the crossfade (CROSS, no hold) of a look that keeps its size;
+  -- `a0`: where the glow stood as the change came (Motion.GlowNow); `swell`:
+  -- the arrival's, in sr, sg, sb, coming up with the glow (or, where the
+  -- glow stays lit, after the icon's change and the rest).
+  function Motion.Play(mv, fromK, toK, cross, twinGray, twinAlpha, iconAlpha, glow, pulse, quick, a0, swell, sr, sg, sb)
     local lift = fromK < 1 and toK < 1
     local growing = toK > fromK
-    if mv.icon.SetSnapToPixelGrid then Motion.Snap(mv, false) end
+    -- Leaving the glow, the icon trails it (LEAVE); `moved`: when the
+    -- icon's own change is over, from now.
+    local lead = (glow == "out") and LEAVE or 0
+    local moved = 0
+    if (fromK ~= toK or cross) and mv.icon.SetSnapToPixelGrid then Motion.Snap(mv, false) end
     if fromK ~= toK and mv.grow.scale.SetScaleFrom then
       local r = fromK / toK
       local scale = mv.grow.scale
+      local dur = lift and LIFT or (growing and GROW or SHRINK + lead)
       scale:SetScaleFrom(r, r)
       scale:SetScaleTo(1, 1)
-      scale:SetDuration(lift and LIFT or (growing and GROW or SHRINK))
+      scale:SetDuration(dur)
       scale:SetSmoothing(lift and "OUT" or "IN_OUT")
       Start(mv, mv.grow)
+      moved = dur
     end
     if cross then
-      local hold = (growing and not quick) and IN_HOLD or NO_HOLD
+      local hold = ((growing and not quick) and IN_HOLD or NO_HOLD) + lead
       local dur = quick and CROSS or (growing and IN_FADE or OUT_FADE)
       mv.twin:SetDesaturated(twinGray and true or false)
       mv.twin:SetAlpha(0)
@@ -1924,21 +2112,32 @@ do
       FadeLayer(mv, b.over, true, twinAlpha, 0, hold, dur)
       FadeLayer(mv, a.under, false, 0, iconAlpha, hold, dur)
       FadeLayer(mv, a.over, false, 0, iconAlpha, hold, dur)
+      if hold + dur > moved then moved = hold + dur end
     end
     if glow == "in" then
+      -- After the icon's change and a rest, from where it stands (nothing,
+      -- unless it was on its way out).
       mv.glowOut, mv.wantPulse = false, pulse and true or false
       mv.pulse:Stop()
       mv.glow:SetAlpha(1)
       mv.glow:Show()
-      Set(mv.glowFade, 0, 1, quick and NO_HOLD or GLOW_HOLD, quick and CROSS or GLOW_IN)
+      GlowSet(mv, a0 or 0, 1, moved + REST, GLOW_IN)
       Start(mv, mv.glowFade)
     elseif glow == "out" then
-      mv.glowOut, mv.wantPulse = true, false
+      -- At once, from where its pulse has it; a swell not yet seen goes,
+      -- one seen fades on by itself.
+      mv.glowOut, mv.wantPulse, mv.swellPulse = true, false, false
+      if mv.swell and mv.swell:IsPlaying() and (Now() or 0) < mv.swellShow then mv.swell:Stop() end
       mv.pulse:Stop()
-      mv.glow:SetAlpha(1)
+      local from = a0 or 1
+      mv.glow:SetAlpha(from)
       mv.glow:Show()
-      Set(mv.glowFade, 1, 0, NO_HOLD, quick and CROSS or GLOW_OUT)
+      GlowSet(mv, from, 0, NO_HOLD, GLOW_OUT)
       Start(mv, mv.glowFade)
+    end
+    if swell and glow ~= "out" and Motion.Swell(mv, moved + REST, sr, sg, sb) and glow == "in" then
+      -- The pulse waits for the swell to fade (Motion.SwellOver).
+      mv.swellPulse = mv.wantPulse
     end
     -- Nothing to move (a client without the scale's from and to): the look
     -- painted stands, at once.
@@ -2543,16 +2742,19 @@ end
 -- EllesmereUI overlay below needs it too.
 local ShowTooltip
 
--- The arrival halo, built the same way on whichever button is showing --
--- ours, or EllesmereUI's in skin mode. One builder so the alert cannot
--- drift into two different animations, and so a host-skinned session is
--- not quietly the one that has no alert at all (which it was until now:
--- the flash only ever existed on Postbox's own button).
+-- The arrival's halo (Motion.Swell, MB.SWELL), built the same way on
+-- whichever button is showing -- ours, or EllesmereUI's in skin mode -- and
+-- on the options' preview, so the swell cannot drift into two different
+-- animations.
 --
 -- Soft art on purpose: a hard-edged icon rasterises to whole pixels, so
 -- scaling one at 20 px renders as three visible steps. A blurred halo has
--- no edge to snap and grows continuously. Scale and alpha run together in
--- each phase -- it brightens as it swells, then keeps swelling as it fades.
+-- no edge to snap and grows continuously. Two groups started together: its
+-- light (`swell`), unseen through a hold, up with the glow, then fading;
+-- and its size (`spread`), one Scale through the light's whole run after
+-- the same delay, so it brightens as it swells and keeps swelling as it
+-- fades. Apart because a Scale held in an earlier order of its group may
+-- stay applied under the next (Motion's note); its delay is unseen anyway.
 local function BuildAlertHalo(parent)
   local halo = parent:CreateTexture(nil, "BACKGROUND", nil, 1)
   halo:SetPoint("CENTER")
@@ -2560,41 +2762,49 @@ local function BuildAlertHalo(parent)
   halo:SetBlendMode("ADD")
   halo:SetAlpha(0)
 
-  local flash = halo:CreateAnimationGroup()
-  -- { order, alphaFrom, alphaTo, scaleFrom, scaleTo, duration }
-  local phases = {
-    { 1, 0.00, 0.80, 0.80, 1.12, 0.70 },
-    { 2, 0.80, 0.00, 1.12, 1.42, 1.10 },
-    { 3, 0.00, 0.45, 0.85, 1.10, 0.60 },
-    { 4, 0.45, 0.00, 1.10, 1.34, 1.20 },
-  }
-  for i = 1, #phases do
-    local p = phases[i]
-    local fade = flash:CreateAnimation("Alpha")
-    fade:SetFromAlpha(p[2])
-    fade:SetToAlpha(p[3])
-    fade:SetDuration(p[6])
-    fade:SetSmoothing("IN_OUT")
-    fade:SetOrder(p[1])
+  local S = MB.SWELL
+  local swell = halo:CreateAnimationGroup()
+  local hold = swell:CreateAnimation("Alpha")
+  hold:SetFromAlpha(0)
+  hold:SetToAlpha(0)
+  hold:SetDuration(Motion.NO_HOLD)
+  hold:SetOrder(1)
+  local up = swell:CreateAnimation("Alpha")
+  up:SetFromAlpha(0)
+  up:SetToAlpha(S.peak)
+  up:SetDuration(Motion.GLOW_IN)
+  up:SetSmoothing("IN_OUT")
+  up:SetOrder(2)
+  local out = swell:CreateAnimation("Alpha")
+  out:SetFromAlpha(S.peak)
+  out:SetToAlpha(0)
+  out:SetDuration(S.fall)
+  out:SetSmoothing("IN_OUT")
+  out:SetOrder(3)
+  swell.hold = hold
 
-    local grow = flash:CreateAnimation("Scale")
-    if grow.SetScaleFrom then
-      grow:SetScaleFrom(p[4], p[4])
-      grow:SetScaleTo(p[5], p[5])
-    end
-    grow:SetDuration(p[6])
-    grow:SetSmoothing("IN_OUT")
-    grow:SetOrder(p[1])
+  local spread = halo:CreateAnimationGroup()
+  local grow = spread:CreateAnimation("Scale")
+  if grow.SetScaleFrom then
+    grow:SetScaleFrom(S.from, S.from)
+    grow:SetScaleTo(S.to, S.to)
   end
+  grow:SetDuration(Motion.GLOW_IN + S.fall)
+  spread.grow = grow
+  swell.spread = spread
   -- An animation leaves its target wherever it finished, so both properties
-  -- are reset explicitly -- including when the sequence is cut short.
+  -- are reset explicitly -- including when the swell is cut short -- and a
+  -- pulse that waited for it starts (Motion.SwellOver).
   local function Settle()
     halo:SetAlpha(0)
     halo:SetScale(1)
+    if spread:IsPlaying() then spread:Stop() end
+    if swell.__pbHide then halo:Hide() end
+    Motion.SwellOver(swell.__pbMv)
   end
-  flash:SetScript("OnFinished", Settle)
-  flash:SetScript("OnStop", Settle)
-  return halo, flash
+  swell:SetScript("OnFinished", Settle)
+  swell:SetScript("OnStop", Settle)
+  return halo, swell
 end
 
 -- In EllesmereUI's skin mode Postbox restyles THEIR mail button instead of
@@ -2942,6 +3152,10 @@ ApplyEuiSkin = function()
   local drawn = wasSpec ~= spec or wasOv ~= ov
   local up = view.shown
   local changed = wasK ~= k or wasBright ~= bright or wasGlow ~= glowing or tinted or drawn
+  -- Where the glow stands, read before anything moves it (Motion.GlowNow):
+  -- a glow that leaves or settles starts from there, not from full.
+  local level = Kinds.Pulse(prefs, row)
+  local a0 = (changed or mv.pulse.__pbLvl ~= level) and Motion.GlowNow(mv) or nil
   if changed then Motion.Stop(mv) end
   local ours = not stock and not (wasSpec and wasSpec == ICONS.blizzard) and not icon._classicMasked
   local visible = btn:IsVisible()
@@ -2967,8 +3181,9 @@ ApplyEuiSkin = function()
       wasR or 1, wasG or 1, wasB or 1, wasAlpha or alpha, true)
     move:Show()
     Kinds.Alpha(set, 0)
-  elseif Motion.Busy(mv) then
-    -- A move under way and nothing changed: the copy keeps the stage.
+  elseif Motion.Busy(mv) and overlay.__pbMove:IsShown() then
+    -- A move under way and nothing changed: the copy keeps the stage (not
+    -- for the glow's own motions, which leave their icon as it stands).
     Kinds.Alpha(set, 0)
   else
     Kinds.Alpha(set, alpha)
@@ -2993,10 +3208,10 @@ ApplyEuiSkin = function()
 
   local glow = EuiGlow(btn, icon)
   local pulse = btn.__pbMailPulse
-  local level = Kinds.Pulse(prefs, row)
   Looks.PulseTo(pulse, level)
   local pulseOn = level ~= "off"
-  glow:SetSize(artW * 1.6, artH * 1.6)
+  mv.gw, mv.gh = artW * 1.6, artH * 1.6
+  glow:SetSize(mv.gw, mv.gh)
   glow:SetVertexColor(Kinds.GlowRGB(prefs, row))
   local glowMove = nil
   if (animate or cross) and glowing ~= (wasGlow and true or false) then glowMove = glowing and "in" or "out" end
@@ -3004,11 +3219,13 @@ ApplyEuiSkin = function()
     -- The motion's (Motion.Play, below).
   elseif Motion.GlowBusy(mv) then
     mv.wantPulse = glowing and pulseOn
+  elseif glowing and Motion.Settle(mv, a0, pulseOn) then
+    -- Eased back to full from where it stood, its pulse after.
   elseif glowing then
     glow:SetAlpha(1)
     glow:Show()
     if pulseOn then
-      if not pulse:IsPlaying() then pulse:Play() end
+      if not pulse:IsPlaying() then Motion.Pulse(mv) end
     else
       pulse:Stop()
     end
@@ -3017,15 +3234,17 @@ ApplyEuiSkin = function()
     glow:Hide()
   end
 
-  -- Their button gets the arrival halo too. Until now the flash existed
-  -- only on Postbox's own button, so the one mode where Postbox does not
-  -- draw that button -- this one -- was silently the mode with no visible
-  -- alert at all.
+  -- Their button gets the arrival's halo too (BuildAlertHalo), on their
+  -- icon's centre as the glow is; the swell sizes it as the glow when it
+  -- plays (Motion.Swell).
   if not btn.__pbMailAlert then
     btn.__pbMailAlert, btn.__pbMailFlash = BuildAlertHalo(btn)
     btn.__pbMailAlert:SetPoint("CENTER", icon, "CENTER")
   end
-  btn.__pbMailAlert:SetSize(artW * 1.75, artH * 1.75)
+  if mv.halo ~= btn.__pbMailAlert then Motion.Halo(mv, btn.__pbMailAlert, btn.__pbMailFlash) end
+  -- (Not while it swells: a repaint then, the mailbox opening, would
+  -- change its size under it.)
+  if not btn.__pbMailFlash:IsPlaying() then btn.__pbMailAlert:SetSize(artW * 1.75, artH * 1.75) end
 
   -- The count and the alert's mark on our overlay, which sits over their
   -- icon and any ring they dress it in, and goes with the overlay when their
@@ -3042,8 +3261,13 @@ ApplyEuiSkin = function()
 
   euiSkin.applied = true
   if animate or cross then
+    -- A change the mail made into New mail's glow, with an arrival waiting
+    -- for it: the swell comes up with the glow (Motion.Take).
+    local swell = Kinds.fading and row == "new" and glowing and pulseOn and Motion.Take()
+    local sr, sg, sb
+    if swell then sr, sg, sb = Kinds.GlowRGB(prefs, row) end
     Motion.Play(mv, wasK, k, cross or bright ~= wasBright or tinted or drawn, wasGray, wasAlpha or alpha, alpha,
-      glowMove, pulseOn, cross)
+      glowMove, pulseOn, cross, a0, swell, sr, sg, sb)
   end
   return true
 end
@@ -3449,7 +3673,6 @@ local function ApplyLook(button)
   local alpha = (not resting and 1) or (small and (hover and MB.LIFT_ALPHA or MB.REST_SMALL_ALPHA)) or REST_ALPHA
   local glowing = Glowing()
   local level = Kinds.Pulse(prefs, row)
-  Looks.PulseTo(button.pulse, level)
   local pulseOn = level ~= "off"
 
   -- A change of size moves (Motion): from the size painted last, where the
@@ -3467,7 +3690,11 @@ local function ApplyLook(button)
   local drawn = wasSpec ~= spec or wasOv ~= ov
   local up = view.shown
   local changed = wasK ~= k or wasBright ~= bright or wasGlow ~= glowing or tinted or drawn
+  -- Where the glow stands, read before anything moves it (Motion.GlowNow):
+  -- a glow that leaves or settles starts from there, not from full.
+  local a0 = (changed or button.pulse.__pbLvl ~= level) and Motion.GlowNow(mv) or nil
   if changed then Motion.Stop(mv) end
+  Looks.PulseTo(button.pulse, level)
   local shown = button:IsShown()
   local animate = changed and wasUp and up and wasK ~= nil and wasK ~= k and shown
   local cross = changed and not animate and Kinds.fading and wasUp and up and wasK == k and shown
@@ -3484,7 +3711,8 @@ local function ApplyLook(button)
   -- The glow is the Glowing look's, in its kind's Glow color: it rests
   -- with the icon, and a marker has none.
   local glow = button.glow
-  glow:SetSize(size * GLOW_SCALE, size * GLOW_SCALE)
+  mv.gw, mv.gh = size * GLOW_SCALE, size * GLOW_SCALE
+  glow:SetSize(mv.gw, mv.gh)
   glow:SetVertexColor(Kinds.GlowRGB(prefs, row))
   local glowMove = nil
   if (animate or cross) and glowing ~= (wasGlow and true or false) then glowMove = glowing and "in" or "out" end
@@ -3492,11 +3720,13 @@ local function ApplyLook(button)
     -- The motion's (Motion.Play, below).
   elseif Motion.GlowBusy(mv) then
     mv.wantPulse = glowing and pulseOn
+  elseif glowing and Motion.Settle(mv, a0, pulseOn) then
+    -- Eased back to full from where it stood, its pulse after.
   elseif glowing then
     glow:SetAlpha(1)
     glow:Show()
     if pulseOn then
-      if not button.pulse:IsPlaying() then button.pulse:Play() end
+      if not button.pulse:IsPlaying() then Motion.Pulse(mv) end
     else
       button.pulse:Stop()
     end
@@ -3529,8 +3759,13 @@ local function ApplyLook(button)
     local was = wasSpec or spec
     Kinds.Paint(button.twins, was, wasOv, size, size * (was.aspect or 1), wasGray and true or false, wasR or 1,
       wasG or 1, wasB or 1, wasAlpha or alpha, false)
+    -- A change the mail made into New mail's glow, with an arrival waiting
+    -- for it: the swell comes up with the glow (Motion.Take).
+    local swell = Kinds.fading and row == "new" and glowing and pulseOn and Motion.Take()
+    local sr, sg, sb
+    if swell then sr, sg, sb = Kinds.GlowRGB(prefs, row) end
     Motion.Play(mv, wasK, k, cross or bright ~= wasBright or tinted or drawn, wasGray, wasAlpha or alpha, alpha,
-      glowMove, pulseOn, cross)
+      glowMove, pulseOn, cross, a0, swell, sr, sg, sb)
   end
 end
 
@@ -3741,6 +3976,8 @@ end
 function MB.QuietClick()
   local Memory = ns.MailMemory
   if not (MemoryOn() and Memory and type(Memory.Quiet) == "function") or MB.AtMailbox() then return false end
+  -- No arrival's swell on the way: a click is not mail arriving.
+  Motion.wantAt = nil
   Reevaluate()
   if view.quiet then
     Memory.Quiet(false)
@@ -4245,6 +4482,7 @@ local function Build()
   button.mv = Motion.Build(art, button.set, button.twins, glow, pulse, function()
     if view.holder == over then PaintCount(over, ref, view.side, CountShown(), MB._CountMore()) end
   end)
+  Motion.Halo(button.mv, button.alert, button.flash)
 
   -- Wrapped, not passed directly: OnEnter hands the handler (self, motion),
   -- and that second argument would arrive as `hostMode` and quietly strip
@@ -4348,19 +4586,21 @@ end
 
 local Refresh -- forward: the event handlers below re-enter it
 
--- Forward (section 8): plays the flash an arrival asked for while the icon
--- was not up yet.
+-- Forward (section 8): the swell an arrival asked for (MB.NotifyArrival),
+-- shown once the icon shows it, or let go.
 local FlushFlash
 
 -- Mail Memory hears this event first and announces the arrival
--- (MB.NotifyArrival) before this brings the icon up for it; the flash that
--- arrival asked for plays here, once the icon is on the map.
--- With the icon already painted, the event is read as any other reading
--- (Reevaluate): repainted whole only when something it shows has changed,
--- the number alone where only the number has, and not touched at all
--- otherwise. A mail landing beside mail already waiting changes nothing the
--- icon shows.
+-- (MB.NotifyArrival) before this brings the icon to it; the swell that
+-- arrival asked for plays as the icon moves into New mail (Motion.Take),
+-- or here, once it is on the map (FlushFlash), and only where it then
+-- shows New mail glowing. With the icon already painted, the event is read
+-- as any other reading (Reevaluate): repainted whole only when something
+-- it shows has changed, the number alone where only the number has, and
+-- not touched at all otherwise. A mail landing beside mail already waiting
+-- changes nothing the icon shows.
 local function OnMailEvent()
+  local before = view.shown
   if view.holder then
     -- Refresh's one invariant, where the game built its indicator late.
     SetDefaultSuppressed(true)
@@ -4370,7 +4610,7 @@ local function OnMailEvent()
     Refresh()
     MB.PaintLog.Note("event", lit, shown, count, false)
   end
-  FlushFlash()
+  FlushFlash(true, view.shown and not before)
 end
 
 -- Re-derives everything on zone-in: both host UIs rebuild and resize the
@@ -4396,7 +4636,12 @@ local memoryQueued = false
 -- a list Mail Memory already holds.
 local function RunQueued()
   memoryQueued = false
-  if runtimeActive then Reevaluate() end
+  if not runtimeActive then return end
+  local before = view.shown
+  Reevaluate()
+  -- An arrival Mail Memory announced with no mail event of its own (your
+  -- auction house purchase): shown here or let go (FlushFlash).
+  FlushFlash(true, view.shown and not before)
 end
 
 local function QueueRefresh()
@@ -5488,20 +5733,26 @@ function MB.StageFigure(parent)
   fig.mv = Motion.Build(art, fig.set, fig.twins, glow, pulse, function()
     if fig.__pbUp then PaintCount(over, ref, fig.__pbSide or DEFAULTS.size, fig.__pbN or 0, false) end
   end)
+  -- The arrival's halo, for Play moving into New mail (MB.PaintStage):
+  -- hidden but while it swells.
+  local halo, swell = BuildAlertHalo(art)
+  halo:Hide()
+  swell.__pbHide = true
+  Motion.Halo(fig.mv, halo, swell)
   return fig
 end
 
 function MB.StopStage(fig)
   if not fig then return end
-  Motion.Stop(fig.mv)
+  Motion.Quiet(fig.mv)
   if fig.pulse:IsPlaying() then fig.pulse:Stop() end
   if not Motion.Busy(fig.mv) then Kinds.Hide(fig.twins) end
 end
 
--- Whether a figure's motion or its pulse is running (the options' proof
--- that nothing is left playing).
+-- Whether a figure's motion, its pulse or its swell is running (the
+-- options' proof that nothing is left playing).
 function MB.StageBusy(fig)
-  return fig ~= nil and (Motion.Busy(fig.mv) or fig.pulse:IsPlaying())
+  return fig ~= nil and (Motion.Busy(fig.mv) or fig.pulse:IsPlaying() or fig.mv.swell:IsPlaying())
 end
 
 function MB.PaintStage(fig, kind, size, o, move)
@@ -5547,7 +5798,6 @@ function MB.PaintStage(fig, kind, size, o, move)
   local alpha = (not dim and 1) or (small and MB.REST_SMALL_ALPHA) or REST_ALPHA
   local gray, tr, tg, tb = Looks.Tint(prefs, kind, o.color)
   local level = o.pulse or Kinds.Pulse(prefs, kind)
-  Looks.PulseTo(fig.pulse, level)
   local pulseOn = level ~= "off" and not fig.still
   local h = size * (spec.aspect or 1)
   fig.twin:SetSize(size, h)
@@ -5560,11 +5810,19 @@ function MB.PaintStage(fig, kind, size, o, move)
   local tinted = wasGray ~= gray or wasR ~= tr or wasG ~= tg or wasB ~= tb
   local drawn = wasSpec ~= spec or wasOv ~= ov
   local changed = wasK ~= k or wasBright ~= bright or wasGlow ~= glowing or tinted or drawn
+  local a0 = (changed or fig.pulse.__pbLvl ~= level) and Motion.GlowNow(mv) or nil
   if changed then Motion.Stop(mv) end
+  Looks.PulseTo(fig.pulse, level)
   local shown = fig:IsVisible() and true or false
   local animate = move and changed and wasUp and wasK ~= nil and wasK ~= k and shown
   local cross = move and changed and not animate and wasUp and wasK == k and shown
     and not spec.atlas and not (wasSpec and wasSpec.atlas)
+  -- Play moving into New mail shows its arrival as the map does: the swell
+  -- with the glow, where New mail glows and its Pulse is not Off; from an
+  -- empty map, the glow and swell after a rest (`appear`). Only Play moves
+  -- the stage (`move`): a tile picked by hand is drawn at once, no swell.
+  local swell = move and kind == "new" and glowing and pulseOn and shown and (animate or cross or not wasUp)
+  local appear = swell and not wasUp
   fig.__pbK, fig.__pbBright, fig.__pbAlpha, fig.__pbGlow, fig.__pbUp = k, bright, alpha, glowing, true
   fig.__pbGray, fig.__pbR, fig.__pbG, fig.__pbB = gray, tr, tg, tb
   fig.__pbSpec, fig.__pbOv = spec, ov
@@ -5573,19 +5831,23 @@ function MB.PaintStage(fig, kind, size, o, move)
   fig.icon:SetAlpha(alpha)
   if not Motion.Busy(mv) then Kinds.Hide(fig.twins) end
   local glow, pulse = fig.glow, fig.pulse
-  glow:SetSize(size * GLOW_SCALE, size * GLOW_SCALE)
+  mv.gw, mv.gh = size * GLOW_SCALE, size * GLOW_SCALE
+  glow:SetSize(mv.gw, mv.gh)
   glow:SetVertexColor(Kinds.GlowRGB(prefs, kind, o.glow))
   local glowMove = nil
   if (animate or cross) and glowing ~= (wasGlow and true or false) then glowMove = glowing and "in" or "out" end
+  if appear then glowMove = "in" end
   if glowMove then
     -- The motion's (Motion.Play, below).
   elseif Motion.GlowBusy(mv) then
     mv.wantPulse = glowing and pulseOn
+  elseif glowing and Motion.Settle(mv, a0, pulseOn) then
+    -- Eased back to full from where it stood, its pulse after.
   elseif glowing then
     glow:SetAlpha(1)
     glow:Show()
     if pulseOn then
-      if not pulse:IsPlaying() then pulse:Play() end
+      if not pulse:IsPlaying() then Motion.Pulse(mv) end
     else
       pulse:Stop()
     end
@@ -5608,12 +5870,16 @@ function MB.PaintStage(fig, kind, size, o, move)
   PaintMark(over, ref, size, on, m.shape or MarkerShape(prefs), m.corner or MarkerCorner(prefs),
     m.x or prefs.markerX, m.y or prefs.markerY, m.color or MarkerColorMode(prefs), Kinds.Box(spec, ov),
     m.size or prefs.markerSize)
+  local sr, sg, sb
+  if swell then sr, sg, sb = Kinds.GlowRGB(prefs, kind, o.glow) end
   if animate or cross then
     local was = wasSpec or spec
     Kinds.Paint(fig.twins, was, wasOv, size, size * (was.aspect or 1), wasGray and true or false, wasR or 1,
       wasG or 1, wasB or 1, wasAlpha or alpha, false)
     Motion.Play(mv, wasK, k, cross or bright ~= wasBright or tinted or drawn, wasGray, wasAlpha or alpha, alpha,
-      glowMove, pulseOn, cross)
+      glowMove, pulseOn, cross, a0, swell, sr, sg, sb)
+  elseif appear then
+    Motion.Play(mv, k, k, false, false, alpha, alpha, "in", pulseOn, false, 0, true, sr, sg, sb)
   end
   return true
 end
@@ -5722,57 +5988,40 @@ end
 --
 -- One arrival, one alert. An auction purchase is announced the moment it
 -- completes, and its mail landing seconds later raises the unread flag and
--- announces it again: the same mail, sound and flash twice. A repeat inside
+-- announces it again: the same mail, sound and swell twice. A repeat inside
 -- ALERT_REPEAT seconds is that echo, and is let pass quietly -- the sound
--- from the last one heard, the flash from the last one seen.
+-- from the last one heard, the swell from the last one seen
+-- (Motion.lastAt).
 --
--- The flash needs the icon on the map, and the arrival that brings the icon
--- up is announced (Mail Memory hears UPDATE_PENDING_MAIL first) before the
--- icon's own handler shows it. Such a flash is kept (flashWantedAt) and
--- played by that handler once the icon is up (FlushFlash, OnMailEvent);
--- one kept for longer than ALERT_REPEAT is let go. No timer: it is only
--- ever looked at by the next mail event.
-local ALERT_REPEAT = 20
-local lastAlertAt, lastFlashAt, flashWantedAt = nil, nil, nil
+-- The swell (Motion.Swell) is part of New mail's look: it plays only where
+-- the icon then shows New mail with its glow on and its Pulse not Off, on
+-- whichever button is on screen. The arrival is announced (Mail Memory
+-- hears UPDATE_PENDING_MAIL first) before the icon reads it, so it is kept
+-- (Motion.wantAt) and taken by the icon's own move into New mail, the
+-- swell coming up with the glow (Motion.Take, in the painters), or by
+-- FlushFlash once the icon has read it: over the glow already breathing,
+-- or with the glow where the icon has just come up. Where the icon then
+-- shows anything else it is let go, so no later change ever swells for it;
+-- one kept while the icon is off screen is let go after ALERT_REPEAT. No
+-- timer: it is only ever looked at as the icon reads the mail.
+local ALERT_REPEAT = Motion.REPEAT
+local lastAlertAt = nil
 
 local function Now()
   return type(GetTime) == "function" and GetTime() or nil
 end
 
--- The arrival halo on whichever button is on screen, in Glow color; false
--- when none is.
-local function PlayFlash(prefs)
-  -- Whichever button is actually on screen. In EllesmereUI's skin mode
-  -- that is THEIR button wearing our art; everywhere else it is ours.
-  local halo, flash, sized
+-- The motion of whichever button is on screen, and whether it is seen. In
+-- EllesmereUI's skin mode that is THEIR button wearing our art; everywhere
+-- else it is ours.
+local function SwellHost()
   if MB.IsHostStyled() and euiSkin.applied and euiSkin.button then
-    halo, flash = euiSkin.button.__pbMailAlert, euiSkin.button.__pbMailFlash
-    sized = euiSkin.button:IsVisible()
-  else
-    local button = MB._button
-    if button and button:IsShown() then
-      halo, flash = button.alert, button.flash
-      -- Sized from the icon each time rather than at build, so a size
-      -- change between sessions cannot leave the halo out of proportion.
-      -- Generous to start with: the animation scales it DOWN to 0.8 for
-      -- the first beat, so the swell begins tucked behind the icon.
-      local size = IconSize()
-      local reach = size * GLOW_SCALE * 1.10
-      halo:SetSize(reach, reach)
-      sized = true
-    end
+    local btn = euiSkin.button
+    local overlay = btn.__pbOverlay
+    return overlay and overlay.__pbMotion, btn:IsVisible()
   end
-
-  -- An animation on a frame nobody can see is a promise nobody sees.
-  if not (halo and flash and sized) then return false end
-  -- In Glow color, as the glow it swells out of (the kind's that shows).
-  halo:SetVertexColor(Kinds.GlowRGB(prefs or Settings(), view.row))
-  -- Restarting mid-swell would jump from wherever it is to the first
-  -- phase's start; the stop settles it first.
-  if flash:IsPlaying() then flash:Stop() end
-  flash:Play()
-  MB.PaintLog.Note("flash", view.lit, view.shown, view.count, false)
-  return true
+  local button = MB._button
+  return button and button.mv, button and button:IsShown()
 end
 
 -- The sounds Sound on new mail offers (MB.ALERT_TONES, in the list's order,
@@ -6043,7 +6292,7 @@ end
 -- echo's window, so at most one in ALERT_REPEAT), its callback one function
 -- for every arrival, told from an older one by two counts (`armed`,
 -- `fired`); `live` false is a wait a notice has taken. No closure, no
--- table, nothing between arrivals. The flash is never held. `saleAt`: the
+-- table, nothing between arrivals. The swell is never held so. `saleAt`: the
 -- last sale's sound, so a burst of notices (a commodity sold in parts)
 -- plays it once in ALERT_REPEAT; `sale`: the echo's window was opened by a
 -- sale, for /postbox debug's words.
@@ -6074,7 +6323,7 @@ end
 -- game has just said so itself, at the auction house the player is standing
 -- at. A sale's gold landing stays quiet: its sale was heard an hour before.
 -- Both still open the echo's window, so their mail landing a moment later
--- is quiet too, and both still flash the icon. Any other arrival's sound
+-- is quiet too, and both can still swell the icon. Any other arrival's sound
 -- waits TONE_HOLD for a sale's notice (above).
 -- -> for /postbox debug's list of pending-mail events (Core/MailMemory.lua):
 -- "held" (the sound waits), false (no sound: Off, a purchase, the echo),
@@ -6097,26 +6346,45 @@ function MB.NotifyArrival(kind)
     played = "after sale"
   end
 
-  if prefs.alertFlash and not (now and lastFlashAt and now - lastFlashAt < ALERT_REPEAT) then
-    if PlayFlash(prefs) then
-      lastFlashAt, flashWantedAt = now, nil
-    else
-      flashWantedAt = now
-    end
+  -- The swell: kept for the icon to show (above); over a New mail
+  -- already glowing, at once.
+  if now and not (Motion.lastAt and now - Motion.lastAt < ALERT_REPEAT) then
+    Motion.wantAt = now
+    FlushFlash(false, false)
   end
   return played
 end
 
-FlushFlash = function()
-  local at = flashWantedAt
+-- The arrival kept (Motion.wantAt), once the icon has read it: where the
+-- icon on screen shows New mail with its glow on and its Pulse not Off,
+-- the swell -- with the glow, after a rest, where the icon has just come
+-- up (`appeared`), else over the glow as it breathes. `final`: the icon
+-- has read the mail this arrival brought, so where it shows anything else
+-- the arrival is let go. Kept while no icon is on screen, until
+-- ALERT_REPEAT.
+FlushFlash = function(final, appeared)
+  local at = Motion.wantAt
   if not at then return end
   local now = Now()
-  local prefs = Settings()
-  if not prefs.alertFlash or (now and now - at > ALERT_REPEAT) then
-    flashWantedAt = nil
+  if not now or now - at > ALERT_REPEAT then
+    Motion.wantAt = nil
     return
   end
-  if PlayFlash(prefs) then lastFlashAt, flashWantedAt = now, nil end
+  local mv, seen = SwellHost()
+  if not (mv and seen) then return end
+  local prefs = Settings()
+  if not (view.row == "new" and view.glow and Kinds.Pulse(prefs, "new") ~= "off") then
+    if final then Motion.wantAt = nil end
+    return
+  end
+  Motion.Take()
+  local r, g, b = Kinds.GlowRGB(prefs, "new")
+  if appeared and not Motion.Busy(mv) then
+    Motion.Play(mv, 1, 1, false, false, 1, 1, "in", true, false, 0, true, r, g, b)
+  else
+    Motion.Swell(mv, 0, r, g, b)
+  end
+  MB.PaintLog.Note("flash", view.lit, view.shown, view.count, false)
 end
 
 -- The auction house said one of this character's auctions sold (Core/
@@ -6124,7 +6392,7 @@ end
 -- a sale, in place of the mail sound waiting for it, and the echo's window
 -- opened, so the pending-mail event that belongs to it is quiet. A second
 -- notice inside ALERT_REPEAT of the last sale's sound plays nothing more.
--- No flash and no count here: those stay the pending-mail event's, as
+-- No swell and no count here: those stay the pending-mail event's, as
 -- they were. -> for /postbox debug: "yes" or "off" (or "again", inside
 -- the window), with ", the mail sound's wait taken" where it took one.
 function MB.NotifySale()
@@ -6178,19 +6446,6 @@ function MB.SetSaleTone(tone)
     if not name or name == "" then return end
   end
   Settings().saleTone = tone
-end
-
-function MB.GetAlertFlash()
-  return Settings().alertFlash == true
-end
-
-function MB.SetAlertFlash(on)
-  Settings().alertFlash = on == true
-  -- Turning it off mid-flash leaves the icon wherever the animation was.
-  local button = MB._button
-  if not Settings().alertFlash and button and button.flash and button.flash:IsPlaying() then
-    button.flash:Stop()
-  end
 end
 
 function MB.GetLocked()

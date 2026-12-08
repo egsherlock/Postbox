@@ -1528,8 +1528,8 @@ function Place.Build(block, MovedTo)
   })
   offset.entry.stage = "minimap"
   for _, row in ipairs({ offset, ox, oy }) do Rows.Why(row, "OPT_MINIMAP_WHY_OFFSET_FREE") end
-  -- The last row in two cells, as a pair's (the Alerts tab's Chat line at
-  -- login | Flash on new mail): Lock position, its name at the row's left
+  -- The last row in two cells, as a pair's (Rows.Pair, as the Window tab's
+  -- pairs): Lock position, its name at the row's left
   -- and its box at its cell's right edge, then a hairline, then Reset
   -- position standing where every list of the tab stands (DD_W wide,
   -- CONTROL_R in from the row's right, the house button's height), in a

@@ -769,8 +769,8 @@ local PAIR_FIT = { height = BUTTON_H, padding = 14, minWidth = 0 }
 -- Window next: the style and the window every other tab is drawn in, then
 -- the window's own tabs, Mail and Send, in the window's order. What tells
 -- the player about mail -- the expiring-mail warnings and new mail's sound
--- and flash -- is General's, under Alerts (the minimap marker and its look
--- are the Minimap tab's); a tab remembered as "alerts", its own tab before,
+-- -- is General's, under Alerts (the minimap marker and its look, and New
+-- mail's swell, are the Minimap tab's); a tab remembered as "alerts", its own tab before,
 -- opens General (Panel.SelectTab).
 -- Everything reads this list by key (the remembered tab, the pages, Reset
 -- this tab, the search index), so its order is only the strip's and the
@@ -7491,10 +7491,8 @@ function State.Minimap()
   local Icon = ns.MinimapButton
   local on = Icon and Icon.GetEnabled and Icon.GetEnabled() and true or false
   Rows.SetBlock(S.minimapBlock, on)
-  -- Flash on new mail, on General, is drawn on the icon too. The marker's
-  -- rows are in the block, and grey for more besides (State.Warnings,
-  -- State.MinimapRows).
-  if S.flashCell then Rows.SetEnabled(S.flashCell, on) end
+  -- The marker's rows are in the block, and grey for more besides
+  -- (State.Warnings, State.MinimapRows).
   State.MinimapRows()
   State.Warnings()
   Tabs.SetDim("minimap", on)
@@ -7536,9 +7534,8 @@ end
 
 -- The two warnings that follow Warn about, grey while it is Off or Mail
 -- Memory, which the warnings are made from, is off, each saying what turns
--- it on. General's Chat line at login, beside Flash on new mail and so
--- outside Warn about's block: Mail Memory's reason first, as the block
--- would say it. The Minimap tab's Expiry marker, in the icon's block
+-- it on. General's Chat line at login, a row outside Warn about's block:
+-- Mail Memory's reason first, as the block would say it. The Minimap tab's Expiry marker, in the icon's block
 -- (off, the block has it grey, saying to turn the icon on).
 function State.Warnings()
   local UI, Icon = ns.MailboxUI, ns.MinimapButton
@@ -9658,15 +9655,14 @@ end
 -- and heard from the button beside it, and under it Sound on a sale, the
 -- same list and the game's loot coins. Then Minimap marker: a row whose
 -- button opens the Minimap tab at the marker that follows Warn about too
--- (Pages.OpenMarker), live whatever greys here. Last, one row of two: Chat
--- line at login, the line in chat that follows Warn about (MailMemory.lua,
--- MM.Warns), read at the next login, and Flash on new mail, drawn on the
--- minimap icon. The pair stands outside Warn about's block, Flash needing
--- no Mail Memory: Chat line greys for Mail Memory off or Warn about Off
--- (State.Warnings), Flash with the minimap icon (State.Minimap), each
--- saying what turns it on. Then Progress line, the mailbox window's own
--- signal while All mail works. Neither the sound nor the flash needs Mail Memory, so the
--- heading stays live with it. The inspector shows their words alone, under
+-- (Pages.OpenMarker), live whatever greys here. Then Chat line at login,
+-- the line in chat that follows Warn about (MailMemory.lua, MM.Warns), read
+-- at the next login: a row outside Warn about's block, greying for Mail
+-- Memory off or Warn about Off (State.Warnings) and saying what turns it
+-- on. (Flash on new mail stood beside it until 2.1: the arrival's swell is
+-- now part of New mail's glow on the Minimap tab.) Then Progress line, the
+-- mailbox window's own signal while All mail works. The sound needs no
+-- Mail Memory, so the heading stays live with it. The inspector shows their words alone, under
 -- General's cards, as every General text.
 function Pages.Alerts(col)
   Rows.Group(col, L["OPT_ALERTS_TAB"])
@@ -9758,30 +9754,19 @@ function Pages.Alerts(col)
     onClick = Pages.OpenMarker,
   })
 
-  local pair = Rows.Pair(col, {
+  local chat = Rows.Check(col, {
     title = L["OPT_WARN_CHAT_TITLE"], text = L["OPT_WARN_CHAT_DESC"],
     get = function() return ns.MailboxUI.GetOption("warnAtLogin") end,
     set = function(on) ns.MailboxUI.SetOption("warnAtLogin", on) end,
-  }, {
-    title = L["OPT_ALERT_FLASH_TITLE"], text = L["OPT_ALERT_FLASH_DESC"],
-    get = function() return ns.MinimapButton and ns.MinimapButton.GetAlertFlash() end,
-    set = function(on) if ns.MinimapButton then ns.MinimapButton.SetAlertFlash(on) end end,
-    after = function()
-      State.MinimapRows()
-      Ctx.Repaint()
-    end,
   })
-  local chat = pair.pair[1]
   Rows.Why(chat, "OPT_MEMORY_WHY")
   Rows.Why(chat, "OPT_WARN_WHY")
   S.warnCells = { chat = chat }
-  S.flashCell = pair.pair[2]
-  Rows.Why(S.flashCell, "OPT_ALERT_FLASH_WHY")
 
   -- Progress line, last: the line under the mailbox window's title bar
   -- while All mail works (MailboxUI, UI.RunLineBegin), here since 2.1's
   -- alphas had it under Mail tab > Collecting, as it is a signal of the
-  -- window's as the flash is the icon's. The same saved value (runLine),
+  -- window's. The same saved value (runLine),
   -- so nobody's choice moves; Reset this tab finds it here by its getter.
   -- Read at the start of each run; switched off mid-run, the line on
   -- screen goes at once.
@@ -9809,7 +9794,7 @@ end
 -- still carries over when the new one is unset, the second a value that
 -- counts only beside another (a custom colour's hex beside its choice). A
 -- table's entries are judged one by one: the minimap icon's settings share
--- one table, and its alert sound and its flash are General's rows, the
+-- one table, and its alert sounds are General's rows, the
 -- icon's own, its marker's on/off (Expiry marker) and the marker's look
 -- the Minimap tab's.
 --
@@ -10582,7 +10567,6 @@ do
     OPT_MINIMAP_GROUP_EXPIRY = { "OPT_FIND_WORDS_EXPIRY" },
     OPT_ALERT_SOUND_TITLE = { "OPT_FIND_WORDS_SOUND" },
     OPT_ALERT_SALE_TITLE = { "OPT_FIND_WORDS_SOUND" },
-    OPT_ALERT_FLASH_TITLE = { "OPT_FIND_WORDS_NOTIFY" },
     HIDDEN_TITLE = { "OPT_FIND_WORDS_HIDE" },
     OPT_STYLE_TITLE = { "OPT_FIND_WORDS_STYLE" },
     GRID_TOGGLE_TITLE = { "OPT_FIND_WORDS_DOCK" },

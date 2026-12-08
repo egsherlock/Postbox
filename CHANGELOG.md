@@ -88,6 +88,15 @@ and auctions counted the moment they happen.**
   bright. Mail waiting here can mix all three any way.
 - **Pulse** (Options > Minimap, each kind's rows): Off, Gentle, Medium or
   Strong. Off keeps the glow on and still.
+- **New mail's glow swells as mail arrives** (minimap icon; Options >
+  Minimap, New mail's Glow and Pulse): the icon changes first, then its
+  glow comes up with one soft swell and breathes at your Pulse. More mail
+  while New mail shows swells it again. With Pulse Off or no glow, the
+  icon stays still. Flash on new mail is gone from Options > General.
+- **A calmer change from one kind to the next** (minimap icon): the glow
+  waits until the icon has changed, and on the way back it fades from
+  where its pulse is, instead of jumping bright first, before the icon
+  changes. Play in the Minimap tab's preview shows it, swell included.
 - **Default icon** (Options > Minimap, each kind's Color): the icon in its
   own painted colors.
 - **Snooze mark** (Options > Minimap > Nothing waiting, beside Icon): a

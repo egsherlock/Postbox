@@ -12226,7 +12226,7 @@ end
 
 -- f88 S06: whether a noted sale's gold lands about now, SALE_QUIET either
 -- side of its note's time and SALE_LANDS: the event it raises plays no
--- sound (its sale's was heard at the notice); the flash and the count are
+-- sound (its sale's was heard at the notice); the icon's swell and the count are
 -- as for any mail. One pass over this character's notes (2g), and the
 -- newest sale let go past their cap; nothing is built. With Mail Memory off
 -- no sale is noted, and the gold's mail sounds as any mail. A letter that
@@ -12282,7 +12282,7 @@ local function PendingWatch()
   lastPendingVerdict = "flag false"
   if MM.ReadMailFlags() ~= true then return end
 
-  -- An arrival. The minimap icon's sound and flash answer it whether or not
+  -- An arrival. The minimap icon's sound and swell answer it whether or not
   -- Mail Memory is on to record it: they are alerts, not memory.
   -- A noted sale's gold landing: quiet (MM.SaleLandsNow).
   local Icon = ns.MinimapButton
@@ -12333,7 +12333,7 @@ end
 -- and what it cost, where the placing of it was heard, in a row of its own
 -- and one more in every count. A commodity purchase raises both events and
 -- is noted once (2g's rule for two signals). A bid placed under the buyout
--- is no purchase yet: nothing is noted or flashed for it, and the auction
+-- is no purchase yet: nothing is noted or swelled for it, and the auction
 -- house's notice says when it wins.
 local function OnPurchaseCompleted(event, auctionID)
   local A = MM.Auctions
@@ -12343,7 +12343,7 @@ local function OnPurchaseCompleted(event, auctionID)
     return
   end
   -- The alert first: it does not depend on the memory. Your own purchase:
-  -- the icon flashes and counts it, the sound stays quiet (MB.NotifyArrival).
+  -- the icon counts it (and swells, where New mail glows), the sound stays quiet (MB.NotifyArrival).
   local Icon = ns.MinimapButton
   local played = false
   if Icon and type(Icon.NotifyArrival) == "function" then played = Icon.NotifyArrival("purchase") end
