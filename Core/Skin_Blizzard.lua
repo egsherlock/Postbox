@@ -2469,9 +2469,9 @@ do
   local function LayStrip(wrap, strip, cell)
     local h = wrap:GetHeight()
     if type(h) ~= "number" or h <= 0 then h = 24 end
-    local joined = (cell and cell.__pbBlizzSeg and cell:IsShown()) and true or false
-    if strip.joined == joined and strip.h == h then return end
-    strip.joined, strip.h = joined, h
+    local joined = cell ~= nil
+    if strip.cell == (cell or false) and strip.h == h then return end
+    strip.cell, strip.joined, strip.h = cell or false, joined, h
     Parts.LaySmall(strip, wrap, "up", joined and "first" or "alone", 0, h)
     if joined then
       strip[2]:SetPoint("BOTTOMRIGHT", cell, "BOTTOMLEFT", 0, -Parts.SmallGeo("up", h).outB)
@@ -2566,13 +2566,34 @@ do
   -- and foot running straight on to the cell's left edge, where the cell's
   -- own art takes them on. Hidden (a search with its sort taken out), the
   -- field is whole again. Anchors only; nothing is made.
+  --
+  -- The field ends at its FIRST cell shown that wears the art, whichever
+  -- cell was shown, hidden or dressed (the Mail tab's sort, then its bag
+  -- switch; Theme.JoinCell's order), and is whole with none. It was laid to
+  -- the cell whose show or hide asked, so turning the one-bag button off
+  -- left the field whole under the sort, and on again ran it on to the bag
+  -- switch, under the sort: two of the art's shadows there, one under every
+  -- other part of the box.
   function Parts.FieldEnd(wrap, cell)
     local pieces = wrap.__pbBlizzField
     if not pieces or pieces.tall then return end
+    local cells = wrap.__pbJoinCells
+    if cells then
+      cell = nil
+      for i = 1, #cells do
+        local c = cells[i]
+        if c.__pbBlizzSeg and c:IsShown() then
+          cell = c
+          break
+        end
+      end
+    elseif not (cell and cell.__pbBlizzSeg and cell:IsShown()) then
+      cell = nil
+    end
     if pieces.strip then return LayStrip(wrap, pieces, cell) end
-    local joined = (cell and cell.__pbBlizzSeg and cell:IsShown()) and true or false
-    if pieces.joined == joined then return end
-    pieces.joined = joined
+    local joined = cell ~= nil
+    if pieces.cell == (cell or false) then return end
+    pieces.cell, pieces.joined = cell or false, joined
     local M, R = pieces[2], pieces[3]
     if joined then
       M:SetPoint("BOTTOMRIGHT", cell, "BOTTOMLEFT", 0, 0)
@@ -3123,6 +3144,66 @@ do
     return "alone", 0, nil, nil
   end
 
+  -- A field's cell lit (the sort with a sort or filter on, the bag switch
+  -- with the bag open): the selected art inside the box only, over the
+  -- cell's art at rest. The selected art's margins are a glow (round the
+  -- whole button on Retail, under it on WoW Forever) where every other
+  -- state's are the rim's own shadow, the same as the field's: drawn whole,
+  -- the lit cell stood out of the box, a band under it and, on Retail, a
+  -- halo over and past it. Cut at the rim (its top, its foot, an outer
+  -- end's side), it lies on the box's own edges, and the shadow under and
+  -- over it is the field's. Three pieces, made the first time the cell is
+  -- lit, in the layer between the cell's art and its line.
+  local function LayLit(art, frame, on, role, gap, h)
+    local O = art.lit
+    if not on then
+      if O then
+        for i = 1, 3 do O[i]:Hide() end
+      end
+      return
+    end
+    if not O then
+      O = {}
+      for i = 1, 3 do O[i] = frame:CreateTexture(nil, "BACKGROUND", nil, 1) end
+      art.lit = O
+    end
+    local g = Geo("lit", h)
+    local name = NAMES.lit
+    local vT, vB, uR = g.rt / g.hh, 1 - g.rb / g.hh, g.rx / g.w
+    local endW = g.capW - g.outX
+    local L, M, R = O[1], O[2], O[3]
+    M:ClearAllPoints()
+    Atlas(M, name, false)
+    M:SetTexCoord(g.capU, 1 - g.capU, vT, vB)
+    if role == "alone" or role == "first" then
+      Atlas(L, name, false)
+      L:SetTexCoord(uR, g.capU, vT, vB)
+      L:ClearAllPoints()
+      L:SetWidth(endW)
+      L:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
+      L:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 0, 0)
+      L:Show()
+      M:SetPoint("TOPLEFT", L, "TOPRIGHT", 0, 0)
+    else
+      L:Hide()
+      M:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
+    end
+    if role == "alone" or role == "last" then
+      Atlas(R, name, false)
+      R:SetTexCoord(1 - g.capU, 1 - uR, vT, vB)
+      R:ClearAllPoints()
+      R:SetWidth(endW)
+      R:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, 0)
+      R:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
+      R:Show()
+      M:SetPoint("BOTTOMRIGHT", R, "BOTTOMLEFT", 0, 0)
+    else
+      R:Hide()
+      M:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", gap, 0)
+    end
+    M:Show()
+  end
+
   local Paint
   Paint = function(plate)
     local art = plate.__pbBlizzSeg
@@ -3138,7 +3219,11 @@ do
       -- a bar's last tile may stop short of its end (Manage Recipients').
       local bar = plate.__pbBlizzBar
       local owner = bar and bar.owner
-      Lay(art, plate, state, role, gap, h, owner, owner)
+      -- A field's cell lit: its art at rest, the lit art inside the box
+      -- over it (LayLit).
+      local field = plate.__pbBlizzJoin == "field"
+      Lay(art, plate, (field and state == "lit") and "up" or state, role, gap, h, owner, owner)
+      if field then LayLit(art, plate, state == "lit", role, gap, h) end
       -- A field's cell at the outer end has the rim at its right (two art
       -- units) and the one-unit line at its left: its inner box's middle
       -- stands that much left of the cell's, for a glyph seated by its ink
@@ -3228,6 +3313,10 @@ do
       -- Its divider is the art's own line now.
       plate.__pbBlizzJoin = "field"
       Fade(plate.__pbDivider)
+      -- Its art a sublevel down: the lit art inside the box goes over it,
+      -- under its line (LayLit).
+      local art = plate.__pbBlizzSeg
+      for i = 1, 3 do art[i]:SetDrawLayer("BACKGROUND", 0) end
       plate:HookScript("OnShow", FieldMoved)
       plate:HookScript("OnHide", FieldMoved)
       FieldMoved(plate)
