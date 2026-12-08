@@ -6188,9 +6188,14 @@ do
     ["envelope-12"] = { file = MEDIA .. "glyph-envelope-12.tga", w = 12, h = 12, l = 0.0625, r = 0.8125, t = 0.0625, b = 0.8125, px = true },
     -- The one-bag button's pouch (the Mail tab's top row, after the sort),
     -- drawn in Phosphor bold's hand into the sort mark's rows (2 to 12),
-    -- seated by its ink as the sort mark is: its ink rows are the mark's.
+    -- seated by its ink as the sort mark is, and `downPx` 1: a screen pixel
+    -- under it. Its ink box is the mark's, but its top row is the pouch's
+    -- full mouth where the mark's is an arrow's one-pixel tip, so on the
+    -- same rows it read a pixel high beside the mark (seen in the game,
+    -- 2026-12-08, the Postbox, EllesmereUI and Blizzard looks): a pixel
+    -- down, its mouth is level with the mark's first bar.
     pouch = { file = MEDIA .. "glyph-pouch-16.tga", w = 16, h = 16, l = 0.03125, r = 0.53125, t = 0.03125, b = 0.53125, px = true,
-      ink1 = { 3, 2, 13, 13 }, ink2 = { 3.5, 2, 13, 12.5 } },
+      ink1 = { 3, 2, 13, 13 }, ink2 = { 3.5, 2, 13, 12.5 }, downPx = 1 },
     ["groups-10"] = { file = MEDIA .. "glyph-groups-10.tga", w = 16, h = 12, l = 0, r = 1, t = 0, b = 0.75, px = true,
       ink = { 1, 15 } },
     ["recipients-10"] = { file = MEDIA .. "glyph-recipients-10.tga", w = 12, h = 12, l = 0, r = 0.75, t = 0, b = 0.75, px = true,
