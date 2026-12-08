@@ -546,9 +546,11 @@ end
 PLACE.LINKS = {
   WHATSNEW_210_MAIL_LINES = { [1] = { "mail", "OPT_BAG_BUTTON_TITLE" }, [2] = { "mail", "OPT_ROW_MARKS_TITLE" },
     [3] = { "mail", "OPT_ALL_TAKES_TITLE" }, [4] = { "general", "OPT_RUN_LINE_TITLE" } },
-  -- When it shows is a group: its first tile, New mail.
+  -- When it shows is a group: its first tile, New mail. Icon is a group
+  -- too: the row the line is about, Anchor, the first of the place's rows
+  -- (not built under EllesmereUI's minimap, where the link opens the tab).
   WHATSNEW_210_MINIMAP_LINES = { [1] = { "minimap", "OPT_MINIMAP_LOOK_NEW_TITLE" },
-    [2] = { "minimap", "OPT_MINIMAP_LOOK_NONE_TITLE" } },
+    [2] = { "minimap", "OPT_MINIMAP_LOOK_NONE_TITLE" }, [4] = { "minimap", "OPT_MINIMAP_ANCHOR_TITLE" } },
   WHATSNEW_210_AUCTIONS_LINES = { [2] = { "general", "OPT_ALERT_SALE_TITLE" } },
   WHATSNEW_210_SENDING_LINES = { [2] = { "send", "OPT_RECIPIENT_PIN_TITLE" } },
   WHATSNEW_210_FOREVER_LINES = { [1] = { "arrange", "sender", forever = true } },
