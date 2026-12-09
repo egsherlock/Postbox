@@ -4,6 +4,13 @@
 
 ### Fixed
 
+- Mail tab, collecting: a stack that tops up one you already carry, or
+  joins another stack of the same item from the mail, no longer counts as
+  a new bag slot. All mail and the other collect buttons ask about bag
+  room only when it truly will not all fit.
+- Mail tab, collecting with Keep bag slots free set: no question about bag
+  room. A run takes what fits above your kept slots and the title bar
+  says where it stopped, as before.
 - Options > Mail tab: the Preview's sold auctions follow AH Sold icon
   (the item that sold, or the gold coin). They always showed the coin.
 
