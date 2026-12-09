@@ -538,6 +538,9 @@ local function QueueCapture()
     CaptureNow()
   end
 end
+-- For the Mail tab, once a sender the game had not named arrives without an
+-- inbox update (CollectTab's RV.UNNAMED): the look, as an update asks for it.
+MM.QueueCapture = QueueCapture
 
 -- -> hasNew, a, b, c, sendersKnown: the client's unread-mail indicators,
 -- read the one way every caller here reads them. The minimap tooltip asks
@@ -3284,6 +3287,20 @@ function MM.HistoryShown(ctx, index)
   if not (ok and type(shown) == "string" and shown ~= "") then return end
   ctx.subject = shown
   if ctx.entry then ctx.entry.sub = shown end
+end
+
+-- ctx, index -> a record begun while the game had not named the mail's
+-- sender yet (MM.HistoryBegin keeps ""; CollectTab's RV.UNNAMED) takes the
+-- name where the header gives one now, and so does its entry, once there is
+-- one. Only while the index still reads as the mail the record began for:
+-- its subject and its C.O.D.
+function MM.HistoryNamed(ctx, index)
+  if type(ctx) ~= "table" or ctx.sender ~= "" then return end
+  local _, _, sender, subject, _, cod = GetInboxHeaderInfo(index)
+  if type(sender) ~= "string" or sender == "" then return end
+  if tostring(subject or "") ~= (ctx.raw or ctx.subject) or (tonumber(cod) or 0) ~= ctx.cod then return end
+  ctx.sender = sender
+  if ctx.entry then ctx.entry.s = sender end
 end
 
 -- kind -> what an entry keeps of it (`k`): nothing for "other", what a
