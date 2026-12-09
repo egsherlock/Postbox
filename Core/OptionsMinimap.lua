@@ -92,6 +92,12 @@ local K = {
   FOCUS_PAD = 4, LOUPE_H = 104, LOUPE_IN = 8, LINK_MIN = 14, CAP_TOP = 5, FOOT = 4,
   KEY = 22, KEY_GAP = 4, HEAD_GAP = 8, STEP = 4.5, STEP_NEW = 6.5,
   HALF_W = 162, HALF_CONTROL = 118,
+  -- The hairline edges' light (Stage.Edge); while Play runs, the loupe's
+  -- foot as four bars (Stage.BuildBars): their gap, the playing kind's
+  -- track (the light this dark) and a passed-over kind's strength; the
+  -- fill's start across (BagView's rule grows from the same).
+  EDGE_LIGHT = { 0.94, 0.94, 0.93, 0.85 },
+  BAR_GAP = 3, BAR_TRACK = 0.5, BAR_FAINT = 0.3, BAR_FROM = 0.02,
   -- The minimap's own average value, as the tiles stand on; the world
   -- round the map piece, darker, under the world's art.
   GROUND = { 0.40, 0.41, 0.38 },
@@ -1654,7 +1660,9 @@ end
 -- and not the kind selected, and stops on the key, a tile, a choice
 -- pointed at, the switch, the tab or the window going. Its clock is one
 -- animation group on a frame of the stage's (an Alpha of 1 to 1); its end
--- shows the next kind and plays it again. Nothing else runs it.
+-- shows the next kind and plays it again. Nothing else runs it. While it
+-- runs, the loupe's foot is four short bars, the kind on the stage's
+-- filling over its turn (Stage.BuildBars); at rest it is the edge.
 --
 -- Before it, the marker's key: the expiry marker shown on the preview's
 -- icon or not, to see the icon with and without it. Shown at every open;
@@ -1787,6 +1795,7 @@ end
 
 -- A light hairline ring with a dark one round it, on `owner`: the box round
 -- the icon and the loupe's edge, readable on the map and on the ground.
+-- Returns the dark ring's frame, then both rings (Draw.Ring's four).
 function Stage.Edge(owner, layer)
   local frame = CreateFrame("Frame", nil, owner)
   frame:SetPoint("TOPLEFT", owner, "TOPLEFT", -1, 1)
@@ -1794,8 +1803,129 @@ function Stage.Edge(owner, layer)
   local dark = Draw.Ring(frame, 1, layer or "OVERLAY", 0)
   for i = 1, 4 do dark[i]:SetVertexColor(0, 0, 0, 0.5) end
   local light = Draw.Ring(owner, 1, layer or "OVERLAY", 1)
-  for i = 1, 4 do light[i]:SetVertexColor(0.94, 0.94, 0.93, 0.85) end
-  return frame
+  local c = K.EDGE_LIGHT
+  for i = 1, 4 do light[i]:SetVertexColor(c[1], c[2], c[3], c[4]) end
+  return frame, light, dark
+end
+
+-- Play's place in the round (f154 N02): while it runs, the loupe's foot
+-- (its bottom edge and the dark line under it) is four short bars, one a
+-- kind in the tiles' order, BAR_GAP apart, in the edge's own light. The
+-- kind on the stage's bar is a darker track the accent fills from its left
+-- over that kind's turn; a kind Play passes over (Stage.PassedOver) is
+-- fainter. Made once with the stage, hidden at rest, when the edge is as
+-- it always is (Stage.PaintBars). The fill is one texture laid on the bar
+-- of the kind on the stage and grown by a Scale across only, from its left,
+-- as long as the turn, in a group of its own started with the clock
+-- (Stage.Wait): the group made on the texture itself, as the minimap
+-- button's halo swells in a group of its own started with its light's
+-- (BuildAlertHalo), the way a Scale on a texture already runs in both
+-- games. `edge`: the loupe's edge frame; `light`, `dark`: its rings
+-- (Stage.Edge).
+function Stage.BuildBars(edge, light, dark)
+  local holder = CreateFrame("Frame", nil, edge)
+  holder:SetAllPoints(edge)
+  holder:SetFrameLevel(edge:GetFrameLevel() + 2)
+  holder:Hide()
+  local bars = { holder = holder, light = light[2], dark = dark[2], on = false }
+  local c = K.EDGE_LIGHT
+  for i = 1, #KINDS do
+    local bar = holder:CreateTexture(nil, "OVERLAY", nil, 0)
+    bar:SetTexture(I.WHITE)
+    bar:SetVertexColor(c[1], c[2], c[3], c[4])
+    bars[i] = bar
+  end
+  local fill = holder:CreateTexture(nil, "OVERLAY", nil, 1)
+  local grow = fill:CreateAnimationGroup()
+  local across = grow:CreateAnimation("Scale")
+  if across.SetScaleFrom then
+    across:SetScaleFrom(K.BAR_FROM, 1)
+    across:SetScaleTo(1, 1)
+  elseif across.SetFromScale then
+    across:SetFromScale(K.BAR_FROM, 1)
+    across:SetToScale(1, 1)
+  end
+  if across.SetOrigin then across:SetOrigin("LEFT", 0, 0) end
+  across:SetDuration(K.STEP)
+  -- Past any turn (an Alpha of 1 to 1, as the clock's): the group never
+  -- ends in the frame the clock ends and starts it again; Play's stop
+  -- stops it.
+  local outlast = grow:CreateAnimation("Alpha")
+  outlast:SetFromAlpha(1)
+  outlast:SetToAlpha(1)
+  outlast:SetDuration(K.STEP_NEW + 1)
+  bars.fill, bars.grow, bars.across = fill, grow, across
+  Stage.bars = bars
+end
+
+-- The bars laid across the loupe in whole screen pixels (Theme.OnePixel):
+-- each gap and every bar but the last a whole number of them from the
+-- loupe's left, the last ending at its right; top and foot those of the
+-- edge and of the dark line under it, as the game draws them. Laid again
+-- only when a unit's pixels changed.
+function Stage.PlaceBars()
+  local bars = Stage.bars
+  local T = ns.Theme
+  local u = T and type(T.OnePixel) == "function" and T.OnePixel(bars.holder) or 1
+  if bars.u == u then return end
+  bars.u = u
+  local n = #KINDS
+  local w = math.floor((I.CTX_W - 2 * K.LOUPE_IN) / u + 0.5)
+  local gap = math.max(1, math.floor(K.BAR_GAP / u + 0.5))
+  for i = 1, n do
+    local l = math.floor((i - 1) * (w + gap) / n + 0.5)
+    local r = math.floor(i * (w + gap) / n + 0.5) - gap
+    local bar = bars[i]
+    bar:ClearAllPoints()
+    bar:SetPoint("TOPLEFT", bars.light, "TOPLEFT", l * u, 0)
+    -- The dark line runs a unit past the loupe each side (Stage.Edge); the
+    -- last bar ends where the edge does, whatever the loupe's pixels.
+    if i == n then
+      bar:SetPoint("BOTTOMRIGHT", bars.dark, "BOTTOMRIGHT", -1, 0)
+    else
+      bar:SetPoint("BOTTOMRIGHT", bars.dark, "BOTTOMLEFT", r * u + 1, 0)
+    end
+  end
+end
+
+-- Whether Play passes `kind` over: an unticked Mail waiting here or Mail
+-- on other characters, as the map passes it.
+function Stage.PassedOver(kind, Icon)
+  return (kind == "here" or kind == "alts") and not Icon.GetShown(kind)
+end
+
+-- The bars as Play stands: shown, with the fill on the kind on the stage,
+-- while it runs; hidden and the loupe's foot its edge again when it stops.
+function Stage.PaintBars()
+  local bars = Stage.bars
+  if not bars then return end
+  local playing = Stage.playing and true or false
+  if bars.on ~= playing then
+    bars.on = playing
+    bars.holder:SetShown(playing)
+    bars.light:SetShown(not playing)
+    bars.dark:SetShown(not playing)
+  end
+  if not playing then return end
+  Stage.PlaceBars()
+  local Icon = MB()
+  local c, at = K.EDGE_LIGHT, Stage.at
+  for i = 1, #KINDS do
+    local bar = bars[i]
+    if i == at then
+      local k = K.BAR_TRACK
+      bar:SetVertexColor(c[1] * k, c[2] * k, c[3] * k, c[4])
+    else
+      bar:SetVertexColor(c[1], c[2], c[3], Stage.PassedOver(KINDS[i], Icon) and K.BAR_FAINT or c[4])
+    end
+  end
+  local fill = bars.fill
+  if bars.fillAt ~= at then
+    bars.fillAt = at
+    fill:ClearAllPoints()
+    fill:SetAllPoints(bars[at])
+  end
+  ns.Theme.FillColor(fill, "accent")
 end
 
 -- A key on the Preview line: the house's button, its art on a holder
@@ -1878,7 +2008,8 @@ function Ctx.minimap(card)
   local edge = CreateFrame("Frame", nil, over)
   edge:SetAllPoints(loupe)
   edge:SetFrameLevel(loupe:GetFrameLevel() + 8)
-  Stage.Edge(edge, "OVERLAY")
+  local _, light, dark = Stage.Edge(edge, "OVERLAY")
+  Stage.BuildBars(edge, light, dark)
   -- The kind's name under it, light on the scene's ground.
   local cap = Ctx.Caption(over)
   cap:SetWidth(I.CTX_W)
@@ -2162,6 +2293,7 @@ function Stage.Paint(move)
   cap:SetText(L[WORDS[kind][1]])
   local ink = (shown and on) and K.CAP_INK or K.CAP_OFF
   cap:SetTextColor(ink[1], ink[2], ink[3])
+  Stage.PaintBars()
   Stage.PaintKey(on)
   Stage.PaintMark(on)
 end
@@ -2213,18 +2345,25 @@ function Stage.Next(at, dir)
   for _ = 1, 2 * n do
     if at + dir < 1 or at + dir > n then dir = -dir end
     at = at + dir
-    local kind = KINDS[at]
-    if (kind ~= "here" and kind ~= "alts") or Icon.GetShown(kind) then return at, dir end
+    if not Stage.PassedOver(KINDS[at], Icon) then return at, dir end
   end
   return 1, 1
 end
 
 -- Play's clock set going for the kind now on the stage: STEP seconds, and
 -- STEP_NEW for New mail, whose arrival (the icon, a rest, the glow and its
--- swell) is over only then with a breath or two of its pulse to see.
+-- swell) is over only then with a breath or two of its pulse to see. The
+-- bars' fill (Stage.BuildBars) starts again with it, as long.
 function Stage.Wait()
-  Stage.hold:SetDuration(KINDS[Stage.at] == "new" and K.STEP_NEW or K.STEP)
+  local hold = KINDS[Stage.at] == "new" and K.STEP_NEW or K.STEP
+  Stage.hold:SetDuration(hold)
   Stage.tick:Play()
+  local bars = Stage.bars
+  if bars then
+    bars.across:SetDuration(hold)
+    if bars.grow:IsPlaying() then bars.grow:Stop() end
+    bars.grow:Play()
+  end
 end
 
 function Stage.Play()
@@ -2250,6 +2389,9 @@ function Stage.StopPlay(quiet)
   if not Stage.playing then return end
   Stage.playing = false
   if Stage.tick:IsPlaying() then Stage.tick:Stop() end
+  local bars = Stage.bars
+  if bars and bars.grow:IsPlaying() then bars.grow:Stop() end
+  Stage.PaintBars()
   local Icon = MB()
   Icon.StopStage(Stage.mapScene.fig)
   Icon.StopStage(Stage.loupeScene.fig)
