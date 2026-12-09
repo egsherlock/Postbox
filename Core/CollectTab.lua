@@ -9862,6 +9862,20 @@ do
     return fate == "gone" or not answered
   end
 
+  -- index, sender -> whether the reading view offers Reply: the game's own
+  -- answer, read as the game's open-mail frame reads it (both clients): a
+  -- sender, the header's canReply true, and a sender other than the
+  -- character being played; and not a game master's mail. Anything else --
+  -- no answer, a client without the value -- offers none.
+  function RV.CanReply(index, sender)
+    if type(sender) ~= "string" or sender == "" then return false end
+    local _, _, _, _, _, _, _, _, _, _, _, canReply, isGM = GetInboxHeaderInfo(index)
+    if canReply ~= true or isGM then return false end
+    local me = type(UnitName) == "function" and UnitName("player") or nil
+    if issecretvalue and issecretvalue(me) then return true end
+    return me ~= sender
+  end
+
   -- The mail's kind -> the key of the one line that says why it cannot be
   -- deleted or returned.
   function RV.FadedReason(kind)
@@ -17629,7 +17643,9 @@ function PaintDetailContent(detail, index)
   detail._kind = kind
   detail.Info:SetText(DetailInfoText(detail, index, kind, hasCOD))
 
-  -- Reply exists to hand a C.O.D. mail back. Return is offered wherever the
+  -- Reply stands on every mail the game says can be answered (RV.CanReply),
+  -- and on a C.O.D. mail that still holds something, to hand it back, as it
+  -- always has. Return is offered wherever the
   -- client would offer it in place of Delete: a mail from a player that still
   -- holds something -- the client's InboxItemCanDelete answers false for
   -- exactly those, and its own OpenMail frame swaps its Delete button for
@@ -17648,7 +17664,7 @@ function PaintDetailContent(detail, index)
   -- closes up (LayoutDetailActions lays out the shown buttons). The view's
   -- refresh keeps it so as the mail is emptied under it (CloseDetailIfStale).
   detail.Collect:SetShown(hasContent)
-  detail.Reply:SetShown(isCOD and hasContent)
+  detail.Reply:SetShown((isCOD and hasContent) or RV.CanReply(index, sender))
   detail.Return:SetShown(canReturn)
   detail.Delete:SetShown(canDelete)
   -- Grayed, with its reason on the pointer, where the game will not delete
