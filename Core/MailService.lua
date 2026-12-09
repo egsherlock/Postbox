@@ -930,6 +930,12 @@ local special = {
   -- The slots of a mail Mail.KeepFreePlan has counted, by the mail's mark
   -- (`gen`), so nothing is cleared between mails.
   seen = {}, gen = 0,
+  -- Stacks that need no slot (special.TopsUp): each item's stack size as
+  -- the client gives it, kept by id like `fam` (at most FAMILY_MAX); the
+  -- room the count under way has left in stacks of each item, false where
+  -- it cannot be read (begun again by Mail.SpecialRoom); and what a mail
+  -- changed of it, so special.Fit can give it back (special.Undo).
+  stack = {}, stacks = 0, room = {}, undoId = {}, undoRoom = {}, undoN = 0,
 }
 
 -- The bag id of the reagent bag's slot, or nil where the client has none.
@@ -987,6 +993,106 @@ function special.Describe(id)
   special.fam[id], special.reagent[id] = fam, craft
   special.cached = special.cached + 1
   return fam, craft
+end
+
+-- A stack that joins one of the same item already in the bags fills that
+-- stack's room and takes no slot; two stacks of one item in the mail fill
+-- one slot between them where they fit one stack. Counted from what the
+-- client says of the item alone: its stack size and how many of it the
+-- bags hold (C_Item.GetItemCount), never by walking the bag slots. Held as
+-- n of a stack of m, the bags have at least ceil(n / m) * m - n room in
+-- stacks of it (more where it is split over several part stacks), so the
+-- count never finds room the bags do not have. Where either cannot be read
+-- the item counts a slot a stack, as it always did: that only ever asks or
+-- stops sooner. Whether the game puts a stack it cannot join with (a bound
+-- copy, say) in a slot of its own anyway is its own to say: with no slot
+-- left it refuses the take, and the run stops for full bags as it does.
+
+-- v -> v where it is a plain number, else nil (a secret value too).
+function special.Number(v)
+  if type(issecretvalue) == "function" and issecretvalue(v) then return nil end
+  return type(v) == "number" and v or nil
+end
+
+-- itemID -> how many of it make one stack, or nil where the client does
+-- not say.
+function special.StackSize(id)
+  local m = special.stack[id]
+  if m then return m end
+  local api = C_Item
+  if type(id) ~= "number" or type(api) ~= "table" or type(api.GetItemMaxStackSizeByID) ~= "function" then return nil end
+  local ok, v = pcall(api.GetItemMaxStackSizeByID, id)
+  m = ok and special.Number(v) or nil
+  if not m or m < 1 then return nil end
+  m = math.floor(m)
+  if special.stacks >= special.FAMILY_MAX then
+    for k in pairs(special.stack) do special.stack[k] = nil end
+    special.stacks = 0
+  end
+  special.stack[id], special.stacks = m, special.stacks + 1
+  return m
+end
+
+-- itemID, m -> the room the bags have now in stacks of it, at least (see
+-- above), or nil where the count cannot be read.
+function special.HeldRoom(id, m)
+  local api = C_Item
+  if type(api) ~= "table" or type(api.GetItemCount) ~= "function" then return nil end
+  local ok, v = pcall(api.GetItemCount, id)
+  local n = ok and special.Number(v) or nil
+  if not n or n < 0 then return nil end
+  return math.ceil(n / m) * m - n
+end
+
+-- id -> the room the count under way has left in stacks of the item (read
+-- from the bags the first time it is asked), or nil where it is not known;
+-- and its stack size.
+function special.Room(id)
+  local m = special.StackSize(id)
+  if not m or m <= 1 then return nil end
+  local r = special.room[id]
+  if r == nil then
+    r = special.HeldRoom(id, m) or false
+    special.room[id] = r
+  end
+  return r or nil, m
+end
+
+-- id, r -> nothing: the item's room becomes r, the change kept for
+-- special.Undo.
+function special.SetRoom(id, r)
+  local u = special.undoN + 1
+  special.undoN, special.undoId[u], special.undoRoom[u] = u, id, special.room[id]
+  special.room[id] = r
+end
+
+-- id, count -> true where a stack of `count` goes wholly into room the
+-- count under way has in stacks of the item, that room then spent: it
+-- takes no slot.
+function special.TopsUp(id, count)
+  local r = id ~= nil and special.Room(id)
+  if not r or count > r then return false end
+  special.SetRoom(id, r - count)
+  return true
+end
+
+-- id, count -> nothing: a stack the count gives a slot of its own (it did
+-- not top up). It fills what room was left first, and the rest begins a
+-- stack whose room the next stack of the item can fill.
+function special.Opens(id, count)
+  local r, m = special.Room(id)
+  if not r then return end
+  local rest = count - r
+  special.SetRoom(id, (rest >= 1 and rest <= m) and (m - rest) or false)
+end
+
+-- mark -> nothing: the room in stacks as it was when special.undoN was
+-- `mark`.
+function special.Undo(mark)
+  for u = special.undoN, mark + 1, -1 do
+    special.room[special.undoId[u]] = special.undoRoom[u]
+  end
+  special.undoN = mark
 end
 
 -- -> free slots in the general bags, free slots in the reagent bag, free
@@ -1048,6 +1154,9 @@ end
 function Mail.SpecialRoom()
   local s = special
   s.n, s.usedSpecial, s.usedReagent = 0, 0, 0
+  -- The room in stacks is read afresh for each count too (special.Room).
+  for k in pairs(s.room) do s.room[k] = nil end
+  s.undoN = 0
   local getFree = (type(C_Container) == "table" and C_Container.GetContainerNumFreeSlots) or nil
   if type(getFree) ~= "function" then return 0, false end
   local lastBag = (type(NUM_BAG_SLOTS) == "number" and NUM_BAG_SLOTS) or 4
@@ -1156,16 +1265,26 @@ function special.Count(index, only)
   return Mail.AttachmentCount(index)
 end
 
--- index, count, only -> how many of those the special bags and the reagent
--- bag of the count under way take, their room spent: the mail's own items
--- in turn, or, for one thing alone, each of that item's stacks.
+-- index, count, only -> how many of those need no general slot, their room
+-- spent: the stacks that join stacks of their item (special.TopsUp), and
+-- those the special bags and the reagent bag of the count under way take.
+-- The mail's own items in turn, or, for one thing alone, each of that
+-- item's stacks.
 function special.Own(index, count, only)
-  if only == nil then return math.min(count, Mail.SpecialRoomMail(index)) end
   local own = 0
-  for _ = 1, count do
-    if Mail.SpecialRoomFits(only, true) then own = own + 1 end
+  for slot = 1, MAX_ATTACHMENTS do
+    local _, id, _, n = GetInboxItem(index, slot)
+    if id ~= nil and (only == nil or id == only) then
+      n = tonumber(n) or 1
+      if special.TopsUp(id, n) then
+        own = own + 1
+      else
+        if Mail.SpecialRoomFits(id, true) then own = own + 1 end
+        special.Opens(id, n)
+      end
+    end
   end
-  return own
+  return math.min(count, own)
 end
 
 -- queue, usable -> the mails of the queue that fit, in its order, and that
@@ -1173,25 +1292,24 @@ end
 -- reagent bag where they fit and in the general slots left of `usable` for
 -- the rest. A mail that does not fit is passed over and takes nothing of the
 -- room: a later one may fit what is left. Each attachment counts as a slot of
--- its own, as the count always has (one that joins a stack in the bags uses
--- none, so the bags only ever hold more than counted). Gold and a mail with
--- nothing attached need no room. `only`, as Mail.QueueRoom's: what is asked
--- room for is that one thing's stacks.
+-- its own but one that joins a stack of its item (special.TopsUp). Gold and
+-- a mail with nothing attached need no room. `only`, as Mail.QueueRoom's:
+-- what is asked room for is that one thing's stacks.
 function special.Fit(queue, usable, only)
   local s = special
-  local specials, reagent = Mail.SpecialRoom()
-  local scan = specials > 0 or reagent
+  Mail.SpecialRoom()
   local fits, general = 0, 0
   for i = 1, #queue do
     local count = special.Count(queue[i], only)
     local own = 0
-    if scan and count > 0 then
+    if count > 0 then
       for k = 1, s.n do s.save[k], s.saveUsed[k] = s.left[k], s.used[k] end
-      local usedS, usedR = s.usedSpecial, s.usedReagent
+      local usedS, usedR, mark = s.usedSpecial, s.usedReagent, s.undoN
       own = special.Own(queue[i], count, only)
       if general + count - own > usable then
         for k = 1, s.n do s.left[k], s.used[k] = s.save[k], s.saveUsed[k] end
         s.usedSpecial, s.usedReagent = usedS, usedR
+        special.Undo(mark)
       end
     end
     if general + count - own <= usable then
@@ -1209,7 +1327,8 @@ end
 -- which), the attachment slots the whole queue needs, and those of them the
 -- general bags must hold: what the special bags and the reagent bag take is
 -- theirs (Mail.SpecialRoomUsed and Mail.SpecialRoomBags say how much, after,
--- of the whole queue). `usable` is the general slots the run may fill.
+-- of the whole queue), and a stack that joins a stack of its item needs no
+-- slot (special.TopsUp). `usable` is the general slots the run may fill.
 --
 -- Where it all fits, every mail does and nothing more is asked. Where it does
 -- not, the mails that fit are found in the queue's order, passing over each
@@ -1229,7 +1348,7 @@ function Mail.QueueRoom(queue, usable, only)
   for i = 1, #queue do
     local count = special.Count(queue[i], only)
     local own = 0
-    if scan and count > 0 then own = special.Own(queue[i], count, only) end
+    if count > 0 then own = special.Own(queue[i], count, only) end
     needed = needed + count
     general = general + count - own
   end
@@ -1377,6 +1496,35 @@ function Mail.KeepFreeGoesOn(keepFree, id)
   return true, id ~= nil and Mail.SpecialRoomFits(id)
 end
 
+-- And a stack that joins one of its item in the bags takes no slot, so a run
+-- at the slots it keeps free still takes it, by the same measure: while the
+-- general slots are not below those kept (or below where the run began),
+-- and only once the bags have caught up with every take (bagsCatch), so
+-- the count read is the bags' own (special.HeldRoom).
+--
+-- keepFree, id, count -> whether a stack of `count` of the item joins room
+-- in stacks of it the bags hold now.
+function Mail.KeepFreeTopsUp(keepFree, id, count)
+  if type(keepFree) ~= "number" or keepFree < 0 or id == nil or bagsCatch.unconfirmed > 0 then return false end
+  local free = Mail.FreeBagSlots()
+  if free == nil or free < math.min(keepFree, bagsCatch.floor or keepFree) then return false end
+  local m = special.StackSize(id)
+  if not m or m <= 1 then return false end
+  local r = special.HeldRoom(id, m)
+  return r ~= nil and (tonumber(count) or 1) <= r
+end
+
+-- keepFree, index, only -> whether any stack of this mail (of `only`, an
+-- item's id, where given) joins room in stacks the bags hold now
+-- (Mail.KeepFreeTopsUp). Read from the inbox's own items.
+function Mail.KeepFreeTopsUpMail(keepFree, index, only)
+  for slot = 1, MAX_ATTACHMENTS do
+    local _, id, _, count = GetInboxItem(index, slot)
+    if id ~= nil and (only == nil or id == only) and Mail.KeepFreeTopsUp(keepFree, id, count) then return true end
+  end
+  return false
+end
+
 -- free -> nothing. A collect run's general slots free as it begins
 -- (Mail.KeepFreeGoesOn); nil forgets them.
 function Mail.KeepFreeFloor(free)
@@ -1398,7 +1546,8 @@ end
 -- index, opts -> true where a collect run keeping bag slots free
 -- (opts.keepFree) has reached them and this mail holds nothing it may still
 -- take: only items, none of which fits a special bag or the reagent bag with
--- room. Such a mail is left as it is -- not even fetched, so it stays unread
+-- room or joins a stack of its item in the bags (Mail.KeepFreeTopsUpMail).
+-- Such a mail is left as it is -- not even fetched, so it stays unread
 -- -- and Mail.CollectMail answers it "refused", kind "keep". One with gold
 -- goes on: the gold needs no room, and the plan stops at its first item.
 -- A take of one item alone (opts.only) leaves the gold, so the gold does not
@@ -1418,6 +1567,7 @@ function Mail.KeptBack(index, opts)
   if only ~= nil and not Mail.OnlyLeft(index, only) then return false end
   if not (itemCount > 0 and (money <= 0 or type(only) == "number") and only ~= "money") then return false end
   if not Mail.KeepFreeReached(keepFree) then return false end
+  if Mail.KeepFreeTopsUpMail(keepFree, index, type(only) == "number" and only or nil) then return false end
   if type(only) == "number" then return not select(2, Mail.KeepFreeGoesOn(keepFree, only)) end
   return not Mail.KeepFreeFitsMail(keepFree, index)
 end
@@ -1429,16 +1579,18 @@ end
 -- i-th mail, its stacks and one for its gold (0 where it passes over it
 -- whole). The run's own rules, in its own order: each mail's gold first (it
 -- needs no room; never in a take of one item alone), then its stacks the
--- largest first (MailService, PlanOrder), each taken while a general slot
--- above the kept ones is left (`usable`, spent one a stack) or while it fits
--- a special bag or the reagent bag with room (Mail.SpecialRoom, spent
--- instead: the game fills such a bag first), passed over otherwise
--- (Mail.KeptBack, Mail.KeepFreeGoesOn). A C.O.D. gives nothing: a run never
--- pays one. `only` as Mail.QueueRoom's. Read from the headers and the inbox's
--- item ids, before any mail is opened. An estimate: a stack that joins one
--- already in the bags takes no slot, so a run can take more, never less for
--- that reason. Leaves the special bags' count as this plan spent them, for
--- the words (Mail.SpecialRoomUsed, Mail.SpecialRoomBags).
+-- largest first (MailService, PlanOrder), each taken where it joins a stack
+-- of its item (special.TopsUp: no slot), while a general slot above the kept
+-- ones is left (`usable`, spent one a stack) or while it fits a special bag
+-- or the reagent bag with room (Mail.SpecialRoom, spent instead: the game
+-- fills such a bag first), passed over otherwise (Mail.KeptBack,
+-- Mail.KeepFreeGoesOn, Mail.KeepFreeTopsUp). A C.O.D. gives nothing: a run
+-- never pays one. `only` as Mail.QueueRoom's. Read from the headers, the
+-- inbox's items and the bags' count of each, before any mail is opened. Where
+-- the bags hold a stack split over several part stacks, a run can take more
+-- than planned, never less for that reason. Leaves the special bags' count as
+-- this plan spent them, for the words (Mail.SpecialRoomUsed,
+-- Mail.SpecialRoomBags).
 function Mail.KeepFreePlan(queue, usable, only, units)
   local s = special
   Mail.SpecialRoom()
@@ -1467,10 +1619,14 @@ function Mail.KeepFreePlan(queue, usable, only, units)
         s.seen[best] = mark
         total = total + 1
         if not paysCOD then
-          if Mail.SpecialRoomFits(bestId, true) then
+          if special.TopsUp(bestId, most) then
             u, taken = u + 1, taken + 1
+          elseif Mail.SpecialRoomFits(bestId, true) then
+            u, taken = u + 1, taken + 1
+            special.Opens(bestId, most)
           elseif left > 0 then
             left, u, taken = left - 1, u + 1, taken + 1
+            special.Opens(bestId, most)
           end
         end
       end
@@ -4441,13 +4597,18 @@ function PlanStep()
   p.before = before
 
   -- At the slots it keeps free, an item that fits a special bag or the
-  -- reagent bag with room still goes (Mail.KeepFreeGoesOn); one that does not
-  -- is passed over while such room is left -- a later stack may fit it --
-  -- and the plan ends as kept.
+  -- reagent bag with room, or joins a stack of its item in the bags, still
+  -- goes (Mail.KeepFreeGoesOn, Mail.KeepFreeTopsUp); one that does not is
+  -- passed over while such room is left -- a later stack may fit it -- and
+  -- the plan ends as kept.
   if op.kind == "item" and Mail.KeepFreeReached(p.keepFree) then
-    local goesOn, fits = Mail.KeepFreeGoesOn(p.keepFree, op.id or select(2, GetInboxItem(index, slot)))
+    local _, slotId, _, slotCount = GetInboxItem(index, slot)
+    local id = op.id or slotId
+    local goesOn, fits = Mail.KeepFreeGoesOn(p.keepFree, id)
+    if not fits then fits = Mail.KeepFreeTopsUp(p.keepFree, id, slotCount or op.count) end
     if not fits then
-      if goesOn then
+      -- A take of one item alone has only that item's stacks to come.
+      if goesOn or Mail.KeepFreeTopsUpMail(p.keepFree, index, (not p.whole) and id or nil) then
         p.kept = true
         return PlanStep()
       end
