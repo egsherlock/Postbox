@@ -2,6 +2,15 @@
 
 ## 2.2.0
 
+### Added
+
+- Mail tab, reading a letter: a letter from another player has a Reply
+  button, which opens the Send tab addressed to them. Mail that cannot be
+  answered (the auction house, the game's own mail) has none, as before.
+- Options > Minimap, Play: four short bars under the enlarged preview show
+  which kind is playing and how long until the next. A kind Play skips is
+  faint.
+
 ### Changed
 
 - Options > Mail tab: **AH Sold icon** is now called **Sold auction icon**.

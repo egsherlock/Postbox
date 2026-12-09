@@ -206,6 +206,9 @@ instead, or be deleted the moment Postbox empties it (**Done mail**,
   asks. It waits while mail is being collected or sent (a collect asks
   again as it ends), while rows are picked, and in History or another
   character's box until you are back on your own list.
+- **An opened letter has Reply** where the game says it can be answered
+  (a letter from another player): it opens the Send tab addressed to them.
+  Auction house mail and the game's own mail have none.
 - **An opened mail's Delete is grayed** where the game will not delete the
   mail for what it still holds, with the reason in its tooltip; a delete
   the game turns down leaves the mail open and says so.
@@ -516,7 +519,9 @@ icon steps aside.
   on a soft, blurred ground, and under it, joined by a fine line, the same
   scene enlarged level with the rows that set it, with its count and
   marker. **Play** (on the Preview line over the map) shows each kind in
-  turn, as the map changes from one to the next; it changes nothing, and
+  turn, as the map changes from one to the next; four short bars under
+  the enlarged scene show which kind is playing and how long until the
+  next (a kind Play skips is faint). It changes nothing, and
   stops when you click it again, choose a tile or leave the tab. The key
   before it shows or hides the expiry marker in the preview, to see the icon with
   and without it; it saves nothing. When more than one kind is true, the
