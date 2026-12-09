@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.2.0
+
+### Changed
+
+- Options > Mail tab: **AH Sold icon** is now called **Sold auction icon**.
+  Its two choices (Item icon, Gold) and what it does are the same.
+
 ## 2.1.1
 
 ### Fixed

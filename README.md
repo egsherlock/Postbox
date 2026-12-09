@@ -233,7 +233,7 @@ instead, or be deleted the moment Postbox empties it (**Done mail**,
 - **Senders wear their class color** when Postbox knows them (your alts,
   friends, guild), in your UI's own class colors.
 - **A sold auction wears the item that sold** in the Inbox, History and
-  Mail Memory, where Postbox can tell which it was; **AH Sold icon**
+  Mail Memory, where Postbox can tell which it was; **Sold auction icon**
   (Options > Mail tab, and on the Item icon's card in Arrange) brings back
   the gold coin. The coin wears a thin gold edge, and a sale still on its
   way always wears it.
@@ -300,7 +300,7 @@ too):
   Gold, Time left and Slots show (gold **Written as** letters or coins,
   and **Down to** Gold, Silver or Copper),
   stack counts and quality marks, expiry marks, and on the Item icon's card
-  **Attachments on hover** and **AH Sold icon**.
+  **Attachments on hover** and **Sold auction icon**.
 - **The blocks under the list lift off:** the totals, All mail and the
   category buttons. Drag them into your order, move or hide single buttons,
   or hide the totals and buttons altogether.
