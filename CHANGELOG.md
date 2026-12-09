@@ -7,6 +7,11 @@
 - Mail tab, reading a letter: a letter from another player has a Reply
   button, which opens the Send tab addressed to them. Mail that cannot be
   answered (the auction house, the game's own mail) has none, as before.
+- Mail tab, Done: a letter you have read stays in Done when your mailbox
+  holds more mail than the game lists at a time, with Mail Memory's mark
+  where its read dot stood. Click it to read it again or to reply.
+- Mail tab, Done: such a letter cannot be deleted until the game lists it
+  again. Its x is faded and Delete is gray, and pointing at either says why.
 - Options > Minimap, Play: four short bars under the enlarged preview show
   which kind is playing and how long until the next. A kind Play skips is
   faint.

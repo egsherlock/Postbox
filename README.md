@@ -196,7 +196,10 @@ instead, or be deleted the moment Postbox empties it (**Done mail**,
   `45 more mails · the game lists 100 at a time` follows the mail to
   collect, and under it the mail Postbox already knows of, as gray rows you
   can read and search but not click; Done mail stays at the foot. They come
-  out as the game lists them.
+  out as the game lists them. A letter you have read stays in Done when the
+  game stops listing it, with Mail Memory's mark: a click reads it again or
+  replies, and its faded x says it cannot be deleted until the game lists
+  it again.
 - **If the game has not sent the mailbox's list** a few seconds after it
   opens, Postbox asks again and the title bar says "No list yet" until it
   comes.
