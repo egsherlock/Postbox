@@ -4001,6 +4001,8 @@ local RETRY_SETTLE = 1
 local function HistoryRecord(index, given)
   local History = ns.MailMemory
   if given then
+    -- A sender the game named since the record began (MM.HistoryNamed).
+    if History and type(History.HistoryNamed) == "function" then pcall(History.HistoryNamed, given, index) end
     if History and type(History.HistoryInvoice) == "function" then pcall(History.HistoryInvoice, given, index) end
     return given
   end

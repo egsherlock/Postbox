@@ -1808,6 +1808,94 @@ function RV.WakeAt(at)
   if not ok then RV.waking = false end
 end
 
+-- A sender the game has not named yet. Right after a login the client can
+-- list a player's mail before it has that player's name: the header answers
+-- a subject and no sender, the row says "Unknown", and the name lands a
+-- moment later with no inbox update known to come with it, so the list kept
+-- "Unknown" until something else refreshed it. While the mailbox is open
+-- and the list's walk has met such a mail (CT.RefreshMailList, `_unnamed`),
+-- the inbox's senders are read again a few times, one-shot and further
+-- apart each time (WAIT: 0.5 s, then 1, 2, 4 and 8, about 15 s in all,
+-- long past a name query's usual answer); the first read that finds fewer
+-- unnamed mails refreshes the list in full and asks Mail Memory to look
+-- again (MM.QueueCapture), so the row, its tooltip, a search and the
+-- snapshot the close saves take the name, and the walk that refresh makes
+-- starts the reads again for any still unnamed. Mail that never has a
+-- sender (the game's own) spends the reads once and is let be
+-- (`gaveUp`: how many there were) until more unnamed mail is listed.
+-- Bounded by the visit: a read after the close, or in a later visit than
+-- its own, does nothing. Nothing at all while every sender is named: the
+-- walk's count is 0 and none of this is called.
+--   armed   a read is waiting      visit   the visit the reads are for
+--   due     when it is due          step    which of WAIT it is
+--   count   unnamed mails at the last read
+RV.UNNAMED = { WAIT = { 0.5, 1, 2, 4, 8 }, armed = false, visit = nil, due = 0, step = 0, count = 0, gaveUp = 0 }
+
+-- -> how many mails the inbox lists with a subject and no sender.
+function RV.UnnamedCount()
+  local n = 0
+  local shown = type(GetInboxNumItems) == "function" and tonumber((GetInboxNumItems())) or 0
+  for index = 1, shown do
+    local _, _, sender, subject = GetInboxHeaderInfo(index)
+    if sender == nil and subject ~= nil then n = n + 1 end
+  end
+  return n
+end
+
+function RV.UnnamedArm()
+  local U = RV.UNNAMED
+  local wait = U.WAIT[U.step]
+  U.due = GetTime() + wait
+  if not pcall(C_Timer.After, wait, RV.UnnamedCheck) then U.armed = false end
+end
+
+-- The list's walk met `listed` mails with a subject and no sender. After
+-- the reads were spent on as many, nothing is read again for them.
+function RV.UnnamedSaw(listed)
+  local UI = ns.MailboxUI
+  local state = UI and UI._state
+  if not (state and state.mailboxOpen and state.inboxSeen) then return end
+  local U = RV.UNNAMED
+  if U.visit ~= state.visit then U.visit, U.gaveUp, U.armed = state.visit, 0, false end
+  if U.armed or listed <= U.gaveUp then return end
+  local n = RV.UnnamedCount()
+  if n <= U.gaveUp then return end
+  U.armed, U.step, U.count = true, 1, n
+  RV.UnnamedArm()
+end
+
+function RV.UnnamedCheck()
+  local U = RV.UNNAMED
+  -- A read armed for an earlier visit, its place taken by this one's.
+  if not U.armed or GetTime() < U.due - 0.05 then return end
+  local UI = ns.MailboxUI
+  local state = UI and UI._state
+  if not (state and state.mailboxOpen and state.visit == U.visit) then
+    U.armed = false
+    return
+  end
+  local n = RV.UnnamedCount()
+  if n < U.count then
+    U.armed = false
+    -- A name has come: every haystack a search built goes (RV.SearchBegin),
+    -- the list is bound again in full, and Mail Memory looks again.
+    RV.searchGen = -1
+    local panel = UI._frame and UI._frame.Tabs and UI._frame.Tabs.collect
+    if panel then RequestRefresh(panel) end
+    local MM = ns.MailMemory
+    if MM and type(MM.QueueCapture) == "function" then MM.QueueCapture() end
+    return
+  end
+  U.count = n
+  U.step = U.step + 1
+  if n == 0 or U.step > #U.WAIT then
+    U.armed = false
+    if n > 0 then U.gaveUp = n end
+    return
+  end
+  RV.UnnamedArm()
+end
+
 -------------------------------------------------------------
 -- Confirmations
 --
@@ -14568,6 +14656,8 @@ function CT.RefreshMailList(panel)
   -- count, and is counted apart for the run's line (RV.OthersFollow).
   local takes, others = nil, 0
   if query == "" and not stuckOnly and not show then takes = RV.AllTakes() end
+  -- Listed mails with a subject and no sender (RV.UNNAMED).
+  panel._unnamed = 0
 
   for index = 1, numItems do
     -- "Read" alone will not do: collecting marks every mail read as a side
@@ -14590,6 +14680,7 @@ function CT.RefreshMailList(panel)
     if listed then
       local _, _, subject
       _, _, sender, subject, money, cod, daysLeft, itemCount, wasRead = GetInboxHeaderInfo(index)
+      if sender == nil and subject ~= nil then panel._unnamed = panel._unnamed + 1 end
       if query ~= "" then
         listed = Helpers().SearchFinds(RV.SearchHay(index, sender, subject, itemCount), query)
       end
@@ -14675,6 +14766,8 @@ function CT.RefreshMailList(panel)
       end
     end
   end
+  -- A sender the game has not named yet: read again until it is (RV.UNNAMED).
+  if panel._unnamed > 0 then RV.UnnamedSaw(panel._unnamed) end
   -- The finished mails folded away: their columns, kept (RV.FoldColumns).
   if measuring and not measureDone and view ~= VIEW_DONE and not tabbed then
     RV.FoldColumns(panel, sample, cols, markHas, tail, senderCap, compact, measureMoney, showEarned, showSpent,

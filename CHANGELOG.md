@@ -27,6 +27,10 @@
 - Mail tab, collecting with Keep bag slots free set: no question about bag
   room. A run takes what fits above your kept slots and the title bar
   says where it stopped, as before.
+- Mail tab, the first visit after logging in: a letter from one of your
+  other characters could list its sender as Unknown until you reopened
+  the mailbox. The name now appears by itself a moment later, and Mail
+  Memory and History keep it.
 - Options > Mail tab: the Preview's sold auctions follow AH Sold icon
   (the item that sold, or the gold coin). They always showed the coin.
 
