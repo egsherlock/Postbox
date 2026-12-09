@@ -16436,20 +16436,23 @@ local function BeginRun(panel, queue, ids, subset, others, only)
   RunStep()
 end
 
--- Keeping bag slots free, where the run will not take everything its queue
--- holds: the player is asked first, and nothing is taken or marked read
--- before the answer. The run's plan (MailService, Mail.KeepFreePlan) says
--- how many of the queue's stacks it takes -- those above the kept slots and
--- those that fit a special bag or the reagent bag -- and the same plan is
--- the line's total once it begins (Run.Shares), so the two never disagree.
--- -> true where the question went up; false where the plan takes every
--- stack, and the run begins as it would have.
+-- A run that fills the bags and will not take everything its queue holds.
+-- The run's plan (MailService, Mail.KeepFreePlan) says how many of the
+-- queue's stacks it takes -- those that join a stack of their item in the
+-- bags, those above the kept slots and those that fit a special bag or the
+-- reagent bag -- and the same plan is the line's total once it begins
+-- (Run.Shares), so the two never disagree. Keeping bag slots free (1 to 12)
+-- is the player's answer already: the run begins unasked, takes what fits
+-- above them and says where it stopped. With none kept (Never) the player is
+-- asked first, and nothing is taken or marked read before the answer.
+-- -> true where the question went up or the run began; false where the plan
+-- takes every stack, and the run begins as it would have.
 --
 -- The dialog is not modal, so the question snapshots the whole queue it
--- describes and what each mail is, as the bag-space question does: the run
--- finds each again by what it is (Run.Find). Another run or take started
--- meanwhile keeps the channel; the answer then starts nothing. Cancel leaves
--- every mail as it is.
+-- describes and what each mail is: the run finds each again by what it is
+-- (Run.Find). Another run or take started meanwhile keeps the channel; the
+-- answer then starts nothing. Cancel leaves every mail as it is. A run begun
+-- unasked follows the same snapshot.
 function RV.AskKept(panel, queue, subset, others, only, free, keep, reagent)
   local M = Mail()
   local units = {}
@@ -16461,6 +16464,10 @@ function RV.AskKept(panel, queue, subset, others, only, free, keep, reagent)
   for i = 1, #queue do
     planned[i] = queue[i]
     ids.sender[i], ids.subject[i], ids.cod[i] = M.QueuedIdentity(queue[i])
+  end
+  if keep > 0 then
+    BeginRun(panel, planned, ids, subset, others, only)
+    return true
   end
   -- "Room for 6 of 13 stacks: you have 6 slots free (+4 kept free)."; with
   -- none kept (Never) the kept part is not said (RV.KeptExtra). The
@@ -16605,16 +16612,16 @@ local function StartCategoryRun(panel, category, only, indices)
     local keep = RV.KeepFreeSlots()
     local usable = math.max(0, free - keep)
     local fits, needed, general = Mail().QueueRoom(queue, usable, only)
-    -- Keeping slots free, with free slots: the run fills the general slots
-    -- down to the kept ones in the order the list shows, stack by stack, a
-    -- mail's stacks included, and goes on past them for the gold and for
-    -- what fits a special bag or the reagent bag (RunStep, Run.OnCollected;
-    -- MailService, RunPlan): it takes every mail of the queue as far as the
-    -- bags allow and says where it stopped. It asks first, in stacks
-    -- (RV.AskKept, below), and does not begin at all where nothing could
-    -- come out (below). With none kept (Never) and not everything fitting,
-    -- the run fills the general slots to the last one the same way, 0 kept.
-    local filling = general > usable and (usable < free or keep <= 0)
+    -- Not everything fitting: the run fills the general slots down to the
+    -- kept ones (with none kept, Never, to the last one, 0 kept) in the
+    -- order the list shows, stack by stack, a mail's stacks included, and
+    -- goes on past them for the gold, for what joins a stack of its item in
+    -- the bags and for what fits a special bag or the reagent bag (RunStep,
+    -- Run.OnCollected; MailService, RunPlan): it takes every mail of the
+    -- queue as far as the bags allow and says where it stopped. At Never it
+    -- asks first, in stacks; with slots kept it begins unasked (RV.AskKept,
+    -- below). It does not begin at all where nothing could come out (below).
+    local filling = general > usable
     if filling and (fits > 0 or usable > 0 or needed > general) then
       filling = "run"
     elseif filling and only == nil then
@@ -16628,10 +16635,8 @@ local function StartCategoryRun(panel, category, only, indices)
         end
       end
     end
-    if general > usable and filling ~= "run" then
-      local need, have = ns.Plural("COUNT_SLOTS", needed), ns.Plural("COUNT_SLOTS", usable)
-      local extra = RV.KeptExtra(free, keep) .. RV.ReagentExtra(reagent) .. RV.SpecialExtra()
-      if fits <= 0 and usable < free then
+    if filling and filling ~= "run" then
+      if usable < free then
         -- Nothing could come out above the slots kept free (`filling`), and
         -- there are free slots: no dialog about bag space the player can see
         -- is there, just the run's own stop, before anything is marked
@@ -16646,45 +16651,36 @@ local function StartCategoryRun(panel, category, only, indices)
         RequestRefresh(panel)
         return
       end
-      if fits <= 0 then
-        -- Nothing at all would fit. Refuse before anything is marked read.
-        ShowNotice(L()("MSG_BAGS_FULL", need, have, extra))
+      if keep > 0 then
+        -- No general slot free at all, slots kept, and nothing that needs
+        -- none: the bags are full. Said as a run they stopped says it ("Bags
+        -- full: 3 left", in the warning tone, and its chat line), before
+        -- anything is marked read, with no popup and no run's line, and held
+        -- as such until a slot frees (MailService, Mail.BagsFilled); the
+        -- line's part comes down with it.
+        local M = Mail()
+        M.BagsFilled()
+        local text = format(L()["STATUS_BAGS_FULL"], M.BagsWaiting())
+        local T = ns.Theme
+        if T and T.Colorize then text = T.Colorize("warning", text, "strip") end
+        StatusOutcome(text)
+        local UI = ns.MailboxUI
+        if UI and type(UI.TagStatusOutcome) == "function" then UI.TagStatusOutcome("bags", nil) end
+        ns.Print(ns.Plural("MSG_COLLECT_STOPPED_BAGS", #queue))
+        RequestRefresh(panel)
         return
       end
-      -- Snapshot what the dialog is about to describe, in queue order (the
-      -- order the list shows; what fits is every mail that fits, wherever it
-      -- stands: MailService.QueueRoom), and what each mail is. The player can
-      -- click a different category before answering, and this run must
-      -- collect what the dialog said it would.
-      local planned = {}
-      -- What each mail is, and a stamp of the inbox as the question went up:
-      -- the run follows them from here to the answer.
-      local ids = { sender = {}, subject = {}, cod = {}, stamp = Mail().Stamp() }
-      for i = 1, #queue do
-        if Mail().QueueRoomFit(i) then
-          local n = #planned + 1
-          planned[n] = queue[i]
-          ids.sender[n], ids.subject[n], ids.cod[n] = Mail().QueuedIdentity(queue[i])
-        end
-      end
-      Confirm(POPUP_BAGSPACE, L()["BAGSPACE_CONFIRM_ACCEPT"], L()["COD_CONFIRM_CANCEL"],
-        ns.Plural("MSG_BAGSPACE_PARTIAL", fits, ns.Plural("COUNT_MAILS", #queue), need, have, extra),
-        function()
-          -- The dialog is not modal: rows can be clicked and the inbox can
-          -- reindex while it waits, so these indices may name different
-          -- mails by now -- including, possibly, C.O.D. mail the queue was
-          -- built to exclude. The run takes the mails the dialog described,
-          -- found again by what they are (Run.Find), and nothing else: a mail
-          -- that has gone is passed over. Another run or take started in the
-          -- meantime keeps the channel; the answer then starts nothing.
-          if Run.active or Mail().IsBusy() then return end
-          BeginRun(panel, planned, ids, subset, info.left, only)
-        end)
+      -- Nothing at all would fit (Never). Refuse before anything is marked
+      -- read.
+      local need, have = ns.Plural("COUNT_SLOTS", needed), ns.Plural("COUNT_SLOTS", usable)
+      local extra = RV.KeptExtra(free, keep) .. RV.ReagentExtra(reagent) .. RV.SpecialExtra()
+      ShowNotice(L()("MSG_BAGS_FULL", need, have, extra))
       return
     end
     -- The run fills down to the kept slots (or, with none kept, to the last
-    -- slot) and will not take all of its queue: asked first (RV.AskKept),
-    -- unless its plan takes every stack.
+    -- slot) and will not take all of its queue: asked first at Never, begun
+    -- unasked with slots kept (RV.AskKept), unless its plan takes every
+    -- stack.
     if filling == "run" and RV.AskKept(panel, queue, subset, info.left, only, free, keep, reagent) then return end
   end
 

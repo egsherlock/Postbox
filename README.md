@@ -151,17 +151,18 @@ instead, or be deleted the moment Postbox empties it (**Done mail**,
   tooltip's **On expiry:** line says the same.
 - **Largest stack first:** a mail holding several stacks of an item you can
   only carry so many of gives you the largest first.
-- **Bags are checked before anything opens**, with an offer to collect what
-  fits. **Keep bag slots free** (1 to 12) leaves room for loot; gold still
-  comes out, and the title bar says `Kept free: 6 slots` when it stopped a
-  run. If the bags fill anyway, the run stops and the title bar says how
-  many mails are left. Nothing is collected behind your back. Special bags
-  (an herb bag, a quiver, a profession bag, the reagent bag) count only
-  for the items that fit them, and a run that has reached the slots it
-  keeps free goes on taking what fits one of those. When not everything
-  fits, a run asks first, counting stacks, then takes stack by stack, a
-  mail's stacks included, down to the slots kept free, or to the last
-  slot with none kept.
+- **Bags are checked before anything opens.** A stack that tops up one
+  you already carry needs no new slot, and is counted that way. When not
+  everything fits, a run asks first, counting stacks, then takes stack by
+  stack, a mail's stacks included, to the last slot. **Keep bag slots
+  free** (1 to 12) leaves room for loot and is your answer already: a run
+  takes what fits above the kept slots without asking, gold still comes
+  out, and the title bar says `Kept free: 6 slots` where it stopped. If
+  the bags fill anyway, the run stops and the title bar says how many
+  mails are left. Nothing is collected behind your back. Special bags (an
+  herb bag, a quiver, a profession bag, the reagent bag) count only for
+  the items that fit them, and a run that has reached the slots it keeps
+  free goes on taking what fits one of those or tops up a stack.
 - **One bag:** the pouch button after Sort shows the list on screen as
   a bag: one tile for each kind of item with its total, gold first,
   green items and better framed in their quality color as in your bags
