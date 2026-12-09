@@ -3871,9 +3871,18 @@ local function LeavingMark(index)
   return sender or "", subject or ""
 end
 
+-- When Postbox last sent a delete, or emptied a mail the client then
+-- deletes (HoldLeaving), by GetTime: Mail Memory leaves a visit's record out
+-- of the letters it keeps in Done when the box closed so soon after that the
+-- record may still hold the letter (MailMemory, R.KeptSave). One write.
+function Mail.NoteDelete()
+  if type(GetTime) == "function" then Mail.deleteAt = GetTime() end
+end
+
 -- Starts, or restarts, a mark's hold.
 local function HoldLeaving(sender, subject)
   if sender == nil or type(GetTime) ~= "function" then return end
+  Mail.NoteDelete()
   local at = GetTime() + LEAVING_HOLD
   local bySender = leaving.marks[sender]
   if not bySender then
@@ -5814,6 +5823,7 @@ function Mail.DeleteMail(index, onDone, expected, stamp, item)
   end
   SingleCommand(function(at)
     DeleteInboxItem(at)
+    Mail.NoteDelete()
     return true
   end, onDone, index, expected, nil, stamp, item)
 end
@@ -6080,6 +6090,7 @@ function SweepStep()
   TrackBegin(at)
   TrackMayEmpty(true)
   DeleteInboxItem(at)
+  Mail.NoteDelete()
   s.pending = "delete"
   WaitForCommand(SweepOnHandshake)
 end

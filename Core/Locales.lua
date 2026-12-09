@@ -1358,6 +1358,8 @@ L["ROWS_REM_ABOUT_DAYS_OTHER"] = "in about %d days"
 L["ROWS_REM_ABOUT_HOURS_ONE"]  = "in about %d hour"
 L["ROWS_REM_ABOUT_HOURS_OTHER"] = "in about %d hours"
 L["ROWS_REM_UNLISTED"]         = "Not listed by the game yet"
+L["ROWS_KEPT_NO_DELETE"]       = "The game isn't listing this letter yet, so it can't be deleted until it is."
+L["ROWS_KEPT_NO_WORDS"]        = "Postbox didn't keep this letter's words."
 L["ROWS_REM_WHY"]              = "The game lists 100 mails at a time. Postbox asks for more after each collect run."
 L["HINT_ROW_OPEN"]             = "Click: open"
 -- s33 tiles: a count row's figure, where a row's slots stand
@@ -3263,6 +3265,8 @@ if GetLocale() == "frFR" then
   L["ROWS_REM_ABOUT_HOURS_ONE"]  = "dans environ %d heure"
   L["ROWS_REM_ABOUT_HOURS_OTHER"] = "dans environ %d heures"
   L["ROWS_REM_UNLISTED"]         = "Pas encore affiché par le jeu"
+  L["ROWS_KEPT_NO_DELETE"]       = "Le jeu n'affiche pas encore cette lettre : elle ne peut pas être supprimée avant."
+  L["ROWS_KEPT_NO_WORDS"]        = "Postbox n'a pas gardé le texte de cette lettre."
   L["ROWS_REM_WHY"]              = "Le jeu affiche 100 courriers à la fois. Postbox en demande d'autres après chaque récupération."
   L["HINT_ROW_OPEN"]             = "Clic : ouvrir"
   -- s33 tiles: a count row's figure, where a row's slots stand
@@ -4701,6 +4705,8 @@ if GetLocale() == "deDE" then
   L["ROWS_REM_ABOUT_HOURS_ONE"]  = "in etwa %d Stunde"
   L["ROWS_REM_ABOUT_HOURS_OTHER"] = "in etwa %d Stunden"
   L["ROWS_REM_UNLISTED"]         = "Vom Spiel noch nicht angezeigt"
+  L["ROWS_KEPT_NO_DELETE"]       = "Das Spiel zeigt diesen Brief noch nicht an, daher kann er erst dann gelöscht werden."
+  L["ROWS_KEPT_NO_WORDS"]        = "Postbox hat den Text dieses Briefs nicht behalten."
   L["ROWS_REM_WHY"]              = "Das Spiel zeigt 100 Briefe auf einmal an. Postbox fragt nach jedem Abholen nach weiteren."
   L["HINT_ROW_OPEN"]             = "Klick: Öffnen"
   -- s33 tiles: a count row's figure, where a row's slots stand
@@ -6263,6 +6269,8 @@ if esLocale == "esES" or esLocale == "esMX" then
   L["ROWS_REM_ABOUT_HOURS_ONE"]  = "en aproximadamente %d hora"
   L["ROWS_REM_ABOUT_HOURS_OTHER"] = "en aproximadamente %d horas"
   L["ROWS_REM_UNLISTED"]         = "Aún no mostrado por el juego"
+  L["ROWS_KEPT_NO_DELETE"]       = "El juego aún no muestra esta carta, así que no se puede borrar hasta que lo haga."
+  L["ROWS_KEPT_NO_WORDS"]        = "Postbox no guardó el texto de esta carta."
   L["ROWS_REM_WHY"]              = "El juego muestra 100 correos a la vez. Postbox pide más tras cada recogida."
   L["HINT_ROW_OPEN"]             = "Clic: abrir"
   -- s33 tiles: a count row's figure, where a row's slots stand
@@ -7901,6 +7909,8 @@ L["ROWS_REM_ABOUT_HOURS_ONE"]  = "примерно через %d час"
 L["ROWS_REM_ABOUT_HOURS_FEW"]  = "примерно через %d часа"
 L["ROWS_REM_ABOUT_HOURS_MANY"] = "примерно через %d часов"
 L["ROWS_REM_UNLISTED"]         = "Ещё не показано игрой"
+L["ROWS_KEPT_NO_DELETE"]       = "Игра ещё не показывает это письмо, поэтому его нельзя удалить, пока она его не покажет."
+L["ROWS_KEPT_NO_WORDS"]        = "Postbox не сохранил текст этого письма."
 L["ROWS_REM_WHY"]              = "Игра показывает по 100 писем за раз. Postbox запрашивает ещё после каждого сбора."
 L["HINT_ROW_OPEN"]             = "Щелчок: открыть"
 -- s33 tiles: a count row's figure, where a row's slots stand
@@ -9334,6 +9344,8 @@ if GetLocale() == "zhCN" then
   L["ROWS_REM_ABOUT_HOURS_ONE"] = "约 %d 小时后"
   L["ROWS_REM_ABOUT_HOURS_OTHER"] = "约 %d 小时后"
   L["ROWS_REM_UNLISTED"]       = "游戏尚未列出"
+  L["ROWS_KEPT_NO_DELETE"]     = "游戏尚未列出这封信，列出之前无法删除。"
+  L["ROWS_KEPT_NO_WORDS"]      = "Postbox 没有保存这封信的内容。"
   L["ROWS_REM_WHY"]            = "游戏每次列出 100 封邮件。每次收取后 Postbox 都会请求更多。"
   L["HINT_ROW_OPEN"]           = "点击：打开"
   -- s33 tiles: a count row's figure, where a row's slots stand
@@ -10873,6 +10885,8 @@ if GetLocale() == "zhTW" then
   L["ROWS_REM_ABOUT_HOURS_ONE"] = "約 %d 小時後"
   L["ROWS_REM_ABOUT_HOURS_OTHER"] = "約 %d 小時後"
   L["ROWS_REM_UNLISTED"]       = "遊戲尚未列出"
+  L["ROWS_KEPT_NO_DELETE"]     = "遊戲尚未列出這封信，列出之前無法刪除。"
+  L["ROWS_KEPT_NO_WORDS"]      = "Postbox 沒有保存這封信的內容。"
   L["ROWS_REM_WHY"]            = "遊戲每次列出 100 封郵件。每次領取後 Postbox 都會請求更多。"
   L["HINT_ROW_OPEN"]           = "點擊：開啟"
   -- s33 tiles: a count row's figure, where a row's slots stand

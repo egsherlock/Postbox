@@ -278,7 +278,7 @@ local function CaptureNow()
     looked = index
     recOf[index] = false
     local packageIcon, stationeryIcon, sender, subject, money, cod, daysLeft,
-      itemCount, wasRead = GetInboxHeaderInfo(index)
+      itemCount, wasRead, _, _, canReply, isGM = GetInboxHeaderInfo(index)
     -- A header that has not arrived yet answers all-nil; recording it would
     -- save a blank row for a mail the next look would fill in properly.
     if sender ~= nil or subject ~= nil then
@@ -482,6 +482,15 @@ local function CaptureNow()
       -- Absolute, so "has this expired since I saw it" is answerable in a
       -- later session without trusting a stale daysLeft.
       mail.expires = now + floor((tonumber(daysLeft) or 0) * 86400)
+      -- A read letter with nothing in it that the game says can be answered
+      -- (the reading view's RV.CanReply, on its header): kept for the letter
+      -- Mail Memory keeps in Done once the game stops listing it (3d). Only
+      -- there, so no other record grows a field.
+      if wasRead and mail.items == 0 and mail.money == 0 and mail.cod == 0 and canReply == true and not isGM then
+        mail.reply = true
+      elseif mail.reply ~= nil then
+        mail.reply = nil
+      end
       -- Still waiting, by the rule every count follows (Holds, section 2b).
       if mail.items > 0 or mail.money > 0 or mail.cod > 0 or not mail.read then waiting = waiting + 1 end
       if count >= MAX_MAILS then break end
@@ -615,6 +624,11 @@ local function PersistOnClose()
   local realm = ns.Helpers.PlayerRealm()
   local name = ns.Helpers.PlayerName()
   if not (realm and name) then return end
+
+  -- The read letters kept in Done past the list (3d) go with the record,
+  -- read from the one it replaces where this visit never weighed them.
+  local remembered = MM.Remembered
+  if remembered and remembered.KeptSave then remembered.KeptSave(snapshot) end
 
   -- Raw realm key, same convention as alts/lastRun (see Postbox.lua schema).
   local root = ns.Store.EnsurePath("mailMemory")
@@ -8262,8 +8276,11 @@ do
       -- once a visit, never during a run.
       local log = MM.VisitLog
       if log then log.FirstLook(mails, count, total) end
+      R.KeptBegin(mails, count, total)
       return Begin(mails, count, total)
     end
+    -- The read letters kept in Done (3d): one comparison while there are none.
+    if R.keptN > 0 then R.KeptLook(mails, count, total) end
     local rows = st.rows
     if #rows == 0 then return end
     local now, last = st.now, st.last
@@ -8394,6 +8411,284 @@ do
       for k in pairs(m) do m[k] = nil end
     end
     st.gen = st.gen + 1
+    -- And the letters kept in Done (3d), after the close has saved them.
+    R.KeptClear()
+  end
+
+  ---------------------------------------------------------
+  -- 3d. Read letters kept in Done (f165 P04, his pick "With Mail Memory's
+  -- mark").
+  --
+  -- A letter read and holding nothing -- no gold, no items, no C.O.D. -- is
+  -- the Mail tab's Done mail. Where the box holds more than the game lists
+  -- and such a letter of the last visit is no longer listed, it is kept
+  -- here, and the Mail tab lists it in Done all the same (CollectTab's
+  -- RV.KEPT), wearing Mail Memory's mark in its read dot's place: it opens
+  -- to read from what Postbox kept, and nothing can delete it until the
+  -- game lists it again.
+  --
+  -- Which letters: at a visit's first look, those kept before and the read
+  -- empty letters of the last visit's record, of each kind (sender and
+  -- subject) the oldest past what the look lists of that kind, as Begin
+  -- tells the remembered rows; a listed mail with no sender yet answers for
+  -- any kind of its subject. None while the look lists the whole box; none
+  -- from a record closed so soon after a delete that it may still hold the
+  -- letter (`keptOff`, R.KeptSave). At most KEPT_MAX, the newest. Each
+  -- later look that lists more of a kind than the last lets go of as many
+  -- of its newest (R.Look's rule), and a look of the whole box lets go of
+  -- them all; so does a letter's date. The Mail tab's walk counts the same
+  -- kinds as it lists (R.KeptKinds), so a letter listed again never stands
+  -- twice, not even for the frame before this look. Never more of them,
+  -- with the remembered rows, than the game says it holds back (R.Kept).
+  --
+  -- Saved with the visit's record, `kept` (PersistOnClose): a list of
+  -- { s = sender, j = subject, e = expires, r = true where it can be
+  -- answered, i = its icon, k = its kind where not "other" }, no words
+  -- (History keeps those). Nothing at all while Mail Memory is off, and a
+  -- visit with it off drops the list (R.KeptForget): what it held can no
+  -- longer be told.
+  ---------------------------------------------------------
+  R.keptN, R.KEPT_MAX, R.KEPT_SETTLE = 0, 100, 3
+  -- rows: the visit's, newest first (read, never written, by the Mail
+  -- tab); kinds: a record per kind {n, took, last, now, seen, skip}, and
+  -- want[sender][subject] the same records; saved: the list the close
+  -- saves (nil: not weighed this visit; KEPT_NONE: none).
+  local K = { rows = {}, kinds = {}, want = {}, saved = nil }
+  local KEPT_NONE = {}
+  R.kept = K
+
+  -- A record of a visit's look, now -> whether it is a letter of Done.
+  local function DoneLetter(mail, now)
+    if type(mail) ~= "table" or not mail.read then return false end
+    if (tonumber(mail.items) or 0) > 0 or (tonumber(mail.money) or 0) > 0 or (tonumber(mail.cod) or 0) > 0 then
+      return false
+    end
+    local kind = mail.kind
+    if AH[kind] or kind == "auction" then return false end
+    if type(mail.sender) ~= "string" or mail.sender == "" or type(mail.subject) ~= "string" then return false end
+    return (tonumber(mail.expires) or 0) > now
+  end
+
+  local function Valid(e, now)
+    return type(e) == "table" and type(e.s) == "string" and e.s ~= "" and type(e.j) == "string"
+      and (tonumber(e.e) or 0) > now
+  end
+
+  local function ByOldest(x, y) return x.e < y.e end
+  local function ByNewest(x, y) return x.e > y.e end
+
+  -- sender, subject -> its kind's record, made the first time.
+  local function KindOf(s, j)
+    local bySender = K.want[s]
+    if not bySender then
+      bySender = {}
+      K.want[s] = bySender
+    end
+    local kr = bySender[j]
+    if not kr then
+      kr = { n = 0, took = 0, last = 0, now = 0, seen = 0, skip = 0 }
+      bySender[j] = kr
+      K.kinds[#K.kinds + 1] = kr
+    end
+    return kr
+  end
+
+  function R.KeptClear()
+    local rows, kinds = K.rows, K.kinds
+    for i = #rows, 1, -1 do rows[i] = nil end
+    for i = #kinds, 1, -1 do kinds[i] = nil end
+    for s in pairs(K.want) do K.want[s] = nil end
+    -- (The list saved is the record's now: let go, never emptied.)
+    K.saved = nil
+    R.keptN = 0
+  end
+
+  -- The rows as they now stand, into a list for the close to save.
+  function R.KeptSaved()
+    local rows, saved = K.rows, {}
+    for i = 1, #rows do saved[i] = rows[i].rec end
+    K.saved = saved
+    R.keptN = #rows
+  end
+
+  -- The first look of a visit (R.Look): which letters are kept.
+  function R.KeptBegin(mails, count, total)
+    R.KeptClear()
+    if not MemoryEnabled() then return end
+    K.saved = KEPT_NONE
+    if total <= count then return end
+    local snapshot = StoredSnapshot()
+    if type(snapshot) ~= "table" then return end
+    local now = time()
+    local cands = {}
+    local old = snapshot.kept
+    if type(old) == "table" then
+      for i = 1, #old do
+        if Valid(old[i], now) then cands[#cands + 1] = old[i] end
+      end
+    end
+    local seen = snapshot.mails
+    if type(seen) == "table" and not snapshot.keptOff then
+      for i = 1, #seen do
+        local mail = seen[i]
+        if DoneLetter(mail, now) then
+          local kind = mail.kind
+          cands[#cands + 1] = { s = mail.sender, j = mail.subject, e = tonumber(mail.expires),
+            r = (mail.reply == true) or nil, i = mail.icon or nil,
+            k = (kind and kind ~= "other") and kind or nil }
+        end
+      end
+    end
+    if #cands == 0 then return end
+    -- How many of each kind, and how many of each the look lists.
+    local subjects = {}
+    for i = 1, #cands do
+      local c = cands[i]
+      local kr = KindOf(c.s, c.j)
+      kr.n = kr.n + 1
+      subjects[c.j] = true
+    end
+    local unnamed
+    local want = K.want
+    for i = 1, count do
+      local mail = mails[i]
+      local s, j = mail.sender, mail.subject
+      if s == "" then
+        if subjects[j] then
+          unnamed = unnamed or {}
+          unnamed[j] = (unnamed[j] or 0) + 1
+        end
+      else
+        local bySender = want[s]
+        local kr = bySender and bySender[j]
+        if kr then kr.last = kr.last + 1 end
+      end
+    end
+    -- Of each kind, the oldest past what the look lists.
+    table.sort(cands, ByOldest)
+    local kept = {}
+    for i = 1, #cands do
+      local c = cands[i]
+      local kr = want[c.s][c.j]
+      if kr.took < kr.n - kr.last - (unnamed and unnamed[c.j] or 0) then
+        kr.took = kr.took + 1
+        kept[#kept + 1] = c
+      end
+    end
+    if #kept == 0 then return end
+    table.sort(kept, ByNewest)
+    for i = #kept, R.KEPT_MAX + 1, -1 do kept[i] = nil end
+    K.saved = kept
+    local rows = K.rows
+    for i = 1, #kept do
+      local e = kept[i]
+      rows[i] = { src = "kept", kind = e.k or "other", sender = e.s, subject = e.j, expires = e.e,
+        reply = e.r == true, icon = e.i or "Interface\\Icons\\INV_Letter_02", money = 0, cod = 0, items = 0,
+        read = true, days = 0, hay = false, rec = e, kr = want[e.s][e.j] }
+    end
+    R.keptN = #rows
+    Tell()
+  end
+
+  -- A later look of the visit (R.Look): a kind listed more lets go of as
+  -- many of its newest; the whole box listed, of every one.
+  function R.KeptLook(mails, count, total)
+    local rows = K.rows
+    if total <= count then
+      R.KeptClear()
+      K.saved = KEPT_NONE
+      Tell()
+      return
+    end
+    local kinds, want = K.kinds, K.want
+    for i = 1, #kinds do kinds[i].now = 0 end
+    for i = 1, count do
+      local mail = mails[i]
+      local bySender = want[mail.sender]
+      local kr = bySender and bySender[mail.subject]
+      if kr then kr.now = kr.now + 1 end
+    end
+    local gone = false
+    for i = 1, #kinds do
+      local kr = kinds[i]
+      local more = kr.now - kr.last
+      kr.last = kr.now
+      local r = 1
+      while more > 0 and r <= #rows do
+        if rows[r].kr == kr then
+          table.remove(rows, r)
+          more = more - 1
+          gone = true
+        else
+          r = r + 1
+        end
+      end
+    end
+    if gone then
+      R.KeptSaved()
+      Tell()
+    end
+  end
+
+  -- now, more (the game's count of the mail it holds back) -> the rows,
+  -- newest first, their time left as of `now` (days), those past their
+  -- date let go; none while Mail Memory is off, or while they and the
+  -- remembered rows (R.Rows) would claim more than `more`: then some are
+  -- no longer true and nothing says which. Read, never written, by the
+  -- Mail tab.
+  function R.Kept(now, more)
+    local rows = K.rows
+    if rows[1] == nil or not MemoryEnabled() then return NONE end
+    local gone = false
+    for i = #rows, 1, -1 do
+      local row = rows[i]
+      local left = row.expires - now
+      if left <= 0 then
+        table.remove(rows, i)
+        gone = true
+      else
+        row.days = left / 86400
+      end
+    end
+    if gone then R.KeptSaved() end
+    if rows[1] == nil then return NONE end
+    local claimed = #rows
+    local others = st.rows
+    for i = 1, #others do
+      local o = others[i]
+      if o.expires > now then claimed = claimed + (o.tally and (o.n0 or 0) or 1) end
+    end
+    if claimed > (tonumber(more) or 0) then return NONE end
+    return rows
+  end
+
+  -- The kinds kept, sender -> subject -> its record, for the Mail tab's
+  -- walk to count what it lists into (`seen`); nil while none is kept.
+  function R.KeptKinds()
+    if R.keptN <= 0 then return nil end
+    return K.want
+  end
+
+  -- The close (PersistOnClose): the list onto the record about to be
+  -- saved, and whether a delete went so lately that the record may still
+  -- hold its letter.
+  function R.KeptSave(snapshot)
+    local list = K.saved
+    if list == nil then
+      local old = StoredSnapshot()
+      list = type(old) == "table" and old.kept or nil
+    end
+    snapshot.kept = (type(list) == "table" and list[1] ~= nil) and list or nil
+    local S = ns.MailService
+    local at = S and tonumber(S.deleteAt)
+    local t = type(GetTime) == "function" and GetTime() or nil
+    snapshot.keptOff = (at and t and t - at < R.KEPT_SETTLE) and true or nil
+  end
+
+  -- A visit with Mail Memory off: the list goes.
+  function R.KeptForget()
+    local snapshot = StoredSnapshot()
+    if type(snapshot) == "table" and snapshot.kept ~= nil then snapshot.kept = nil end
   end
 end
 
@@ -12401,6 +12696,9 @@ local function OnMailboxOpened()
   -- remembered past its list until its first look (3c).
   MM.Auctions.VisitBegan()
   MM.Remembered.Reset()
+  -- A visit Mail Memory does not see: the letters it kept in Done can no
+  -- longer be told (3d).
+  if not MemoryEnabled() then MM.Remembered.KeptForget() end
   -- What its count says now, for the visit's record (MM.VisitLog).
   pcall(MM.VisitLog.Open)
 end

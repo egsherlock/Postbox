@@ -2736,7 +2736,8 @@ do
       FN.Begin(owners, half)
       for i = 1, #list do
         local index = list[i]
-        if type(index) == "number" then
+        -- (A kept letter's index names no inbox mail: RV.KEPT.)
+        if type(index) == "number" and index < RV.KEPT0 then
           local _, _, sender = S.Header(index)
           FN.Note(owners, DisplaySender(sender))
         end
@@ -4978,8 +4979,12 @@ do
   -- that slid while a refresh was on its way: LiveIndex).
   function RV.RowTip(row)
     local index = LiveIndex(row)
-    -- A row remembered past the list names no inbox index: its own.
-    if not index then return row.rem ~= nil and RV.RemTip(row) or false end
+    -- A row remembered past the list names no inbox index: its own; so
+    -- does a read letter kept in Done.
+    if not index then
+      if row.kept then return RV.KeptTip(row) end
+      return row.rem ~= nil and RV.RemTip(row) or false
+    end
     local T, L0, H = Th(), L(), Helpers()
     local _, _, sender, subject, money, cod, daysLeft, itemCount, wasRead, wasReturned = GetInboxHeaderInfo(index)
     money, cod = tonumber(money) or 0, tonumber(cod) or 0
@@ -7477,7 +7482,8 @@ function CT.UpdateTabCounts(panel)
       -- button that collects it.
       local n
       if seg.segId == VIEW_DONE then
-        n = done
+        -- With the read letters kept in Done it lists (RV.KeptList).
+        n = done + RV.keptAll
       elseif tabbed then
         n = toCollect + max(0, server - total)
       else
@@ -8080,6 +8086,8 @@ end
 local function ActivateRow(row, button)
   local panel = row.panel
   if not panel then return end
+  -- A read letter kept in Done names no inbox mail: its own click.
+  if row.kept then return RV.KeptClick(row, button) end
   -- Only while the row is bound as the inbox now stands (RV.Acting).
   local index = RV.Acting(row)
   if not index then return end
@@ -8227,6 +8235,7 @@ local function BuildRow(panel)
     end
     -- A row remembered past the list: its own tooltip, from its icon too.
     if not index and owner.rem then return RV.RemTip(owner, self) end
+    if not index and owner.kept then return RV.KeptTip(owner, self) end
     if not (index and owner.iconSlot) then return end
     -- A mail with several items lists them all; one item, its own tooltip.
     -- Where the player chose the fan and it may open here, it opens after a
@@ -8324,6 +8333,14 @@ local function BuildRow(panel)
     -- Alt is down: it says why, and never turns red (RV.Marks).
     if owner._mkKind == "faded" then return RV.Marks.FadedEnter(self, owner) end
     local T2 = Th()
+    -- A read letter kept in Done: why nothing can delete it yet.
+    if owner.kept then
+      T2.StyleMailRow(owner, owner._rowIndex, true)
+      T2.TipBegin(self)
+      RV.KeptXLines(T2)
+      GameTooltip:Show()
+      return
+    end
     T2.StyleMailRow(owner, owner._rowIndex, true)
     T2.SetColor(self.Glyph, "negative", T2.ROW)
     -- Lit, the x takes the light's ink (RV.Marks.XInk) over that.
@@ -8340,7 +8357,7 @@ local function BuildRow(panel)
     if RV.ptr == self then RV.ptr = nil end
     local T2 = Th()
     T2.StyleMailRow(owner, owner._rowIndex, false)
-    T2.SetColor(self.Glyph, owner._mkKind == "faded" and "textDisabled" or "textSecondary", T2.ROW)
+    T2.SetColor(self.Glyph, (owner._mkKind == "faded" or owner.kept) and "textDisabled" or "textSecondary", T2.ROW)
     RV.Marks.Light(owner)
     GameTooltip:Hide()
   end)
@@ -8354,8 +8371,8 @@ local function BuildRow(panel)
       if RV.Marks.goal == 1 then ActivateRow(parent, button) end
       return
     end
-    -- The faded x does nothing (RV.Marks).
-    if parent._mkKind == "faded" then return end
+    -- The faded x does nothing (RV.Marks), nor a kept letter's.
+    if parent._mkKind == "faded" or parent.kept then return end
     -- Nor delete one, while the columns are being arranged.
     if RV.Arranging(parent.panel) then return end
     -- A mark used with Alt held: that press was no tap (RV.Marks).
@@ -9410,6 +9427,16 @@ do
     if count and count.__pbOn and count.__pbText then count:SetText(Gray(count.__pbText, hex)) end
     row.Icon:SetDesaturated(true)
     row.Icon:SetVertexColor(1, 1, 1, RV.QUIET_ICON_A)
+    RV.MemoryMark(row, T)
+    if T.RowQuiet then T.RowQuiet(row, true) end
+    row._quiet = true
+  end
+
+  -- Mail Memory's mark in the read dot's place, the dot put away: on every
+  -- row of mail the game is not listing (RV.Quiet's remembered rows, and
+  -- the read letters kept in Done, RV.KeptMark). None where the row shows
+  -- no dot. Made once a row.
+  function RV.MemoryMark(row, T)
     local dot, mark = row.Indicator, row.RemMark
     if dot:IsShown() then
       if not mark and T.Glyph then
@@ -9431,8 +9458,6 @@ do
     elseif mark then
       mark:Hide()
     end
-    if T.RowQuiet then T.RowQuiet(row, true) end
-    row._quiet = true
   end
 
   -- row -> how far right of the read dot's middle Mail Memory's mark
@@ -9548,6 +9573,242 @@ do
     T.TipNote(L0["ROWS_REM_WHY"])
     T.TipRowShow(owner)
     return true
+  end
+end
+
+-------------------------------------------------------------
+-- Mail rows :: read letters kept in Done (f165 P04, his pick "With Mail
+-- Memory's mark")
+--
+-- A read letter with nothing in it that the game stops listing (a box
+-- holding more than the game lists) stays in Done: Mail Memory keeps it
+-- (Core/MailMemory.lua, 3d) and the list's walk adds it to the Done mail
+-- (RV.KeptList), so it is sorted, searched, counted by the bar's Done (N)
+-- and folded with the rest, and drawn as any Done row with Mail Memory's
+-- mark in its read dot's place (RV.KeptMark) and its x faded (RV.KeptX).
+-- It is an entry of panel._filtered whose index is past RV.KEPT0, read
+-- through its own source (RV.KEPT, as RV.REM): it names no inbox index, so
+-- every count, sweep, selection and delete that reads the list's indices
+-- (each by its done flag, or by an index the inbox holds) leaves it be.
+-- A click opens it to read from what Postbox kept (RV.ShowKept); its x and
+-- the view's Delete say why nothing can delete it yet.
+-------------------------------------------------------------
+do
+  -- Past every index the inbox can hold, so a sort's tie (the box's order,
+  -- the newest first) leaves them after the listed mail, older than all of
+  -- it where the game lists the newest.
+  RV.KEPT0 = 1000000
+  -- The kept letters this list shows, in its order (Mail Memory's rows,
+  -- read, never written); and how many it keeps whatever a search or a
+  -- filter shows, for the Done tab's count.
+  RV.keptShown, RV.keptAll = {}, 0
+
+  RV.KEPT = {}
+  function RV.KEPT.Mail(index) return RV.keptShown[index - RV.KEPT0] end
+  function RV.KEPT.Header(index)
+    local m = RV.keptShown[index - RV.KEPT0]
+    if not m then return nil end
+    return m.icon, nil, m.sender, m.subject, 0, 0, m.days, 0, true
+  end
+  function RV.KEPT.Classify(index)
+    local m = RV.keptShown[index - RV.KEPT0]
+    return m and m.kind or "other", false
+  end
+  function RV.KEPT.Stuck() return nil end
+  function RV.KEPT.Icon(index)
+    local m = RV.keptShown[index - RV.KEPT0]
+    return m and m.icon or "Interface\\Icons\\INV_Letter_02"
+  end
+  function RV.KEPT.Attachments() return 0, 0, nil, 0, 0 end
+  function RV.KEPT.Mark() return nil end
+  function RV.KEPT.Fate() return nil end
+  function RV.KEPT.Money(_, hasCOD, moneyValue, codValue, brief, coins)
+    return MoneyText(hasCOD, moneyValue, codValue, nil, brief, nil, coins, ns.Theme.ROW)
+  end
+  function RV.KEPT.Invoice() end
+
+  -- Before the list's walk: the kinds Mail Memory keeps (sender ->
+  -- subject -> its record), each one's count of what the walk lists set
+  -- to none, for the walk to count into; nil, and nothing done, while it
+  -- keeps none.
+  function RV.KeptCount()
+    local Memory = ns.MailMemory
+    local R = Memory and Memory.Remembered
+    local kinds = R and R.KeptKinds and R.KeptKinds()
+    if not kinds then return nil end
+    local list = R.kept.kinds
+    for i = 1, #list do list[i].seen = 0 end
+    return kinds
+  end
+
+  -- The list's walk let go of them.
+  function RV.KeptNone()
+    Clear(RV.keptShown)
+    RV.keptAll = 0
+  end
+
+  -- After the walk (CT.RefreshMailList, which passes what it read): the
+  -- kept letters into the Done mail (`tail`), each where the sort puts it
+  -- (RV.LEFT), and through the search and the filter as listed mail is;
+  -- their sender and time left measured into the columns where Done mail
+  -- is (`measure`, `measureTime`). A kind the walk lists more of than Mail
+  -- Memory's last look (its `seen` past its `last`) has been listed again:
+  -- that many of its newest stand as the game lists them, not here. Listed
+  -- only on the inbox's own list and its Done tab, never under the stuck
+  -- filter, over Preview mail or another box; counted for the Done tab
+  -- whatever the view (`keptAll`, as the captions count the box). None
+  -- with Delete when done, whose letters never wait in Done.
+  function RV.KeptList(panel, tail, view, query, show, stuckOnly, left, order, measure, measureTime, sample, cols,
+      markHas, senderCap, more)
+    local shown = RV.keptShown
+    Clear(shown)
+    RV.keptAll = 0
+    if RV.Mode() == "delete" then return end
+    local R = ns.MailMemory.Remembered
+    local rows = R.Kept(time(), more)
+    if rows[1] == nil then return end
+    local listing = not (stuckOnly or panel._preview or AV.Active(panel) or (view ~= VIEW_COLLECT and view ~= VIEW_DONE))
+    local kinds = R.kept.kinds
+    for i = 1, #kinds do
+      local kr = kinds[i]
+      local over = kr.seen - kr.last
+      kr.skip = over > 0 and over or 0
+    end
+    for k = 1, #rows do
+      local m = rows[k]
+      local kr = m.kr
+      if kr.skip > 0 then
+        kr.skip = kr.skip - 1
+      else
+        RV.keptAll = RV.keptAll + 1
+        if listing and (query == "" or Helpers().SearchFinds(RV.RemHay(m), query))
+            and (not show or RV.Shows(show, 0, 0, true)) then
+          shown[#shown + 1] = m
+          local index = RV.KEPT0 + #shown
+          tail[#tail + 1] = index
+          if left then left[index] = RV.SortKey(order, m.days, 0, m.sender) end
+          if measure then
+            if cols.sender < senderCap or cols.senderWide < panel._senderTo then
+              RV.NoteSender(cols, MeasureWith(panel, sample.Sender, DisplaySender(m.sender) or L()["SENDER_UNKNOWN"]) + 2,
+                senderCap)
+            end
+            if measureTime then
+              local text = RowExpiryText(m.days, false, nil, sample.ColTime, RV.KEPT, index, false)
+              if text then
+                cols.time = max(cols.time, MeasureWith(panel, sample.ColTime, text))
+                cols.timeMark = max(cols.timeMark, RV.FateMarkW(text))
+                markHas.time = true
+              end
+            end
+          end
+        end
+      end
+    end
+  end
+
+  -- m -> whether Mail Memory still keeps it (the reading view on it).
+  function RV.KeptHolds(m)
+    local Memory = ns.MailMemory
+    local R = Memory and Memory.Remembered
+    local rows = R and R.kept and R.kept.rows
+    if not rows then return false end
+    for i = 1, #rows do
+      if rows[i] == m then return true end
+    end
+    return false
+  end
+
+  -- A kept letter's x, faded as the Alt marks fade one that can do nothing
+  -- (RV.Marks.FADED, as it stands on a row at full alpha: the Done row's
+  -- own alpha taken back out), in the third gray.
+  function RV.KeptX(row)
+    local T = Th()
+    T.SetColor(row.Delete.Glyph, "textDisabled", T.ROW)
+    row.Delete:SetAlpha(RV.Marks.FADED / (T.DoneRowA or 0.6))
+  end
+
+  -- Its look once BindRow has drawn it as any Done row: Mail Memory's mark
+  -- where the read dot stands, the x faded. RV.KeptUnmark puts a row bound
+  -- as any other mail after it back.
+  function RV.KeptMark(row)
+    local T = Th()
+    RV.MemoryMark(row, T)
+    RV.KeptX(row)
+    row._keptMark = true
+  end
+
+  function RV.KeptUnmark(row)
+    row._keptMark = nil
+    if row.RemMark and not row.rem then row.RemMark:Hide() end
+    row.Delete:SetAlpha(1)
+  end
+
+  -- Why it cannot be deleted: Delete in the third gray, then the reason
+  -- (the faded x's two lines, RV.Marks.FadedLines, in its own words).
+  function RV.KeptXLines(T)
+    local r, g, b = T.Ink("textDisabled")
+    T.TipTitle(DeleteLabel(), r, g, b)
+    T.TipLine(L()["ROWS_KEPT_NO_DELETE"])
+  end
+
+  -- row, owner -> a kept letter's tooltip (RV.RowTip, its icon's hover):
+  -- its subject; why it cannot be deleted, said once, where a remembered
+  -- row says the game does not list it; from whom; when it expires; its
+  -- first words where History kept them; and its click. Built on hover.
+  function RV.KeptTip(row, owner)
+    local m = row.kept
+    if not m then return false end
+    local T, L0 = Th(), L()
+    owner = owner or row
+    T.TipRow(owner)
+    local title = m.subject
+    if not title or title == "" then title = m.sender or L0["SENDER_UNKNOWN"] end
+    T.TipTitle(title)
+    T.TipLine(T.TipTone("muted", L0["ROWS_KEPT_NO_DELETE"]))
+    if m.sender and m.sender ~= "" then T.TipFact(L0["TIP_FROM"], RV.TipSender(m.sender)) end
+    local layout = row._compact and RV.Layout() or RV.LargeLayout()
+    local _, warn = ExpiryState(m.days, false, layout)
+    RV.TipExpires(m.expires, warn)
+    local took = RV.TookEntry(nil, nil, m.sender, m.subject, m.expires)
+    if took then T.TipWords(took.b, RV.WORDS_LINES) end
+    T.TipHint(RawKey("HINT_ROW_OPEN"))
+    T.TipRowShow(owner)
+    return true
+  end
+
+  -- A click on a kept letter's row or icon, either button (GESTURES:
+  -- finished mail opens): it opens to read (RV.ShowKept). While the Alt
+  -- marks show, a click says why it has no mark to act on (as on a row
+  -- whose x is faded, RV.Marks.Why) and a right-click puts the marks away
+  -- and opens it (RV.Marks.Click's rules: the press and the release on one
+  -- row, with the marks as they were). Nothing while arranging, a run, or
+  -- behind the inbox (RV.Current).
+  function RV.KeptClick(row, button)
+    local panel = row.panel
+    if not panel or panel._preview or RV.Arranging(panel) then return end
+    if not RV.Current(panel, row._gen) then return end
+    local M = RV.Marks
+    local same, pressed, pressOn = M.Pressed(row)
+    M.Check()
+    local live = M.goal == 1
+    if pressed and pressOn ~= live then return end
+    if live then
+      M.Used()
+      if M.p < 1 or not same then return end
+      if button ~= "RightButton" then
+        if M.Calm() or CT.IsRunning() then return end
+        local T = Th()
+        local owner = RV.ptr
+        if not (owner and owner.__pbTipRow == row) then owner = row end
+        T.TipRow(owner)
+        RV.KeptXLines(T)
+        T.TipRowShow(owner)
+        return
+      end
+      M.Drop()
+    end
+    if CT.IsRunning() then return end
+    RV.ShowKept(panel, row.kept)
   end
 end
 
@@ -10363,6 +10624,8 @@ do
       end
     end
     row._mkKind, row._mkOver, row._mkUnder = nil, nil, nil
+    -- A kept letter's x stays faded (RV.KeptX).
+    if row.kept then RV.KeptX(row) end
   end
 
   -- What stands under the faded x on a one-line row: the arrangement's
@@ -10481,13 +10744,15 @@ do
   -- now (its fingerprint, as the service follows a mail) and whether the
   -- marks show, kept for the click that ends it (M.Pressed), as a tile's
   -- press keeps them (BagView's Alt.Down).
+  -- (A read letter kept in Done has no fingerprint: its kept record names
+  -- it, RV.KeptClick.)
   function M.Down(self)
-    self._mkPress, self._mkPressOn = self.fingerprint, M.goal == 1
+    self._mkPress, self._mkPressOn = self.fingerprint or self.kept, M.goal == 1
   end
 
   function M.PartDown(self)
     local row = self:GetParent()
-    row._mkPress, row._mkPressOn = row.fingerprint, M.goal == 1
+    row._mkPress, row._mkPressOn = row.fingerprint or row.kept, M.goal == 1
   end
 
   -- row -> whether it shows the mail it showed at the press that ends in
@@ -10498,7 +10763,7 @@ do
   function M.Pressed(row)
     local pressed, on = row._mkPress, row._mkPressOn
     row._mkPress, row._mkPressOn = nil, nil
-    return pressed ~= nil and pressed == row.fingerprint, on ~= nil, on == true
+    return pressed ~= nil and pressed == (row.fingerprint or row.kept), on ~= nil, on == true
   end
 
   -- The house tooltip: the title, what the click does, and how to keep the
@@ -11512,8 +11777,9 @@ local function BindRow(panel, row, index, position, compact, done, skip, shade)
   -- Where the mail's facts are read from: the inbox, or while the arrange
   -- mode previews sample mail, the sample set (RV.SAMPLE) -- the same
   -- questions, so both are drawn by everything below alike. A negative
-  -- index is a row remembered past the list (RV.REM).
-  local S = (index < 0 and RV.REM) or (panel._preview and RV.SAMPLE) or RV.LIVE
+  -- index is a row remembered past the list (RV.REM); one past RV.KEPT0 a
+  -- read letter Mail Memory keeps in Done (RV.KEPT).
+  local S = (index < 0 and RV.REM) or (index > RV.KEPT0 and RV.KEPT) or (panel._preview and RV.SAMPLE) or RV.LIVE
 
   local pkgIcon, letterIcon, sender, subject, money, cod, daysLeft, itemCount, wasRead = S.Header(index)
   local kind, hasCOD = S.Classify(index)
@@ -11581,8 +11847,10 @@ local function BindRow(panel, row, index, position, compact, done, skip, shade)
   -- read from the sample (RV.SampleFan), never from the inbox.
   row.fanSource = (S == RV.SAMPLE) and RV.SampleFan or nil
   row.mail = (S == RV.SAMPLE) and S.Mail(index) or nil
-  -- A remembered row's own record, which its tooltip reads (RV.RemTip).
+  -- A remembered row's own record, which its tooltip reads (RV.RemTip),
+  -- and a kept letter's (RV.KeptTip, its click RV.KeptClick).
   row.rem = (S == RV.REM) and S.Mail(index) or nil
+  row.kept = (S == RV.KEPT) and S.Mail(index) or nil
   row.mailDone = showDelete
   -- The inbox's mark the list this row comes from was built at (RV.Acting).
   row._gen = panel._bindGen
@@ -11755,7 +12023,7 @@ local function BindRow(panel, row, index, position, compact, done, skip, shade)
   -- On Forever, the first name alone, or the last, where the arrangement
   -- asks for it and no other sender listed shares it (RV.Firsts), the
   -- whole name or its short form where the column holds it (FN.Flex).
-  if ns.IsForever and sender and not AUCTION_OUTCOME[kind] and S ~= RV.REM then
+  if ns.IsForever and sender and not AUCTION_OUTCOME[kind] and S ~= RV.REM and S ~= RV.KEPT then
     local whole = senderText
     senderText = RV.Firsts.Inbox(panel, S, layout, senderText)
     RV.Firsts.Flex(panel._rowSpec, whole, senderText)
@@ -11843,6 +12111,13 @@ local function BindRow(panel, row, index, position, compact, done, skip, shade)
     RV.Quiet(row)
   elseif row._quiet then
     RV.Unquiet(row)
+  end
+  -- A kept letter's mark and faded x (RV.KeptMark); any other row out of
+  -- them, where it wore them.
+  if row.kept then
+    RV.KeptMark(row)
+  elseif row._keptMark then
+    RV.KeptUnmark(row)
   end
 
   row:Show()
@@ -14048,7 +14323,7 @@ local function UpdateVisibleRows(panel)
     -- A run's pass: the row that showed this mail a place lower comes up
     -- with it (RV.Follow); never into the first slot, whose row the list's
     -- walk measures with.
-    if skip and used > 1 then row = RV.Follow(panel, used, row, filtered[k], i, skip) end
+    if skip and used > 1 and filtered[k] < RV.KEPT0 then row = RV.Follow(panel, used, row, filtered[k], i, skip) end
     -- Before the bind, and before the row is positioned: this is what gives a
     -- freshly built row its height, and what re-lays a pooled one the first time
     -- it is bound after the option changed.
@@ -14074,7 +14349,7 @@ local function UpdateVisibleRows(panel)
     row.fingerprint = nil
     row.iconSlot = nil
     row.fanSource, row.mail = nil, nil
-    row.rem = nil
+    row.rem, row.kept = nil, nil
     row.stuckReason = nil
     row.tipMoney = nil
     -- Bound in full when it is used again (RV.SKIP).
@@ -14658,6 +14933,10 @@ function CT.RefreshMailList(panel)
   if query == "" and not stuckOnly and not show then takes = RV.AllTakes() end
   -- Listed mails with a subject and no sender (RV.UNNAMED).
   panel._unnamed = 0
+  -- The kinds of the read letters Mail Memory keeps in Done, counted as
+  -- they are listed (RV.KeptList); nil, and one test a mail, while it
+  -- keeps none.
+  local keptKinds = RV.KeptCount()
 
   for index = 1, numItems do
     -- "Read" alone will not do: collecting marks every mail read as a side
@@ -14681,6 +14960,11 @@ function CT.RefreshMailList(panel)
       local _, _, subject
       _, _, sender, subject, money, cod, daysLeft, itemCount, wasRead = GetInboxHeaderInfo(index)
       if sender == nil and subject ~= nil then panel._unnamed = panel._unnamed + 1 end
+      if keptKinds then
+        local bySender = keptKinds[sender]
+        local kr = bySender and bySender[subject]
+        if kr then kr.seen = kr.seen + 1 end
+      end
       if query ~= "" then
         listed = Helpers().SearchFinds(RV.SearchHay(index, sender, subject, itemCount), query)
       end
@@ -14774,6 +15058,15 @@ function CT.RefreshMailList(panel)
       measureExpiry)
   elseif RV.FOLD.n >= 0 then
     RV.FOLD.n, RV.FOLD.np = -1, 0
+  end
+  -- The read letters Mail Memory keeps in Done, now the game no longer
+  -- lists them: Done mail like the rest (RV.KeptList), measured wherever
+  -- Done mail's columns count, folded or open.
+  if keptKinds then
+    RV.KeptList(panel, tail, view, query, show, stuckOnly, left, order, measuring and (view == VIEW_DONE or not tabbed),
+      measureExpiry, sample, cols, markHas, senderCap, totalItems - numItems)
+  elseif RV.keptAll ~= 0 or RV.keptShown[1] ~= nil then
+    RV.KeptNone()
   end
 
   -- The finished mails, after the divider: simply the rest of the list, so
@@ -17181,6 +17474,12 @@ end
 function CloseDetailIfStale(panel)
   local detail = panel.Detail
   if not detail or not detail:IsShown() then return end
+  -- A read letter kept in Done follows no index: it stays while Mail Memory
+  -- keeps it (RV.KeptHolds), and goes as any view does when a run starts.
+  if detail._kept then
+    if Run.active or not RV.KeptHolds(detail._kept) then detail:Hide() end
+    return
+  end
   if Run.active then
     detail:Hide()
     return
@@ -17458,6 +17757,11 @@ local function BuildDetail(panel)
   -- now stands (RV.Acting): behind an update, a click does nothing, and the
   -- view is bound again for the next.
   detail.Back:SetScript("OnClick", function()
+    -- A read letter kept in Done (RV.ShowKept) names no inbox mail.
+    if detail._kept then
+      detail:Hide()
+      return
+    end
     local index, behind = RV.Acting(detail)
     if behind then return end
     detail:Hide()
@@ -17484,6 +17788,14 @@ local function BuildDetail(panel)
   end))
 
   detail.Reply:SetScript("OnClick", ns.Guard(function()
+    -- A read letter kept in Done (RV.ShowKept): to the sender Postbox kept
+    -- with it, which no index can move.
+    local kept = detail._kept
+    if kept then
+      detail:Hide()
+      CT.RequestReply(kept.sender, detail.Subject:GetText() or "")
+      return
+    end
     -- Verified like the rest: this reads a sender off an index, and addressing a
     -- reply to whoever slid into that slot is the one way this button can be
     -- quietly wrong.
@@ -17906,6 +18218,7 @@ function ShowDetail(panel, index)
   -- The reading view covers the list, and the fan with it.
   RV.FanClose(true)
 
+  detail._kept = nil
   detail.mailIndex = index
   detail.fingerprint = fingerprint
   detail._refused = nil
@@ -17963,6 +18276,74 @@ end
 -- (Core/BagView.lua, BV.LettersClick). Set after ShowDetail is defined: CT.Bag
 -- is built above it, where the forward local is still nil.
 CT.Bag.ShowDetail = ShowDetail
+
+-- A read letter Mail Memory keeps in Done, opened (RV.KeptClick): the
+-- reading view painted from what Postbox kept, since the game cannot be
+-- asked about a mail it does not list. Its sender and subject; its facts
+-- with "Not listed by the game yet" where Read stands; its words where
+-- History kept them (RV.TookEntry, the rule a row's tooltip reads), else a
+-- line saying Postbox did not keep them. Back; Reply where the game said
+-- the letter can be answered (kept at the capture, MailMemory 3d, by
+-- RV.CanReply's rule); Delete grayed with its reason on the pointer, as
+-- where the game will not delete a listed mail (RV.FadedReason's way). No
+-- tile, no Collect, no Return. The view names no inbox index
+-- (mailIndex nil): every button but Back and Reply goes through RV.Acting
+-- and does nothing.
+do
+  function RV.KeptCanReply(m)
+    if not m.reply or type(m.sender) ~= "string" or m.sender == "" then return false end
+    local me = type(UnitName) == "function" and UnitName("player") or nil
+    if issecretvalue and issecretvalue(me) then return true end
+    return me ~= m.sender
+  end
+
+  function RV.ShowKept(panel, m)
+    local detail = panel.Detail
+    if not (detail and m) then return end
+    RV.FanClose(true)
+    detail._kept = m
+    detail.mailIndex, detail.fingerprint = nil, nil
+    detail._refused, detail._history, detail._stuck, detail._paidTake = nil, nil, nil, nil
+    detail._stamp, detail._gen = nil, Mail().InboxGen()
+    detail._kind = m.kind
+    local took = RV.TookEntry(nil, nil, m.sender, m.subject, m.expires)
+    local body = took and took.b
+    if type(body) == "string" and body ~= "" then
+      ShowBody(detail, body)
+    else
+      ShowBody(detail, L()["ROWS_KEPT_NO_WORDS"])
+    end
+    -- Nothing was fetched (Collect's skipFetch reads this).
+    detail._bodyFetched = false
+    detail.Sender:SetText(m.sender or L()["SENDER_UNKNOWN"])
+    RV.PaintSender(detail.Sender, m.sender, nil)
+    detail.Subject:SetText(Helpers().ShortSubject(m.subject or ""))
+    local parts = detail._infoParts
+    Clear(parts)
+    parts[#parts + 1] = Labels()[m.kind] or m.kind
+    parts[#parts + 1] = L()["ROWS_REM_UNLISTED"]
+    if m.days then parts[#parts + 1] = Helpers().ExpiresIn(m.days) end
+    detail.Info:SetText(concat(parts, "  |  "))
+    detail.Collect:Hide()
+    detail.Return:Hide()
+    detail.Reply:SetShown(RV.KeptCanReply(m))
+    detail.Delete:Show()
+    detail.Delete.__pbWhy = "ROWS_KEPT_NO_DELETE"
+    detail.Delete:SetEnabled(false)
+    for i = 1, Mail().MAX_ATTACHMENTS do
+      local slot = detail.Slots[i]
+      slot.Icon:Hide()
+      slot.Count:SetText("")
+      slot.itemLink = nil
+      slot:Hide()
+    end
+    detail._slotCount = 0
+    detail._money = 0
+    if detail.MoneySlot then detail.MoneySlot:Hide() end
+    LayoutDetail(detail)
+    detail:Show()
+  end
+end
 
 -------------------------------------------------------------
 -- Reply
