@@ -538,13 +538,13 @@ icon steps aside.
   icon off the map it stays off. Glow color, Pulse and Shadow you set
   before a kind had its own stay what every kind wears until you change
   that kind's; Reset this tab clears them all.
-- **Alt-click the icon** to quiet New mail until more mail comes: it
-  shows as if this character had no mail waiting (Mail on other
-  characters' look, or Nothing waiting's) without a count, nothing is
-  marked read,
-  and the tooltip
-  says when you quieted it. It lasts through a reload, and ends when more
-  mail comes or you open the mailbox; Alt-click again shows it as new.
+- **Alt-click the icon** to quiet it, whichever kind it shows (New mail,
+  Mail waiting here or Mail on other characters), until more mail comes
+  for any of your characters: it wears Nothing waiting's look without a
+  count, nothing is marked read, and the tooltip still counts your mail
+  and says when you quieted it. It lasts through a reload, and ends when
+  more mail comes or you open the mailbox; Alt-click again stops
+  quieting.
 - **Expiring mail:** a small marker, red unless you pick another color, when
   mail on any character is about to be deleted or sent back. Under
   **Expiry marker** (Options > Minimap): **Shape** (Off, or dot, ring,

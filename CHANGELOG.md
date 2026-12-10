@@ -18,6 +18,10 @@
 
 ### Changed
 
+- Minimap icon: Alt-click now quiets it whatever it shows (New mail, Mail
+  waiting here or Mail on other characters). It rests as Nothing waiting
+  until more mail comes for any of your characters, and Alt-click again
+  brings it back.
 - Minimap icon: changing from one kind to another, the old icon now fades
   out before the new one fades in, so the two never show at once.
 - Options > Mail tab: **AH Sold icon** is now called **Sold auction icon**.
