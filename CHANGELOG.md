@@ -33,6 +33,14 @@
   out before the new one fades in, so the two never show at once.
 - Options > Mail tab: **AH Sold icon** is now called **Sold auction icon**.
   Its two choices (Item icon, Gold) and what it does are the same.
+- Mail tab, EllesmereUI style: with EllesmereUI's Rounded Buttons on, the
+  tabs, Inbox, the History clock and the search bar round their corners
+  like EllesmereUI's own buttons. Needs Blizz UI Enhanced on.
+- Send tab, EllesmereUI style: the boxes you type in, the "+" by
+  Attachments and the two ends of the recipient bar round with
+  EllesmereUI's Rounded Buttons too.
+- Options and Manage Recipients, EllesmereUI style: the tabs, filters and
+  search boxes round with EllesmereUI's Rounded Buttons too.
 
 ## 2.1.1
 
