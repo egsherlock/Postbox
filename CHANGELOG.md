@@ -18,8 +18,9 @@
 - Minimap icon: a stack that sold in parts no longer shows the Mail
   waiting look while its gold is still on its way. The count keeps its
   "+" until the gold lands.
-- Send tab, EllesmereUI style: the Sent clock beside Send mail is a clean
-  square button again with EllesmereUI 10's new button look.
+- Send tab, EllesmereUI style: the Sent clock and Send mail are one
+  button again with EllesmereUI 10's new button look, rounded or square
+  to match your EllesmereUI buttons.
 - Options > Mail tab: the Preview's sold auctions follow AH Sold icon
   (the item that sold, or the gold coin). They always showed the coin.
 
