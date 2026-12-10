@@ -15,6 +15,9 @@
   other characters could list its sender as Unknown until you reopened
   the mailbox. The name now appears by itself a moment later, and Mail
   Memory and History keep it.
+- Minimap icon: a stack that sold in parts no longer shows the Mail
+  waiting look while its gold is still on its way. The count keeps its
+  "+" until the gold lands.
 - Options > Mail tab: the Preview's sold auctions follow AH Sold icon
   (the item that sold, or the gold coin). They always showed the coin.
 
