@@ -18,6 +18,8 @@
 
 ### Changed
 
+- Minimap icon: changing from one kind to another, the old icon now fades
+  out before the new one fades in, so the two never show at once.
 - Options > Mail tab: **AH Sold icon** is now called **Sold auction icon**.
   Its two choices (Item icon, Gold) and what it does are the same.
 

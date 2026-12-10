@@ -529,7 +529,7 @@ icon steps aside.
   before it shows or hides the expiry marker in the preview, to see the icon with
   and without it; it saves nothing. When more than one kind is true, the
   first tile decides; one that is unticked passes to the next, and the
-  icon fades from one kind to the next (two kinds on the same icon change only their glow). New setups start with New mail
+  old icon fades out before the next one fades in, so the two never show at once (two kinds on the same icon change only their glow). New setups start with New mail
   glowing at Pulse Strong, Mail waiting here full size and bright, Mail on other
   characters as the Group icon, dimmed, in its Default icon colors, and
   Nothing waiting as your icon with its snooze mark, small, dimmed and
