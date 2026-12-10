@@ -621,6 +621,21 @@ local function BuildShim()
   return shim
 end
 
+-- Whether a push button wears its border on its own edge, where a cell
+-- joined to the button's end (Theme.JoinCell's `first`: the Send tab's Sent
+-- clock on Send mail) shares one rim with it. The compat backend's buttons are
+-- the shim's (a PP line on the edge), and so were EllesmereUI's own before
+-- 10. From 10 its window engine gives every button a border frame of its own
+-- in the Pixels style, whose line sits just past the button's edge, and
+-- rounds the button's fill: a square cell standing on that button showed
+-- inside the rim with a band of the button's fill round it. Told by the
+-- engine's own export that comes with those borders, read once a call; on
+-- the api backend only, since the compat one never meets the engine's
+-- buttons.
+function Skin.ButtonRimOnEdge()
+  return not (BACKEND == "api" and EUI and type(EUI._RefreshButtonRounding) == "function")
+end
+
 -------------------------------------------------------------
 -- Optional outer window border (EllesmereUI's shared border engine)
 -------------------------------------------------------------
