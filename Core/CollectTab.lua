@@ -68,6 +68,9 @@ local AUCTION_OUTCOME = {
   expired  = { key = "ROW_AH_EXPIRED",  role = "warning" },
   canceled = { key = "ROW_AH_CANCELED", role = "textSecondary" },
   auction  = { key = "ROW_AH_MAIL",     role = "textSecondary" },
+  -- s43: Mail Memory's line for an auction that ended unheard, sold or run
+  -- out, not known which (MM's Arrivals.Ended): no mail of the box has it.
+  ended    = { key = "ROW_AH_ENDED",    role = "textSecondary" },
 }
 
 -- The template's scroll bar, put where a modern one goes: pinned inside the

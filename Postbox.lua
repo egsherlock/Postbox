@@ -2865,6 +2865,10 @@ local NEIGHBOURS = {
   "Postal", "BulkMail", "MailOpener", "Mailbox", "OpeningPandorasBox",
   "TradeSkillMaster", "Auctionator", "AuctionHouseSearch", "TSM_Mailing",
   "Masque", "Skinner", "AddOnSkins", "SharedMedia", "BugSack", "BugGrabber",
+  -- Auction addons that read or hook what Postbox reads at the auction
+  -- house (or whose names the words below miss).
+  "Journalator", "Syndicator", "PointBlankSniper", "Collectionator", "CraftSim",
+  "OribosExchange", "Disenchantry", "Mastercraft", "Swatter",
 }
 
 -- Plus anything whose NAME says what it does: the list above can only ever
@@ -3419,6 +3423,11 @@ local function BuildDiagnosticReport()
     local ok, state = pcall(Memory.Diagnose)
     if ok and type(state) == "string" then
       add("Mail memory: " .. state)
+    end
+    -- The auction house's list of this character's auctions, as read.
+    if Memory.Owned and type(Memory.Owned.Report) == "function" then
+      local gotOwned, owned = pcall(Memory.Owned.Report)
+      if gotOwned and type(owned) == "string" then add("Mail memory " .. owned) end
     end
     -- Under it, this character's last ten mailbox visits, two lines each.
     if type(Memory.VisitReportLines) == "function" then

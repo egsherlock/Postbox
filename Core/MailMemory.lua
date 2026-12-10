@@ -772,6 +772,10 @@ end
 --                  every post heard; `endsMore` the soonest end past those
 --                  kept. A notice of an auction takes its end away; what
 --                  Uncounted reads in auctionEnd's place where it is kept.
+--   endsX, endsW   s43: beside `ends`, each end again with its item (where
+--                  one of one) and when it was known running, and when the
+--                  list was last read whole (MM.Owned): an auction that
+--                  ended unheard is then one mail counted (AH Ended).
 --   bids, bidsAt   s42 ah2: the auctions this character's bid was winning
 --                  at the auction house's last list of its bids (MM.Bids):
 --                  auction id, item id and the bid in turn, at most 16, and
@@ -1048,7 +1052,8 @@ local function LivePending(watch, now, landed)
   now = now or time()
   local cutoff = now - MAIL_LIFE
   for i = 1, #pending do
-    if (tonumber(pending[i].t) or 0) > cutoff and not (landed and MM.OnItsWay(pending[i], now))
+    -- (s43: an auction's end noted as ended, 2h's Ended, lives from its end, `te`.)
+    if (tonumber(pending[i].te or pending[i].t) or 0) > cutoff and not (landed and MM.OnItsWay(pending[i], now))
         and (pending[i].lt == nil or not MM.Waits(pending[i], now)) then
       out[#out + 1] = pending[i]
     end
@@ -1063,14 +1068,19 @@ end
 -- sales of those still on their way, which the first leaves out.
 -- Third: whether a sale noted is one of several parts (2g, `f`): how many
 -- mails its gold comes in is not known, so the count is "N+" (Status).
-local function LivePendingCount(watch, now)
+-- s43: `seenAt` (that box's last visit, 0 for none; nil: not asked) and
+-- `mine` (the character being played): and the auctions of one item that
+-- ended since, unheard, counted as they are read (MM.Owned.Ended), never
+-- written; with no `endsX` kept, none.
+local function LivePendingCount(watch, now, seenAt, mine)
+  local ended = (seenAt and watch and watch.endsX) and MM.Owned.Ended(watch, seenAt, now, mine) or 0
   local pending = watch and type(watch.pending) == "table" and watch.pending or nil
-  if not pending then return 0, 0, false end
+  if not pending then return ended, 0, false end
   local cutoff = now - MAIL_LIFE
-  local count, onWay, parts = 0, 0, false
+  local count, onWay, parts = ended, 0, false
   for i = 1, #pending do
     local e = pending[i]
-    if (tonumber(e.t) or 0) > cutoff and (e.lt == nil or not MM.Waits(e, now)) then
+    if (tonumber(e.te or e.t) or 0) > cutoff and (e.lt == nil or not MM.Waits(e, now)) then
       if MM.OnItsWay(e, now) then onWay = onWay + 1 else count = count + 1 end
       if e.f then parts = true end
     end
@@ -1127,6 +1137,9 @@ function MM._SettleWatch(realm, name, now, snapshot)
   watch.newAt = nil
   -- A visit ends a quiet (MM.Quiet).
   watch.quietAt, watch.quietFrom, watch.lastNewAt = nil, nil, nil
+  -- s43: the auctions known running this session are running at the
+  -- visit too (MM.Owned.Visit), read before the notes are settled.
+  if watch.endsX then MM.Owned.Visit(watch, now) end
   -- What the notifications said had arrived is in the snapshot now, and so
   -- is what nothing named; but for the auctions whose mail the visit never
   -- listed, kept as mail known to be unlisted (MM.Auctions.Settle).
@@ -1178,7 +1191,7 @@ end
 
 -- watch, seenAt, now -> whether mail nothing named has come since the last
 -- visit (uncountedAt), while it can still be there.
-local function Uncounted(watch, seenAt, now)
+local function Uncounted(watch, seenAt, now, mine)
   if not watch then return false end
   local at = tonumber(watch.uncountedAt)
   if at ~= nil and now - at < MAIL_LIFE then return true end
@@ -1195,10 +1208,14 @@ local function Uncounted(watch, seenAt, now)
   local kept = watch.ends
   if type(kept) == "table" then
     local seen, by = tonumber(seenAt) or 0, now - MM.Owned.SLACK
+    -- (s43: one counted as ended, MM.Owned.Counts, is named: no "+".)
+    local x = watch.endsX
     for j = 1, #kept, 2 do
       local e = kept[j]
-      if e > by then break end
-      if e > seen and now - e < MAIL_LIFE then return true end
+      if type(e) ~= "number" or e > by then break end
+      if e > seen and now - e < MAIL_LIFE and not (x and MM.Owned.Counts(watch, (j + 1) / 2, seen, now, mine)) then
+        return true
+      end
     end
     local more = tonumber(watch.endsMore)
     return (more and more > seen and more <= by and now - more < MAIL_LIFE) and true or false
@@ -1346,7 +1363,13 @@ local function Status(realm, name, now, look, st)
   -- once, there.
   -- (A sale on its way is on its way at a mailbox too: the look holds
   -- only what has landed.)
-  local noted, onWay, parts = LivePendingCount(watch, now)
+  -- (s43: and the auctions that ended since, MM.Owned.Ended.)
+  local mine = false
+  if watch and watch.endsX then
+    local myRealm, myName = Me()
+    mine = realm == myRealm and name == myName
+  end
+  local noted, onWay, parts = LivePendingCount(watch, now, tonumber(st.seenAt) or 0, mine)
   st.pending, st.onWay = look and 0 or noted, onWay
   -- And the mail Postbox sent it from another of the player's characters
   -- since its last visit (MM.SentSince), counted with the mail known to
@@ -1367,7 +1390,7 @@ local function Status(realm, name, now, look, st)
   st.count = st.collect + st.finished
   st.box = st.count
   if watch then
-    st.uncounted = Uncounted(watch, st.seenAt, now)
+    st.uncounted = Uncounted(watch, st.seenAt, now, mine)
     -- s41 f113 P01: a character left with auctions still running, whose
     -- endings this client could not hear (MM.EndedAway): "N+" too, on a
     -- count above 0 only. With nothing counted it would read "new", and no
@@ -1375,7 +1398,9 @@ local function Status(realm, name, now, look, st)
     -- character being played too: what ended while it was logged out was
     -- heard by no one, and the time it was left stands until its next
     -- visit, across the login. (At a mailbox the look holds it.)
-    if not st.uncounted and not look and st.collect > 0 and MM.EndedAway(watch, st.seenAt, now) then
+    -- s43: unless every auction it had is told for (MM.Owned.Clear).
+    if not st.uncounted and not look and st.collect > 0 and MM.EndedAway(watch, st.seenAt, now)
+        and not (watch.endsW and MM.Owned.Clear(watch, tonumber(st.seenAt) or 0, now, mine)) then
       st.uncounted = true
     end
     local since = watch.newAt
@@ -4267,10 +4292,35 @@ do
     -- A sale is new mail when its gold lands (MM.OnItsWay, Arrived), not at
     -- its notice; every other outcome's mail comes at once, or when its
     -- delay is over (Arrived).
+    -- (s43: an auction noted as ended, A.NoteEnded, marks nothing: its mail
+    -- came while nobody heard, as its count read before it said.)
     local snap = StoredSnapshot()
-    if snap and kind ~= "sold" and not entry.lt then snap.newSince = true end
+    if snap and kind ~= "sold" and kind ~= "ended" and not entry.lt then snap.newSince = true end
     if MM.Refresh then MM.Refresh() end
     return entry, true
+  end
+
+  -- s43 AH Ended. auctionID, itemID, endAt, lt: one of this character's
+  -- auctions of one item that ended and was heard by no notice (MM.Owned:
+  -- counted at its end's hour, or gone from the auction house's whole
+  -- list), noted as the mail it is: kind "ended" (sold or ran out, not
+  -- known which), its item, its id (so nothing counts it twice, and its end
+  -- is taken away), `te` its end, from which it lives as mail does, and
+  -- `lt` where its mail may still be an hour off (MM.Waits).
+  function A.NoteEnded(auctionID, itemID, endAt, lt)
+    auctionID, itemID, endAt = tonumber(auctionID), tonumber(itemID), tonumber(endAt)
+    if not (auctionID and auctionID > 0 and itemID and itemID > 0 and endAt) then return nil end
+    local entry, new = Note("ended", SRC.list, auctionID, itemID, NameOfID(itemID))
+    if entry and new then
+      entry.te = endAt
+      if lt then entry.lt = lt end
+      -- Known arrived no later than its end's hour (the watch's newAt).
+      local realm, who = Me()
+      local watch = WatchFor(realm, who, false)
+      local at = endAt + MM.SALE_LANDS
+      if watch and tonumber(watch.newAt) and at < watch.newAt then watch.newAt = at end
+    end
+    return entry, new
   end
 
   -- s42 ah2: a bid's mail (MM.Bids): "outbid", the bid back, or "bid", an
@@ -4465,6 +4515,8 @@ do
   -- The end of the auction A.Created last noted (its post's time + A.Listed),
   -- for the event's own handler (section 5); false where it noted none.
   A.lastEnd = false
+  -- s43: and its item, where it is one of one item (else false).
+  A.lastItem = false
 
   -- The auction house's cut of a sale, in per cent: 5 on Retail, at every
   -- house. On Forever, 5 at the Alliance and Horde houses and 15 at the
@@ -4572,7 +4624,7 @@ do
   -- gave one, as its mail will name it (a Forever suffix is in the link and
   -- not in the id's name), else the id's.
   function A.Created(auctionID, itemID, link)
-    A.lastEnd = false
+    A.lastEnd, A.lastItem = false, false
     auctionID, itemID = Num(auctionID), Num(itemID)
     local p, now = posts, Now()
     local k = 1
@@ -4607,6 +4659,9 @@ do
     local ends = stamp + (p.e[at] or AUCTION_LONGEST)
     note.e = ends
     A.lastEnd = ends
+    -- s43: an item's auction of one (no price each, one a post): its item,
+    -- for the ends kept (MM.Owned.Add, AH Ended).
+    A.lastItem = (not p.u[at] and p.q[at] == 1) and p.i[at] or false
     if p.q[at] > 1 then note.n = p.q[at] end
     if p.m[at] then note.m = p.m[at] end
     if p.u[at] then note.u = p.u[at] end
@@ -4850,6 +4905,12 @@ do
     if not item then return false end
     if Uncount(seen, e.k, item) or Uncount(seen, "auction", item) then
       Count(answered, e.k, item, tonumber(e.n) or 1)
+      return true
+    end
+    -- s43: an auction noted as ended (A.NoteEnded) sold or ran out: a sale's,
+    -- an expiry's or a cancel's mail of its item is it.
+    if e.k == "ended" and (Uncount(seen, "sold", item) or Uncount(seen, "expired", item)
+        or Uncount(seen, "canceled", item)) then
       return true
     end
     return false
@@ -5207,22 +5268,51 @@ do
   -- The pass's own tables, made once: the soonest ends found and their
   -- auctions' ids, sorted; the sales heard, by auction id and, for one
   -- without (a commodity's), by item.
-  local kE, kI = {}, {}
+  -- (s43: and beside each end its item, where its auction is one of one
+  -- item, else 0, and when it was known running, `kX`, `kC`.)
+  local kE, kI, kX, kC = {}, {}, {}, {}
   local heardID, heardItem = {}, {}
   -- s42 ah2: the price each auction read can only sell for, and its item,
   -- by auction id (Price): made once, emptied each pass.
   local price, itemOf = {}, {}
   local queued, on, lastAt = false, false, -GAP
 
+  -- s43 AH Ended (f173 U06). Beside `ends`, in a key of its own that a
+  -- build before never reads, `endsX`: each kept end again, in turn with
+  -- `ends`, as end, auction id, item and confirmed, four numbers an end:
+  --   item       the item's id where the auction is one of one item (a
+  --              post of an item, or a list row with a link and one of
+  --              it), else 0: a stack, or not known
+  --   confirmed  when the auction was last known running: its post, the
+  --              list read showing it, or a visit this session while it
+  --              ran on (O.Visit)
+  -- An end the two do not say alike (a file a build before wrote, or one
+  -- written half) is never counted: its "+" stays, as before.
+  -- `endsW`: when the list was last read whole (O.Clear); nil since a read
+  -- in part, or Mail Memory switched off (O.Forget).
+  -- O.since: when this session began, as the file loaded (a /reload begins
+  -- one): never saved, never the loading screen's time.
+  O.since = time()
+  -- The ids the pass read (Listen), and the ends it notes or spends, made
+  -- once and emptied each time.
+  local inList = {}
+  local lI, lX, lE = {}, {}, {}
+  local sI, sX, sE = {}, {}, {}
+  -- What /postbox debug says of the list (O.Report): session only.
+  local stat = { reads = 0, at = 0, n = 0, read = 0, whole = false, told = "?", noted = 0, err = false }
+  -- When the list last came (OWNED_AUCTIONS_UPDATED, the first of a burst).
+  O.listAt = 0
+
   local function Num(v)
     if type(issecretvalue) == "function" and issecretvalue(v) then return nil end
     return tonumber(v)
   end
 
-  -- An end (and its auction's id) into kE/kI, holding n, sorted, ENDS at
-  -- most: -> the new n, and the end that is not kept (this one, or the
-  -- latest kept, pushed out), or nil.
-  local function Keep(n, e, id)
+  -- An end (and its auction's id, its item and when it was known running)
+  -- into kE/kI/kX/kC, holding n, sorted, ENDS at most: -> the new n, and
+  -- the end that is not kept (this one, or the latest kept, pushed out), or
+  -- nil.
+  local function Keep(n, e, id, item, conf)
     local out
     if n >= ENDS then
       if e >= kE[n] then return n, e end
@@ -5230,25 +5320,222 @@ do
     end
     local j = n
     while j > 0 and kE[j] > e do
-      kE[j + 1], kI[j + 1] = kE[j], kI[j]
+      kE[j + 1], kI[j + 1], kX[j + 1], kC[j + 1] = kE[j], kI[j], kX[j], kC[j]
       j = j - 1
     end
-    kE[j + 1], kI[j + 1] = e, id
+    kE[j + 1], kI[j + 1], kX[j + 1], kC[j + 1] = e, id, item or 0, conf or 0
     return n + 1, out
+  end
+
+  -- watch, j -> the j-th end kept: its item, when it was known running, its
+  -- end and its auction's id; nil where `endsX` does not say it as `ends`
+  -- does (a file a build before wrote, a half-written or hand-edited one).
+  local function Fact(watch, j)
+    local ends, x = watch.ends, watch.endsX
+    if type(ends) ~= "table" or type(x) ~= "table" then return nil end
+    local e, id = ends[2 * j - 1], ends[2 * j]
+    local b = 4 * j
+    local item, c = x[b - 1], x[b]
+    if type(e) ~= "number" or type(id) ~= "number" or x[b - 3] ~= e or x[b - 2] ~= id
+        or type(item) ~= "number" or type(c) ~= "number" then
+      return nil
+    end
+    return item, c, e, id
+  end
+  O.Fact = Fact
+
+  -- watch, id -> whether a note of any kind holds that auction's id (2g's
+  -- `pending`, or the ones known unlisted): that note is its mail.
+  function O.Held(watch, id)
+    local list = watch.pending
+    if type(list) == "table" then
+      for i = 1, #list do
+        local e = list[i]
+        if type(e) == "table" and tonumber(e.a) == id then return true end
+      end
+    end
+    list = watch.unlisted
+    if type(list) == "table" then
+      for i = 1, #list do
+        local e = list[i]
+        if type(e) == "table" and tonumber(e.a) == id then return true end
+      end
+    end
+    return false
+  end
+
+  -- The outcomes of this character's own auctions, as 2g notes them.
+  local OUTCOME = { sold = true, expired = true, canceled = true }
+
+  -- watch, item, from -> whether a notice heard since `from` (a little
+  -- slack before) could be this item's auction's without saying which: an
+  -- outcome noted with no auction id, of this item or of none named, or
+  -- one let go past the notes' cap. Its end is then never counted: the
+  -- note counts that mail, or a "+" stays.
+  function O.Unsure(watch, item, from)
+    from = from - O.SLACK
+    local list = watch.pending
+    for pass = 1, 2 do
+      if type(list) == "table" then
+        for i = 1, #list do
+          local e = list[i]
+          if type(e) == "table" and OUTCOME[e.k] and not ((tonumber(e.a) or 0) > 0)
+              and (tonumber(e.t) or 0) >= from then
+            local id = tonumber(e.i)
+            if not id or id == item then return true end
+          end
+        end
+      end
+      list = (pass == 1) and watch.unlisted or nil
+    end
+    return (tonumber(watch.pendingMore) or 0) > 0 and (tonumber(watch.pendingMoreAt) or 0) >= from
+  end
+
+  -- THE RULE. watch, j, seen (the box's last visit), now, mine (the
+  -- character being played) -> whether the j-th end kept is one mail come
+  -- since that visit that nothing else counts: its auction one of one item,
+  -- known running after the visit, its end an hour (and the slack) past
+  -- and within mail's life, no note holding its id or able to be it, and
+  -- on the character being played, an end before this session began (one
+  -- since was this client's to hear). One that will count once its hour
+  -- is out gives the icon its next landing (MM._landNext, as a sale's).
+  function O.Counts(watch, j, seen, now, mine)
+    local item, c, e, id = Fact(watch, j)
+    if not item or item <= 0 or c < seen then return false end
+    if mine and e >= O.since then return false end
+    if now - e >= MAIL_LIFE then return false end
+    if O.Held(watch, id) or O.Unsure(watch, item, c) then return false end
+    local at = e + MM.SALE_LANDS + O.SLACK
+    if at > now then
+      local soonest = MM._landNext
+      if not soonest or at < soonest then MM._landNext = at end
+      return false
+    end
+    return true
+  end
+
+  -- watch, seen, now, mine -> how many of its ends count (O.Counts). Read,
+  -- never written: any character's.
+  function O.Ended(watch, seen, now, mine)
+    local ends = watch.ends
+    if type(ends) ~= "table" or type(watch.endsX) ~= "table" then return 0 end
+    local n = 0
+    for j = 1, math.floor(#ends / 2) do
+      if O.Counts(watch, j, seen, now, mine) then n = n + 1 end
+    end
+    return n
+  end
+
+  -- watch, seen, now, mine -> whether every auction it had is told for, so
+  -- the "+" of a character left with auctions running (MM.EndedAway) can
+  -- go: the list read whole since (`endsW`) and nothing past the ends kept,
+  -- and each end kept counted (O.Counts) or still to come and known
+  -- running after the character was left. Anything else keeps the "+".
+  function O.Clear(watch, seen, now, mine)
+    if watch.endsMore ~= nil or not tonumber(watch.endsW) then return false end
+    local ends = watch.ends
+    if type(ends) ~= "table" or #ends % 2 ~= 0 then return false end
+    local left = tonumber(watch.leftAt) or 0
+    for j = 1, #ends / 2 do
+      local item, c, e = Fact(watch, j)
+      if not item then return false end
+      if not (O.Counts(watch, j, seen, now, mine) or (e > now and c >= left)) then return false end
+    end
+    return true
+  end
+
+  -- watch, now: a visit of the character being played (_SettleWatch, before
+  -- its notes are settled). Every auction known running this session that
+  -- ends after the visit ran on through it: this client heard every notice
+  -- since, and one heard by its id took its end away. Known running from
+  -- the visit then, unless a notice since could be its own without saying
+  -- (O.Unsure).
+  function O.Visit(watch, now)
+    local ends, x = watch.ends, watch.endsX
+    if type(ends) ~= "table" or type(x) ~= "table" then return end
+    for j = 1, math.floor(#ends / 2) do
+      local item, c, e = Fact(watch, j)
+      if item and item > 0 and e > now and c >= O.since and c <= now and not O.Unsure(watch, item, c) then
+        x[4 * j] = now
+      end
+    end
+  end
+
+  -- At logout (and a /reload, where the game sends it too): the ends that
+  -- passed this session were this client's to hear. Those still kept were
+  -- not heard by their id: let go to the "+" (uncountedAt), as Spend lets
+  -- an unheard end go, so no later session counts them.
+  function O.Logout()
+    if not MemoryEnabled() then return end
+    local realm, who = Me()
+    local watch = WatchFor(realm, who, false)
+    local ends = watch and watch.ends
+    if type(ends) ~= "table" then return end
+    local now = time()
+    local snap = SnapshotFor(realm, who)
+    local seen = snap and tonumber(snap.seenAt) or 0
+    local x = type(watch.endsX) == "table" and watch.endsX or nil
+    local n, write, last = math.floor(#ends / 2), 0, nil
+    for j = 1, n do
+      local e, id = ends[2 * j - 1], ends[2 * j]
+      if type(e) == "number" and e >= O.since and e <= now then
+        if e > seen and (not last or e > last) then last = e end
+      else
+        write = write + 1
+        if write ~= j then
+          ends[2 * write - 1], ends[2 * write] = e, id
+          if x then
+            for m = 3, 0, -1 do x[4 * write - m] = x[4 * j - m] end
+          end
+        end
+      end
+    end
+    if write == n then return end
+    for m = #ends, 2 * write + 1, -1 do ends[m] = nil end
+    if x then
+      for m = #x, 4 * write + 1, -1 do x[m] = nil end
+    end
+    if last and now - last < MAIL_LIFE and (tonumber(watch.uncountedAt) or 0) < last then watch.uncountedAt = last end
+  end
+
+  -- Mail Memory switched off: visits made while it is off are not
+  -- recorded, so no end kept can be counted later: every character's
+  -- `endsX` and `endsW` let go (their "+" stays, as before).
+  function O.Forget()
+    local root = ns.Store and ns.Store.Get and ns.Store.Get("mailWatch")
+    if type(root) ~= "table" then return end
+    for _, byRealm in pairs(root) do
+      if type(byRealm) == "table" then
+        for _, watch in pairs(byRealm) do
+          if type(watch) == "table" then watch.endsX, watch.endsW = nil, nil end
+        end
+      end
+    end
+    CharactersChanged()
   end
 
   -- Before the ends are written again: one already past since the visit,
   -- that no notice took away, sent mail nothing named, as Uncounted read
   -- it; kept as such (uncountedAt) until the next visit. (And auctionEnd,
   -- a build before's, where no ends were kept yet.)
+  -- s43: one that counts (O.Counts) is noted as ended instead (2g, A.NoteEnded:
+  -- this character's own notes, Pass and O.Add being its own), so a list
+  -- read in part or a post never takes a counted one away.
   local function Spend(watch, now, seen)
     local by, last = now - O.SLACK, nil
     local ends = watch.ends
+    local m = 0
     if type(ends) == "table" then
+      local x = type(watch.endsX) == "table" and watch.endsX or nil
       for j = 1, #ends, 2 do
         local e = ends[j]
-        if e > by then break end
-        if e > seen then last = e end
+        if type(e) ~= "number" or e > by then break end
+        if x and O.Counts(watch, (j + 1) / 2, seen, now, true) then
+          m = m + 1
+          sI[m], sX[m], sE[m] = ends[j + 1], x[2 * j + 1], e
+        elseif e > seen then
+          last = e
+        end
       end
     else
       local e = tonumber(watch.auctionEnd)
@@ -5257,9 +5544,14 @@ do
     local more = tonumber(watch.endsMore)
     if more and more > seen and more <= by and (not last or more > last) then last = more end
     if last and now - last < MAIL_LIFE and (tonumber(watch.uncountedAt) or 0) < last then watch.uncountedAt = last end
+    local A = MM.Auctions
+    for i = 1, m do
+      if A and A.NoteEnded then A.NoteEnded(sI[i], sX[i], sE[i], nil) end
+    end
   end
 
   -- kE/kI's first n, and the soonest end not kept, as the watch's.
+  -- (s43: and kX/kC with them, in `endsX`.)
   local function Write(watch, n, cut)
     local ends = watch.ends
     if type(ends) ~= "table" then
@@ -5269,6 +5561,17 @@ do
     local m = #ends
     for j = 1, n do ends[2 * j - 1], ends[2 * j] = kE[j], kI[j] end
     for j = m, 2 * n + 1, -1 do ends[j] = nil end
+    local x = watch.endsX
+    if type(x) ~= "table" then
+      x = {}
+      watch.endsX = x
+    end
+    m = #x
+    for j = 1, n do
+      local b = 4 * j
+      x[b - 3], x[b - 2], x[b - 1], x[b] = kE[j], kI[j], kX[j], kC[j]
+    end
+    for j = m, 4 * n + 1, -1 do x[j] = nil end
     watch.endsMore = cut
   end
 
@@ -5285,6 +5588,17 @@ do
     if bid ~= nil then return nil end
     local buyout = Num(info.buyoutAmount)
     return (buyout and buyout > 0) and buyout or nil
+  end
+
+  -- s43. info (a row of the list) -> its item's id where the auction is one
+  -- of one item (a link, one of it, an item key: as Certain), else 0.
+  local function OneItem(info)
+    local link = info.itemLink
+    if type(issecretvalue) == "function" and issecretvalue(link) then return 0 end
+    if type(link) ~= "string" or Num(info.quantity) ~= 1 then return 0 end
+    local key = info.itemKey
+    local id = type(key) == "table" and Num(key.itemID) or nil
+    return (id and id > 0) and id or 0
   end
 
   -- s42 R03. e (a sale this client heard, 2g, by its auction's id), info
@@ -5349,6 +5663,45 @@ do
     end
   end
 
+  -- s43 Listen (f164 U04, "Read it when you open Auctions"). watch, k, cut,
+  -- now, seen: a list read whole (the game says so, every row read and
+  -- named, at least one), and the ends kept that it does not show:
+  --   * known only since the list came (a post after it, O.SLACK either
+  --     side): the list cannot speak for it, kept as it is (into kE);
+  --   * one of one item, known running after the last visit, not one this
+  --     session saw pass (the notices'), no note holding its id or able to
+  --     be it: it ended, and its mail is one: noted as ended (lI/lX/lE, after
+  --     the write), counted an hour on (its `lt`: a sale's gold may be an
+  --     hour behind its row);
+  --   * any other still to come that no note holds: ended unheard, how is
+  --     not known: the "+" (uncountedAt) until the next visit.
+  -- -> k, cut, and how many to note.
+  local function Listen(watch, k, cut, now, seen)
+    local ends = watch.ends
+    if type(ends) ~= "table" then return k, cut, 0 end
+    local listAt = tonumber(O.listAt) or now
+    local m, flag = 0, false
+    for j = 1, math.floor(#ends / 2) do
+      local e, id = ends[2 * j - 1], ends[2 * j]
+      if type(e) == "number" and type(id) == "number" and id > 0 and not inList[id] then
+        local item, c = Fact(watch, j)
+        if item and c >= listAt - O.SLACK then
+          local out
+          k, out = Keep(k, e, id, item, c)
+          if out and (not cut or out < cut) then cut = out end
+        elseif item and item > 0 and c >= seen and not (e <= now and e >= O.since) and now - e < MAIL_LIFE
+            and not O.Held(watch, id) and not O.Unsure(watch, item, c) then
+          m = m + 1
+          lI[m], lX[m], lE[m] = id, item, e
+        elseif e > now and not O.Held(watch, id) then
+          flag = true
+        end
+      end
+    end
+    if flag and (tonumber(watch.uncountedAt) or 0) < now then watch.uncountedAt = now end
+    return k, cut, m
+  end
+
   -- The list, read: one pass, at most READ auctions.
   local function Pass()
     if not MemoryEnabled() then return end
@@ -5361,9 +5714,16 @@ do
     local watch = WatchFor(realm, who, n > 0)
     if not watch then return end
     local full = true
+    -- s43: whether the game itself said the list is whole (compat MUST 6):
+    -- only then are its absences read (Listen).
+    local told = false
     if type(house.HasFullOwnedAuctionResults) == "function" then
       local all = house.HasFullOwnedAuctionResults()
       full = not (type(issecretvalue) == "function" and issecretvalue(all)) and all == true
+      told = full
+      stat.told = full and "true" or "false"
+    else
+      stat.told = "missing"
     end
     local now = time()
     local snap = SnapshotFor(realm, who)
@@ -5394,10 +5754,18 @@ do
     local band = type(house.GetTimeLeftBandInfo) == "function" and house.GetTimeLeftBandInfo or nil
     local read, k, cut, latest = n, 0, nil, nil
     if read > READ then read, full = READ, false end
+    -- (s43: whole, for Listen: told so, all read, at least one; and below,
+    -- every row a table naming its auction.)
+    local whole = told and full and n > 0
+    for id in pairs(inList) do inList[id] = nil end
     for id in pairs(price) do price[id], itemOf[id] = nil, nil end
     for i = 1, read do
       local info = house.GetOwnedAuctionInfo(i)
       if type(info) == "table" then
+        local id = Num(info.auctionID) or 0
+        if id > 0 then inList[id] = true else whole = false end
+        -- (A row whose item key is not a table is not read as whole either.)
+        if type(info.itemKey) ~= "table" then whole = false end
         local left = Num(info.timeLeftSeconds)
         if not left and band then
           local which = Num(info.timeLeft)
@@ -5407,7 +5775,6 @@ do
           end
         end
         if left then
-          local id = Num(info.auctionID) or 0
           local heard, sold = false, Num(info.status) == SOLD
           if sold then
             local key = info.itemKey
@@ -5420,7 +5787,7 @@ do
             local e = now + (left > 0 and left or 0)
             if not latest or e > latest then latest = e end
             local out
-            k, out = Keep(k, e, id)
+            k, out = Keep(k, e, id, OneItem(info), now)
             if out and (not cut or out < cut) then cut = out end
             -- s42 ah2: a running auction kept so far: its one price, for
             -- Price (one pushed out later is only never asked).
@@ -5433,8 +5800,12 @@ do
             end
           end
         end
+      else
+        whole = false
       end
     end
+    local notes = 0
+    if whole then k, cut, notes = Listen(watch, k, cut, now, seen) end
     if not full then
       -- What was not read ends within the longest listing.
       local most = now + AUCTION_LONGEST
@@ -5443,6 +5814,8 @@ do
     end
     Write(watch, k, cut)
     Price(watch, k, now)
+    -- s43: read whole, the ends kept are all its auctions (O.Clear).
+    watch.endsW = whole and now or nil
     if latest then
       local untilAt = tonumber(watch.auctionsUntil)
       watch.auctionsUntil = (full or not untilAt or latest > untilAt) and latest or untilAt
@@ -5451,24 +5824,43 @@ do
       -- Nothing runs any more, and no sale's gold is on its way unheard.
       watch.auctionsUntil = now
     end
+    -- s43: the ends Listen found gone, noted now the ends are written.
+    local A = MM.Auctions
+    for i = 1, notes do
+      local e = lE[i]
+      local lt = now + MM.SALE_LANDS
+      if e <= now and e + MM.SALE_LANDS + O.SLACK < lt then lt = e + MM.SALE_LANDS + O.SLACK end
+      if A and A.NoteEnded then A.NoteEnded(lI[i], lX[i], e, lt) end
+    end
+    stat.reads, stat.at, stat.n, stat.read, stat.whole = stat.reads + 1, now, n, read, whole
+    stat.noted = stat.noted + notes
     CharactersChanged()
   end
 
   -- Read only while the auction house is open: a list read after it
   -- closed could be the game's emptied one.
+  -- (s43, compat MUST 2: a fault is Postbox's own record's, ns.NoteError,
+  -- never the game's error handler.)
   local function Run()
     queued = false
     if not on then return end
     lastAt = GetTime()
-    pcall(Pass)
+    local ok, err = pcall(Pass)
+    if not ok then
+      stat.err = true
+      if ns.NoteError then ns.NoteError(err) end
+    end
   end
 
   -- OWNED_AUCTIONS_UPDATED: read once, the next frame, however often it
   -- comes in one; and then at most once each GAP seconds, the list as it
   -- stands by then (one one-shot timer).
+  -- (s43: when the first of a burst came, O.listAt: Listen's "known before
+  -- the list came".)
   local function Updated()
     if queued then return end
     queued = true
+    O.listAt = time()
     local wait = lastAt + GAP - GetTime()
     C_Timer.After(wait > 0 and wait or 0, Run)
   end
@@ -5486,7 +5878,23 @@ do
     ns.Events.Unregister("OWNED_AUCTIONS_UPDATED", Updated)
   end
 
+  -- s43 (compat MUST 9): one line for /postbox debug: the list's reads
+  -- this session, the last one's time, its count, whether the game said it
+  -- was whole, the rows read, and the ends noted as ended from it.
+  function O.Report()
+    local realm, who = Me()
+    local watch = WatchFor(realm, who, false)
+    local ends = watch and type(watch.ends) == "table" and math.floor(#watch.ends / 2) or 0
+    return string.format("auctions list: %d read%s this session%s; %d ends kept, %s; ended noted %d%s",
+      stat.reads, stat.reads == 1 and "" or "s",
+      stat.reads > 0 and string.format(", last %ds ago, %d auctions, game says whole %s, %d rows read%s",
+        time() - stat.at, stat.n, stat.told, stat.read, stat.whole and ", read whole" or "") or "",
+      ends, (watch and type(watch.endsX) == "table") and "with items" or "old layout",
+      stat.noted, stat.err and ", a pass failed (see errors)" or "")
+  end
+
   -- watch, auctionID: a notice of that auction was heard (2g's Note).
+  -- (s43: its `endsX` entry with it; one not said alike lets `endsX` go.)
   function O.Heard(watch, auctionID)
     local ends = watch and watch.ends
     if type(ends) ~= "table" then return end
@@ -5495,6 +5903,16 @@ do
       if ends[j] == auctionID then
         for m = j - 1, n - 2 do ends[m] = ends[m + 2] end
         ends[n], ends[n - 1] = nil, nil
+        local x = watch.endsX
+        if type(x) == "table" then
+          if x[2 * j - 2] == auctionID then
+            local nx = #x
+            for m = 2 * j - 3, nx - 4 do x[m] = x[m + 4] end
+            for m = nx, nx - 3, -1 do x[m] = nil end
+          else
+            watch.endsX = nil
+          end
+        end
         return
       end
     end
@@ -5502,7 +5920,8 @@ do
 
   -- watch, e, auctionID, now: a post heard (AUCTION_HOUSE_AUCTION_CREATED),
   -- its end into the ends kept, sorted, ENDS at most.
-  function O.Add(watch, e, auctionID, now)
+  -- (s43: `item`, the post's item where it is one of one, A.lastItem.)
+  function O.Add(watch, e, auctionID, now, item)
     local realm, who = Me()
     local snap = SnapshotFor(realm, who)
     local seen = snap and tonumber(snap.seenAt) or 0
@@ -5513,8 +5932,9 @@ do
     local ends = watch.ends
     if type(ends) == "table" then
       for j = 1, #ends, 2 do
-        if ends[j] > now and ends[j + 1] ~= id then
-          k, out = Keep(k, ends[j], ends[j + 1])
+        if type(ends[j]) == "number" and ends[j] > now and ends[j + 1] ~= id then
+          local was, conf = Fact(watch, (j + 1) / 2)
+          k, out = Keep(k, ends[j], ends[j + 1], was, conf)
           if out and (not cut or out < cut) then cut = out end
         end
       end
@@ -5523,12 +5943,13 @@ do
       for upID, note in pairs(watch.up) do
         local t = type(note) == "table" and tonumber(note.e) or nil
         if t and t > now and upID ~= id then
-          k, out = Keep(k, t, upID)
+          local one = not note.u and not note.n and tonumber(note.i) or 0
+          k, out = Keep(k, t, upID, one, tonumber(note.t) or 0)
           if out and (not cut or out < cut) then cut = out end
         end
       end
     end
-    k, out = Keep(k, e, id)
+    k, out = Keep(k, e, id, tonumber(item) or 0, now)
     if out and (not cut or out < cut) then cut = out end
     Write(watch, k, cut)
   end
@@ -5691,7 +6112,9 @@ do
     queued = false
     if not on then return end
     lastAt = GetTime()
-    pcall(Pass)
+    -- (s43, compat MUST 2: a fault into Postbox's own record.)
+    local ok, err = pcall(Pass)
+    if not ok and ns.NoteError then ns.NoteError(err) end
     whole = false
   end
 
@@ -6446,6 +6869,41 @@ do
   end
 end
 
+-- s43 AH Ended (f173 U06, f175 U07). row[, owner] -> the tooltip of an AH
+-- Ended line (Arrivals.Ended), the same on each of them: how many ended,
+-- one line an item (the item, its count muted), then why the outcome is not
+-- told: on the box of the character being played, until a mailbox is
+-- visited; on another's, until that character logs in (its name in its
+-- class color, as MM.TakeHint names it); and that each sent one mail. Text
+-- only: no item's tooltip is asked for (compat MUST 8). Built on hover.
+MM.ENDED_TIP_MAX = 16
+function MM.EndedLineTip(row, owner)
+  local line = row.mail
+  local g = line and line.group
+  if not g then return false end
+  local T = ns.Theme
+  owner = owner or row
+  T.TipRow(owner)
+  local total = tonumber(g.total) or 0
+  T.TipTitle(ns.Plural("MEMORY_ENDED_LINE", total))
+  for k = 1, math.min(g.n or 0, MM.ENDED_TIP_MAX) do
+    local id = g.ids[k]
+    local item = (id and id > 0 and ns.Helpers.SearchItemName(id)) or L["MEMORY_NEW_UNOPENED"]
+    GameTooltip:AddLine(item .. T.TipTone("muted", " \194\183 " .. ns.Plural("MEMORY_ENDED_PART", g.cnt[k] or 1)),
+      1, 1, 1)
+  end
+  local myRealm, myName = Me()
+  local realm, name = row.boxRealm or myRealm, row.boxName
+  if name and not (name == myName and realm == myRealm) then
+    T.TipNote(L("MEMORY_ENDED_ON", MM.ClassName(realm, name, true, "tooltip")))
+  else
+    T.TipNote(L["MEMORY_ENDED_HERE"])
+  end
+  T.TipNote(ns.Plural("MEMORY_ENDED_EITHER", total))
+  T.TipRowShow(owner)
+  return true
+end
+
 -- row[, owner] -> the tooltip of a remembered mail's row, in the Mail tab
 -- rows' format (CollectTab's RV.RowTip): the subject; From, where the row
 -- shows less of the sender; Holds, what the snapshot says it held; the
@@ -6458,6 +6916,7 @@ function MM.RowTip(row, owner)
   local R = Rules()
   if not (mail and R and R.TipItem) then return false end
   if mail.wayLine then return MM.WayLineTip(row, owner) end
+  if mail.endedLine then return MM.EndedLineTip(row, owner) end
   -- s41 f113 P02: a row of the rest of a box (MM.Rest) says what the Mail
   -- tab's remembered row says (the rules' RemTip, RV.RemTip): "Not listed
   -- by the game yet", and where Postbox knows it from.
@@ -6964,6 +7423,12 @@ local function RowTexts(mail, now, fs)
   if mail.header or mail.note then return texts end
   if mail.pending then
     local T = ns.Theme
+    -- s43: an AH Ended line (Arrivals.Ended): its count where the slots
+    -- stand, "× 4" (none for one), and nothing else: no mail to time yet.
+    if mail.endedLine then
+      if (tonumber(mail.n) or 0) > 1 and R and R.Shows("slots") then texts.slots = MM.TimesText(mail.n) end
+      return texts
+    end
     -- An auction noted as it happened (3b, Arrivals.Row) says what its mail
     -- will: what a won one cost, or the gold a sold one's mail will hold
     -- (where its posting said the deposit and the house; else the price it
@@ -7005,25 +7470,31 @@ local function RowTexts(mail, now, fs)
   if mail.tally then
     texts.time, texts.expiryText = nil, nil
     if R and R.Shows("slots") then
-      local T, times = ns.Theme, MM.Rest.times
-      local n = tonumber(mail.times) or 0
-      local hex = T.InkHex("textSecondary", T.ROW)
-      local text = times.hex == hex and times[n] or nil
-      if not text then
-        if times.n >= 64 or times.hex ~= hex then
-          for key in pairs(times) do times[key] = nil end
-          times.n, times.hex = 0, hex
-        end
-        text = T.Colorize("textSecondary", L("ROWS_REM_TIMES", n), T.ROW)
-        times[n] = text
-        times.n = times.n + 1
-      end
-      texts.slots = text
+      texts.slots = MM.TimesText(tonumber(mail.times) or 0)
     else
       texts.slots = nil
     end
   end
   return texts
+end
+
+-- s41 f113 P02 / s43. n -> "× n" in the rows' quiet ink, made once a count
+-- and kept, bounded (MM.Rest.times): a tally's row in the rest of a box,
+-- and an AH Ended line's count (Arrivals.Ended).
+function MM.TimesText(n)
+  local T, times = ns.Theme, MM.Rest.times
+  local hex = T.InkHex("textSecondary", T.ROW)
+  local text = times.hex == hex and times[n] or nil
+  if not text then
+    if times.n >= 64 or times.hex ~= hex then
+      for key in pairs(times) do times[key] = nil end
+      times.n, times.hex = 0, hex
+    end
+    text = T.Colorize("textSecondary", L("ROWS_REM_TIMES", n), T.ROW)
+    times[n] = text
+    times.n = times.n + 1
+  end
+  return text
 end
 
 -- The list's column widths, measured over every row in it: the mail list's
@@ -7454,7 +7925,8 @@ function MM.FillRow(row, mail, now, cols, position, onHeader, realm, name)
   -- s39: a sale on its way has nothing to read yet, a mail past its date
   -- nothing any more: no dot (MM.QuietMark), its column kept.
   local way = mail.onWay and true or false
-  local quiet = way or MM.IsGone(mail, now)
+  -- (s43: an AH Ended line too: nothing to read yet, Arrivals.Ended.)
+  local quiet = way or mail.endedLine or MM.IsGone(mail, now)
   if quiet and not stuck then
     row.Indicator:SetVertexColor(1, 1, 1, 0)
   elseif R and R.PaintDot then
@@ -7830,6 +8302,129 @@ function Arrivals.WayLine(watch, pending, now)
   return line
 end
 
+-- s43 AH Ended (f173 U06). watch, pending (LivePending's), seen (the box's
+-- last visit), now, mine -> the box's auctions that ended since, unheard,
+-- by item, or nil where none did: the ends counted as they are read
+-- (MM.Owned.Counts) and the notes made of them (2g, "ended"), grouped by
+-- item, newest end first. Their lines: one an item while three or fewer
+-- items ended, else one for all ("%d items"); "AH Ended" in gray where the
+-- sender stands, no dot (nothing to read yet), "× N" where the slots stand,
+-- the item's icon (the newest one's for the line of all). Every line's
+-- tooltip lists them all (MM.EndedLineTip). `skip` says which notes they
+-- hold, so their rows are not listed too. One holder a box, kept while its
+-- watch is (weakly keyed), its tables and lines filled again on each list;
+-- a line's words made again only when its item or count moves.
+Arrivals.endedOf = setmetatable({}, { __mode = "k" })
+Arrivals.ENDED_LINES = 3
+-- g, id, at: one more ended of that item, its end at `at`.
+function Arrivals.EndedAdd(g, id, at)
+  local ids, cnt, last = g.ids, g.cnt, g.last
+  g.total = g.total + 1
+  for k = 1, g.n do
+    if ids[k] == id then
+      cnt[k] = cnt[k] + 1
+      if at > last[k] then last[k] = at end
+      return
+    end
+  end
+  local k = g.n + 1
+  g.n = k
+  ids[k], cnt[k], last[k] = id, 1, at
+end
+function Arrivals.Ended(watch, pending, seen, now, mine)
+  if not watch then return nil end
+  local O = MM.Owned
+  local x = type(watch.endsX) == "table" and watch.endsX or nil
+  local any = false
+  if not x then
+    for i = 1, #pending do
+      if pending[i].k == "ended" then
+        any = true
+        break
+      end
+    end
+    if not any then return nil end
+  end
+  local g = Arrivals.endedOf[watch]
+  if not g then
+    g = { skip = {}, ids = {}, cnt = {}, last = {}, n = 0, total = 0, lines = {}, nl = 0 }
+    Arrivals.endedOf[watch] = g
+  end
+  local skip, ids, cnt, last = g.skip, g.ids, g.cnt, g.last
+  for e in pairs(skip) do skip[e] = nil end
+  g.n, g.total = 0, 0
+  local Add = Arrivals.EndedAdd
+  local ends = x and watch.ends
+  if type(ends) == "table" then
+    for j = 1, math.floor(#ends / 2) do
+      if O.Counts(watch, j, seen, now, mine) then
+        local item, _, e = O.Fact(watch, j)
+        Add(g, item, e)
+      end
+    end
+  end
+  for i = 1, #pending do
+    local p = pending[i]
+    if p.k == "ended" then
+      skip[p] = true
+      Add(g, tonumber(p.i) or 0, tonumber(p.te or p.t) or 0)
+    end
+  end
+  if g.n == 0 then return nil end
+  -- Newest end first (a few items: insertion, in place).
+  for a = 2, g.n do
+    local id, c, at = ids[a], cnt[a], last[a]
+    local b = a - 1
+    while b > 0 and last[b] < at do
+      ids[b + 1], cnt[b + 1], last[b + 1] = ids[b], cnt[b], last[b]
+      b = b - 1
+    end
+    ids[b + 1], cnt[b + 1], last[b + 1] = id, c, at
+  end
+  local apart = g.n <= Arrivals.ENDED_LINES
+  g.nl = apart and g.n or 1
+  for k = 1, g.nl do
+    local line = g.lines[k]
+    if not line then
+      line = { pending = true, auction = true, endedLine = true, kind = "ended", sender = "", subject = "",
+        read = false, stuck = false, icon = "Interface\\Icons\\INV_Letter_02", count = false, items = 0, money = 0,
+        cod = 0, paid = false, asked = false, net = false, deposit = false, cut = false, link = false, id = false,
+        at = false, onWay = false, each = false, lands = false, n = 0, item = false, said = false, group = g }
+      g.lines[k] = line
+    end
+    local id = ids[k]
+    line.n = apart and cnt[k] or g.total
+    -- The item's name as the game has it, asked once where not loaded
+    -- (Helpers.SearchItemName); the arrival's own words meanwhile.
+    local subject
+    if apart then
+      subject = (id > 0 and ns.Helpers.SearchItemName(id)) or L["MEMORY_NEW_UNOPENED"]
+    elseif line.said == g.n then
+      subject = line.subject
+    else
+      line.said = g.n
+      subject = ns.Plural("MEMORY_ENDED_ITEMS", g.n)
+    end
+    if apart then line.said = false end
+    if line.subject ~= subject then
+      line.subject = subject
+      searchText[line] = nil
+    end
+    if line.item ~= id then
+      line.item = id
+      local icon
+      local api = type(C_Item) == "table" and C_Item or nil
+      if id > 0 and api and type(api.GetItemIconByID) == "function" then
+        local ok, got = pcall(api.GetItemIconByID, id)
+        if ok and got and got ~= 134400 and got ~= "Interface\\Icons\\INV_Misc_QuestionMark" then icon = got end
+      end
+      line.icon = icon or "Interface\\Icons\\INV_Letter_02"
+      if not icon then line.item = false end
+    end
+  end
+  return g
+end
+
 -- The rows (above): the auctions noted, newest first, then one for each
 -- sender the client names that is a row of its own, or the one that stands
 -- for an arrival nothing names -- under the auction house's name where the
@@ -7837,16 +8432,25 @@ end
 -- s39 f100: from two sales on their way, those sales are one line at the
 -- top (Arrivals.WayLine), each leaving it for its own row as its gold
 -- lands; `apart` (a search) lists them as rows, so an item can be found.
-local function PendingRows(watch, arrived, from, snap, apart, sent)
+-- s43: `mine`, the box is the character being played's; the auctions that
+-- ended since, unheard, are lines of their own under the sales' line
+-- (Arrivals.Ended), and name the auction house's arrival as a note does.
+local function PendingRows(watch, arrived, from, snap, apart, sent, mine)
   local out = {}
   local pending = LivePending(watch)
+  local now = time()
+  local ended = Arrivals.Ended(watch, pending, snap and tonumber(snap.seenAt) or 0, now, mine)
   -- `sent`: mail Postbox sent this box is counted too (MM.SentSince).
-  local named = #pending > 0 or sent == true
+  local named = #pending > 0 or sent == true or ended ~= nil
   local gen = MM.PostsGen and MM.PostsGen() or 0
-  local line = (not apart) and Arrivals.WayLine(watch, pending, time()) or nil
+  local line = (not apart) and Arrivals.WayLine(watch, pending, now) or nil
   if line then out[1] = line end
+  if ended then
+    for k = 1, ended.nl do out[#out + 1] = ended.lines[k] end
+  end
   for i = #pending, 1, -1 do
-    if not (line and line.ways[pending[i]]) then out[#out + 1] = Arrivals.Row(pending[i], gen) end
+    local p = pending[i]
+    if not (line and line.ways[p]) and not (ended and ended.skip[p]) then out[#out + 1] = Arrivals.Row(p, gen) end
   end
   if arrived then
     -- The auction house, where the client names it among the senders: the
@@ -8704,13 +9308,37 @@ function MM.PendingSummary(most)
   local R = Rules()
   local A = MM.Auctions
   local out = {}
-  for i = #pending, math.max(1, most and (#pending - most + 1) or 1), -1 do
-    local p = pending[i]
-    local item = (A and A.Name(p)) or p.item or ""
-    if item ~= "" and (tonumber(p.n) or 1) > 1 then item = item .. " (" .. p.n .. ")" end
-    out[#out + 1] = { label = (R and R.OutcomeSender(p.k, "tooltip")) or L["MEMORY_FROM_AH"], item = item }
+  -- s43: first the auctions that ended since, unheard, one line an item
+  -- ("AH Ended", "Runecloth Belt × 4": Arrivals.Ended), as Mail Memory
+  -- lists them; `grouped`, how many of them those lines stand for past one
+  -- each (MM.MailboxSummary's count of lines left out).
+  local snap = StoredSnapshot()
+  local now = time()
+  local g = Arrivals.Ended(watch, pending, snap and tonumber(snap.seenAt) or 0, now, true)
+  local grouped = 0
+  if g then
+    local label = (R and R.OutcomeSender("ended", "tooltip")) or L["MEMORY_FROM_AH"]
+    for k = 1, g.n do
+      local id, n = g.ids[k], g.cnt[k] or 1
+      if not most or #out < most then
+        local item = (id and id > 0 and ns.Helpers.SearchItemName(id)) or L["MEMORY_NEW_UNOPENED"]
+        if n > 1 then item = item .. " " .. L("ROWS_REM_TIMES", n) end
+        out[#out + 1] = { label = label, item = item }
+      end
+      grouped = grouped + n - 1
+    end
   end
-  return out, LivePendingCount(watch, time())
+  local skip = g and g.skip
+  for i = #pending, 1, -1 do
+    if most and #out >= most then break end
+    local p = pending[i]
+    if not (skip and skip[p]) then
+      local item = (A and A.Name(p)) or p.item or ""
+      if item ~= "" and (tonumber(p.n) or 1) > 1 then item = item .. " (" .. p.n .. ")" end
+      out[#out + 1] = { label = (R and R.OutcomeSender(p.k, "tooltip")) or L["MEMORY_FROM_AH"], item = item }
+    end
+  end
+  return out, LivePendingCount(watch, now, snap and tonumber(snap.seenAt) or 0, true), grouped
 end
 
 -------------------------------------------------------------
@@ -8772,8 +9400,10 @@ do
     if MM.SentSince(realm, name, snap and snap.seenAt or nil, now) > 0 then return true end
     local watch = WatchFor(realm, name, false)
     if not watch then return false end
-    if LivePendingCount(watch, now) > 0 then return true end
-    if Uncounted(watch, snap and snap.seenAt or nil, now) then return true end
+    -- (s43: and its auctions that ended since, MM.Owned.Ended; another
+    -- character's, never the one being played's here.)
+    if LivePendingCount(watch, now, snap and tonumber(snap.seenAt) or 0, false) > 0 then return true end
+    if Uncounted(watch, snap and snap.seenAt or nil, now, false) then return true end
     local since = watch.newAt
     if watch.auctionAt and (not since or watch.auctionAt < since) then since = watch.auctionAt end
     return (since and now - since >= UNSEEN_WARN and now - since < UNSEEN_STOP) and true or false
@@ -9716,11 +10346,18 @@ local function Arrived(snapshot)
       for i = #pending, 1, -1 do
         local e = pending[i]
         local lands = e.k == "sold" and (e.gl or (tonumber(e.t) or 0) + MM.SALE_LANDS) or tonumber(e.lt)
+        -- s43: an auction noted as ended (A.NoteEnded), by its end's hour.
+        if not lands and e.k == "ended" then lands = (tonumber(e.te) or 0) + MM.SALE_LANDS end
         if lands and lands <= now and lands > seenAt then
           arrived = true
           break
         end
       end
+    end
+    -- s43: an auction that ended since, counted as it is read (MM.Owned.Ended).
+    if not arrived and watch and watch.endsX
+        and MM.Owned.Ended(watch, tonumber(snapshot.seenAt) or 0, time(), true) > 0 then
+      arrived = true
     end
   end
   return arrived and true or false
@@ -9821,7 +10458,8 @@ do
         elseif not t.more then
           local arrived, from = ArrivedSince(snapshot)
           if arrived then
-            local named = LivePendingCount(WatchFor(realm, name, false), now) > 0 or (t.sent or 0) > 0
+            local named = LivePendingCount(WatchFor(realm, name, false), now, tonumber(snapshot.seenAt) or 0, true) > 0
+              or (t.sent or 0) > 0
               or (t.returning or 0) > 0
             t.more = Arrivals.Unnamed(true, from, snapshot, named) > 0
           end
@@ -9939,7 +10577,12 @@ do
         local e = pending[i]
         local t = tonumber(e.t) or 0
         if t <= at then break end
-        if e.k ~= "sold" or MM.SaleLands(e) <= now then return nil end
+        -- (s43: an auction noted as ended whose mail came before the quiet,
+        -- A.NoteEnded: no mail since.)
+        if not (e.k == "ended" and (tonumber(e.te) or 0) + MM.SALE_LANDS <= at)
+            and (e.k ~= "sold" or MM.SaleLands(e) <= now) then
+          return nil
+        end
       end
     end
     local more = tonumber(watch.pendingMoreAt)
@@ -10190,7 +10833,7 @@ function MM.RowsFor(realm, name, opts)
   -- Mail sent it since, counted (MM.SentSince): an arrival it explains.
   local sentMe = me and not atBox and MM.SentSince(realm, name, snapshot and snapshot.seenAt or nil, now) > 0
   local rows = atBox and {} or PendingRows(WatchFor(realm, name, false), arrived, from, snapshot,
-    (opts.query or "") ~= "", sentMe)
+    (opts.query or "") ~= "", sentMe, me)
   -- The record after the arrivals: as the box has it, or sorted in
   -- Order.list on its way (the arrivals stay first either way).
   local mails = snapshot and snapshot.mails
@@ -12172,7 +12815,14 @@ function MM.MailboxSummary(most)
   -- By all three detectors, as Mail Memory's rows are (ArrivedSince).
   local arrived, newFrom = ArrivedSince(snap)
 
-  local pending = MM.PendingSummary and MM.PendingSummary(most) or nil
+  local pending, grouped
+  if MM.PendingSummary then
+    local list, _, lines = MM.PendingSummary(most)
+    pending, grouped = list, lines
+  end
+  -- s43: auctions ended of one item are one arrival line (PendingSummary):
+  -- the tooltip's "and N more" counts the lines it leaves out.
+  local pendingN = noted - (tonumber(grouped) or 0)
 
   return {
     groups      = groups,
@@ -12189,7 +12839,7 @@ function MM.MailboxSummary(most)
     arrived     = arrived,
     newFrom     = arrived and newFrom or nil,
     pending     = pending,
-    pendingN    = noted,
+    pendingN    = pendingN,
     -- s33 mmcount: the sales noted whose gold has not landed, in no count.
     onWay       = t.onWay,
   }
@@ -12230,7 +12880,7 @@ function MM.Diagnose()
     -- purchase show here as the same kind seconds apart.
     local prior = pending and pending[#pending - 1]
     local over = watch and type(watch.over) == "table" and watch.over or nil
-    local landed, onWay = LivePendingCount(watch, time())
+    local landed, onWay = LivePendingCount(watch, time(), snap and tonumber(snap.seenAt) or 0, true)
     parts[#parts + 1] = string.format("auctions noted %d, sales on their way %d%s%s%s%s", landed, onWay,
       last and string.format(" (last %s, signals %s, id %s)", tostring(last.k), tostring(last.s), tostring(last.a)) or "",
       (last and prior) and string.format(" (before it %s, signals %s, %ds earlier)", tostring(prior.k), tostring(prior.s),
@@ -12724,6 +13374,9 @@ if bus then
     pcall(PersistOnClose)
     pcall(MM.VisitLog.Close, 2)
     pcall(MM.NoteLeft)
+    -- s43: the auctions' ends that passed this session let go to the "+"
+    -- (MM.Owned.Logout), so no later session counts them as ended.
+    pcall(MM.Owned.Logout)
   end)
   registered.show = bus.Register("MAIL_SHOW", OnMailboxOpened)
   registered.showInteraction = bus.Register("PLAYER_INTERACTION_MANAGER_FRAME_SHOW", function(_, kind)
@@ -12771,14 +13424,16 @@ if bus then
     -- s42: its real end, by the length it was listed for (MM.Auctions.
     -- Listed, the post heard by its hook), else the longest any runs.
     local ends = tonumber(MM.Auctions.lastEnd) or (now + AUCTION_LONGEST)
-    MM.Auctions.lastEnd = false
+    -- (s43: and its item where it is one of one, for AH Ended.)
+    local one = MM.Auctions.lastItem
+    MM.Auctions.lastEnd, MM.Auctions.lastItem = false, false
     watch.auctionsUntil = math.max(watch.auctionsUntil or 0, ends)
     -- And the soonest end of those posted since the last visit (Uncounted).
     local first = tonumber(watch.auctionEnd)
     if not first or ends < first then watch.auctionEnd = ends end
     -- s42 ah: and among the ends kept by auction (MM.Owned), which a
     -- notice of that auction takes away.
-    pcall(MM.Owned.Add, watch, ends, auctionID, now)
+    pcall(MM.Owned.Add, watch, ends, auctionID, now, one)
     CharactersChanged()
   end)
   -- A post the game asks the player about first: its deposit waits for the
@@ -12887,7 +13542,7 @@ if bus then
         -- or the mail Postbox sent it can be what raised it: their mail is
         -- counted already.
         local realm, name = Me()
-        local named = LivePendingCount(WatchFor(realm, name, false), time()) > 0
+        local named = LivePendingCount(WatchFor(realm, name, false), time(), snap and tonumber(snap.seenAt) or 0, true) > 0
           or MM.SentSince(realm, name, snap and snap.seenAt or nil, time()) > 0
           or MM.Returning(realm, name, snap and snap.seenAt or nil, time()) > 0
         NoteArrival(realm, name, snap and snap.seenAt, not named)

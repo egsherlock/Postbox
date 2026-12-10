@@ -5821,6 +5821,11 @@ function UI.RefreshMemoryState()
   if panel and collect and collect.RefreshOthers then collect.RefreshOthers(panel) end
   local memory = ns.MailMemory
   if memory and memory._frame and not UI.GetOption("mailMemory") then memory._frame:Hide() end
+  -- s43: switched off, the visits it does not record leave no auction's end
+  -- countable as ended later (MailMemory's MM.Owned.Forget).
+  if memory and memory.Owned and memory.Owned.Forget and not UI.GetOption("mailMemory") then
+    pcall(memory.Owned.Forget)
+  end
 end
 
 function UI.ShowCharacterPicker()
