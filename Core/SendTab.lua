@@ -1922,12 +1922,16 @@ do
     -- Hooked: the plate's own hover paint stays (Theme.CreatePlate). No
     -- click hint: the clock's click is what its title promises.
     clock:HookScript("OnEnter", function(self)
+      if self.__pbWash then ST.SentClockWash(self, true) end
       Theme.TipBegin(self, "ANCHOR_RIGHT")
       Theme.TipTitle(L["SENT_VIEW_SENT"])
       Theme.TipLine(L["SENT_CLOCK_TIP"])
       GameTooltip:Show()
     end)
-    clock:HookScript("OnLeave", function() GameTooltip:Hide() end)
+    clock:HookScript("OnLeave", function(self)
+      if self.__pbWash then ST.SentClockWash(self, false) end
+      GameTooltip:Hide()
+    end)
     clock:SetScript("OnClick", function() ST.OpenSent() end)
     Theme.SetPlateSelected(clock, false)
     panel.SentClock = clock
@@ -1941,10 +1945,11 @@ do
   -- Joined where a style dresses the window (ns.Skin: the Postbox style,
   -- EllesmereUI's, ElvUI's). With none, the game's own button art is no
   -- ring to share: the clock stands apart at the button's left as it always
-  -- has, a square key with its own ring, M.gap clear of the button. So it
-  -- does where the style's button wears its border off its own edge
-  -- (ns.Skin.ButtonRimOnEdge: EllesmereUI 10's own button skin), standing
-  -- as the Mail tab's History clock does beside Inbox.
+  -- has, a square key with its own ring, M.gap clear of the button.
+  -- `bare`: the style's button draws its whole shape itself, its border off
+  -- its own edge (ns.Skin.ButtonRimOnEdge: EllesmereUI 10's own buttons);
+  -- the cell then wears no ground (ST.BareSentClock) and the bar is that
+  -- one button, in whatever shape the player's EllesmereUI gives buttons.
   function ST.SyncSentClock(panel)
     panel = panel or ActivePanel()
     local clock = panel and panel.SentClock
@@ -1952,7 +1957,9 @@ do
     if not (clock and button) then return end
     local on = ST.SentOn()
     local skin = ns.Skin
-    local joined = skin ~= nil and not (type(skin.ButtonRimOnEdge) == "function" and not skin.ButtonRimOnEdge())
+    local joined = skin ~= nil
+    local bare = joined and type(skin.ButtonRimOnEdge) == "function" and not skin.ButtonRimOnEdge() or false
+    if panel._sentBare ~= bare and (bare or panel._sentBare ~= nil) then ST.BareSentClock(panel, clock, button, bare) end
     if clock:IsShown() ~= on or panel._sentLead == nil or panel._sentJoined ~= joined then
       clock:SetShown(on)
       if panel._sentJoined ~= joined then
@@ -1985,6 +1992,45 @@ do
     end
     -- Its glyph where the clock stands now (Theme.SeatGlyph).
     if clock.__pbGlyph and Theme.SeatGlyph then Theme.SeatGlyph(clock.__pbGlyph) end
+  end
+
+  -- The clock as a bare cell of a button whose style draws the whole shape
+  -- (SyncSentClock's `bare`): its plate's fill, lit top edge and wash at
+  -- alpha 0 (its ring is already away for the button's), so the button's
+  -- own fill and border are the cell's too, one shape round the bar; the
+  -- divider and the glyph stay. Its pointed-at state is a wash on the
+  -- button, over the cell less the divider's column, joined to the button's
+  -- body (ns.Skin.RoundWith) so its outer corners are the button's: shown
+  -- under the clock's pointer only (BuildSentClock's hooks), painted in the
+  -- plates' wash. Made the first time, kept; back to the plate when not.
+  function ST.BareSentClock(panel, clock, button, bare)
+    panel._sentBare = bare
+    local a = bare and 0 or 1
+    if clock._fill then clock._fill:SetAlpha(a) end
+    if clock._bevel then clock._bevel:SetAlpha(a) end
+    if clock.__pbHighlight then clock.__pbHighlight:SetAlpha(a) end
+    local wash = clock.__pbWash
+    if bare and not wash then
+      wash = button:CreateTexture(nil, "ARTWORK", nil, -2)
+      wash:SetPoint("TOPLEFT", clock, "TOPLEFT", 0, 0)
+      wash:SetPoint("BOTTOMRIGHT", clock, "BOTTOMRIGHT", -1, 0)
+      wash:Hide()
+      clock.__pbWash = wash
+      clock:HookScript("OnHide", function(self) ST.SentClockWash(self, false) end)
+      local skin = ns.Skin
+      if skin and type(skin.RoundWith) == "function" then skin.RoundWith(button, wash) end
+    end
+    if wash and not bare then wash:Hide() end
+  end
+
+  -- The bare cell's wash under the clock's pointer (ST.BareSentClock).
+  function ST.SentClockWash(clock, on)
+    local wash = clock and clock.__pbWash
+    if not wash then return end
+    local panel = clock:GetParent()
+    on = on and panel and panel._sentBare and clock:IsShown() or false
+    if on then Theme.FillColor(wash, "plateHighlight") end
+    wash:SetShown(on)
   end
 end
 

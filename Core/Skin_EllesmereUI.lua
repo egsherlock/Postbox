@@ -621,19 +621,30 @@ local function BuildShim()
   return shim
 end
 
--- Whether a push button wears its border on its own edge, where a cell
--- joined to the button's end (Theme.JoinCell's `first`: the Send tab's Sent
--- clock on Send mail) shares one rim with it. The compat backend's buttons are
--- the shim's (a PP line on the edge), and so were EllesmereUI's own before
--- 10. From 10 its window engine gives every button a border frame of its own
--- in the Pixels style, whose line sits just past the button's edge, and
--- rounds the button's fill: a square cell standing on that button showed
--- inside the rim with a band of the button's fill round it. Told by the
--- engine's own export that comes with those borders, read once a call; on
--- the api backend only, since the compat one never meets the engine's
--- buttons.
+-- Whether a push button wears its border on its own edge, so a cell joined
+-- to the button's end (Theme.JoinCell's `first`: the Send tab's Sent clock
+-- on Send mail) can wear its own ground inside the one rim. The compat
+-- backend's buttons are the shim's (a PP line on the edge), and so were
+-- EllesmereUI's own before 10. From 10 its window engine draws the whole
+-- shape of every button itself: a border frame of its own in the Pixels
+-- style, whose line sits just past the button's edge, round a fill it
+-- rounds (or not) by the player's Rounded Buttons and theme. There the
+-- joined cell wears no ground at all and the button's shape is the bar's
+-- (ST.SyncSentClock). Told by the engine's own export that comes with those
+-- borders, read once a call; on the api backend only, since the compat one
+-- never meets the engine's buttons.
 function Skin.ButtonRimOnEdge()
   return not (BACKEND == "api" and EUI and type(EUI._RefreshButtonRounding) == "function")
+end
+
+-- A texture of Postbox's own on a button EllesmereUI dressed (the Sent
+-- clock's hover wash, on Send mail) joins that button's body, so it takes
+-- the corners EllesmereUI gives the button's fill and hover: rounded while
+-- the button is, square while not, and again at each of its own passes.
+-- EllesmereUI's public EllesmereUI.RoundedAttach, feature-checked; nothing
+-- of theirs is read or written.
+function Skin.RoundWith(button, tex)
+  if EUI and type(EUI.RoundedAttach) == "function" then pcall(EUI.RoundedAttach, button, tex) end
 end
 
 -------------------------------------------------------------
