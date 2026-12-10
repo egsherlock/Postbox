@@ -9870,10 +9870,11 @@ function MM.NewSinceVisit()
   return Arrived(snapshot)
 end
 
--- Quiet: the minimap icon's Alt-click settles New mail without a visit
--- (MinimapButton, Evaluate): New mail is then no longer true for this
--- character, and the icon looks as if this character had no mail waiting
--- (Mail on other characters' look, or Nothing waiting's). Nothing is
+-- Quiet: the minimap icon's Alt-click settles its mail without a visit
+-- (MinimapButton, Evaluate): from any kind above Nothing waiting (s43
+-- f176), the icon then wears Nothing waiting's look, as if no mail were
+-- waiting anywhere, until more mail comes for this character or another
+-- (MM.QuietAll). Nothing is
 -- marked read and nothing is sent to the server: one saved time on this
 -- character's watch (`quietAt`, with the latest-senders line as it stood,
 -- `quietFrom`), compared whenever the icon reads, with no timer of its own.
@@ -9889,7 +9890,9 @@ end
 --     a sale heard before the quiet lands quietly and one heard after it
 --     wakes it (the icon's one landing timer is armed while quiet:
 --     MinimapButton's Evaluate);
---   * notes let go past the list's cap since the quiet.
+--   * notes let go past the list's cap since the quiet;
+--   * the other characters' mail rising above the lowest it has been since
+--     the quiet (`quietAlts`, MM.QuietAll).
 -- With Remember mailboxes off there is no quiet: New mail is the game's
 -- flag alone then.
 do
@@ -9909,6 +9912,9 @@ do
     else
       watch.quietAt, watch.quietFrom, watch.lastNewAt = nil, nil, nil
     end
+    -- The other characters' floor is taken at the icon's next reading
+    -- (MM.QuietAll), which the click makes at once.
+    watch.quietAlts = nil
     -- s42 T03: on a record out of date (MM.Stale) the quiet decides "+" or
     -- "?" (MM.Tally), so the window's plate and foot are read again, if
     -- it is showing. Nothing otherwise: no other count reads the quiet.
@@ -9961,6 +9967,32 @@ do
   function MM._QuietHeard(now)
     local watch = MyWatch(false)
     if watch and watch.quietAt then watch.lastNewAt = now end
+  end
+
+  -- s43 f176: the quiet as the minimap icon reads it (Evaluate), every
+  -- kind. `sum`: the other characters' mail to collect and sales on their
+  -- way, not hidden (a sale landing moves from one to the other, and
+  -- collecting lowers it). The quiet keeps the lowest sum seen since it
+  -- began (`quietAlts`; a quiet saved without one, by 2.1, takes the first
+  -- it sees) and ends once the sum rises above it: more mail came for
+  -- another character. -> whether a quiet stands.
+  function MM.QuietAll(sum)
+    local watch = MyWatch(false)
+    if not watch then return false end
+    -- (A visit clears the quiet, _SettleWatch: its floor goes here.)
+    local at = watch.quietAt and MM.QuietAt()
+    if not at then
+      if watch.quietAlts ~= nil then watch.quietAlts = nil end
+      return false
+    end
+    sum = tonumber(sum) or 0
+    local low = tonumber(watch.quietAlts)
+    if low and sum > low then
+      watch.quietAt, watch.quietFrom, watch.lastNewAt, watch.quietAlts = nil, nil, nil, nil
+      return false
+    end
+    if not low or sum < low then watch.quietAlts = sum end
+    return true
   end
 end
 
