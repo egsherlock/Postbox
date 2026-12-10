@@ -17956,14 +17956,19 @@ local function BuildDetail(panel)
   -- the PANEL being shown, not the list container, and a hidden frame keeps its
   -- rect -- so the virtualiser's viewport maths, the scroll clamp and the row
   -- binds all still produce the list that is waiting when it reappears.
+  -- A look that lays the letter on a ground of its own (the Blizzard look's
+  -- open letter: Theme.DetailGround) is handed the view after the ground is
+  -- painted, and again as it closes.
   detail:SetScript("OnShow", function(self)
     PaintDetailGround(self)
     panel.MailListArea:Hide()
+    if Th().DetailGround then Th().DetailGround(self) end
     -- A mail opened to read ends Alt's marks, kept on or held (RV.Marks).
     RV.Marks.Sync(panel)
   end)
-  detail:SetScript("OnHide", function()
+  detail:SetScript("OnHide", function(self)
     panel.MailListArea:Show()
+    if Th().DetailGround then Th().DetailGround(self, true) end
     RV.Marks.Sync(panel)
   end)
   detail:Hide()

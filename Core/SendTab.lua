@@ -212,7 +212,16 @@ local function TextHeight(role, lines)
   local cached = measuredHeights[key]
   if cached then return cached end
 
-  local font = Theme.FontObject(role)
+  -- "letter": the Message box's own font where the look gives it one (the
+  -- Blizzard look's letter font, Skin.LetterFont), else the body font.
+  local font
+  if role == "letter" then
+    local skin = ns.Skin
+    font = skin and type(skin.LetterFont) == "function" and skin.LetterFont() or nil
+    if not font then font = Theme.FontObject("bodySmall") end
+  else
+    font = Theme.FontObject(role)
+  end
   local height
 
   if not measureString and UIParent then
@@ -249,10 +258,17 @@ end
 local function LabelHeight()    return TextHeight("label", 1) end
 local function GuidanceHeight() return TextHeight("secondary", K.GUIDANCE_LINES) end
 
--- The message wrap at its floor: MESSAGE_MIN_LINES of the body font plus the
--- padding the wrap's border takes.
+-- The message wrap at its floor: MESSAGE_MIN_LINES of the box's font plus the
+-- padding the wrap's border takes. The box's font is the body font, or the
+-- look's own for it (the Blizzard look's letter font): measured in that one,
+-- or the floor holds less than its lines.
+function ST.MessageRole()
+  local skin = ns.Skin
+  return (skin and type(skin.LetterFont) == "function") and "letter" or "bodySmall"
+end
+
 local function MessageMinHeight()
-  return TextHeight("bodySmall", K.MESSAGE_MIN_LINES) + 2 * K.BODY_PAD
+  return TextHeight(ST.MessageRole(), K.MESSAGE_MIN_LINES) + 2 * K.BODY_PAD
 end
 
 -- The "Attachments" caption's band, above the first row of slots. The
@@ -5134,13 +5150,15 @@ end
 -- capped by one drag.
 -------------------------------------------------------------
 
--- One rendered line of the body font, INCLUDING whatever leading the renderer
--- puts between two lines: two lines' measured height less one line's. Both
--- halves are cached by TextHeight, so this is two table lookups after the first
--- call. Never a hardcoded pixel count -- the whole point of section 1.
+-- One rendered line of the box's font (ST.MessageRole), INCLUDING whatever
+-- leading the renderer puts between two lines: two lines' measured height less
+-- one line's. Both halves are cached by TextHeight, so this is two table
+-- lookups after the first call. Never a hardcoded pixel count -- the whole
+-- point of section 1.
 local function BodyLineStep()
-  local step = TextHeight("bodySmall", 2) - TextHeight("bodySmall", 1)
-  if step < 1 then step = TextHeight("bodySmall", 1) end
+  local role = ST.MessageRole()
+  local step = TextHeight(role, 2) - TextHeight(role, 1)
+  if step < 1 then step = TextHeight(role, 1) end
   return max(1, step)
 end
 

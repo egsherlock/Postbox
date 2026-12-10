@@ -4642,6 +4642,7 @@ do
     T.NoteGround = Skin.NoteGround
     T.LineGround = Skin.LineGround
     T.PageGround = Skin.PageGround
+    T.DetailGround = Skin.DetailGround
     T.RuleGround = Skin.RuleGround
     T.RowQuiet = Skin.RowQuiet
     -- The game's UI scale or the screen moved: the papered rows laid again
@@ -5399,27 +5400,216 @@ do
     end
   end
 
+  -------------------------------------------------------------
+  -- The letter: the game's sheet and its letter font
+  -------------------------------------------------------------
+
+  -- The Mail tab's open letter (the reading view's letter box) and the
+  -- Send tab's Message box wear the game's own letter (his f181/f185/f187
+  -- picks, "Reading and writing"): the sheet the game writes and reads its
+  -- mail on, StationeryTest1 with its red-washed left edge (texels 0 to 40)
+  -- and its grain to its last texel, where StationeryTest2 takes it on with
+  -- the torn right edge, cut at texel 46, before the straight black rule
+  -- that file ends in (46 to 49, then nothing). Laid as the game lays it,
+  -- a texel a unit, cut from the top (MailFrame.lua: min(h, 256) / 256 of
+  -- the page) and never squeezed; past 256 units the page is stretched to
+  -- the box (the game's letter is never that tall). Light is the sheet,
+  -- Dark the same sheet at the rows' shade (DARK_V); None no sheet, the
+  -- dark list, as everywhere else.
+  --
+  -- The sheet runs to the box's edges, under its bevel, which covers its
+  -- outer three units as the game's insets cover their own ground: nothing
+  -- dark between the paper and the border (the field's own fill hidden
+  -- under it), no black rule. The bevel's corners, made for the game's dark
+  -- inset ground, carry a diagonal that reaches three units inside the rim
+  -- (UI-Frame-InnerTopLeft and its three twins: 6 units square, their
+  -- inner half a dark wedge over a clear corner); on the paper that wedge
+  -- stood as a dark notch at each corner. On a sheet each corner is cut to
+  -- its outer three units (its own art where the two rims meet), so the
+  -- rims meet square and the paper's corners are clean right angles inside
+  -- them. Off the sheet (None) the corners are whole again.
+  --
+  -- The words, in either box, are the game's letter font: a font object of
+  -- Postbox's own (Skin.LetterFont), never the game's MailTextFontNormal,
+  -- which UI packs re-face and recolour; at a size of its own (it does not
+  -- follow Text size), inked as the rows: the game's ink, clean, on Light;
+  -- the house's light ink with its shadow on Dark and on None.
+  local SHEET_RIGHT = "Interface\\Stationery\\StationeryTest2"
+  local LS = { EDGE = 40, TEAR = 46, RIGHT_W = 64, fonts = {} }
+  Parts.Letter = LS
+  -- The letter font's file per client language (the game's MailFont_Large).
+  LS.FILES = {
+    ruRU = { "Fonts\\FRIZQT___CYR.TTF", 15 }, zhCN = { "Fonts\\ARKai_T.ttf", 15 },
+    zhTW = { "Fonts\\blei00d.TTF", 15 }, koKR = { "Fonts\\2002.TTF", 14 },
+  }
+  -- The four corners' outer quarters, by INSET's keys: l, r, t, b.
+  LS.CUT = {
+    TopLeft = { 0, 0.5, 0, 0.5 }, TopRight = { 0.5, 1, 0, 0.5 },
+    BottomLeft = { 0, 0.5, 0.5, 1 }, BottomRight = { 0.5, 1, 0.5, 1 },
+  }
+
+  -- The letter font, made once: `shaded` the one with the house's drop
+  -- shadow (Dark, None), else clean (Light). A shadow is drawn from the font
+  -- object, so each is an object of its own. -> the font, or nil.
+  function Skin.LetterFont(shaded)
+    local key = shaded and "shaded" or "clean"
+    local made = LS.fonts[key]
+    if made ~= nil then return made or nil end
+    LS.fonts[key] = false
+    if type(CreateFont) ~= "function" then return nil end
+    local font = CreateFont(shaded and "PostboxLetterFontShaded" or "PostboxLetterFont")
+    if not font or type(font.SetFont) ~= "function" then return nil end
+    local spec = LS.FILES[type(GetLocale) == "function" and GetLocale() or ""]
+    local path, size = spec and spec[1] or "Fonts\\FRIZQT__.TTF", spec and spec[2] or 15
+    local ok, set = pcall(font.SetFont, font, path, size, "")
+    if not ok or set == false then
+      if type(STANDARD_TEXT_FONT) ~= "string" then return nil end
+      ok, set = pcall(font.SetFont, font, STANDARD_TEXT_FONT, size, "")
+      if not ok or set == false then return nil end
+    end
+    -- The game's letter ink (MailTextFontNormal's 0.18, 0.12, 0.06); each
+    -- text sets its own on itself.
+    if type(font.SetTextColor) == "function" then font:SetTextColor(0.18, 0.12, 0.06, 1) end
+    if type(font.SetShadowColor) == "function" and type(font.SetShadowOffset) == "function" then
+      if shaded then
+        local T = ns.Theme
+        local sh = T and T.Colors and T.Colors.textShadow
+        if type(sh) == "table" and type(sh[1]) == "number" and type(sh[2]) == "number" and type(sh[3]) == "number" then
+          font:SetShadowColor(sh[1], sh[2], sh[3], type(sh[4]) == "number" and sh[4] or 1)
+        else
+          font:SetShadowColor(0, 0, 0, 1)
+        end
+        font:SetShadowOffset(1, -1)
+      else
+        font:SetShadowColor(0, 0, 0, 0)
+        font:SetShadowOffset(0, 0)
+      end
+    end
+    LS.fonts[key] = font
+    return font
+  end
+
+  -- The sheet cut from the top to the box's height: once per height.
+  function LS.Cut(wrap, h)
+    local s = wrap.__pbSheet
+    if not s then return end
+    if type(h) ~= "number" then h = wrap:GetHeight() end
+    if type(h) ~= "number" or h <= 0 then return end
+    local v = (h < SIZE) and (h / SIZE) or 1
+    if s.v == v then return end
+    s.v = v
+    s[1]:SetTexCoord(0, LS.EDGE / SIZE, 0, v)
+    s[2]:SetTexCoord(LS.EDGE / SIZE, 1, 0, v)
+    s[3]:SetTexCoord(0, LS.TEAR / LS.RIGHT_W, 0, v)
+  end
+
+  -- The sheet's three pieces on `wrap`, made once: the red edge, the grain,
+  -- the torn edge; under the bevel's art, over the field's own ground.
+  local function SheetOf(wrap)
+    local s = wrap.__pbSheet
+    if s then return s end
+    s = {}
+    for i = 1, 3 do
+      local t = wrap:CreateTexture(nil, "BORDER", nil, -1)
+      t:SetTexture(i == 3 and SHEET_RIGHT or PAPER)
+      s[i] = t
+    end
+    s[1]:SetPoint("TOPLEFT", wrap, "TOPLEFT", 0, 0)
+    s[1]:SetPoint("BOTTOMLEFT", wrap, "BOTTOMLEFT", 0, 0)
+    s[1]:SetWidth(LS.EDGE)
+    s[3]:SetPoint("TOPRIGHT", wrap, "TOPRIGHT", 0, 0)
+    s[3]:SetPoint("BOTTOMRIGHT", wrap, "BOTTOMRIGHT", 0, 0)
+    s[3]:SetWidth(LS.TEAR)
+    s[2]:SetPoint("TOPLEFT", s[1], "TOPRIGHT", 0, 0)
+    s[2]:SetPoint("BOTTOMRIGHT", s[3], "BOTTOMLEFT", 0, 0)
+    wrap.__pbSheet = s
+    if type(wrap.HookScript) == "function" then
+      wrap:HookScript("OnSizeChanged", function(self, _, h) LS.Cut(self, h) end)
+    end
+    return s
+  end
+
+  -- The bevel's corners cut to their outer quarters (`cut`), or whole.
+  function LS.Corners(wrap, cut)
+    local holder = wrap.__pbBlizzBevel
+    local corners = holder and holder.__pbCorners
+    if not corners or (wrap.__pbSheetCut or false) == cut then return end
+    wrap.__pbSheetCut = cut
+    for i = 1, #INSET do
+      local spec = INSET[i]
+      local t = corners[spec.key]
+      local w, h = Parts.Size(spec.atlas)
+      local c = LS.CUT[spec.key]
+      if t and w and h and c then
+        if cut then
+          t:SetSize(w / 2, h / 2)
+          t:SetTexCoord(c[1], c[2], c[3], c[4])
+        else
+          t:SetSize(w, h)
+          t:SetTexCoord(0, 1, 0, 1)
+        end
+      end
+    end
+  end
+
+  -- The field's own dark ground under the sheet: hidden while the sheet
+  -- shows, back for the dark list. The Message box's grain is the field's
+  -- to fade (Parts.Field fades it always); the letter box's is its list's.
+  local function Fill(wrap, on)
+    local a = on and 1 or 0
+    if wrap.Center then wrap.Center:SetAlpha(a) end
+    if wrap.__pbLetter and wrap.pbSurfaceTexture then wrap.pbSurfaceTexture:SetAlpha(a) end
+  end
+
+  -- The sheet on `wrap` as Row texture says.
+  function LS.Lay(wrap, mode)
+    local on = mode ~= "none"
+    local s = (on or wrap.__pbSheet) and SheetOf(wrap)
+    if s then
+      local v = (mode == "dark") and DARK_V or 1
+      for i = 1, 3 do
+        s[i]:SetVertexColor(v, v, v, 1)
+        s[i]:SetShown(on)
+      end
+      if on then LS.Cut(wrap) end
+    end
+    LS.Corners(wrap, on)
+    Fill(wrap, not on)
+  end
+
+  -- A text's letter font for the setting: clean on the paper, shaded on the
+  -- shaded paper and the dark list. -> the font, or nil.
+  function LS.FontFor(mode)
+    return Skin.LetterFont(mode ~= "light")
+  end
+
   function Parts.MessageGround(wrap)
     grounds[wrap] = true
     if not R.mode then R.Install() end
     local mode = R.mode
-    local paper = wrap.__pbPaper
-    if mode ~= "none" and not paper then
-      -- Inside the bevel, over the dark ground, under the bevel's art.
-      paper = wrap:CreateTexture(nil, "BORDER", nil, -1)
-      paper:SetTexture(PAPER)
-      paper:SetTexCoord(PX0 / SIZE, PX1 / SIZE, PY0 / SIZE, PY1 / SIZE)
-      paper:SetPoint("TOPLEFT", wrap, "TOPLEFT", BEVEL, -BEVEL)
-      paper:SetPoint("BOTTOMRIGHT", wrap, "BOTTOMRIGHT", -BEVEL, BEVEL)
-      wrap.__pbPaper = paper
+    if not wrap.__pbPage then
+      -- The open letter and the Message box: the game's sheet (above).
+      LS.Lay(wrap, mode)
+      if wrap.__pbLetter then return LS.Words(wrap) end
+    else
+      local paper = wrap.__pbPaper
+      if mode ~= "none" and not paper then
+        -- Inside the bevel, over the dark ground, under the bevel's art.
+        paper = wrap:CreateTexture(nil, "BORDER", nil, -1)
+        paper:SetTexture(PAPER)
+        paper:SetTexCoord(PX0 / SIZE, PX1 / SIZE, PY0 / SIZE, PY1 / SIZE)
+        paper:SetPoint("TOPLEFT", wrap, "TOPLEFT", BEVEL, -BEVEL)
+        paper:SetPoint("BOTTOMRIGHT", wrap, "BOTTOMRIGHT", -BEVEL, BEVEL)
+        wrap.__pbPaper = paper
+      end
+      if paper then
+        local v = (mode == "dark") and DARK_V or 1
+        paper:SetVertexColor(v, v, v, 1)
+        paper:SetShown(mode ~= "none")
+      end
+      -- A page's words (the bag's), as the list's (Parts.PageWords).
+      Parts.PageWords(wrap)
     end
-    if paper then
-      local v = (mode == "dark") and DARK_V or 1
-      paper:SetVertexColor(v, v, v, 1)
-      paper:SetShown(mode ~= "none")
-    end
-    -- A page's words (the bag's), as the list's (Parts.PageWords).
-    if wrap.__pbPage then Parts.PageWords(wrap) end
     local scroll = wrap._scroll
     local box = scroll and type(scroll.GetScrollChild) == "function" and scroll:GetScrollChild() or nil
     if not box then return end
@@ -5427,7 +5617,45 @@ do
       box.__pbGroundHooked = true
       hooksecurefunc(box, "SetFontObject", Words)
     end
+    if not wrap.__pbPage then
+      -- The Message box writes in the letter font (Theme.SetBoxFont: the
+      -- font it takes again, never its own instance); its SetFontObject
+      -- comes back to Words, which inks it.
+      local font = LS.FontFor(mode)
+      local T = ns.Theme
+      if font and box.__pbFont ~= font and T and type(T.SetBoxFont) == "function" then T.SetBoxFont(box, font) end
+      local ph = box._placeholder
+      if font and ph and type(ph.SetFontObject) == "function" and ph.__pbLetterFont ~= font then
+        ph.__pbLetterFont = font
+        ph:SetFontObject(font)
+      end
+    end
     Words(box)
+  end
+
+  -- The open letter's words: the letter font, inked as the Message box's.
+  function LS.Words(wrap)
+    local fs = wrap.__pbLetterText
+    local T = ns.Theme
+    if not (fs and T) then return end
+    local font = LS.FontFor(R.mode)
+    if font and fs.__pbLetterFont ~= font then
+      fs.__pbLetterFont = font
+      fs:SetFontObject(font)
+      -- Laid out again in it: the body's height is measured from its text.
+      local text = fs:GetText()
+      if text then
+        fs:SetText("")
+        fs:SetText(text)
+      end
+      local child = fs:GetParent()
+      if child and type(fs.GetStringHeight) == "function" then
+        local h = fs:GetStringHeight()
+        if type(h) == "number" then child:SetHeight(h > 10 and h or 10) end
+      end
+    end
+    T.SetColor(fs, "textPrimary", T.ROW)
+    Shadow(fs, R.light)
   end
 
   function Parts.MessageGrounds()
@@ -5444,6 +5672,120 @@ do
     frame.__pbPage = true
     Parts.MessageGround(frame)
     return R.mode ~= "none"
+  end
+
+  -- The reading view (Core/CollectTab.lua's detail), as the game opens a
+  -- letter (his picks f177 to f187): no dark card. "From:" and "Subject:"
+  -- (the game's own FROM and MAIL_SUBJECT_LABEL) stand on the window's
+  -- stone beside the sender (its class colour) and the subject (the game's
+  -- gold), the mail's facts under them, then the letter on the game's sheet
+  -- in the letter font (above), the tiles and the buttons on the stone, as
+  -- they were. The card's fill, its grain, its ground and its bevel are put
+  -- away, and the Mail tab's own content under it (its top row and foot,
+  -- which the card's ground covered) is out of sight while the letter is
+  -- open, so the stone that shows is the window's own, at the window's
+  -- Background opacity. Theme.DetailGround: on each show, after the ground
+  -- is painted, and as it closes (`closing`). A few alphas and colours per
+  -- open; the labels and the sheet made once.
+  local function Hush(r, hide)
+    if not (r and type(r.SetAlpha) == "function" and type(r.GetAlpha) == "function") then return end
+    if hide then
+      local a = r:GetAlpha()
+      if r.__pbUnderA == nil and type(a) == "number" and a > 0 then
+        r.__pbUnderA = a
+        r:SetAlpha(0)
+      end
+    elseif r.__pbUnderA then
+      if r:GetAlpha() == 0 then r:SetAlpha(r.__pbUnderA) end
+      r.__pbUnderA = nil
+    end
+  end
+  local function HushAll(hide, detail, list, ...)
+    for i = 1, select("#", ...) do
+      local r = select(i, ...)
+      if r ~= detail and r ~= list then Hush(r, hide) end
+    end
+  end
+  function LS.Under(detail, hide)
+    local panel = detail:GetParent()
+    if not panel then return end
+    HushAll(hide, detail, panel.MailListArea, panel:GetChildren())
+    HushAll(hide, detail, panel.MailListArea, panel:GetRegions())
+  end
+
+  -- "From:" and "Subject:" in the font and on the line of what they name,
+  -- their right edges in one column; the sender and the subject start after
+  -- it. Without the game's words the header stays as it was.
+  function LS.Header(detail)
+    local T = ns.Theme
+    local from, subject = _G.FROM, _G.MAIL_SUBJECT_LABEL
+    local sender, line = detail.Sender, detail.Subject
+    if not (T and T.Metrics and type(from) == "string" and type(subject) == "string" and sender and line) then return end
+    local M = T.Metrics
+    local a, b = detail.__pbFromLabel, detail.__pbSubjectLabel
+    if not a then
+      a = T.CreateText(detail, "heading")
+      b = T.CreateText(detail, "body")
+      if not (a and b) then return end
+      a:SetJustifyH("RIGHT")
+      b:SetJustifyH("RIGHT")
+      a:SetWordWrap(false)
+      b:SetWordWrap(false)
+      a:SetText(from)
+      b:SetText(subject)
+      a:SetPoint("TOPRIGHT", sender, "TOPLEFT", -M.tightGap, 0)
+      b:SetPoint("TOPRIGHT", line, "TOPLEFT", -M.tightGap, 0)
+      detail.__pbFromLabel, detail.__pbSubjectLabel = a, b
+    end
+    -- The game's labels are white (GameFontHighlight), its subject gold.
+    T.SetColor(a, "textPrimary")
+    T.SetColor(b, "textPrimary")
+    local col = math.ceil(math.max(a:GetStringWidth() or 0, b:GetStringWidth() or 0))
+    if detail.__pbLabelCol ~= col then
+      detail.__pbLabelCol = col
+      sender:ClearAllPoints()
+      sender:SetPoint("TOPLEFT", detail, "TOPLEFT", M.inset + col + M.tightGap, -M.inset)
+      sender:SetPoint("RIGHT", detail, "RIGHT", -M.inset, 0)
+    end
+    local r, g, b = Parts.FontRGB("GameFontNormal", 1, 0.82, 0)
+    line:SetTextColor(r, g, b, 1)
+  end
+
+  function Skin.DetailGround(detail, closing)
+    if type(detail) ~= "table" then return end
+    if closing then return LS.Under(detail, false) end
+    if not R.mode then R.Install() end
+    if detail.Center then detail.Center:SetAlpha(0) end
+    if detail.pbSurfaceTexture then detail.pbSurfaceTexture:SetAlpha(0) end
+    if detail.__pbGround then detail.__pbGround:SetAlpha(0) end
+    local bevel = detail.__pbBlizzBevel
+    if bevel then bevel:Hide() end
+    LS.Under(detail, true)
+    LS.Header(detail)
+    -- The header's words stand on the window's rock now: under Background
+    -- opacity they take its patch, as the Send tab's captions do
+    -- (Theme.OnWindow marks them; the window's walk lays the patches).
+    local T = ns.Theme
+    if not detail.__pbOnStone and T and type(T.OnWindow) == "function" then
+      detail.__pbOnStone = true
+      T.OnWindow(detail.Sender, "window")
+      T.OnWindow(detail.Subject, "window")
+      T.OnWindow(detail.Info, "window")
+      if detail.__pbFromLabel then
+        T.OnWindow(detail.__pbFromLabel, "window", "RIGHT")
+        T.OnWindow(detail.__pbSubjectLabel, "window", "RIGHT")
+      end
+    end
+    local O = Parts.Opacity
+    if O and O.alpha < 1 and type(O.Walked) == "function" then
+      local window = DressedWindowOf(detail)
+      if window then O.Walked(window) end
+    end
+    local card = detail.BodyCard
+    if card and detail.BodyText then
+      card.__pbLetter, card.__pbLetterText = true, detail.BodyText
+      Parts.MessageGround(card)
+    end
   end
 
   -- The setting changed (Options > Window): the inks put in force and every
