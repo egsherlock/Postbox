@@ -1941,14 +1941,18 @@ do
   -- Joined where a style dresses the window (ns.Skin: the Postbox style,
   -- EllesmereUI's, ElvUI's). With none, the game's own button art is no
   -- ring to share: the clock stands apart at the button's left as it always
-  -- has, a square key with its own ring, M.gap clear of the button.
+  -- has, a square key with its own ring, M.gap clear of the button. So it
+  -- does where the style's button wears its border off its own edge
+  -- (ns.Skin.ButtonRimOnEdge: EllesmereUI 10's own button skin), standing
+  -- as the Mail tab's History clock does beside Inbox.
   function ST.SyncSentClock(panel)
     panel = panel or ActivePanel()
     local clock = panel and panel.SentClock
     local button = panel and panel.FillButton
     if not (clock and button) then return end
     local on = ST.SentOn()
-    local joined = ns.Skin ~= nil
+    local skin = ns.Skin
+    local joined = skin ~= nil and not (type(skin.ButtonRimOnEdge) == "function" and not skin.ButtonRimOnEdge())
     if clock:IsShown() ~= on or panel._sentLead == nil or panel._sentJoined ~= joined then
       clock:SetShown(on)
       if panel._sentJoined ~= joined then
