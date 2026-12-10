@@ -33,6 +33,11 @@
   out before the new one fades in, so the two never show at once.
 - Options > Mail tab: **AH Sold icon** is now called **Sold auction icon**.
   Its two choices (Item icon, Gold) and what it does are the same.
+- Send tab: the recipient buttons (the star, Recent, Alts, Friends, Guild,
+  All) are now one joined bar with a thin line between buttons, like the
+  To field above them. The Blizzard look already drew them this way.
+- Manage Recipients: the filter buttons are one joined bar too, ending in
+  line with the sort button.
 - Mail tab, EllesmereUI style: with EllesmereUI's Rounded Buttons on, the
   tabs, Inbox, the History clock and the search bar round their corners
   like EllesmereUI's own buttons. Needs Blizz UI Enhanced on.
