@@ -1273,7 +1273,7 @@ local function Status(realm, name, now, look, st)
     st.realm, st.name, st.waiting, st.pending, st.sent = realm, name, 0, 0, 0
     st.soon, st.soonest, st.held, st.unseenDays, st.warn = nil, nil, nil, nil, false
     st.gone, st.goneSoonest, st.goneText, st.uncounted = nil, nil, nil, false
-    st.stuck, st.finished, st.onWay = 0, 0, 0
+    st.stuck, st.finished, st.onWay, st.partsOnly = 0, 0, 0, false
   else
     -- Every field it will carry, here and in MM.Characters, named at once so
     -- the table is sized once rather than grown twice; the ones left nil are
@@ -1282,7 +1282,8 @@ local function Status(realm, name, now, look, st)
       soon = nil, soonest = nil, held = nil, pending = 0, sent = 0, uncounted = false, unseenDays = nil, warn = false,
       gone = nil, goneSoonest = nil, goneText = nil,
       me = nil, hidden = nil, label = nil, text = nil,
-      stuck = 0, finished = 0, unlisted = 0, collect = 0, count = 0, box = 0, more = false, onWay = 0, returning = 0 }
+      stuck = 0, finished = 0, unlisted = 0, collect = 0, count = 0, box = 0, more = false, onWay = 0, returning = 0,
+      partsOnly = false }
   end
   st.seenAt = snap and snap.seenAt or nil
   local mails = snap and snap.mails or {}
@@ -1374,7 +1375,13 @@ local function Status(realm, name, now, look, st)
   -- (Unlisted): "N+" for what may still be there.
   if unlistedGone then st.uncounted = true end
   -- A sale noted in parts (2g): its gold may come in more mails than one.
-  if parts and not look then st.uncounted = true end
+  -- `partsOnly`: that is the whole of the "+", so it says how many mails
+  -- the count may still grow by and nothing more: no mail has come that the
+  -- count does not hold (the minimap icon's kinds, Evaluate, read it so).
+  if parts and not look then
+    st.partsOnly = not st.uncounted
+    st.uncounted = true
+  end
   st.warn = (st.soon ~= nil) or (st.unseenDays ~= nil)
   st.more = st.uncounted
   return st

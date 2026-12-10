@@ -1449,11 +1449,15 @@ local function Evaluate(v)
         -- listed, and the mail noted since. Never its Done mail.
         local n = tonumber(st.collect) or 0
         local b = tonumber(st.count) or 0
+        -- A "+" that is only a sale in parts on its way (MailMemory's
+        -- Status, `partsOnly`) is no mail come: it marks the number, and
+        -- decides no kind.
+        local came = st.uncounted and not st.partsOnly
         if st.me then
-          if here then n, b = here, hereBox or here elseif st.uncounted then unnamed = true end
+          if here then n, b = here, hereBox or here elseif came then unnamed = true end
           mine, boxMine = n, b
-        elseif n > 0 or st.uncounted then
-          alts = true
+        else
+          if n > 0 or came then alts = true end
           if st.uncounted then altMore = true end
         end
         all, boxAll = all + n, boxAll + b
