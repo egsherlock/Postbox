@@ -2748,20 +2748,31 @@ local function LayoutContactBar(panel)
   -- The star is the one fixed-width member of the bar, and its width tracks its
   -- favourite count, so read it rather than assuming the no-count width.
   -- Everything else -- All included -- is a tile sharing what is left.
+  --
+  -- One joined bar, the house's ring row (Inbox | Done, History's clock |
+  -- Received | Sent): each button over the last column of the one before
+  -- (a gap of -1), every button's own ring put away for one ring under the
+  -- whole bar, so each line between two shown neighbours is that ring
+  -- showing through the one column neither fill covers. The Blizzard look
+  -- draws this bar as one strip in the game's art, laid for the hair between
+  -- tiles (Skin_Blizzard's bar), and keeps that layout.
   local star = panel.FavoriteButton
-  local lead = ((star and star:GetWidth()) or BAR_ICON_W) + BAR_TILE_GAP
+  local joined = not Theme.NativeLook()
+  local gap = joined and -1 or BAR_TILE_GAP
+  local lead = ((star and star:GetWidth()) or BAR_ICON_W) + gap
 
   local usable = width - lead
   if usable < count then return end
 
-  panel._barColumns = Theme.ColumnEdges(usable, count, BAR_TILE_GAP, panel._barColumns)
+  panel._barColumns = Theme.ColumnEdges(usable, count, gap, panel._barColumns)
   local columns = panel._barColumns
 
-  local slot = 0
+  local slot, last = 0, nil
   for i = 1, #tiles do
     local b = tiles[i]
     if b._offered then
       slot = slot + 1
+      last = b
       local column = columns[slot]
       b:ClearAllPoints()
       b:SetWidth(max(column.width, 1))
@@ -2769,6 +2780,24 @@ local function LayoutContactBar(panel)
       FitTileLabel(b, column.width)
     end
   end
+  -- The ring: made the first time the bar is joined, on the bar under its
+  -- buttons, with the list of every cell it can hold (the star first); its
+  -- ends the star and the last shown button (All, which always stands). Its
+  -- ends round where a style rounds a joined row's (MailMemory.JoinRing).
+  local MM, ring = ns.MailMemory, bar.Ring
+  if joined and star and MM and MM.JoinRing then
+    if not ring then
+      ring = bar:CreateTexture(nil, "BACKGROUND", nil, -1)
+      ring:Hide()
+      bar.Ring = ring
+      bar.RingCells = { star }
+      for i = 1, #tiles do bar.RingCells[i + 1] = tiles[i] end
+    end
+    MM.JoinRing(ring, bar.RingCells, true, star, last)
+    MM.PaintRing(ring, star)
+    return
+  end
+  if ring and MM and MM.JoinRing then MM.JoinRing(ring, bar.RingCells, false) end
   -- Its ends, where a style rounds a strip's (ns.Skin.RoundStrip).
   if ns.Skin and ns.Skin.RoundStrip then ns.Skin.RoundStrip(bar, star, tiles) end
 end

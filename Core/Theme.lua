@@ -3282,6 +3282,9 @@ function Theme.RepaintAccentIcons()
   if send and send.ManageRecipients then Theme.PaintJoin(send.ManageRecipients) end
   -- And the Sent clock's, on Send mail.
   if send and send.SentClock then Theme.PaintJoin(send.SentClock) end
+  -- And the recipient bar's ring, under its joined buttons.
+  local bar = send and send.ContactBar
+  if bar and bar.Ring and ns.MailMemory then ns.MailMemory.PaintRing(bar.Ring, send.FavoriteButton) end
 end
 
 -- Window tabs, view segments and category tiles sample the accent at paint

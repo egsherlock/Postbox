@@ -655,9 +655,10 @@ end
 -- Buttons on), the boxes Postbox draws itself take the same corner: every
 -- plate standing alone (the window and Options tabs, Inbox, the clocks, the
 -- "+", the chips, the bug report's modes), the joined rows at their two outer
--- ends only (Inbox | Done, History's clock | Received | Sent: one ring), the
--- strips at their first and last shown box (the Send tab's recipient bar, the
--- Recipient Manager's filters, the bag's take-many arrows: Skin.RoundStrip),
+-- ends only (Inbox | Done, History's clock | Received | Sent, the Send tab's
+-- recipient bar and the Recipient Manager's filters: one ring), the strips
+-- at their first and last shown box (the bag's take-many arrows:
+-- Skin.RoundStrip),
 -- and each field as one bar (the field and the cells joined to it, rounded at
 -- the bar's outer ends). Rounded Buttons off, any other backend or look, or an
 -- EllesmereUI without these calls: nothing here runs past its first test, and
@@ -869,8 +870,9 @@ do
     R.Ring(sides.holder.Ring, nil, panel and panel._sidesOn and hist ~= nil, hist, sides[2])
   end
 
-  -- A strip: boxes a hair apart, read as one (the recipient bar, the
-  -- Recipient Manager's filters, the bag's take-many arrows). `lead` (may be
+  -- A strip: boxes a hair apart, read as one (the bag's take-many arrows;
+  -- the recipient bar and the Recipient Manager's filters only where a look
+  -- lays them a hair apart, otherwise one ring: R.Ring). `lead` (may be
   -- nil) stands first, then `tiles` in order; the first and the last SHOWN
   -- round their outer corners, the middles stay square. Called by the
   -- strip's own layout, which is where what shows is decided: the one rule

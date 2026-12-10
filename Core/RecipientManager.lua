@@ -2843,16 +2843,38 @@ function BUILD.CategoryBar(frame, band, searchWrap, sortButton)
     end
     local count = #shownTiles
     if count == 0 then return end
-    local left = ((frame.StarTile and frame.StarTile:GetWidth()) or BAR_STAR_W) + BAR_GAP
-    local usable = width - left
+    -- One joined bar, as the Send tab's (its LayoutContactBar): each tile
+    -- over the last column of the one before, one ring under the row. The
+    -- Blizzard look keeps the hair between tiles its art is laid for.
+    local star = frame.StarTile
+    local joined = star ~= nil and not Theme.NativeLook()
+    local gap = joined and -1 or BAR_GAP
+    local left = ((star and star:GetWidth()) or BAR_STAR_W) + gap
+    -- Joined, the last tile's last column is the bar's own last column.
+    local usable = width - left - (joined and 1 or 0)
     for index = 1, count do
       local tile = shownTiles[index]
       local from = left + math.floor(((index - 1) * usable / count) + 0.5)
       local to = left + math.floor((index * usable / count) + 0.5)
       tile:ClearAllPoints()
-      tile:SetWidth(math.max(1, to - from - BAR_GAP))
+      tile:SetWidth(math.max(1, to - from - gap))
       tile:SetPoint("TOPLEFT", catBar, "TOPLEFT", from, 0)
     end
+    -- The ring, made the first time the bar is joined, from the star to the
+    -- last shown tile (All, which always stands); its ends round where a
+    -- style rounds a joined row's (MailMemory.JoinRing).
+    local MM, ring = ns.MailMemory, catBar.Ring
+    if joined and MM and MM.JoinRing then
+      if not ring then
+        ring = catBar:CreateTexture(nil, "BACKGROUND", nil, -1)
+        ring:Hide()
+        catBar.Ring, catBar.RingCells = ring, frame.CategoryTiles
+      end
+      MM.JoinRing(ring, catBar.RingCells, true, star, shownTiles[count])
+      MM.PaintRing(ring, star)
+      return
+    end
+    if ring and MM and MM.JoinRing then MM.JoinRing(ring, catBar.RingCells, false) end
     -- Its ends, where a style rounds a strip's (ns.Skin.RoundStrip).
     if ns.Skin and ns.Skin.RoundStrip then ns.Skin.RoundStrip(catBar, frame.StarTile, shownTiles) end
   end
@@ -3340,6 +3362,9 @@ end
 function RM.RepaintLook()
   local frame = RM._frame
   if frame and frame.Search and frame.Search.PaintJoin then frame.Search.PaintJoin() end
+  -- The filter row's ring, in the ring its tiles would wear now.
+  local bar = frame and frame.CategoryBar
+  if bar and bar.Ring and ns.MailMemory then ns.MailMemory.PaintRing(bar.Ring, frame.StarTile) end
   local rows = RM._rows or {}
   for i = 1, #rows do rows[i]._star = nil end
   if frame and frame:IsShown() then UpdateVisibleRows() end
