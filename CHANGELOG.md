@@ -33,6 +33,12 @@
   out before the new one fades in, so the two never show at once.
 - Options > Mail tab: **AH Sold icon** is now called **Sold auction icon**.
   Its two choices (Item icon, Gold) and what it does are the same.
+- Mail tab, Blizzard look: an open letter no longer sits in a black panel.
+  It is on the game's own letter paper in the game's letter font, with
+  From and Subject above it.
+- Send tab, Blizzard look: the Message box uses the same letter paper and
+  letter font, so what you write looks like what you read. Both follow
+  Row texture (Light parchment, Dark parchment or None).
 - Send tab: the recipient buttons (the star, Recent, Alts, Friends, Guild,
   All) are now one joined bar with a thin line between buttons, like the
   To field above them. The Blizzard look already drew them this way.

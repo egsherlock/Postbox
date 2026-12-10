@@ -683,7 +683,9 @@ you open the options, and one on What's new? stays until you read it.
 - **Blizzard** (the default on the game's own UI), rebuilt from the game's
   own art: its window frame, red and dark buttons, tabs, boxes, dropdowns,
   checkboxes and scroll bars (bronze on WoW Forever), with your mail on the
-  game's letter paper. Its own settings on the Window tab: **Row texture**
+  game's letter paper. An open letter and the Send tab's Message box are
+  the game's own letter sheet in the game's letter font. Its own settings
+  on the Window tab: **Row texture**
   (Light parchment, Dark parchment or None), **Buttons** (All red; Mail red,
   rest dark; All dark) and **Background opacity**, and its own Font, Text
   style and Text weight. Texture packs restyle it.
