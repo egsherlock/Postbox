@@ -373,6 +373,14 @@ Warnings first, Expiring soonest, Most mail, Name or Last played.
   tooltip says when it sold and the price each where Postbox knows it.
   Two sales or more share one line, "On its way" and "12 sales", whose
   tooltip lists them by item. Once the gold lands, the row says AH Sold.
+- **Auctions that ended while you were away:** an auction of a single
+  item whose time ran out with no sale heard counts as one mail and shows
+  in gray as "AH Ended" with the item, in Mail Memory and the minimap
+  tooltip. Whether it sold or expired is not known until you visit a
+  mailbox, and the line's tooltip says so. Where Postbox cannot be sure
+  (a stack, or an auction it lost track of), the count keeps its "+"
+  instead. Postbox only reads the list of your auctions the game already
+  has; it asks the auction house for nothing.
 - **Expired mail** (time run out since that box's last visit) gathers at
   the foot of the box under its own line, says Expired with what became
   of it, and no longer asks you to log in for it; Earned and Spent count

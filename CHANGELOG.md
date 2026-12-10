@@ -12,6 +12,13 @@
   where its read dot stood. Click it to read it again or to reply.
 - Mail tab, Done: such a letter cannot be deleted until the game lists it
   again. Its x is faded and Delete is gray, and pointing at either says why.
+- Mail Memory and the minimap tooltip: auctions that ended while you were
+  away now count, shown in gray as "AH Ended" by item. The line's tooltip
+  says it is not yet known whether they sold, and to visit a mailbox to
+  see and relist what came back.
+- Mail Memory and the minimap tooltip: where Postbox cannot be sure an
+  auction ended, the count keeps its "+" rather than promise mail that
+  may not be there.
 - Options > Minimap, Play: four short bars under the enlarged preview show
   which kind is playing and how long until the next. A kind Play skips is
   faint.
