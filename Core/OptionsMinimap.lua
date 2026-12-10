@@ -112,7 +112,7 @@ local K = {
 
 local KINDS = { "new", "here", "alts", "none" }
 local WORDS = {
-  new = { "OPT_MINIMAP_LOOK_NEW_TITLE", "OPT_MINIMAP_LOOK_NEW_DESC" },
+  new = { "OPT_MINIMAP_LOOK_NEW_TITLE", "OPT_MINIMAP_LOOK_NEW_DESC_ANY" },
   here = { "OPT_MINIMAP_LOOK_HERE_TITLE", "OPT_MINIMAP_LOOK_HERE_DESC" },
   alts = { "OPT_MINIMAP_LOOK_ALTS_TITLE", "OPT_MINIMAP_LOOK_ALTS_DESC" },
   none = { "OPT_MINIMAP_LOOK_NONE_TITLE", "OPT_MINIMAP_LOOK_NONE_DESC" },
@@ -2505,7 +2505,7 @@ function Pages.minimap(col)
 
   -- When it shows: a tile each, in the order the rule reads them
   -- (MinimapButton's Evaluate); then the selected kind's rows, under its
-  -- name. What Ctrl-click on the icon does is in New mail's words.
+  -- name. What Alt-click on the icon does is in New mail's words.
   Rows.Group(block, L["OPT_MINIMAP_GROUP_SHOWS"])
   Kinds.Tiles(block, rows)
   Rows.Why(rows.here, "OPT_MINIMAP_WHY_MEMORY_SHOW")

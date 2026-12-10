@@ -521,11 +521,11 @@ end
 --           "none"): the first in the list that is true now and not set
 --           to Hidden, else Nothing waiting.
 --   new     New mail is true.
---   quiet   New mail would be true but was quieted (Alt-click on the
---           icon: MailMemory, MM.Quiet), so it is not, and Mail waiting
---           here is passed too: Mail on other characters or Nothing
---           waiting decides, as if this character had no mail waiting,
---           until more mail comes or a mailbox is opened.
+--   quiet   a kind above Nothing waiting would decide but the icon was
+--           quieted (Alt-click on the icon: MailMemory, MM.Quiet), so
+--           Nothing waiting decides (`row` "none", `new` false) until more
+--           mail comes, here or on another character, or a mailbox is
+--           opened.
 --   full    the icon at full size: Glowing, Lit or Dimmed (Size Full size).
 --   bright  the icon not a step back: Glowing or Lit (Dimmed unticked).
 --   glow    the icon wears its glow (and its pulse, with Pulse on): Glowing
@@ -1292,7 +1292,7 @@ end
 -- first time one is worn), at `sub` (main's sublevel; the layers one
 -- below and two above). Painted by Kinds.Paint.
 function Kinds.Set(holder, main, sub)
-  return { holder = holder, main = main, sub = sub or 0, under = false, over = false }
+  return { holder = holder, main = main, sub = sub or 0, under = false, over = false, mw = false, mh = false }
 end
 
 -- The layer texture `front` of `set`, made once.
@@ -1331,6 +1331,8 @@ function Kinds.Paint(set, spec, ov, w, h, gray, r, g, b, alpha, fixed)
   if spec.atlas then main:SetAtlas(spec.atlas) else main:SetTexture(spec.texture) end
   local s = ov and ov.scale or 1
   main:SetSize(w * s, h * s)
+  -- Kept: a twin left as painted takes its size back (Motion.Play).
+  set.mw, set.mh = w * s, h * s
   main:SetDesaturated(gray)
   main:SetVertexColor(r, g, b)
   local mx, my = 0, 0
@@ -1433,6 +1435,10 @@ local function Evaluate(v)
   -- EndedAway), so the icon's All characters number never reads exact
   -- beside a list that says "28+".
   local altMore, here, hereBox = false, nil, nil
+  -- `altSum`: the other characters' mail to collect and sales on their
+  -- way, not hidden (a sale landing moves one into the other, so it holds
+  -- still): what a quiet watches for a rise (MailMemory, MM.QuietAll).
+  local altSum = 0
   if memory and Memory and type(Memory.Characters) == "function" then
     local list = Memory.Characters()
     local warns = Memory.Warns
@@ -1449,12 +1455,17 @@ local function Evaluate(v)
         -- listed, and the mail noted since. Never its Done mail.
         local n = tonumber(st.collect) or 0
         local b = tonumber(st.count) or 0
+        -- A "+" that is only a sale in parts on its way (MailMemory's
+        -- Status, `partsOnly`) is no mail come: it marks the number, and
+        -- decides no kind.
+        local came = st.uncounted and not st.partsOnly
         if st.me then
-          if here then n, b = here, hereBox or here elseif st.uncounted then unnamed = true end
+          if here then n, b = here, hereBox or here elseif came then unnamed = true end
           mine, boxMine = n, b
-        elseif n > 0 or st.uncounted then
-          alts = true
+        else
+          if n > 0 or came then alts = true end
           if st.uncounted then altMore = true end
+          altSum = altSum + n + (tonumber(st.onWay) or 0)
         end
         all, boxAll = all + n, boxAll + b
         if not warn and warns and warns(st, warnMode) then warn = true end
@@ -1470,24 +1481,26 @@ local function Evaluate(v)
   local since = nil
   if memory and Memory and type(Memory.NewSinceVisit) == "function" then since = Memory.NewSinceVisit() end
   local new = lit and since ~= false
-  -- Quieted (MailMemory, MM.Quiet): New mail is not true, though the
-  -- mail is still unread. Asked only where New mail would be true.
+  -- Quieted (MailMemory, MM.Quiet; s43 f176, from any kind): asked on every
+  -- reading, so the quiet sees the other characters' mail rise or fall.
   local quiet = false
-  if new and memory and Memory and type(Memory.Quieted) == "function" then quiet = Memory.Quieted() and true or false end
-  if quiet then new = false end
+  if memory and Memory and type(Memory.QuietAll) == "function" then quiet = Memory.QuietAll(altSum) and true or false end
   -- The first kind in the list that is true and not Hidden decides; one on
   -- Hidden passes to the next, and where none is left, Nothing waiting's
-  -- look. Without Mail Memory, only New mail can be told. Quieted, this
-  -- character's mail decides nothing: New mail and Mail waiting here are
-  -- both passed, so the icon looks as it would with that mail collected.
+  -- look. Without Mail Memory, only New mail can be told.
   local row = "none"
   if new and Looks.Level(prefs, "new") > 0 then
     row = "new"
-  elseif memory and not quiet and (lit or mine > 0 or unnamed) and Looks.Level(prefs, "here") > 0 then
+  elseif memory and (lit or mine > 0 or unnamed) and Looks.Level(prefs, "here") > 0 then
     row = "here"
   elseif alts and Looks.Level(prefs, "alts") > 0 then
     row = "alts"
   end
+  -- Quieted, no mail decides: the icon takes Nothing waiting's look, with
+  -- no number (CountShown), until more mail comes. A quiet where nothing
+  -- would show above Nothing waiting has nothing to pass, and is not one.
+  if row == "none" then quiet = false end
+  if quiet then row, new = "none", false end
   -- Its look as its parts (Looks.Parts): a look saved before 2.1's rework
   -- reads as it always did.
   local shown, small, dim, glow = Looks.Drawn(prefs, row)
@@ -1723,9 +1736,9 @@ end
 -- The number the icon wears now: at full size only (none small). Small
 -- drawn full size (on EllesmereUI's button where their passes size the
 -- icon: EuiRestsSmall, `view.bigSmall`, set by its painter) has the room
--- and wears it too. None while New mail is quieted (Alt-click,
+-- and wears it too. None while the icon is quieted (Alt-click,
 -- view.quiet): the snoozed icon wears no number until more mail comes or
--- it is shown as new again; the tooltip still counts.
+-- the quiet is ended; the tooltip still counts.
 local function CountShown()
   return (view.full or view.bigSmall) and not view.quiet and view.count or 0
 end
@@ -1751,7 +1764,13 @@ end
 -- may stay applied under the next one, which nothing headless can tell.)
 -- One kind taking over from another at the same size cross-fades in 0.2 s
 -- in the same order, where the icon's own look differs; on the same look
--- the icon stands and only the glow moves (Motion.Faded). Pointed at, the small icon lifts in 0.2 s and
+-- the icon stands and only the glow moves (Motion.Faded). Two different
+-- icons (another art, or a layer worn or not) are never drawn together:
+-- the old one fades out and dips a little, the spot is bare for a breath,
+-- and the new one fades in as it settles (f171, "Fade through": OUT, GAP,
+-- IN, DIP); in a grow or a shrink that swap stands in the middle of the
+-- size's move. Its dark ground (the shadow) leaves and comes with it.
+-- Pointed at, the small icon lifts in 0.2 s and
 -- settles back the same. Animation groups on Postbox's own regions only,
 -- built once per host, played only for the moment a look changes: nothing
 -- runs in Lua while one plays, and nothing at all at rest.
@@ -1801,6 +1820,15 @@ do
   local CROSS = 0.2
   Motion.CROSS, Motion.NO_HOLD, Motion.GLOW_IN = CROSS, NO_HOLD, GLOW_IN
 
+  -- The hand-over between two different icons (f171 N04, "Fade through"):
+  -- the old one fades out over OUT (IN_OUT) as it dips to DIP of its size,
+  -- nothing is drawn for GAP, and the new one fades in over IN (OUT) as it
+  -- settles from DIP back to full. Where the size moves too, it keeps its
+  -- own Scale (no dip) and the bare beat stands at the middle of the move.
+  -- Below SEEN (1/255) an icon counts as gone.
+  local OUT, GAP, IN, DIP, SEEN = 0.15, 0.02, 0.30, 0.92, 1 / 255
+  Motion.OUT, Motion.GAP, Motion.IN, Motion.DIP = OUT, GAP, IN, DIP
+
   -- One arrival, one swell: one inside REPEAT seconds of the last is the
   -- same mail's echo (MB.NotifyArrival). `wantAt`: an arrival waiting for
   -- the icon to show it (Motion.Take); `lastAt`: the last swell played.
@@ -1821,8 +1849,18 @@ do
     return 1 - 2 * x * x
   end
 
-  -- A group of two alphas in order on `region`: a hold, then the fade.
-  local function Fade(region, mv)
+  -- The client's OUT as modelled here (a quadratic, as Ease models IN_OUT).
+  function Motion.EaseOut(x)
+    if x <= 0 then return 0 end
+    if x >= 1 then return 1 end
+    x = 1 - x
+    return 1 - x * x
+  end
+
+  -- A group of two alphas in order on `region`: a hold, then the fade;
+  -- `scaled`: an icon's (or its ground's), with a Scale beside the fade
+  -- (the hand-over's dip; 1 to 1 otherwise), made once with it.
+  local function Fade(region, mv, scaled)
     local g = region:CreateAnimationGroup()
     g.region = region
     local hold = g:CreateAnimation("Alpha")
@@ -1831,20 +1869,78 @@ do
     fade:SetOrder(2)
     fade:SetSmoothing("IN_OUT")
     if g.SetToFinalAlpha then g:SetToFinalAlpha(true) end
-    g.hold, g.fade = hold, fade
+    g.hold, g.fade, g.ease, g.scale = hold, fade, "IN_OUT", false
+    if scaled then
+      local sc = g:CreateAnimation("Scale")
+      sc:SetOrder(2)
+      sc:SetSmoothing("IN_OUT")
+      g.scale, sc.__pbA, sc.__pbD, sc.__pbE, sc.__pbX, sc.__pbY = sc, 1, 0, "IN_OUT", 0, 0
+    end
     local function Over() Motion.Over(mv, g) end
     g:SetScript("OnFinished", Over)
     g:SetScript("OnStop", Over)
     return g
   end
 
-  local function Set(g, from, to, hold, dur)
+  -- A group's Scale from `a` to `b` over `dur`, eased `smooth`, round the
+  -- picture's centre (the region's own offset from it, as Kinds.Paint
+  -- placed it: never read back). Each setter only where its value moved,
+  -- so a group that never dips keeps a Scale of 1 to 1 and sets nothing.
+  local function ScaleSet(sc, region, a, b, dur, smooth)
+    if sc.__pbA ~= a or sc.__pbB ~= b then
+      sc.__pbA, sc.__pbB = a, b
+      if sc.SetScaleFrom then
+        sc:SetScaleFrom(a, a)
+        sc:SetScaleTo(b, b)
+      elseif sc.SetFromScale then
+        sc:SetFromScale(a, a)
+        sc:SetToScale(b, b)
+      end
+    end
+    if sc.__pbD ~= dur then
+      sc.__pbD = dur
+      sc:SetDuration(dur)
+    end
+    if sc.__pbE ~= smooth then
+      sc.__pbE = smooth
+      sc:SetSmoothing(smooth)
+    end
+    local x, y = -(region.__pbOx or 0), -(region.__pbOy or 0)
+    if (sc.__pbX ~= x or sc.__pbY ~= y) and sc.SetOrigin then
+      sc.__pbX, sc.__pbY = x, y
+      sc:SetOrigin("CENTER", x, y)
+    end
+  end
+
+  -- `smooth`: the fade's (IN_OUT unless given); `sFrom`, `sTo`: its Scale
+  -- (1 unless given). Kept on the group (Motion.At): where it stands is
+  -- worked out from this record, never read back from the client.
+  local function Set(g, from, to, hold, dur, smooth, sFrom, sTo)
+    hold = math.max(NO_HOLD, hold)
+    smooth, sFrom, sTo = smooth or "IN_OUT", sFrom or 1, sTo or 1
     g.hold:SetFromAlpha(from)
     g.hold:SetToAlpha(from)
-    g.hold:SetDuration(math.max(NO_HOLD, hold))
+    g.hold:SetDuration(hold)
     g.fade:SetFromAlpha(from)
     g.fade:SetToAlpha(to)
     g.fade:SetDuration(dur)
+    if g.ease ~= smooth then
+      g.ease = smooth
+      g.fade:SetSmoothing(smooth)
+    end
+    if g.scale then ScaleSet(g.scale, g.region, sFrom, sTo, dur, smooth) end
+    g.rF, g.rT, g.rH, g.rD, g.sF, g.sT, g.rAt = from, to, hold, dur, sFrom, sTo, Now()
+  end
+
+  -- Where group `g` has its region at `now`, by its record (Set): alpha,
+  -- scale, and whether its fade has begun (past its hold).
+  function Motion.At(g, now)
+    local t = now - (g.rAt or now) - (g.rH or 0)
+    if t <= 0 then return g.rF or 1, g.sF or 1, false end
+    local d = g.rD or 0
+    local e = 1
+    if t < d then e = (g.ease == "OUT") and Motion.EaseOut(t / d) or Motion.Ease(t / d) end
+    return g.rF + (g.rT - g.rF) * e, g.sF + (g.sT - g.sF) * e, true
   end
 
   -- The glow's fade, with where and when it runs kept for Motion.GlowNow.
@@ -1859,7 +1955,14 @@ do
     local icon, twin = set.main, twins.main
     local mv = { frame = frame, icon = icon, twin = twin, glow = glow, pulse = pulse, done = done,
       set = set, twins = twins, layerFades = {}, live = 0, wantPulse = false, glowOut = false,
-      halo = false, swell = false, swellPulse = false, swellShow = 0, gw = 0, gh = 0 }
+      halo = false, swell = false, swellPulse = false, swellShow = 0, gw = 0, gh = 0,
+      -- The hand-over (Play): `through` while one runs, `hk` what this
+      -- change's moved ("through", "cross", "size", "none"; Motion.Ground
+      -- times the ground by it), its times; `carry`: where a hand-over cut
+      -- short stood (Motion.Stop, in `cv`, one table kept), `gCarry` its
+      -- ground; `ground`, `gWant`: the ground's group and what it shows.
+      through = false, hk = false, hL = 0, hI = 0, hD = 0, hO = 0, hDip = 1, carry = false, gCarry = false,
+      cv = { a = 0, s = 1, full = 1, keep = false, under = false, over = false }, ground = false, gWant = false }
     local grow = frame:CreateAnimationGroup()
     local scale = grow:CreateAnimation("Scale")
     if scale.SetOrigin then scale:SetOrigin("CENTER", 0, 0) end
@@ -1868,7 +1971,7 @@ do
     grow:SetScript("OnFinished", Over)
     grow:SetScript("OnStop", Over)
     mv.grow = grow
-    mv.iconFade, mv.twinFade, mv.glowFade = Fade(icon, mv), Fade(twin, mv), Fade(glow, mv)
+    mv.iconFade, mv.twinFade, mv.glowFade = Fade(icon, mv, true), Fade(twin, mv, true), Fade(glow, mv)
     mv.twinFade.twin = true
     -- The art's own pixel snapping, put back when a motion ends: a hard
     -- edge snapped while it scales steps through whole pixels.
@@ -1970,7 +2073,7 @@ do
   local function LayerFade(mv, region, twin)
     local g = mv.layerFades[region]
     if not g then
-      g = Fade(region, mv)
+      g = Fade(region, mv, true)
       g.twin = twin
       mv.layerFades[region] = g
     end
@@ -1991,18 +2094,58 @@ do
     if g.__pbLive then Motion.Over(mv, g) end
   end
 
+  -- A hand-over cut short at `now`: where its icons stood, by the groups'
+  -- records (Motion.At), into `mv.carry` (Motion.Play starts the next one
+  -- from there): the new icon's alpha and scale once it had begun to come
+  -- in; before that the old one's, still leaving, which keeps the twin
+  -- as it is painted (`keep`, with the layers it wore); 0 where neither was
+  -- drawn. And its ground's alpha (`gCarry`, Motion.Ground).
+  local function Catch(mv, now)
+    local g = mv.ground
+    if g and g.__pbLive then mv.gCarry = (Motion.At(g, now)) end
+    if not (mv.through and mv.iconFade.__pbLive) then return end
+    local c = mv.cv
+    local a, s, begun = Motion.At(mv.iconFade, now)
+    c.keep, c.under, c.over, c.full = false, false, false, mv.iconFade.rT or 1
+    if not begun then
+      a, s = 0, 1
+      if mv.twinFade.__pbLive then
+        a, s = Motion.At(mv.twinFade, now)
+        c.full = mv.twinFade.rF or 1
+        local b, lf = mv.twins, mv.layerFades
+        c.keep = true
+        c.under = (b.under and lf[b.under] and lf[b.under].__pbLive) and true or false
+        c.over = (b.over and lf[b.over] and lf[b.over].__pbLive) and true or false
+      end
+    end
+    c.a, c.s = a, s
+    mv.carry = c
+  end
+
+  -- Whether the change being painted keeps the twin as it stands (a
+  -- hand-over cut short while its old icon was still leaving): the caller
+  -- then leaves it unpainted.
+  function Motion.Kept(mv)
+    return mv ~= nil and mv.carry and mv.carry.keep or false
+  end
+
   -- Every group of `mv` stopped where it stands; the look the caller
   -- paints next stands, and the caller decides the pulse (a glow cut short
-  -- starts none of its own). The arrival's halo, once seen, fades on.
+  -- starts none of its own). The arrival's halo, once seen, fades on. A
+  -- hand-over cut short is caught first (Catch).
   function Motion.Stop(mv)
     if not mv then return end
     mv.wantPulse = false
+    mv.carry, mv.gCarry = false, false
     if mv.live <= 0 then return end
+    local now = Now()
+    if now then Catch(mv, now) end
     Halt(mv, mv.grow)
     Halt(mv, mv.iconFade)
     Halt(mv, mv.twinFade)
     Halt(mv, mv.glowFade)
     for _, g in pairs(mv.layerFades) do Halt(mv, g) end
+    if mv.ground then Halt(mv, mv.ground) end
   end
 
   -- The arrival's swell stopped too (the options' stage put away).
@@ -2047,9 +2190,11 @@ do
   -- the old look fading out over the same look fading in let the map show
   -- through the icon for the 0.2 s between (two half-strength copies cover
   -- three quarters), which read as a flicker. There the icon stands and
-  -- only the glow moves.
-  function Motion.Faded(cross, look, wasAlpha, alpha)
-    return cross and (look or (wasAlpha ~= nil and wasAlpha ~= alpha)) and true or false
+  -- only the glow moves -- unless `mv` was cut short in a hand-over
+  -- (Motion.Stop's carry), which the change then finishes.
+  function Motion.Faded(cross, look, wasAlpha, alpha, mv)
+    return cross and (look or (wasAlpha ~= nil and wasAlpha ~= alpha) or (mv ~= nil and mv.carry and true))
+      and true or false
   end
 
   -- An arrival waiting for the icon to show it (Motion.wantAt), taken by
@@ -2078,12 +2223,60 @@ do
     return true
   end
 
-  -- A layer of `set` that is worn now, faded from `from` to `to`.
-  local function FadeLayer(mv, region, twin, from, to, hold, dur)
+  -- A layer of `set` that is worn now, faded from `from` to `to` (eased
+  -- `smooth`, scaled `sFrom` to `sTo`: Set).
+  local function FadeLayer(mv, region, twin, from, to, hold, dur, smooth, sFrom, sTo)
     if not (region and region:IsShown()) then return end
     local g = LayerFade(mv, region, twin)
     if twin then region:SetAlpha(0) end
-    Set(g, from, to, hold, dur)
+    Set(g, from, to, hold, dur, smooth, sFrom, sTo)
+    Start(mv, g)
+  end
+
+  -- The icon's dark ground (the shadow, `region`), wanted at `alpha` where
+  -- `on`, as a look is painted: at once unless the change moved
+  -- (`moving`: Motion.Play ran for it); then it leaves with the old icon
+  -- and comes with the new one (or eases from one strength to the other
+  -- through the hand-over where both wear it), from where it stood (a fade
+  -- cut short: Motion.Stop's gCarry). A fade of its own still under way
+  -- in a paint that changed nothing goes on.
+  function Motion.Ground(mv, region, alpha, on, moving)
+    local to = on and alpha or 0
+    local from = mv.gCarry
+    if from == false then from = (region:IsShown() and mv.gWant) or 0 end
+    mv.gCarry, mv.gWant = false, to
+    local g = mv.ground
+    if g and g.region ~= region then
+      Halt(mv, g)
+      g = false
+    end
+    if g and g.__pbLive then
+      if moving then Halt(mv, g) else return end
+    end
+    local hk = moving and mv.live > 0 and mv.hk
+    if not hk or from == to then
+      region:SetAlpha(alpha)
+      region:SetShown(on)
+      return
+    end
+    if not g then
+      g = Fade(region, mv, true)
+      mv.ground = g
+    end
+    local hold, dur, smooth, sFrom, sTo = mv.hL, mv.hD, "IN_OUT", 1, 1
+    if hk == "through" then
+      if to == 0 then
+        dur, sTo = mv.hO, mv.hDip
+      elseif from == 0 then
+        hold, dur, smooth, sFrom = mv.hI, IN, "OUT", mv.hDip
+      else
+        dur = mv.hI + IN - mv.hL
+      end
+    end
+    g.twin = to == 0
+    region:SetAlpha(to)
+    region:Show()
+    Set(g, from, to, hold, dur, smooth, sFrom, sTo)
     Start(mv, g)
   end
 
@@ -2095,14 +2288,23 @@ do
   -- `quick`: the crossfade (CROSS, no hold) of a look that keeps its size;
   -- `a0`: where the glow stood as the change came (Motion.GlowNow); `swell`:
   -- the arrival's, in sr, sg, sb, coming up with the glow (or, where the
-  -- glow stays lit, after the icon's change and the rest).
-  function Motion.Play(mv, fromK, toK, cross, twinGray, twinAlpha, iconAlpha, glow, pulse, quick, a0, swell, sr, sg, sb)
+  -- glow stays lit, after the icon's change and the rest); `through`: the
+  -- two looks are different icons (another art or layer), handed over with
+  -- nothing of both drawn at once (OUT, GAP, IN, DIP above), as is any
+  -- change that comes while a hand-over is under way (Motion.Stop's carry:
+  -- the leave starts where that one stood, at once).
+  function Motion.Play(mv, fromK, toK, cross, twinGray, twinAlpha, iconAlpha, glow, pulse, quick, a0, swell, sr, sg, sb,
+                       through)
+    local carry = mv.carry
+    mv.carry = false
+    if carry then cross, through = true, true end
     local lift = fromK < 1 and toK < 1
     local growing = toK > fromK
     -- Leaving the glow, the icon trails it (LEAVE); `moved`: when the
     -- icon's own change is over, from now.
     local lead = (glow == "out") and LEAVE or 0
     local moved = 0
+    mv.through, mv.hk, mv.hL, mv.hD = false, "none", NO_HOLD + lead, CROSS
     if (fromK ~= toK or cross) and mv.icon.SetSnapToPixelGrid then Motion.Snap(mv, false) end
     if fromK ~= toK and mv.grow.scale.SetScaleFrom then
       local r = fromK / toK
@@ -2114,8 +2316,54 @@ do
       scale:SetSmoothing(lift and "OUT" or "IN_OUT")
       Start(mv, mv.grow)
       moved = dur
+      mv.hk, mv.hL, mv.hD = "size", NO_HOLD, dur
     end
-    if cross then
+    if cross and through then
+      -- The old icon out, a bare beat, the new one in: at once (after the
+      -- glow's lead) at one size, or round the middle of the size's move;
+      -- from a carry, at once from where it stood. An old icon not drawn
+      -- at all has no leave and no beat.
+      local a, b = mv.set, mv.twins
+      local sized = fromK ~= toK
+      local dip = sized and 1 or DIP
+      local fromA, fromS, keep, out = twinAlpha, 1, false, OUT
+      if carry then
+        -- The rest of a leave, as long as the strength left to it.
+        fromA, fromS, keep = carry.a, carry.s, carry.keep
+        if carry.full > 0 and fromA < carry.full then out = math.max(OUT / 3, OUT * fromA / carry.full) end
+      end
+      local t0 = NO_HOLD + lead
+      if sized and not carry then t0 = math.max(NO_HOLD, moved / 2 - OUT - GAP / 2) end
+      local inAt = t0
+      if fromA >= SEEN then
+        inAt = t0 + out + GAP
+        local toS = math.min(fromS, dip)
+        if keep then
+          -- Its look and size as painted (Kinds.Paint kept them).
+          if b.mw then mv.twin:SetSize(b.mw, b.mh) end
+          if carry.under then b.under:Show() end
+          if carry.over then b.over:Show() end
+        else
+          mv.twin:SetDesaturated(twinGray and true or false)
+        end
+        mv.twin:SetAlpha(0)
+        mv.twin:Show()
+        Set(mv.twinFade, fromA, 0, t0, out, "IN_OUT", fromS, toS)
+        Start(mv, mv.twinFade)
+        FadeLayer(mv, b.under, true, fromA, 0, t0, out, "IN_OUT", fromS, toS)
+        FadeLayer(mv, b.over, true, fromA, 0, t0, out, "IN_OUT", fromS, toS)
+      else
+        Kinds.Hide(b)
+      end
+      -- The old icon's glow gone too before the new icon comes.
+      if glow == "out" and inAt < NO_HOLD + GLOW_OUT then inAt = NO_HOLD + GLOW_OUT end
+      Set(mv.iconFade, 0, iconAlpha, inAt, IN, "OUT", dip, 1)
+      Start(mv, mv.iconFade)
+      FadeLayer(mv, a.under, false, 0, iconAlpha, inAt, IN, "OUT", dip, 1)
+      FadeLayer(mv, a.over, false, 0, iconAlpha, inAt, IN, "OUT", dip, 1)
+      mv.through, mv.hk, mv.hL, mv.hI, mv.hO, mv.hDip = true, "through", t0, inAt, out, dip
+      if inAt + IN > moved then moved = inAt + IN end
+    elseif cross then
       local hold = ((growing and not quick) and IN_HOLD or NO_HOLD) + lead
       local dur = quick and CROSS or (growing and IN_FADE or OUT_FADE)
       mv.twin:SetDesaturated(twinGray and true or false)
@@ -2131,6 +2379,11 @@ do
       FadeLayer(mv, a.under, false, 0, iconAlpha, hold, dur)
       FadeLayer(mv, a.over, false, 0, iconAlpha, hold, dur)
       if hold + dur > moved then moved = hold + dur end
+      mv.hk, mv.hL, mv.hD = "cross", hold, dur
+    else
+      -- Nothing of the old look moves: none of it stays drawn (a layer the
+      -- caller painted on the twin for a grow of one look).
+      Kinds.Hide(mv.twins)
     end
     if glow == "in" then
       -- After the icon's change and a rest, from where it stands (nothing,
@@ -2889,7 +3142,7 @@ local function EnsureEuiOverlay(btn)
       if Panel and type(Panel.Toggle) == "function" then Panel.Toggle(_G.Minimap or self, "minimap") end
       return
     end
-    -- Alt-click: quiet New mail, or show it as new again (MB.QuietClick).
+    -- Alt-click: quiet the icon, or end the quiet (MB.QuietClick).
     -- (Ctrl-click locks Postbox's own icon; theirs has no lock, so there it
     -- is a plain click, as Alt-click was before.)
     if IsAltKeyDown() then
@@ -2904,7 +3157,7 @@ local function EnsureEuiOverlay(btn)
   -- first look after a loading screen) begin by setting the button's
   -- visibility from the game's unread flag. Postbox mostly ADDS to that:
   -- the icon is on the map at least while the flag is up, but for Mail
-  -- waiting here on Hidden and a quieted New mail with Nothing waiting on
+  -- waiting here on Hidden and a quieted icon with Nothing waiting on
   -- Hidden (OnShow, below), and often longer. So
   -- when a pass hides a button Postbox wants shown, it is shown again
   -- right here, inside their pass -- before their placement runs, which then
@@ -2930,10 +3183,9 @@ local function EnsureEuiOverlay(btn)
   -- first test. Their button is a plain one, not protected; should it ever
   -- be, nothing is done in combat. `reHiding` keeps the hide from waking the
   -- re-show above: no loop between their show and this hide.
-  -- The other: New mail quieted (Evaluate), with Nothing waiting on Hidden
-  -- and Mail on other characters Hidden or not true, where the icon is
-  -- down as it would be with this character's mail collected, though the
-  -- flag is up.
+  -- The other: the icon quieted (Evaluate), with Nothing waiting on
+  -- Hidden, where the icon is down as Nothing waiting's look puts it,
+  -- though the flag may be up.
   overlay:SetScript("OnShow", function()
     if euiSkin.reHiding then return end
     local prefs = Settings()
@@ -3157,8 +3409,9 @@ ApplyEuiSkin = function()
   -- A change of size moves (Motion): their icon waits under our copy of
   -- the art, which grows or falls from the size painted last and hands
   -- back. Only where the art was up and is up, on a button on screen. A
-  -- kind taking over from another at the same size cross-fades on the
-  -- copy the same way (CROSS), where we draw both arts and not inside their
+  -- kind taking over from another at the same size cross-fades (or, to
+  -- another art, is handed over) on the copy the same way, where we draw
+  -- both arts and not inside their
   -- ring.
   local mv = EuiMotion(btn, icon)
   local glowing = Glowing()
@@ -3183,7 +3436,7 @@ ApplyEuiSkin = function()
   -- Only where the icon's own look moved does the copy take the stage and
   -- cross-fade (Motion.Faded): a change of glow alone leaves their icon
   -- standing, and the glow moves by itself.
-  local fade = Motion.Faded(cross, bright ~= wasBright or tinted or drawn, wasAlpha, alpha)
+  local fade = Motion.Faded(cross, bright ~= wasBright or tinted or drawn, wasAlpha, alpha, mv)
   overlay.__pbK, overlay.__pbBright, overlay.__pbAlpha, overlay.__pbGlow, overlay.__pbUp = k, bright, alpha, glowing, up
   overlay.__pbGray, overlay.__pbR, overlay.__pbG, overlay.__pbB = gray, tr, tg, tb
   overlay.__pbSpec, overlay.__pbOv = spec, ov
@@ -3198,9 +3451,13 @@ ApplyEuiSkin = function()
     -- as their icon is (fixed: the layer round it).
     Kinds.Paint(move.set, spec, ov, w, h, gray, tr, tg, tb, alpha, true)
     move.Art:SetAlpha(alpha)
-    local was = wasSpec or spec
-    Kinds.Paint(move.twins, was, wasOv, w, side * (was.aspect or 1), wasGray and true or false,
-      wasR or 1, wasG or 1, wasB or 1, wasAlpha or alpha, true)
+    -- (Not where a hand-over cut short keeps the old icon leaving as it
+    -- is: Motion.Kept.)
+    if not Motion.Kept(mv) then
+      local was = wasSpec or spec
+      Kinds.Paint(move.twins, was, wasOv, w, side * (was.aspect or 1), wasGray and true or false,
+        wasR or 1, wasG or 1, wasB or 1, wasAlpha or alpha, true)
+    end
     move:Show()
     Kinds.Alpha(set, 0)
   elseif Motion.Busy(mv) and overlay.__pbMove:IsShown() then
@@ -3211,21 +3468,20 @@ ApplyEuiSkin = function()
     Kinds.Alpha(set, alpha)
   end
 
+  -- Shown below, with the motion (Motion.Ground).
   local shadow = btn.__pbMailShadow
-  if Kinds.Shadow(prefs, row) or small then
+  local grounded = (Kinds.Shadow(prefs, row) or small) and true or false
+  if grounded then
     if not shadow then
       shadow = btn:CreateTexture(nil, "BACKGROUND", nil, -1)
       shadow:SetPoint("CENTER", icon, "CENTER", 0, -1)
       shadow:SetTexture(MEDIA .. "minimap-glow.tga")
       shadow:SetVertexColor(0, 0, 0)
       shadow:SetAlpha(0.9)
+      shadow:Hide()
       btn.__pbMailShadow = shadow
     end
     shadow:SetSize(artW * 1.3 * k, artH * 1.3 * k)
-    shadow:SetAlpha(small and MB.REST_SHADOW_ALPHA or 0.9)
-    shadow:Show()
-  elseif shadow then
-    shadow:Hide()
   end
 
   local glow = EuiGlow(btn, icon)
@@ -3289,8 +3545,9 @@ ApplyEuiSkin = function()
     local sr, sg, sb
     if swell then sr, sg, sb = Kinds.GlowRGB(prefs, row) end
     Motion.Play(mv, wasK, k, fade or bright ~= wasBright or tinted or drawn, wasGray, wasAlpha or alpha, alpha,
-      glowMove, pulseOn, cross, a0, swell, sr, sg, sb)
+      glowMove, pulseOn, cross, a0, swell, sr, sg, sb, drawn)
   end
+  if shadow then Motion.Ground(mv, shadow, small and MB.REST_SHADOW_ALPHA or 0.9, grounded, animate or cross) end
   return true
 end
 
@@ -3698,9 +3955,11 @@ local function ApplyLook(button)
   local pulseOn = level ~= "off"
 
   -- A change of size moves (Motion): from the size painted last, where the
-  -- art was up and is up, on a button on the map. A change of color or
-  -- art cross-fades within it, the twin wearing the look before. A kind of
-  -- mail taking over from another at the same size cross-fades (CROSS)
+  -- art was up and is up, on a button on the map. A change of color
+  -- cross-fades within it, the twin wearing the look before; a change of
+  -- art (or layer) is handed over, the old icon gone before the new one
+  -- comes (Motion.Play's `through`). A kind of mail taking over from
+  -- another at the same size does the same (CROSS, or the hand-over)
   -- where Postbox draws both arts and the change came from the mail, not
   -- from a setting (Kinds.fading); anything else is drawn at once.
   local mv = button.mv
@@ -3759,11 +4018,10 @@ local function ApplyLook(button)
 
   -- The shadow is the glow art in black at normal blend, a touch smaller
   -- and nudged down -- grounding rather than radiance. No pulse. Under the
-  -- small icon always, lighter: the ground that holds it on snow.
+  -- small icon always, lighter: the ground that holds it on snow. Shown
+  -- below, with the motion (Motion.Ground).
   local shadow = button.shadow
   shadow:SetSize(size * 1.8, size * 1.8)
-  shadow:SetAlpha(small and MB.REST_SHADOW_ALPHA or 0.9)
-  shadow:SetShown(Kinds.Shadow(prefs, row) or small)
 
   -- The count at full size only, coming in once a grow is over (the
   -- motion's end paints it); the marker on the full-size rect, over the art
@@ -3779,9 +4037,10 @@ local function ApplyLook(button)
   if animate or cross then
     -- The twin in the look before: its art, layer, color and place. Not
     -- where a kind takes over on the same look (Motion.Faded): the icon
-    -- stands, and only the glow moves.
-    local fade = Motion.Faded(cross, bright ~= wasBright or tinted or drawn, wasAlpha, alpha)
-    if animate or fade then
+    -- stands, and only the glow moves. Nor where a hand-over cut short
+    -- keeps the old icon leaving as it is (Motion.Kept).
+    local fade = Motion.Faded(cross, bright ~= wasBright or tinted or drawn, wasAlpha, alpha, mv)
+    if (animate or fade) and not Motion.Kept(mv) then
       local was = wasSpec or spec
       Kinds.Paint(button.twins, was, wasOv, size, size * (was.aspect or 1), wasGray and true or false, wasR or 1,
         wasG or 1, wasB or 1, wasAlpha or alpha, false)
@@ -3792,8 +4051,10 @@ local function ApplyLook(button)
     local sr, sg, sb
     if swell then sr, sg, sb = Kinds.GlowRGB(prefs, row) end
     Motion.Play(mv, wasK, k, fade or bright ~= wasBright or tinted or drawn, wasGray, wasAlpha or alpha, alpha,
-      glowMove, pulseOn, cross, a0, swell, sr, sg, sb)
+      glowMove, pulseOn, cross, a0, swell, sr, sg, sb, drawn)
   end
+  Motion.Ground(mv, shadow, small and MB.REST_SHADOW_ALPHA or 0.9, (Kinds.Shadow(prefs, row) or small) and true
+    or false, animate or cross)
 end
 
 -------------------------------------------------------------
@@ -3815,8 +4076,9 @@ function MB.AtMailbox()
   return (st and st.mailboxOpen) and true or false
 end
 
--- `quiet`: 1 while New mail shows (Alt-click quiets it), 2 while it is
--- quieted (Alt-click shows it as new again), else 0: the Alt line only
+-- `quiet`: 1 while a kind above Nothing waiting shows (Alt-click quiets
+-- it), 2 while the icon is quieted (Alt-click ends the quiet), else 0:
+-- the Alt line only
 -- while it would act. Shift's, Ctrl's (the lock), then Alt's, as the house
 -- table orders them.
 function MB.GestureLines(memory, hostMode, locked, atBox, quiet)
@@ -3833,7 +4095,7 @@ function MB.GestureLines(memory, hostMode, locked, atBox, quiet)
     if not hostMode then
       lines[#lines + 1] = L[locked and "MINIMAP_TIP_UNLOCK" or "MINIMAP_TIP_LOCK"]
     end
-    if quiet > 0 then lines[#lines + 1] = L[quiet == 2 and "MINIMAP_TIP_UNQUIET" or "MINIMAP_TIP_QUIET"] end
+    if quiet > 0 then lines[#lines + 1] = L[quiet == 2 and "MINIMAP_TIP_UNQUIET_ANY" or "MINIMAP_TIP_QUIET"] end
     MB._gestureLines[k] = lines
   end
   return lines
@@ -3965,7 +4227,7 @@ local function Reevaluate()
     Kinds.fading = false
   elseif view.count ~= count or view.more ~= more or view.quiet ~= quiet then
     -- The number, or its "+" coming or going (view.more), or the number
-    -- put away or back as New mail is quieted or shown again (CountShown).
+    -- put away or back as the icon is quieted or the quiet ends (CountShown).
     MB.PaintLog.Note("count", lit, shown, count, false)
     if view.holder then
       PaintCount(view.holder, view.anchor, view.side, CountShown(), MB._CountMore())
@@ -3994,12 +4256,13 @@ function MB._HoldCheck()
 end
 
 -- Alt-click on the icon (Postbox's own, or the overlay on EllesmereUI's):
--- while New mail shows, quiet it until more mail comes (MailMemory,
+-- while any kind above Nothing waiting shows (New mail, Mail waiting here,
+-- Mail on other characters), quiet it until more mail comes (MailMemory,
 -- MM.Quiet: one saved time, nothing marked read, nothing sent), the icon
--- then looking as if this character had no mail waiting (Evaluate); while
--- it is quieted, show it as new again; otherwise nothing, Remember mailboxes
--- off and at a mailbox included. The icon is read again first, so the
--- click acts on what it shows now. Answers whether it acted.
+-- then wearing Nothing waiting's look (Evaluate); while it is quieted, end
+-- the quiet, so it shows what it would have shown; otherwise nothing,
+-- Remember mailboxes off and at a mailbox included. The icon is read again
+-- first, so the click acts on what it shows now. Answers whether it acted.
 function MB.QuietClick()
   local Memory = ns.MailMemory
   if not (MemoryOn() and Memory and type(Memory.Quiet) == "function") or MB.AtMailbox() then return false end
@@ -4008,7 +4271,7 @@ function MB.QuietClick()
   Reevaluate()
   if view.quiet then
     Memory.Quiet(false)
-  elseif view.new then
+  elseif view.row ~= "none" then
     Memory.Quiet(true)
   else
     return false
@@ -4373,7 +4636,7 @@ ShowTooltip = function(button, hostMode)
   -- the one blank line, one to a line, a size under the facts.
   local locked = (not hostMode) and Settings().lock and true or false
   local hints = MB.GestureLines(memoryOn, hostMode and true or false, locked, MB.AtMailbox(),
-    (view.quiet and 2) or (view.new and 1) or 0)
+    (view.quiet and 2) or (view.row ~= "none" and 1) or 0)
   for i = 1, #hints do ns.Theme.TipHint(hints[i]) end
   GameTooltip:Show()
 end
@@ -4557,7 +4820,7 @@ local function Build()
       end
       return
     end
-    -- Alt-click: quiet New mail, or show it as new again (MB.QuietClick);
+    -- Alt-click: quiet the icon, or end the quiet (MB.QuietClick);
     -- Alt-right-click is still the options.
     if mouseButton == "LeftButton" and IsAltKeyDown() then
       if MB.QuietClick() and GameTooltip:IsOwned(self) then ShowTooltip(self) end
@@ -5894,10 +6157,9 @@ function MB.PaintStage(fig, kind, size, o, move)
     pulse:Stop()
     glow:Hide()
   end
+  -- (Shown below, with the motion: Motion.Ground.)
   local shadow = fig.shadow
   shadow:SetSize(size * 1.8, size * 1.8)
-  shadow:SetAlpha(small and MB.REST_SHADOW_ALPHA or 0.9)
-  shadow:SetShown(Kinds.Shadow(prefs, kind) or small)
   -- The count's sample at full size only, in once a grow is over; the
   -- marker on the full-size rect, as on the map.
   local n = (not small) and (MB.STAGE_COUNT[CountMode(prefs)] or 0) or 0
@@ -5913,17 +6175,19 @@ function MB.PaintStage(fig, kind, size, o, move)
   if swell then sr, sg, sb = Kinds.GlowRGB(prefs, kind, o.glow) end
   if animate or cross then
     -- As ApplyLook: the twin only where the icon's own look moved.
-    local fade = Motion.Faded(cross, bright ~= wasBright or tinted or drawn, wasAlpha, alpha)
-    if animate or fade then
+    local fade = Motion.Faded(cross, bright ~= wasBright or tinted or drawn, wasAlpha, alpha, mv)
+    if (animate or fade) and not Motion.Kept(mv) then
       local was = wasSpec or spec
       Kinds.Paint(fig.twins, was, wasOv, size, size * (was.aspect or 1), wasGray and true or false, wasR or 1,
         wasG or 1, wasB or 1, wasAlpha or alpha, false)
     end
     Motion.Play(mv, wasK, k, fade or bright ~= wasBright or tinted or drawn, wasGray, wasAlpha or alpha, alpha,
-      glowMove, pulseOn, cross, a0, swell, sr, sg, sb)
+      glowMove, pulseOn, cross, a0, swell, sr, sg, sb, drawn)
   elseif appear then
     Motion.Play(mv, k, k, false, false, alpha, alpha, "in", pulseOn, false, 0, true, sr, sg, sb)
   end
+  Motion.Ground(mv, shadow, small and MB.REST_SHADOW_ALPHA or 0.9, (Kinds.Shadow(prefs, kind) or small) and true
+    or false, animate or cross)
   return true
 end
 

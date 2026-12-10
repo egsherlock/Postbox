@@ -18,6 +18,12 @@
 
 ### Changed
 
+- Minimap icon: Alt-click now quiets it whatever it shows (New mail, Mail
+  waiting here or Mail on other characters). It rests as Nothing waiting
+  until more mail comes for any of your characters, and Alt-click again
+  brings it back.
+- Minimap icon: changing from one kind to another, the old icon now fades
+  out before the new one fades in, so the two never show at once.
 - Options > Mail tab: **AH Sold icon** is now called **Sold auction icon**.
   Its two choices (Item icon, Gold) and what it does are the same.
 
@@ -36,6 +42,11 @@
   other characters could list its sender as Unknown until you reopened
   the mailbox. The name now appears by itself a moment later, and Mail
   Memory and History keep it.
+- Minimap icon: a stack that sold in parts no longer shows the Mail
+  waiting look while its gold is still on its way. The count keeps its
+  "+" until the gold lands.
+- Send tab, EllesmereUI style: the Sent clock beside Send mail is a clean
+  square button again with EllesmereUI 10's new button look.
 - Options > Mail tab: the Preview's sold auctions follow AH Sold icon
   (the item that sold, or the gold coin). They always showed the coin.
 
