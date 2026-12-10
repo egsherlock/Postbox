@@ -7449,6 +7449,25 @@ local function RowTexts(mail, now, fs)
     -- stand, "× 4" (none for one), and nothing else: no mail to time yet.
     if mail.endedLine then
       if (tonumber(mail.n) or 0) > 1 and R and R.Shows("slots") then texts.slots = MM.TimesText(mail.n) end
+      -- s43 f182 U10 ("A dash"): where a time left would stand, a dash in
+      -- the rows' quiet ink (MEMORY_ENDED_CELL, the same in every language):
+      -- nothing to time yet, and it claims neither sold nor expired. Made
+      -- once an ink and kept with the counts (MM.Rest.times); left out with
+      -- the time column off (it is no fact to move to another figure).
+      if R and R.Shows("time") then
+        local times = MM.Rest.times
+        local hex = T.InkHex("textSecondary", T.ROW)
+        if times.hex ~= hex then
+          for key in pairs(times) do times[key] = nil end
+          times.n, times.hex = 0, hex
+        end
+        local dash = times.dash
+        if not dash then
+          dash = T.Colorize("textSecondary", L["MEMORY_ENDED_CELL"], T.ROW)
+          times.dash = dash
+        end
+        texts.time = dash
+      end
       return texts
     end
     -- An auction noted as it happened (3b, Arrivals.Row) says what its mail
