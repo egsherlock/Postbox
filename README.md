@@ -543,8 +543,7 @@ icon steps aside.
   for any of your characters: it wears Nothing waiting's look without a
   count, nothing is marked read, and the tooltip still counts your mail
   and says when you quieted it. It lasts through a reload, and ends when
-  more mail comes or you open the mailbox; Alt-click again stops
-  quieting.
+  more mail comes or you open the mailbox; Alt-click again undoes it.
 - **Expiring mail:** a small marker, red unless you pick another color, when
   mail on any character is about to be deleted or sent back. Under
   **Expiry marker** (Options > Minimap): **Shape** (Off, or dot, ring,
