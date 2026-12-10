@@ -5421,6 +5421,21 @@ do
     return true
   end
 
+  -- watch, seen, at, now -> whether an end of the character being played
+  -- counts now (O.Counts) and began to count after `at` (a quiet's time):
+  -- its end's hour and the slack past it.
+  function O.Woke(watch, seen, at, now)
+    local ends = watch.ends
+    if type(ends) ~= "table" or type(watch.endsX) ~= "table" then return false end
+    for j = 1, math.floor(#ends / 2) do
+      local e = ends[2 * j - 1]
+      if type(e) == "number" and e + MM.SALE_LANDS + O.SLACK > at and O.Counts(watch, j, seen, now, true) then
+        return true
+      end
+    end
+    return false
+  end
+
   -- watch, seen, now, mine -> how many of its ends count (O.Counts). Read,
   -- never written: any character's.
   function O.Ended(watch, seen, now, mine)
@@ -6881,7 +6896,7 @@ end
 -- one line an item (the item, its count muted), then why the outcome is not
 -- told: on the box of the character being played, until a mailbox is
 -- visited; on another's, until that character logs in (its name in its
--- class color, as MM.TakeHint names it); and that each sent one mail. Text
+-- class color, as MM.TakeHint names it); then to relist what came back. Text
 -- only: no item's tooltip is asked for (compat MUST 8). Built on hover.
 MM.ENDED_TIP_MAX = 16
 function MM.EndedLineTip(row, owner)
@@ -6906,7 +6921,7 @@ function MM.EndedLineTip(row, owner)
   else
     T.TipNote(L["MEMORY_ENDED_HERE"])
   end
-  T.TipNote(ns.Plural("MEMORY_ENDED_EITHER", total))
+  T.TipNote(L["MEMORY_ENDED_RELIST"])
   T.TipRowShow(owner)
   return true
 end
@@ -10590,14 +10605,20 @@ do
         local e = pending[i]
         local t = tonumber(e.t) or 0
         if t <= at then break end
-        -- (s43: an auction noted as ended whose mail came before the quiet,
-        -- A.NoteEnded: no mail since.)
-        if not (e.k == "ended" and (tonumber(e.te) or 0) + MM.SALE_LANDS <= at)
-            and (e.k ~= "sold" or MM.SaleLands(e) <= now) then
+        -- (s43: an auction noted as ended, A.NoteEnded, by when its mail
+        -- counts: its `lt`, else its end's hour. Counted before the quiet,
+        -- no mail since; not counting yet, not yet.)
+        if e.k == "ended" then
+          local lands = tonumber(e.lt) or ((tonumber(e.te) or 0) + MM.SALE_LANDS + MM.Owned.SLACK)
+          if lands > at and lands <= now then return nil end
+        elseif e.k ~= "sold" or MM.SaleLands(e) <= now then
           return nil
         end
       end
     end
+    -- s43: an auction of this character's that ended unheard and began to
+    -- count since the quiet (MM.Owned.Woke): more mail to collect.
+    if watch.endsX and MM.Owned.Woke(watch, snap and tonumber(snap.seenAt) or 0, at, now) then return nil end
     local more = tonumber(watch.pendingMoreAt)
     if more and more > at and more + MM.SALE_LANDS <= now then return nil end
     return at
