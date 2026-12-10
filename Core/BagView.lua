@@ -2699,6 +2699,9 @@ function Many.Build()
     T.SetPlateSelected(plate, false)
     if k == 1 then Many.Less = plate else Many.More = plate end
   end
+  -- The field between them makes the three one bar: its ends, where a style
+  -- rounds a strip's (ns.Skin.RoundStrip).
+  if ns.Skin and ns.Skin.RoundStrip then ns.Skin.RoundStrip(box, nil, { Many.Less, Many.More }) end
   -- The field: a hairline over and under the number, from plate to plate.
   for k = 1, 2 do
     local line = box:CreateTexture(nil, "ARTWORK")

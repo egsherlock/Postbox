@@ -648,6 +648,427 @@ function Skin.RoundWith(button, tex)
 end
 
 -------------------------------------------------------------
+-- Rounded corners on Postbox's own boxes (his f183 R01 and f184 R02 picks)
+-------------------------------------------------------------
+-- Where EllesmereUI rounds its own buttons (the api backend with its window
+-- engine's buttons, Skin.ButtonRimOnEdge false, and the player's Rounded
+-- Buttons on), the boxes Postbox draws itself take the same corner: every
+-- plate standing alone (the window and Options tabs, Inbox, the clocks, the
+-- "+", the chips, the bug report's modes), the joined rows at their two outer
+-- ends only (Inbox | Done, History's clock | Received | Sent: one ring), the
+-- strips at their first and last shown box (the Send tab's recipient bar, the
+-- Recipient Manager's filters, the bag's take-many arrows: Skin.RoundStrip),
+-- and each field as one bar (the field and the cells joined to it, rounded at
+-- the bar's outer ends). Rounded Buttons off, any other backend or look, or an
+-- EllesmereUI without these calls: nothing here runs past its first test, and
+-- every box is as it was.
+--
+-- How, by EllesmereUI's public calls only:
+--   * a plate, a ring, a strip: a shape from its first box to its last, round
+--     at its four corners. Two masks, each EllesmereUI.RoundBody on the box's
+--     common parent over a stand-in texture of ours (alpha 0) spanning the
+--     shape: radius 4 on the ring (the plate's edge texture, or the row's ring
+--     texture), radius 3 one unit in on the fills, selected wash, lit edge,
+--     underline and hover of the end boxes, as EllesmereUI rounds an inset
+--     fill inside its own ring. A middle box lies inside both shapes and keeps
+--     square corners. The masks go on Postbox's own textures and come off them
+--     again; nothing of EllesmereUI's is read or written.
+--   * a field: EllesmereUI.RoundCorners on the field's own frame with its
+--     border (the PP ring EllesmereUI's S.Panel drew on it, found by
+--     EllesmereUI itself), Solid: EllesmereUI rounds that ring and masks the
+--     field's fill and the joined cells inside it.
+-- EllesmereUI keeps its radius (4) in a file local, so the 4 here is ours.
+-- Every call is pcall'd; the first one to fail puts everything back square
+-- for the session (Round.broken) and nothing is called again.
+Skin.Round = {}
+do
+  local R = Skin.Round
+  local OUTER, INNER = 4, 3
+  local plates = setmetatable({}, { __mode = "k" })   -- plate -> its shape
+  local rings = setmetatable({}, { __mode = "k" })    -- ring texture -> shape
+  local strips = setmetatable({}, { __mode = "k" })   -- strip host -> shape
+  local wraps = setmetatable({}, { __mode = "k" })    -- field -> true while rounded, false while not
+  local hooked = false
+  local wrapOpts, wrapRoots, wrapTex = { roots = {}, textures = {}, style = "solid" }, nil, nil
+  wrapRoots, wrapTex = wrapOpts.roots, wrapOpts.textures
+
+  -- The engine's buttons are rounded, and the calls are there.
+  function R.Capable()
+    return not R.broken and BACKEND == "api" and EUI ~= nil
+      and type(EUI._RefreshButtonRounding) == "function"
+      and type(EUI.RoundBody) == "function" and type(EUI.RoundCorners) == "function"
+  end
+
+  function R.On()
+    if not R.Capable() then return false end
+    local db = EllesmereUIDB
+    return not (type(db) == "table" and db.roundedButtons == false)
+  end
+
+  local function Broke()
+    R.broken = true
+  end
+
+  -- A plate's insides: what its edge's inner corner must cut.
+  local function Inner(p, list, n)
+    local t = p._fill;           if t then n = n + 1; list[n] = t end
+    t = p.__activeBg;            if t then n = n + 1; list[n] = t end
+    t = p._bevel;                if t then n = n + 1; list[n] = t end
+    t = p._accent;               if t then n = n + 1; list[n] = t end
+    t = p.__pbHighlight;         if t then n = n + 1; list[n] = t end
+    return n
+  end
+
+  local function NewShape(host)
+    return { host = host, outer = {}, inner = {}, nOuter = 0, nInner = 0, wantO = {}, wantI = {} }
+  end
+
+  -- Takes `sh`'s masks off every texture it holds them on.
+  local function Clear(sh)
+    for i = 1, sh.nOuter do
+      local t = sh.outer[i]
+      if t and sh.om then pcall(t.RemoveMaskTexture, t, sh.om) end
+      sh.outer[i] = nil
+    end
+    for i = 1, sh.nInner do
+      local t = sh.inner[i]
+      if t and sh.im then pcall(t.RemoveMaskTexture, t, sh.im) end
+      sh.inner[i] = nil
+    end
+    sh.nOuter, sh.nInner, sh.a, sh.b = 0, 0, nil, nil
+  end
+
+  -- `mask` off the textures in `have` that `want` lacks, onto those `want`
+  -- adds; `have` becomes `want`. False when a texture refused it.
+  local function Move(have, nHave, want, nWant, mask)
+    for i = 1, nHave do
+      local t, keep = have[i], false
+      for j = 1, nWant do if want[j] == t then keep = true break end end
+      if not keep then pcall(t.RemoveMaskTexture, t, mask) end
+    end
+    local ok = true
+    for j = 1, nWant do
+      local t, had = want[j], false
+      for i = 1, nHave do if have[i] == t then had = true break end end
+      if not had and not pcall(t.AddMaskTexture, t, mask) then ok = false end
+    end
+    for j = 1, nWant do have[j] = want[j] end
+    for j = nWant + 1, nHave do have[j] = nil end
+    return ok
+  end
+
+  -- The shape from `a`'s left to `b`'s right, round at its four corners, on
+  -- the textures in sh.wantO (the ring) and sh.wantI (the insides); made the
+  -- first time (two stand-ins and two masks on the host), placed again only
+  -- when its ends move, and its masks moved only from texture to texture.
+  local function Set(sh, a, b, nO, nI)
+    local host = sh.host
+    if not sh.op then
+      local ok = pcall(function()
+        local op = host:CreateTexture(nil, "BACKGROUND", nil, -8)
+        op:SetAlpha(0)
+        local ip = host:CreateTexture(nil, "BACKGROUND", nil, -8)
+        ip:SetAlpha(0)
+        sh.op, sh.ip = op, ip
+      end)
+      if not ok then return Broke() end
+    end
+    if sh.a ~= a or sh.b ~= b then
+      local op, ip = sh.op, sh.ip
+      op:ClearAllPoints()
+      op:SetPoint("TOPLEFT", a, "TOPLEFT", 0, 0)
+      op:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 0, 0)
+      ip:ClearAllPoints()
+      ip:SetPoint("TOPLEFT", a, "TOPLEFT", 1, -1)
+      ip:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1, 1)
+      sh.a, sh.b = a, b
+    end
+    if not sh.om then
+      local ok, om = pcall(EUI.RoundBody, host, sh.op, OUTER)
+      local ok2, im = pcall(EUI.RoundBody, host, sh.ip, INNER)
+      if not (ok and ok2 and om and im) then return Broke() end
+      sh.om, sh.im = om, im
+    end
+    -- Off the textures it no longer wants, onto the new ones; a texture it
+    -- keeps is left as it is.
+    local okO = Move(sh.outer, sh.nOuter, sh.wantO, nO, sh.om)
+    sh.nOuter = nO
+    local okI = Move(sh.inner, sh.nInner, sh.wantI, nI, sh.im)
+    sh.nInner = nI
+    if not (okO and okI) then return Broke() end
+  end
+
+  -- A plate standing alone: its own ring shown, not a cell of a field or of
+  -- Send mail, not in a strip.
+  function R.Plate(p)
+    local sh = plates[p]
+    if not sh then
+      if not R.Capable() then return end
+      sh = NewShape(p)
+      plates[p] = sh
+    end
+    local edge = p._edge
+    local on = R.On() and edge ~= nil and edge:IsShown() and not p.__pbJoinWrap and not p.__pbStrip
+    if not on then
+      if sh.nOuter > 0 or sh.nInner > 0 then Clear(sh) end
+      return
+    end
+    sh.wantO[1] = edge
+    Set(sh, p, p, 1, Inner(p, sh.wantI, 0))
+    if R.broken then R.Pass() end
+  end
+
+  -- Boxes in one shape from `first` to `last` on `host`: `ring`, when given,
+  -- is the row's one ring texture (the boxes' own put away); otherwise each
+  -- end box's own edge is the ring.
+  local function Group(sh, on, first, last, ring)
+    if not (on and first and last and R.On()) then
+      if sh.nOuter > 0 or sh.nInner > 0 then Clear(sh) end
+      return
+    end
+    local nO = 0
+    if ring then
+      nO = 1
+      sh.wantO[1] = ring
+    else
+      if first._edge then nO = nO + 1; sh.wantO[nO] = first._edge end
+      if last ~= first and last._edge then nO = nO + 1; sh.wantO[nO] = last._edge end
+    end
+    local nI = Inner(first, sh.wantI, 0)
+    if last ~= first then nI = Inner(last, sh.wantI, nI) end
+    Set(sh, first, last, nO, nI)
+    if R.broken then R.Pass() end
+  end
+
+  -- A joined row's ring (MailMemory.JoinRing's arguments): the ring's ends
+  -- round, its cells are no plates of their own while it stands.
+  function R.Ring(ring, cells, on, first, last)
+    if not (ring and R.Capable()) then return end
+    if type(cells) == "table" then
+      for i = 1, #cells do R.Plate(cells[i]) end
+    end
+    local sh = rings[ring]
+    if not sh then
+      local host = ring.GetParent and ring:GetParent()
+      if not host then return end
+      sh = NewShape(host)
+      rings[ring] = sh
+    end
+    sh.args = sh.args or {}
+    sh.args.on, sh.args.first, sh.args.last = on and first ~= last, first, last
+    Group(sh, sh.args.on, first, last, ring)
+  end
+
+  -- History's switch: the clock, Received and Sent in the holder's ring
+  -- (HistoryView's RV.LayoutSides).
+  function R.Sides(panel, container)
+    local sides = container and container.sides
+    if not (sides and sides.holder and sides.holder.Ring) then return end
+    local hist = container.history
+    if hist then R.Plate(hist) end
+    R.Ring(sides.holder.Ring, nil, panel and panel._sidesOn and hist ~= nil, hist, sides[2])
+  end
+
+  -- A strip: boxes a hair apart, read as one (the recipient bar, the
+  -- Recipient Manager's filters, the bag's take-many arrows). `lead` (may be
+  -- nil) stands first, then `tiles` in order; the first and the last SHOWN
+  -- round their outer corners, the middles stay square. Called by the
+  -- strip's own layout, which is where what shows is decided: the one rule
+  -- for "a strip's ends", kept here.
+  function Skin.RoundStrip(host, lead, tiles)
+    if not (host and R.Capable()) then return end
+    local sh = strips[host]
+    if not sh then
+      sh = NewShape(host)
+      strips[host] = sh
+    end
+    sh.lead, sh.tiles = lead, tiles
+    -- Each a box of the strip from now on: one the walk met first as a
+    -- plate of its own gives that up.
+    if lead then
+      lead.__pbStrip = true
+      if plates[lead] then R.Plate(lead) end
+    end
+    if type(tiles) == "table" then
+      for i = 1, #tiles do
+        local t = tiles[i]
+        t.__pbStrip = true
+        if plates[t] then R.Plate(t) end
+      end
+    end
+    R.Strip(sh)
+  end
+
+  function R.Strip(sh)
+    local first, last
+    local lead, tiles = sh.lead, sh.tiles
+    if lead and lead:IsShown() then first, last = lead, lead end
+    if type(tiles) == "table" then
+      for i = 1, #tiles do
+        local t = tiles[i]
+        if t:IsShown() then
+          first = first or t
+          last = t
+        end
+      end
+    end
+    Group(sh, first ~= nil, first, last, nil)
+  end
+
+  -- A field (Theme.StyleInput's wrap, dressed by S.Panel): rounded by
+  -- EllesmereUI with its own ring, the cells joined to it inside the shape.
+  function R.Wrap(w)
+    if wraps[w] == nil then
+      if not R.Capable() then return end
+      wraps[w] = false
+    end
+    local on = R.On()
+    if wraps[w] == on then return end
+    if on then
+      local nT = 0
+      for i = 1, select("#", w:GetRegions()) do
+        local r = select(i, w:GetRegions())
+        if r and r.GetObjectType and r:GetObjectType() == "Texture" and nT < 9 then
+          nT = nT + 1
+          wrapTex[nT] = r
+        end
+      end
+      for i = nT + 1, #wrapTex do wrapTex[i] = nil end
+      local cells, nR = w.__pbJoinCells, 0
+      if type(cells) == "table" then
+        for i = 1, #cells do
+          if nR < 6 then nR = nR + 1; wrapRoots[nR] = cells[i] end
+        end
+      end
+      for i = nR + 1, #wrapRoots do wrapRoots[i] = nil end
+      wrapOpts.border = w
+      local ok = pcall(EUI.RoundCorners, w, OUTER, wrapOpts)
+      wrapOpts.border = nil
+      for i = 1, #wrapRoots do wrapRoots[i] = nil end
+      for i = 1, #wrapTex do wrapTex[i] = nil end
+      if not ok then return Broke() end
+    else
+      pcall(EUI.RoundCorners, w, 0)
+    end
+    wraps[w] = on
+  end
+
+  -- The crest a box's name plate wears at its left end (Mail Memory's
+  -- picker, MailMemory.HostPick): game art, which EllesmereUI never masks
+  -- with a whole rounded shape; it marks it (EllesmereUI.RoundedIcon) and
+  -- gives it a cap on each corner it meets instead. Here the plate's two left
+  -- corners, one unit in, as the plate's insides are, through
+  -- EllesmereUI.RoundCorners on the picker (the crest's frame) over a
+  -- stand-in of ours spanning the plate's insides.
+  local crestOpts = { roots = {}, textures = {}, corners = 1 + 4 }
+  local crests = setmetatable({}, { __mode = "k" })   -- picker -> true while rounded, false while not
+  function R.Crest(zone, plate)
+    local icon = zone and zone.Icon
+    if not icon then return end
+    if crests[zone] == nil then
+      if not (R.Capable() and type(EUI.RoundedIcon) == "function") then return end
+      crests[zone] = false
+    end
+    plate = plate or zone.host
+    local on = R.On() and plate ~= nil and type(EUI.RoundedIcon) == "function"
+    if on then
+      local rect = zone.__pbCrestRect
+      if not rect then
+        local ok = pcall(function()
+          rect = zone:CreateTexture(nil, "BACKGROUND", nil, -8)
+          rect:SetAlpha(0)
+        end)
+        if not ok then return Broke() end
+        zone.__pbCrestRect = rect
+        if not pcall(EUI.RoundedIcon, icon, 1 + 4) then return Broke() end
+      end
+      if zone.__pbCrestOn ~= plate then
+        rect:ClearAllPoints()
+        rect:SetPoint("TOPLEFT", plate, "TOPLEFT", 1, -1)
+        rect:SetPoint("BOTTOMRIGHT", plate, "BOTTOMRIGHT", -1, 1)
+        zone.__pbCrestOn = plate
+      end
+      if crests[zone] then return end
+      crestOpts.textures[1], crestOpts.rect = icon, rect
+      local ok = pcall(EUI.RoundCorners, zone, INNER, crestOpts)
+      crestOpts.textures[1], crestOpts.rect = nil, nil
+      if not ok then return Broke() end
+      crests[zone] = true
+    elseif crests[zone] then
+      pcall(EUI.RoundCorners, zone, 0)
+      crests[zone] = false
+    end
+  end
+
+  -- A box the skin's walk meets (SkinOne): a plate or a field.
+  function R.Track(c)
+    if not R.Capable() then return end
+    if c.__postboxInputWrap then R.Wrap(c) elseif c.__pbPlateArt and c._edge then R.Plate(c) end
+  end
+
+  -- The layouts that join and part boxes, post-hooked once (tables of
+  -- Postbox's own, looked up at call time): MailMemory.JoinRing (Inbox |
+  -- Done, Mail Memory's), History's sides and its clock.
+  local function Hook()
+    if hooked or type(hooksecurefunc) ~= "function" then return end
+    hooked = true
+    local MM = ns.MailMemory
+    if MM and type(MM.JoinRing) == "function" then
+      pcall(hooksecurefunc, MM, "JoinRing", function(...) R.Ring(...) end)
+    end
+    local parts = ns.CollectTab and ns.CollectTab.History
+    local RV = parts and parts.RV
+    if RV and type(RV.LayoutSides) == "function" then
+      pcall(hooksecurefunc, RV, "LayoutSides", function(panel, container) R.Sides(panel, container) end)
+    end
+    if RV and type(RV.JoinClock) == "function" then
+      pcall(hooksecurefunc, RV, "JoinClock", function(hist) R.Plate(hist) end)
+    end
+    if MM and type(MM.HostPick) == "function" then
+      pcall(hooksecurefunc, MM, "HostPick", function(zone, plate) R.Crest(zone, plate) end)
+    end
+  end
+
+  -- Hooked once the skin is on with the calls there (Activate), before any
+  -- window is built, so every join is heard from the first.
+  function R.Hook()
+    if R.Capable() then Hook() end
+  end
+
+  -- Every box Postbox knows, as the switch stands now: on a window's show
+  -- and once after Rounded Buttons changes (Skin.OnHostLooksChanged). Once
+  -- broken, everything comes off and stays off.
+  function R.Pass()
+    if not (next(plates) or next(rings) or next(strips) or next(wraps) or next(crests)) then
+      if R.Capable() then Hook() end
+      return
+    end
+    if R.Capable() then Hook() end
+    for p in pairs(plates) do R.Plate(p) end
+    for ring, sh in pairs(rings) do
+      local a = sh.args
+      if a then Group(sh, a.on, a.first, a.last, ring) end
+    end
+    for _, sh in pairs(strips) do R.Strip(sh) end
+    for w in pairs(wraps) do R.Wrap(w) end
+    for zone in pairs(crests) do R.Crest(zone) end
+    if R.broken then
+      for _, sh in pairs(plates) do Clear(sh) end
+      for _, sh in pairs(rings) do Clear(sh) end
+      for _, sh in pairs(strips) do Clear(sh) end
+      for w, on in pairs(wraps) do
+        if on then pcall(EUI.RoundCorners, w, 0) end
+        wraps[w] = false
+      end
+      for zone, on in pairs(crests) do
+        if on then pcall(EUI.RoundCorners, zone, 0) end
+        crests[zone] = false
+      end
+    end
+  end
+end
+
+-------------------------------------------------------------
 -- Optional outer window border (EllesmereUI's shared border engine)
 -------------------------------------------------------------
 -- Present in 8.6.6 and later, so this works on both backends: the same
@@ -1409,8 +1830,11 @@ end
 local function SkinOne(c)
   if c.__postboxPanel then
     SkinPanel(c, c.__postboxPanel == "band" and {} or { inset = true })
+    -- A field (Theme.StyleInput tags it a card too): one bar, rounded.
+    if c.__postboxInputWrap then Skin.Round.Track(c) end
   elseif c.__postboxInputWrap then
     SkinPanel(c, { inset = true })
+    Skin.Round.Track(c)
   elseif c:IsObjectType("EditBox") then
     if not c.__postboxNoEditSkin then SkinLeaf(c, S.EditBox) end
   elseif c:IsObjectType("ScrollFrame") then
@@ -1424,7 +1848,11 @@ local function SkinOne(c)
       if c.__label then Skin._HouseFont(c.__label) end
     end
   elseif c:IsObjectType("Button") then
-    if c.__postboxButton then SkinLeaf(c, SkinButton) end
+    if c.__postboxButton then
+      SkinLeaf(c, SkinButton)
+    elseif c.__pbPlateArt then
+      Skin.Round.Track(c)
+    end
   end
 end
 
@@ -1698,6 +2126,7 @@ function Skin.OnHostLooksChanged(fromShow)
   end
   pcall(Skin.ApplyBgOpacity)          -- baseline fill colour + opacity
   pcall(Skin.ApplyBorder)             -- the user's configured window border
+  pcall(Skin.Round.Pass)              -- Postbox's boxes by Rounded Buttons
   pcall(Skin.RefreshAccents)          -- options cog, collect view toggle
 
   local ok = pcall(ReadLooks, looksNow)
@@ -1773,7 +2202,7 @@ end
 
 -- Registered once each, whichever backend activates first: EllesmereUI keeps
 -- its refreshers in plain lists, so a second registration would run twice.
-local hooked = { darkMode = false, accent = false, styles = false, scale = false }
+local hooked = { darkMode = false, accent = false, styles = false, scale = false, rounding = false }
 
 local function HookHostRefreshes()
   if not EUI then return end
@@ -1791,6 +2220,16 @@ local function HookHostRefreshes()
   if not hooked.styles and type(EUI._WSkinRefreshStyles) == "function"
      and type(hooksecurefunc) == "function" then
     hooked.styles = pcall(hooksecurefunc, EUI, "_WSkinRefreshStyles", function() RequestHostRefresh() end)
+  end
+  -- Rounded Buttons. Its switch on EllesmereUI's options page calls
+  -- EllesmereUI._RefreshButtonRounding (the window engine's, published for
+  -- that page), and nothing else tells of it: a post-hook on that table
+  -- entry, as above, asks for the one pass that rounds or squares Postbox's
+  -- boxes with EllesmereUI's buttons (Skin.Round.Pass). Missing: the next
+  -- window open reads the switch.
+  if not hooked.rounding and BACKEND == "api" and type(EUI._RefreshButtonRounding) == "function"
+     and type(hooksecurefunc) == "function" then
+    hooked.rounding = pcall(hooksecurefunc, EUI, "_RefreshButtonRounding", function() RequestHostRefresh() end)
   end
   -- The api facade already delivers accent changes through S.OnLooksChanged.
   -- RegAccent calls its entries without a pcall of its own, in the middle of
@@ -2152,6 +2591,7 @@ local function Activate()
     pcall(S.OnLooksChanged, function() RequestHostRefresh() end)
   end
   HookHostRefreshes()
+  pcall(Skin.Round.Hook)
 
   local frame = ns.MailboxUI and ns.MailboxUI._frame
   if frame then Skin.Apply(frame) end

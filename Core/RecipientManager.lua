@@ -2853,6 +2853,8 @@ function BUILD.CategoryBar(frame, band, searchWrap, sortButton)
       tile:SetWidth(math.max(1, to - from - BAR_GAP))
       tile:SetPoint("TOPLEFT", catBar, "TOPLEFT", from, 0)
     end
+    -- Its ends, where a style rounds a strip's (ns.Skin.RoundStrip).
+    if ns.Skin and ns.Skin.RoundStrip then ns.Skin.RoundStrip(catBar, frame.StarTile, shownTiles) end
   end
 
   for _, category in ipairs(CATEGORIES) do

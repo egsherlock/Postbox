@@ -2769,6 +2769,8 @@ local function LayoutContactBar(panel)
       FitTileLabel(b, column.width)
     end
   end
+  -- Its ends, where a style rounds a strip's (ns.Skin.RoundStrip).
+  if ns.Skin and ns.Skin.RoundStrip then ns.Skin.RoundStrip(bar, star, tiles) end
 end
 
 -- Mirrors the picker's state onto the bar: which category is open, and how many
