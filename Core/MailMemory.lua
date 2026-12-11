@@ -3269,13 +3269,16 @@ end
 -- or nil when its header has not arrived. Its first confirmed take turns it
 -- into an entry.
 function MM.HistoryBegin(index)
-  local _, _, sender, subject, _, cod, _, _, _, wasReturned = GetInboxHeaderInfo(index)
+  local _, _, sender, subject, _, cod, daysLeft, _, _, wasReturned = GetInboxHeaderInfo(index)
   if sender == nil and subject == nil then return nil end
   local service = ns.MailService
   local kind = service and service.ClassifyMail and service.ClassifyMail(index) or "other"
+  -- (s43: `left`, its days left, so the auctions settled at the close
+  -- can tell when a mail taken was sent, A.Taken.)
   local ctx = {
     sender = tostring(sender or ""), subject = tostring(subject or ""),
     kind = kind, cod = tonumber(cod) or 0,
+    left = not (issecretvalue and issecretvalue(daysLeft)) and tonumber(daysLeft) or nil,
   }
   -- A mail of the player's that came back (the header's 10th answer, as the
   -- Inbox tooltip reads it): its entry keeps `rt` (MM.HistoryTook).
@@ -3385,7 +3388,7 @@ function MM.HistoryTook(ctx, what, value, count)
   if ctx and not ctx.told then
     ctx.told = true
     local A = MM.Auctions
-    if A and A.Taken then A.Taken(ctx.kind, ctx.subject) end
+    if A and A.Taken then A.Taken(ctx.kind, ctx.subject, ctx.left) end
   end
   -- "Never": History is off, and nothing is recorded.
   if not ctx or HistoryKeep() <= 0 then return end
@@ -4704,6 +4707,12 @@ do
   -- holds it. Session only; emptied as a visit begins and as it is settled.
   local taken = {}
   local seen = {}
+  -- s43: the sale mails the visit listed or took, with when each was
+  -- sent (its expiry less MAIL_LIFE), in turn as kind, item, time: what a
+  -- sale still on its way at the look can be answered by (A.Fresh). `took`:
+  -- those taken this visit, `n` of them; `list`: the settle's own, `m`.
+  -- Made once, filled again each visit.
+  A.sent = { took = {}, n = 0, list = {}, m = 0 }
 
   -- An auction mail's item, from its subject as a row shows it: without the
   -- game's words around it and without a count after it.
@@ -4846,12 +4855,14 @@ do
   function A.VisitBegan()
     Empty(taken)
     Empty(takenQ)
+    A.sent.n = 0
   end
 
   -- A mail's first take this visit (MM.HistoryTook): noted only while this
   -- character has auctions noted to settle, so any other visit pays one
-  -- lookup a mail.
-  function A.Taken(kind, subject)
+  -- lookup a mail. `left`: its days left as it was taken, where the game
+  -- said (s43: a sale's, for when it was sent, A.Fresh).
+  function A.Taken(kind, subject, left)
     if not AUCTION_KINDS[kind] then return end
     local realm, who = Me()
     local watch = WatchFor(realm, who, false)
@@ -4861,6 +4872,63 @@ do
     Count(taken, kind, item)
     -- How many it held, for a tally's part gone (A.SettleOver).
     if over then Count(takenQ, kind, item, A.QtyOf(subject)) end
+    left = tonumber(left)
+    if (kind == "sold" or kind == "auction") and item and left then
+      local S = A.sent
+      local b = 3 * S.n
+      S.took[b + 1], S.took[b + 2], S.took[b + 3] = kind, item, time() + math.floor(left * DAY) - MAIL_LIFE
+      S.n = S.n + 1
+    end
+  end
+
+  -- s43. snapshot, seenAt: the settle's list of the sale mails the
+  -- visit listed (by their expiry) or took (A.Taken), each with when it was
+  -- sent; one whose time is not known (a record without an expiry, a take
+  -- the game gave no days left for) as sent at the look, as any mail was
+  -- read before.
+  function A.SentList(snapshot, seenAt)
+    local S = A.sent
+    local list, m = S.list, 0
+    local mails = type(snapshot.mails) == "table" and snapshot.mails or nil
+    for i = 1, mails and #mails or 0 do
+      local mail = mails[i]
+      if mail.kind == "sold" or mail.kind == "auction" then
+        local item = SubjectItem(mail.subject)
+        if item then
+          local expires = tonumber(mail.expires)
+          list[3 * m + 1], list[3 * m + 2] = mail.kind, item
+          list[3 * m + 3] = (expires and expires > 0) and expires - MAIL_LIFE or seenAt
+          m = m + 1
+        end
+      end
+    end
+    local took = S.took
+    for j = 1, S.n do
+      local b = 3 * (j - 1)
+      list[3 * m + 1], list[3 * m + 2], list[3 * m + 3] = took[b + 1], took[b + 2], took[b + 3]
+      m = m + 1
+    end
+    S.m = m
+  end
+
+  -- s43. e (a sale noted) -> whether a sale mail of its item the visit
+  -- listed or took was sent after its notice (MM.Owned.SLACK for the
+  -- clocks), the oldest such first, which then answers for no other: a
+  -- mail older than the sale is another sale's, left in the box, and never
+  -- this one's gold (A.Settle).
+  function A.Fresh(e)
+    local S = A.sent
+    local item = A.Name(e)
+    if not item or S.m == 0 then return false end
+    local list, from = S.list, (tonumber(e.t) or 0) - MM.Owned.SLACK
+    local best
+    for j = 0, S.m - 1 do
+      local at = list[3 * j + 3]
+      if at and at >= from and list[3 * j + 2] == item and (not best or at < list[3 * best + 3]) then best = j end
+    end
+    if not best then return false end
+    list[3 * best + 3] = false
+    return true
   end
 
   -- e -> whether a mail the visit listed is this auction's: one of its kind
@@ -5084,6 +5152,10 @@ do
         end
       end
     end
+    -- s43: and with a sale on its way, the sale mails with when each
+    -- was sent, which alone can be its gold (A.Fresh).
+    A.sent.m = 0
+    if onWay then A.SentList(snapshot, seenAt) end
     -- s33 relist: what the last visit left listed answers for nothing again.
     A.Unrepeat(watch)
     local kept, cutoff = nil, now - MAIL_LIFE
@@ -5131,8 +5203,10 @@ do
           write = write + 1
           pending[write] = e
         elseif onWay and e.k == "sold" and t > landsAfter and (e.gl or t + MM.SALE_LANDS) > seenAt then
-          -- On its way at the look, and no mail the visit had is it.
-          if not Listed(e) then
+          -- On its way at the look, and no mail the visit had is it: one
+          -- sent since its notice (A.Fresh; an older one of its item is
+          -- another sale's, left in the box).
+          if not (A.Fresh(e) and Listed(e)) then
             write = write + 1
             pending[write] = e
           else
@@ -5140,12 +5214,15 @@ do
           end
         elseif onWay and room <= 0 then
           -- In the visit's record; its mail answers for it first.
-          Listed(e)
+          if Listed(e) and e.k == "sold" then A.Fresh(e) end
           S.n, S.matched = S.n + 1, S.matched + 1
         elseif room > 0 and t > cutoff then
           S.n = S.n + 1
           if Listed(e) then
             S.matched = S.matched + 1
+            -- (Its own mail, sent since its notice, answers no sale on its
+            -- way after it, A.Fresh.)
+            if e.k == "sold" then A.Fresh(e) end
           elseif e.k ~= "outbid" and e.k ~= "bid" then
             kept = kept or {}
             kept[#kept + 1] = e
@@ -5196,6 +5273,7 @@ do
     Empty(taken)
     Empty(takenQ)
     Empty(answered)
+    A.sent.n, A.sent.m = 0, 0
   end
 
   -- realm, name -> the auctions known to be mail in that character's box
