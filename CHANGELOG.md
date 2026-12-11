@@ -71,6 +71,19 @@
 - Minimap icon: a stack that sold in parts no longer shows the Mail
   waiting look while its gold is still on its way. The count keeps its
   "+" until the gold lands.
+- Mail Memory and the minimap count: two stacks of one item bought
+  together are one sale row and one counted mail, as the game sends
+  them. The count keeps its "+" until you visit the mailbox.
+- Mail Memory and the minimap count: a stack sold in parts keeps its "+"
+  after a mailbox visit while more of its gold is still to come.
+- Mail Memory and the minimap count: an item that sells again while an
+  earlier sale of it is still in your mailbox is counted when its gold
+  arrives.
+- Mail Memory: mail you send to your own character stays counted on that
+  character, with its row, until it opens its mailbox or the mail's 30
+  days are up. History still shows only the days you chose to keep.
+- Minimap icon, at a mailbox: the expiring-mail marker and the tooltip's
+  warning follow the mail as you collect it.
 - Send tab, EllesmereUI style: the Sent clock and Send mail are one
   button again with EllesmereUI 10's new button look, rounded or square
   to match your EllesmereUI buttons.

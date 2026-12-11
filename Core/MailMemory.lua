@@ -237,6 +237,9 @@ local function CaptureNow()
   local prev = live
   local mails = prev and prev.mails or {}
   local count, waiting = 0, 0
+  -- The dates of the mail holding something (MM.Characters' warnings read
+  -- them): a sum that moves when one is taken or comes.
+  local held = 0
   -- The last look lined up with this one (rawLook): inv[index] is the
   -- record of the mail now at `index`, or false. Records no mail of this
   -- look claims are free for the mail that has none (`free`).
@@ -493,6 +496,7 @@ local function CaptureNow()
       end
       -- Still waiting, by the rule every count follows (Holds, section 2b).
       if mail.items > 0 or mail.money > 0 or mail.cod > 0 or not mail.read then waiting = waiting + 1 end
+      if mail.items > 0 or mail.money > 0 or mail.cod > 0 then held = held + mail.expires end
       if count >= MAX_MAILS then break end
     end
   end
@@ -516,9 +520,13 @@ local function CaptureNow()
   -- still waiting (the tally's `collect`, which its kinds and its tooltip
   -- read), or the whole box (its number: every mail listed and the mail the
   -- server holds past them), whose part held past the list is waiting too.
+  -- And the character list, whose entry for this character is this look
+  -- (MM.Characters): its count, and the warnings, from the mail holding
+  -- something (`held`), read again.
   local counted = count + math.max(0, totalItems - count)
-  if counted ~= liveCounted or waiting ~= liveWaiting then
-    liveCounted, liveWaiting = counted, waiting
+  if counted ~= liveCounted or waiting ~= liveWaiting or held ~= RL.held then
+    liveCounted, liveWaiting, RL.held = counted, waiting, held
+    charactersGen = charactersGen + 1
     local Icon = ns.MinimapButton
     -- The frame probe's "icon and words wait" mode (Postbox.lua, "The frame
     -- probe"; Perf.lean is nil but during a probed run): the icon is told
@@ -609,7 +617,7 @@ local function PersistOnClose()
   if not live then return end
   local snapshot = live
   live = nil
-  liveCounted, liveWaiting = nil, nil
+  liveCounted, liveWaiting, rawLook.held = nil, nil, nil
 
   -- The arrival baseline, taken at the boundary the badge measures from:
   -- what the client's unread indicators said the moment the box closed.
@@ -639,6 +647,8 @@ local function PersistOnClose()
   CharactersChanged()
   -- Defined in section 2b, below this function in the file.
   if MM._SettleWatch then MM._SettleWatch(realm, name, snapshot.seenAt or time(), snapshot) end
+  -- What was held for this box (2d, MM.SentHold) that this visit listed.
+  if MM.SentHeldPrune then MM.SentHeldPrune() end
 end
 
 local function StoredSnapshot()
@@ -1195,6 +1205,18 @@ local function Uncounted(watch, seenAt, now, mine)
   if not watch then return false end
   local at = tonumber(watch.uncountedAt)
   if at ~= nil and now - at < MAIL_LIFE then return true end
+  -- s43 f195: a sale in parts the last visit let go before its newest
+  -- part's gold had landed (A.Settle, `partsAt`): that gold may be a mail
+  -- of its own, so from its hour on, "+" until the next visit. Before it,
+  -- the icon is told when (MM._landNext, as a sale's landing).
+  local parts = tonumber(watch.partsAt)
+  if parts ~= nil then
+    if parts <= now then
+      if now - parts < MAIL_LIFE then return true end
+    elseif not MM._landNext or parts < MM._landNext then
+      MM._landNext = parts
+    end
+  end
   -- An auction posted since the last visit has ended by 48 hours on, and
   -- every ending, sold, expired or canceled, sends mail. Only one posted
   -- AFTER the visit: one carried over a visit (auctionAt is then the
@@ -1390,7 +1412,11 @@ local function Status(realm, name, now, look, st)
   st.collect = st.waiting + st.unlisted + st.pending
   st.count = st.collect + st.finished
   st.box = st.count
-  if watch then
+  -- At a mailbox the look is the box as it stands: nothing came that it
+  -- does not hold, and the box is open now, so no "+" and no "unopened"
+  -- warning from the watch (MM.Characters builds this character's entry
+  -- from the look too, so its warnings say what is listed).
+  if watch and not look then
     st.uncounted = Uncounted(watch, st.seenAt, now, mine)
     -- s41 f113 P01: a character left with auctions still running, whose
     -- endings this client could not hear (MM.EndedAway): "N+" too, on a
@@ -1702,10 +1728,17 @@ function MM.Characters()
   local watches = get and get("mailWatch")
   local hiddenRoot = get and get("hiddenChars")
   local minute = math.floor(now / 60)
+  -- At an open mailbox the character being played is this visit's look, as
+  -- the tally reads it (MM.Tally): its count, its warnings and the expiry
+  -- marker say what is listed now, not what the last visit left. The
+  -- capture moves charactersGen when what it counts or warns of changes
+  -- (CaptureNow); a look a missed close left behind is not read here.
+  local state = MailboxState()
+  local look = (state and state.mailboxOpen) and live or nil
   local memo = charactersMemo
   if memo.list and memo.gen == charactersGen and memo.minute == minute and memo.memory == memory
     and memo.watches == watches and memo.hiddenRoot == hiddenRoot
-    and memo.realm == myRealm and memo.name == myName then
+    and memo.realm == myRealm and memo.name == myName and memo.look == look then
     return memo.list
   end
   local seen, list = {}, {}
@@ -1719,8 +1752,12 @@ function MM.Characters()
   end
   -- The character being played is always a choice, recorded or not: a
   -- character that has never opened a mailbox is exactly the one that
-  -- comes here for its alts', and needs a way back to its own.
-  if myRealm and myName then Add(myRealm, myName) end
+  -- comes here for its alts', and needs a way back to its own. At an open
+  -- mailbox, its look (above).
+  if myRealm and myName then
+    seen[myRealm .. "\001" .. myName] = true
+    list[1] = Status(myRealm, myName, now, look)
+  end
   for _, rootName in ipairs({ "mailMemory", "mailWatch" }) do
     local root = ns.Store and ns.Store.Get and ns.Store.Get(rootName)
     if type(root) == "table" then
@@ -1750,7 +1787,7 @@ function MM.Characters()
   end
   memo.list, memo.gen, memo.minute = list, charactersGen, minute
   memo.memory, memo.watches, memo.hiddenRoot = memory, watches, hiddenRoot
-  memo.realm, memo.name = myRealm, myName
+  memo.realm, memo.name, memo.look = myRealm, myName, look
   return list
 end
 
@@ -2351,8 +2388,11 @@ MM.sentGen = 0
 -- many mails and each mail's share of it stays the same at any cap.
 -- `list`, `now` -> the entries older than the days kept dropped and, once
 -- the record runs past cap + slack, its oldest down to the cap. `sent`:
--- the list is a Sent or Returned record (2d), which MM.sentGen follows.
-local function PruneHistory(list, now, sent)
+-- the list is a Sent or Returned record (2d), which MM.sentGen follows;
+-- `realm`, `name`: the character whose record it is, for a Sent or
+-- Returned record, so what it sent another of the player's characters that
+-- is still in that box is held for its count, not dropped (MM.SentHold).
+local function PruneHistory(list, now, sent, realm, name)
   local keep = HistoryKeep()
   local cutoff = now - keep
   local n = #list
@@ -2369,9 +2409,11 @@ local function PruneHistory(list, now, sent)
     -- And the mail sent to the player's own characters, read from the
     -- records (2d, MM.SentSince), is read again: a Sent or Returned
     -- record's, never History's, which none of that reads.
-    if sent then MM.sentGen = MM.sentGen + 1 end
+    if sent and realm and keep > 0 and MM.SentHold then MM.SentHold(list, drop, realm, name, now) end
     for i = 1, n - drop do list[i] = list[i + drop] end
     for i = n, n - drop + 1, -1 do list[i] = nil end
+    -- (Moved once the list has: what SentHold read is built again.)
+    if sent then MM.sentGen = MM.sentGen + 1 end
   end
 end
 
@@ -2395,7 +2437,7 @@ local function PruneAllHistory()
         if type(byRealm) == "table" then
           for name, list in pairs(byRealm) do
             if type(list) == "table" then
-              PruneHistory(list, now, pass ~= 1)
+              PruneHistory(list, now, pass ~= 1, realm, name)
               if #list == 0 then
                 byRealm[name] = nil
                 if pass == 1 then MM.HistoryChanged() else MM.SentChanged() end
@@ -2407,6 +2449,9 @@ local function PruneAllHistory()
       end
     end
   end
+  -- And what is held of them for the player's own characters' boxes (2d,
+  -- MM.SentHold): only while it can still be there.
+  if MM.SentHeldPrune then MM.SentHeldPrune() end
   -- And the deposits paid (2f), kept and emptied with History.
   if MM.PruneDeposits then MM.PruneDeposits() end
 end
@@ -2533,7 +2578,7 @@ do
     local byRealm = type(root) == "table" and root[item.realm] or nil
     local list = type(byRealm) == "table" and byRealm[item.name] or nil
     if type(list) ~= "table" then return nil end
-    PruneHistory(list, time(), key ~= "mailHistory")
+    PruneHistory(list, time(), key ~= "mailHistory", item.realm, item.name)
     return list
   end
 
@@ -2563,7 +2608,7 @@ do
     local byRealm = type(root) == "table" and root[realm] or nil
     local back = type(byRealm) == "table" and byRealm[name] or nil
     if type(back) ~= "table" or back[1] == nil then return sent end
-    PruneHistory(back, time(), true)
+    PruneHistory(back, time(), true, realm, name)
     if back[1] == nil then return sent end
     sent = sent or NONE_SENT
     local mine = listed[realm]
@@ -2683,7 +2728,7 @@ do
   function MM.Sent()
     local list = SentList(false)
     if not list then return NONE end
-    PruneHistory(list, time(), true)
+    PruneHistory(list, time(), true, Me())
     return list
   end
 
@@ -2708,7 +2753,7 @@ do
     -- character list, the minimap), not at the next minute, as a return's.
     local realm, name = Me()
     if MM.SentTarget and MM.SentTarget(entry, realm, name) then CharactersChanged() end
-    PruneHistory(list, entry.t, true)
+    PruneHistory(list, entry.t, true, Me())
     return entry
   end
 
@@ -2878,6 +2923,7 @@ do
     part[#part + 1] = e
   end
 
+  -- (A held entry, MM.SentHold, says itself whether it was returned: `r`.)
   local function AddRecords(root, returned)
     if type(root) ~= "table" then return end
     for sRealm, byRealm in pairs(root) do
@@ -2887,7 +2933,7 @@ do
             for i = 1, #list do
               local e = list[i]
               local target = TargetOf(e, sRealm, sName)
-              if target then Add(target, e, sRealm, sName, returned) end
+              if target then Add(target, e, sRealm, sName, returned or e.r == true) end
             end
           end
         end
@@ -2895,7 +2941,7 @@ do
     end
   end
 
-  local function Build(root, returns, alts, two)
+  local function Build(root, returns, alts, two, held)
     local b = built
     b.targets, b.own, b.keys, b.two = {}, {}, {}, two
     local R = ns.Recipients
@@ -2920,27 +2966,33 @@ do
         end
       end
     end
+    -- What is held first: older than any its records still keep, so each
+    -- part stays oldest first.
+    AddRecords(held, false)
     AddRecords(root, false)
     AddRecords(returns, true)
   end
 
-  -- -> `built`, current, or nil without a census. The Sent records and the
-  -- returns' (MM.ReturnRecord) are each read where there are any.
+  -- -> `built`, current, or nil without a census. The Sent records, the
+  -- returns' (MM.ReturnRecord) and what is held of them (MM.SentHold) are
+  -- each read where there are any.
   local function Fresh()
     local get = ns.Store and ns.Store.Get
     local root = get and get("mailSent")
     local returns = get and get("mailReturned")
+    local held = get and get("mailSentHeld")
     local alts = get and get("alts")
     if type(alts) ~= "table" then return nil end
     if type(root) ~= "table" then root = false end
     if type(returns) ~= "table" then returns = false end
+    if type(held) ~= "table" then held = false end
     local n = CensusCount(alts)
     local two = ns.Helpers.TwoPartNames() and true or false
     local b = built
     if not (b.targets and b.gen == MM.sentGen and b.root == root and b.returns == returns and b.alts == alts
-        and b.altsN == n and b.two == two) then
-      Build(root, returns, alts, two)
-      b.gen, b.root, b.returns, b.alts, b.altsN = MM.sentGen, root, returns, alts, n
+        and b.altsN == n and b.two == two and b.held == held) then
+      Build(root, returns, alts, two, held)
+      b.gen, b.root, b.returns, b.alts, b.altsN, b.held = MM.sentGen, root, returns, alts, n, held
     end
     return b
   end
@@ -2962,6 +3014,84 @@ do
     local target = TargetOf(entry, realm, name)
     if target then Add(target, entry, realm, name, returned) end
     b.gen = MM.sentGen
+  end
+
+  -- What one of the player's characters sent another stays in that box
+  -- until the box is opened, or for as long as mail lives (MAIL_LIFE), and
+  -- is counted there that long (MM.SentSince), whatever History keeps. So
+  -- an entry History's days or its cap let go of while it may still be
+  -- there is held at the root `mailSentHeld`, realm -> name (the character
+  -- whose record it was) -> entries oldest first, as they were: the Sent
+  -- record's, and the Returned record's with their `r`. History lists
+  -- none of it (its records are as before); only the counts and the box's
+  -- sent rows read it. Let go once that box's visit has listed it, past
+  -- MAIL_LIFE, or with History off (MM.SentHeldPrune: at login, at each
+  -- mailbox close and when History is set to Never). Nothing while History
+  -- is Never: nothing is recorded then.
+
+  -- entry, realm, name (whose record it is), now -> whether it may still
+  -- be in the box of the player's character it went to.
+  function MM.SentThere(e, realm, name, now)
+    local t = type(e) == "table" and tonumber(e.t)
+    if not t or now - t >= MAIL_LIFE or not Fresh() then return false end
+    local target = TargetOf(e, realm, name)
+    if not target then return false end
+    local snap = SnapshotFor(target.realm, target.name)
+    return not (snap and (tonumber(snap.seenAt) or 0) >= t)
+  end
+
+  -- list, drop, realm, name, now: PruneHistory is letting go of list[1 ..
+  -- drop] (realm, name: whose record it is); those still in a box of the
+  -- player's are held. In date order, as they go.
+  function MM.SentHold(list, drop, realm, name, now)
+    local into
+    for i = 1, drop do
+      local e = list[i]
+      if MM.SentThere(e, realm, name, now) then
+        if not into then
+          local root = ns.Store.EnsurePath("mailSentHeld")
+          root[realm] = type(root[realm]) == "table" and root[realm] or {}
+          into = root[realm][name]
+          if type(into) ~= "table" then
+            into = {}
+            root[realm][name] = into
+          end
+        end
+        into[#into + 1] = e
+      end
+    end
+  end
+
+  -- What is held, let go where it is no longer there (MM.SentThere), all
+  -- of it while History is off. Read only where something is held.
+  function MM.SentHeldPrune()
+    local root = ns.Store and ns.Store.Get and ns.Store.Get("mailSentHeld")
+    if type(root) ~= "table" or next(root) == nil then return end
+    local off, now, gone = HistoryKeep() <= 0, time(), false
+    for realm, byRealm in pairs(root) do
+      if type(byRealm) == "table" then
+        for name, list in pairs(byRealm) do
+          local w = 0
+          if type(list) == "table" and not off then
+            for i = 1, #list do
+              local e = list[i]
+              if MM.SentThere(e, realm, name, now) then
+                w = w + 1
+                list[w] = e
+              end
+            end
+            if w < #list then gone = true end
+            for i = #list, w + 1, -1 do list[i] = nil end
+          end
+          if w == 0 then
+            byRealm[name] = nil
+            gone = true
+          end
+        end
+        if next(byRealm) == nil then root[realm] = nil end
+      end
+    end
+    if gone then MM.sentGen = MM.sentGen + 1 end
   end
 
   -- entry, realm, name (of the character that sent it, the one played) ->
@@ -3039,7 +3169,7 @@ do
     local gen = MM.sentGen
     MM.sentGen = gen + 1
     MM._SentAdded(entry, gen, true)
-    PruneHistory(list, entry.t, true)
+    PruneHistory(list, entry.t, true, Me())
     -- Mail on its way to that character, counted where its box is listed.
     NoteArrival(target.realm, target.name, nil, false)
     CharactersChanged()
@@ -3057,7 +3187,7 @@ do
     local target = TargetFor(realm, name)
     local parts = target and target.parts
     if not parts then return 0 end
-    local after, cutoff = tonumber(seenAt) or -1, (now or time()) - math.min(keep, MAIL_LIFE)
+    local after, cutoff = tonumber(seenAt) or -1, (now or time()) - MAIL_LIFE
     local n = 0
     for p = 1, #parts do
       local part = parts[p]
@@ -3190,7 +3320,7 @@ do
     if not parts then return false end
     local bare, from = sender:match("^([^%-]+)%-(.+)$")
     bare = bare or sender
-    local after, cutoff = tonumber(seenAt) or -1, (now or time()) - math.min(HistoryKeep(), MAIL_LIFE)
+    local after, cutoff = tonumber(seenAt) or -1, (now or time()) - MAIL_LIFE
     for p = 1, #parts do
       local part = parts[p]
       local e = part[#part]
@@ -3253,7 +3383,7 @@ do
     local target = TargetFor(realm, name)
     local parts = target and target.parts
     if not parts then return 0 end
-    local after, cutoff = tonumber(seenAt) or -1, (now or time()) - math.min(keep, MAIL_LIFE)
+    local after, cutoff = tonumber(seenAt) or -1, (now or time()) - MAIL_LIFE
     for p = 1, #parts do cursor[p] = #parts[p] end
     local at, n = #out, 0
     while true do
@@ -3296,13 +3426,16 @@ end
 -- or nil when its header has not arrived. Its first confirmed take turns it
 -- into an entry.
 function MM.HistoryBegin(index)
-  local _, _, sender, subject, _, cod, _, _, _, wasReturned = GetInboxHeaderInfo(index)
+  local _, _, sender, subject, _, cod, daysLeft, _, _, wasReturned = GetInboxHeaderInfo(index)
   if sender == nil and subject == nil then return nil end
   local service = ns.MailService
   local kind = service and service.ClassifyMail and service.ClassifyMail(index) or "other"
+  -- (s43: `left`, its days left, so the auctions settled at the close
+  -- can tell when a mail taken was sent, A.Taken.)
   local ctx = {
     sender = tostring(sender or ""), subject = tostring(subject or ""),
     kind = kind, cod = tonumber(cod) or 0,
+    left = not (issecretvalue and issecretvalue(daysLeft)) and tonumber(daysLeft) or nil,
   }
   -- A mail of the player's that came back (the header's 10th answer, as the
   -- Inbox tooltip reads it): its entry keeps `rt` (MM.HistoryTook).
@@ -3412,7 +3545,7 @@ function MM.HistoryTook(ctx, what, value, count)
   if ctx and not ctx.told then
     ctx.told = true
     local A = MM.Auctions
-    if A and A.Taken then A.Taken(ctx.kind, ctx.subject) end
+    if A and A.Taken then A.Taken(ctx.kind, ctx.subject, ctx.left) end
   end
   -- "Never": History is off, and nothing is recorded.
   if not ctx or HistoryKeep() <= 0 then return end
@@ -4252,11 +4385,19 @@ do
     -- commodity's sale its item) joins that note: one mail counted, `f`
     -- the parts, `ft` the newest one's time, and the count says "N+" while
     -- the note stands (LivePendingCount's third value).
+    -- s43 f195: and a stack sale of another auction of that item joins it
+    -- too: one buyer's purchase across two of them is one mail, and nothing
+    -- says how buyers are grouped, so one counted, with the "+". Across
+    -- auctions only by the item's id (two items can share a name, a
+    -- reagent's qualities); by its name only where one of the two has no
+    -- auction id, as before. `each` false: a stack whose parts were asked
+    -- at different prices each (A.Sold).
     if kind == "sold" then
       for i = #pending, 1, -1 do
         local e = pending[i]
         if e.k == "sold" and MM.OnItsWay(e, now) and ((auctionID and e.a == auctionID)
-            or (tonumber(e.each) and not (auctionID and e.a) and SameSoldItem(e, itemID, name))) then
+            or (e.each ~= nil and ((itemID and tonumber(e.i) == itemID)
+              or (not (auctionID and e.a) and SameSoldItem(e, itemID, name))))) then
           -- (s42 R03: in parts, its gold's time is the notices' hour again,
           -- O.Lands: still on its way, so still in no count.)
           e.f, e.ft, e.gl = (tonumber(e.f) or 1) + 1, now, nil
@@ -4707,7 +4848,16 @@ do
     -- s39 f100: a commodity's price each, as it was posted, for its row's
     -- tooltip while its gold is on its way (how many went is not known).
     local each = note and tonumber(note.u)
-    if entry and each and each > 0 then entry.each = each end
+    -- (s43 f195: a stack joined from another auction asked at another
+    -- price each says none, false, rather than the wrong one: still a
+    -- stack's note, which more parts join.)
+    if entry and each and each > 0 then
+      if new or entry.each == nil then
+        entry.each = each
+      elseif entry.each ~= each then
+        entry.each = false
+      end
+    end
     return entry, new
   end
 
@@ -4744,6 +4894,12 @@ do
   -- holds it. Session only; emptied as a visit begins and as it is settled.
   local taken = {}
   local seen = {}
+  -- s43: the sale mails the visit listed or took, with when each was
+  -- sent (its expiry less MAIL_LIFE), in turn as kind, item, time: what a
+  -- sale still on its way at the look can be answered by (A.Fresh). `took`:
+  -- those taken this visit, `n` of them; `list`: the settle's own, `m`.
+  -- Made once, filled again each visit.
+  A.sent = { took = {}, n = 0, list = {}, m = 0 }
 
   -- An auction mail's item, from its subject as a row shows it: without the
   -- game's words around it and without a count after it.
@@ -4886,12 +5042,14 @@ do
   function A.VisitBegan()
     Empty(taken)
     Empty(takenQ)
+    A.sent.n = 0
   end
 
   -- A mail's first take this visit (MM.HistoryTook): noted only while this
   -- character has auctions noted to settle, so any other visit pays one
-  -- lookup a mail.
-  function A.Taken(kind, subject)
+  -- lookup a mail. `left`: its days left as it was taken, where the game
+  -- said (s43: a sale's, for when it was sent, A.Fresh).
+  function A.Taken(kind, subject, left)
     if not AUCTION_KINDS[kind] then return end
     local realm, who = Me()
     local watch = WatchFor(realm, who, false)
@@ -4901,6 +5059,63 @@ do
     Count(taken, kind, item)
     -- How many it held, for a tally's part gone (A.SettleOver).
     if over then Count(takenQ, kind, item, A.QtyOf(subject)) end
+    left = tonumber(left)
+    if (kind == "sold" or kind == "auction") and item and left then
+      local S = A.sent
+      local b = 3 * S.n
+      S.took[b + 1], S.took[b + 2], S.took[b + 3] = kind, item, time() + math.floor(left * DAY) - MAIL_LIFE
+      S.n = S.n + 1
+    end
+  end
+
+  -- s43. snapshot, seenAt: the settle's list of the sale mails the
+  -- visit listed (by their expiry) or took (A.Taken), each with when it was
+  -- sent; one whose time is not known (a record without an expiry, a take
+  -- the game gave no days left for) as sent at the look, as any mail was
+  -- read before.
+  function A.SentList(snapshot, seenAt)
+    local S = A.sent
+    local list, m = S.list, 0
+    local mails = type(snapshot.mails) == "table" and snapshot.mails or nil
+    for i = 1, mails and #mails or 0 do
+      local mail = mails[i]
+      if mail.kind == "sold" or mail.kind == "auction" then
+        local item = SubjectItem(mail.subject)
+        if item then
+          local expires = tonumber(mail.expires)
+          list[3 * m + 1], list[3 * m + 2] = mail.kind, item
+          list[3 * m + 3] = (expires and expires > 0) and expires - MAIL_LIFE or seenAt
+          m = m + 1
+        end
+      end
+    end
+    local took = S.took
+    for j = 1, S.n do
+      local b = 3 * (j - 1)
+      list[3 * m + 1], list[3 * m + 2], list[3 * m + 3] = took[b + 1], took[b + 2], took[b + 3]
+      m = m + 1
+    end
+    S.m = m
+  end
+
+  -- s43. e (a sale noted) -> whether a sale mail of its item the visit
+  -- listed or took was sent after its notice (MM.Owned.SLACK for the
+  -- clocks), the oldest such first, which then answers for no other: a
+  -- mail older than the sale is another sale's, left in the box, and never
+  -- this one's gold (A.Settle).
+  function A.Fresh(e)
+    local S = A.sent
+    local item = A.Name(e)
+    if not item or S.m == 0 then return false end
+    local list, from = S.list, (tonumber(e.t) or 0) - MM.Owned.SLACK
+    local best
+    for j = 0, S.m - 1 do
+      local at = list[3 * j + 3]
+      if at and at >= from and list[3 * j + 2] == item and (not best or at < list[3 * best + 3]) then best = j end
+    end
+    if not best then return false end
+    list[3 * best + 3] = false
+    return true
   end
 
   -- e -> whether a mail the visit listed is this auction's: one of its kind
@@ -5130,6 +5345,10 @@ do
         end
       end
     end
+    -- s43: and with a sale on its way, the sale mails with when each
+    -- was sent, which alone can be its gold (A.Fresh).
+    A.sent.m = 0
+    if onWay then A.SentList(snapshot, seenAt) end
     -- s33 relist: what the last visit left listed answers for nothing again.
     A.Unrepeat(watch)
     local kept, cutoff = nil, now - MAIL_LIFE
@@ -5157,18 +5376,30 @@ do
         if (tonumber(known[i].t) or 0) > cutoff then S.n, S.matched = S.n + 1, S.matched + 1 end
       end
     end
+    -- s43 f195: a sale in parts (2g, `f`) is judged here by its first
+    -- notice's hour, and its newest part's (`ft`) can land after the look:
+    -- one let go then is told on (`partsAt`, the soonest a part's gold
+    -- can still land, below: "+" from it until a visit after it,
+    -- Uncounted), as that gold may be a mail of its own.
+    -- Never a count: it may as well be in the mail the look holds. One
+    -- told by the visit before and landed by this look is in this look.
+    local later = tonumber(watch.partsAt)
+    if later and later <= seenAt then later = nil end
     if pending then
       local n, write = #pending, 0
       for i = 1, n do
         local e = pending[i]
         local t = tonumber(e.t) or 0
+        local held = write
         -- (s42 ah F11: or whose mail lands after the look, `lt`.)
         if t > seenAt or (tonumber(e.lt) or 0) > seenAt then
           write = write + 1
           pending[write] = e
         elseif onWay and e.k == "sold" and t > landsAfter and (e.gl or t + MM.SALE_LANDS) > seenAt then
-          -- On its way at the look, and no mail the visit had is it.
-          if not Listed(e) then
+          -- On its way at the look, and no mail the visit had is it: one
+          -- sent since its notice (A.Fresh; an older one of its item is
+          -- another sale's, left in the box).
+          if not (A.Fresh(e) and Listed(e)) then
             write = write + 1
             pending[write] = e
           else
@@ -5176,12 +5407,15 @@ do
           end
         elseif onWay and room <= 0 then
           -- In the visit's record; its mail answers for it first.
-          Listed(e)
+          if Listed(e) and e.k == "sold" then A.Fresh(e) end
           S.n, S.matched = S.n + 1, S.matched + 1
         elseif room > 0 and t > cutoff then
           S.n = S.n + 1
           if Listed(e) then
             S.matched = S.matched + 1
+            -- (Its own mail, sent since its notice, answers no sale on its
+            -- way after it, A.Fresh.)
+            if e.k == "sold" then A.Fresh(e) end
           elseif e.k ~= "outbid" and e.k ~= "bid" then
             kept = kept or {}
             kept[#kept + 1] = e
@@ -5194,10 +5428,19 @@ do
           S.n = S.n + 1
           if room <= 0 then S.matched = S.matched + 1 end
         end
+        -- (Not kept in `pending`, its newest part's hour after the look: from
+        -- that hour, or with parts between whose times are not kept, from the
+        -- look; of several, the soonest, from which the "+" is true.)
+        local ft = write == held and e.k == "sold" and tonumber(e.ft)
+        if ft and ft + MM.SALE_LANDS > seenAt then
+          local from = (tonumber(e.f) or 2) > 2 and seenAt or ft + MM.SALE_LANDS
+          if not later or from < later then later = from end
+        end
       end
       for i = n, write + 1, -1 do pending[i] = nil end
       if write == 0 then watch.pending = nil end
     end
+    watch.partsAt = later
     -- The tallies past the cap, settled after the notes (A.SettleOver).
     local over = A.SettleOver(watch, snapshot, room, cutoff, known ~= nil or pending ~= nil)
     -- More than the server holds back: some are no longer true and nothing
@@ -5223,6 +5466,7 @@ do
     Empty(taken)
     Empty(takenQ)
     Empty(answered)
+    A.sent.n, A.sent.m = 0, 0
   end
 
   -- realm, name -> the auctions known to be mail in that character's box
