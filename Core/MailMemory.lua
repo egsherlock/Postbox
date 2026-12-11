@@ -633,6 +633,8 @@ local function PersistOnClose()
   CharactersChanged()
   -- Defined in section 2b, below this function in the file.
   if MM._SettleWatch then MM._SettleWatch(realm, name, snapshot.seenAt or time(), snapshot) end
+  -- What was held for this box (2d, MM.SentHold) that this visit listed.
+  if MM.SentHeldPrune then MM.SentHeldPrune() end
 end
 
 local function StoredSnapshot()
@@ -2335,8 +2337,11 @@ MM.sentGen = 0
 -- many mails and each mail's share of it stays the same at any cap.
 -- `list`, `now` -> the entries older than the days kept dropped and, once
 -- the record runs past cap + slack, its oldest down to the cap. `sent`:
--- the list is a Sent or Returned record (2d), which MM.sentGen follows.
-local function PruneHistory(list, now, sent)
+-- the list is a Sent or Returned record (2d), which MM.sentGen follows;
+-- `realm`, `name`: the character whose record it is, for a Sent or
+-- Returned record, so what it sent another of the player's characters that
+-- is still in that box is held for its count, not dropped (MM.SentHold).
+local function PruneHistory(list, now, sent, realm, name)
   local keep = HistoryKeep()
   local cutoff = now - keep
   local n = #list
@@ -2353,9 +2358,11 @@ local function PruneHistory(list, now, sent)
     -- And the mail sent to the player's own characters, read from the
     -- records (2d, MM.SentSince), is read again: a Sent or Returned
     -- record's, never History's, which none of that reads.
-    if sent then MM.sentGen = MM.sentGen + 1 end
+    if sent and realm and keep > 0 and MM.SentHold then MM.SentHold(list, drop, realm, name, now) end
     for i = 1, n - drop do list[i] = list[i + drop] end
     for i = n, n - drop + 1, -1 do list[i] = nil end
+    -- (Moved once the list has: what SentHold read is built again.)
+    if sent then MM.sentGen = MM.sentGen + 1 end
   end
 end
 
@@ -2379,7 +2386,7 @@ local function PruneAllHistory()
         if type(byRealm) == "table" then
           for name, list in pairs(byRealm) do
             if type(list) == "table" then
-              PruneHistory(list, now, pass ~= 1)
+              PruneHistory(list, now, pass ~= 1, realm, name)
               if #list == 0 then
                 byRealm[name] = nil
                 if pass == 1 then MM.HistoryChanged() else MM.SentChanged() end
@@ -2391,6 +2398,9 @@ local function PruneAllHistory()
       end
     end
   end
+  -- And what is held of them for the player's own characters' boxes (2d,
+  -- MM.SentHold): only while it can still be there.
+  if MM.SentHeldPrune then MM.SentHeldPrune() end
   -- And the deposits paid (2f), kept and emptied with History.
   if MM.PruneDeposits then MM.PruneDeposits() end
 end
@@ -2517,7 +2527,7 @@ do
     local byRealm = type(root) == "table" and root[item.realm] or nil
     local list = type(byRealm) == "table" and byRealm[item.name] or nil
     if type(list) ~= "table" then return nil end
-    PruneHistory(list, time(), key ~= "mailHistory")
+    PruneHistory(list, time(), key ~= "mailHistory", item.realm, item.name)
     return list
   end
 
@@ -2547,7 +2557,7 @@ do
     local byRealm = type(root) == "table" and root[realm] or nil
     local back = type(byRealm) == "table" and byRealm[name] or nil
     if type(back) ~= "table" or back[1] == nil then return sent end
-    PruneHistory(back, time(), true)
+    PruneHistory(back, time(), true, realm, name)
     if back[1] == nil then return sent end
     sent = sent or NONE_SENT
     local mine = listed[realm]
@@ -2667,7 +2677,7 @@ do
   function MM.Sent()
     local list = SentList(false)
     if not list then return NONE end
-    PruneHistory(list, time(), true)
+    PruneHistory(list, time(), true, Me())
     return list
   end
 
@@ -2692,7 +2702,7 @@ do
     -- character list, the minimap), not at the next minute, as a return's.
     local realm, name = Me()
     if MM.SentTarget and MM.SentTarget(entry, realm, name) then CharactersChanged() end
-    PruneHistory(list, entry.t, true)
+    PruneHistory(list, entry.t, true, Me())
     return entry
   end
 
@@ -2862,6 +2872,7 @@ do
     part[#part + 1] = e
   end
 
+  -- (A held entry, MM.SentHold, says itself whether it was returned: `r`.)
   local function AddRecords(root, returned)
     if type(root) ~= "table" then return end
     for sRealm, byRealm in pairs(root) do
@@ -2871,7 +2882,7 @@ do
             for i = 1, #list do
               local e = list[i]
               local target = TargetOf(e, sRealm, sName)
-              if target then Add(target, e, sRealm, sName, returned) end
+              if target then Add(target, e, sRealm, sName, returned or e.r == true) end
             end
           end
         end
@@ -2879,7 +2890,7 @@ do
     end
   end
 
-  local function Build(root, returns, alts, two)
+  local function Build(root, returns, alts, two, held)
     local b = built
     b.targets, b.own, b.keys, b.two = {}, {}, {}, two
     local R = ns.Recipients
@@ -2904,27 +2915,33 @@ do
         end
       end
     end
+    -- What is held first: older than any its records still keep, so each
+    -- part stays oldest first.
+    AddRecords(held, false)
     AddRecords(root, false)
     AddRecords(returns, true)
   end
 
-  -- -> `built`, current, or nil without a census. The Sent records and the
-  -- returns' (MM.ReturnRecord) are each read where there are any.
+  -- -> `built`, current, or nil without a census. The Sent records, the
+  -- returns' (MM.ReturnRecord) and what is held of them (MM.SentHold) are
+  -- each read where there are any.
   local function Fresh()
     local get = ns.Store and ns.Store.Get
     local root = get and get("mailSent")
     local returns = get and get("mailReturned")
+    local held = get and get("mailSentHeld")
     local alts = get and get("alts")
     if type(alts) ~= "table" then return nil end
     if type(root) ~= "table" then root = false end
     if type(returns) ~= "table" then returns = false end
+    if type(held) ~= "table" then held = false end
     local n = CensusCount(alts)
     local two = ns.Helpers.TwoPartNames() and true or false
     local b = built
     if not (b.targets and b.gen == MM.sentGen and b.root == root and b.returns == returns and b.alts == alts
-        and b.altsN == n and b.two == two) then
-      Build(root, returns, alts, two)
-      b.gen, b.root, b.returns, b.alts, b.altsN = MM.sentGen, root, returns, alts, n
+        and b.altsN == n and b.two == two and b.held == held) then
+      Build(root, returns, alts, two, held)
+      b.gen, b.root, b.returns, b.alts, b.altsN, b.held = MM.sentGen, root, returns, alts, n, held
     end
     return b
   end
@@ -2946,6 +2963,84 @@ do
     local target = TargetOf(entry, realm, name)
     if target then Add(target, entry, realm, name, returned) end
     b.gen = MM.sentGen
+  end
+
+  -- What one of the player's characters sent another stays in that box
+  -- until the box is opened, or for as long as mail lives (MAIL_LIFE), and
+  -- is counted there that long (MM.SentSince), whatever History keeps. So
+  -- an entry History's days or its cap let go of while it may still be
+  -- there is held at the root `mailSentHeld`, realm -> name (the character
+  -- whose record it was) -> entries oldest first, as they were: the Sent
+  -- record's, and the Returned record's with their `r`. History lists
+  -- none of it (its records are as before); only the counts and the box's
+  -- sent rows read it. Let go once that box's visit has listed it, past
+  -- MAIL_LIFE, or with History off (MM.SentHeldPrune: at login, at each
+  -- mailbox close and when History is set to Never). Nothing while History
+  -- is Never: nothing is recorded then.
+
+  -- entry, realm, name (whose record it is), now -> whether it may still
+  -- be in the box of the player's character it went to.
+  function MM.SentThere(e, realm, name, now)
+    local t = type(e) == "table" and tonumber(e.t)
+    if not t or now - t >= MAIL_LIFE or not Fresh() then return false end
+    local target = TargetOf(e, realm, name)
+    if not target then return false end
+    local snap = SnapshotFor(target.realm, target.name)
+    return not (snap and (tonumber(snap.seenAt) or 0) >= t)
+  end
+
+  -- list, drop, realm, name, now: PruneHistory is letting go of list[1 ..
+  -- drop] (realm, name: whose record it is); those still in a box of the
+  -- player's are held. In date order, as they go.
+  function MM.SentHold(list, drop, realm, name, now)
+    local into
+    for i = 1, drop do
+      local e = list[i]
+      if MM.SentThere(e, realm, name, now) then
+        if not into then
+          local root = ns.Store.EnsurePath("mailSentHeld")
+          root[realm] = type(root[realm]) == "table" and root[realm] or {}
+          into = root[realm][name]
+          if type(into) ~= "table" then
+            into = {}
+            root[realm][name] = into
+          end
+        end
+        into[#into + 1] = e
+      end
+    end
+  end
+
+  -- What is held, let go where it is no longer there (MM.SentThere), all
+  -- of it while History is off. Read only where something is held.
+  function MM.SentHeldPrune()
+    local root = ns.Store and ns.Store.Get and ns.Store.Get("mailSentHeld")
+    if type(root) ~= "table" or next(root) == nil then return end
+    local off, now, gone = HistoryKeep() <= 0, time(), false
+    for realm, byRealm in pairs(root) do
+      if type(byRealm) == "table" then
+        for name, list in pairs(byRealm) do
+          local w = 0
+          if type(list) == "table" and not off then
+            for i = 1, #list do
+              local e = list[i]
+              if MM.SentThere(e, realm, name, now) then
+                w = w + 1
+                list[w] = e
+              end
+            end
+            if w < #list then gone = true end
+            for i = #list, w + 1, -1 do list[i] = nil end
+          end
+          if w == 0 then
+            byRealm[name] = nil
+            gone = true
+          end
+        end
+        if next(byRealm) == nil then root[realm] = nil end
+      end
+    end
+    if gone then MM.sentGen = MM.sentGen + 1 end
   end
 
   -- entry, realm, name (of the character that sent it, the one played) ->
@@ -3023,7 +3118,7 @@ do
     local gen = MM.sentGen
     MM.sentGen = gen + 1
     MM._SentAdded(entry, gen, true)
-    PruneHistory(list, entry.t, true)
+    PruneHistory(list, entry.t, true, Me())
     -- Mail on its way to that character, counted where its box is listed.
     NoteArrival(target.realm, target.name, nil, false)
     CharactersChanged()
@@ -3041,7 +3136,7 @@ do
     local target = TargetFor(realm, name)
     local parts = target and target.parts
     if not parts then return 0 end
-    local after, cutoff = tonumber(seenAt) or -1, (now or time()) - math.min(keep, MAIL_LIFE)
+    local after, cutoff = tonumber(seenAt) or -1, (now or time()) - MAIL_LIFE
     local n = 0
     for p = 1, #parts do
       local part = parts[p]
@@ -3174,7 +3269,7 @@ do
     if not parts then return false end
     local bare, from = sender:match("^([^%-]+)%-(.+)$")
     bare = bare or sender
-    local after, cutoff = tonumber(seenAt) or -1, (now or time()) - math.min(HistoryKeep(), MAIL_LIFE)
+    local after, cutoff = tonumber(seenAt) or -1, (now or time()) - MAIL_LIFE
     for p = 1, #parts do
       local part = parts[p]
       local e = part[#part]
@@ -3237,7 +3332,7 @@ do
     local target = TargetFor(realm, name)
     local parts = target and target.parts
     if not parts then return 0 end
-    local after, cutoff = tonumber(seenAt) or -1, (now or time()) - math.min(keep, MAIL_LIFE)
+    local after, cutoff = tonumber(seenAt) or -1, (now or time()) - MAIL_LIFE
     for p = 1, #parts do cursor[p] = #parts[p] end
     local at, n = #out, 0
     while true do
