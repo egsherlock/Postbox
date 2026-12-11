@@ -1168,6 +1168,18 @@ local function Uncounted(watch, seenAt, now)
   if not watch then return false end
   local at = tonumber(watch.uncountedAt)
   if at ~= nil and now - at < MAIL_LIFE then return true end
+  -- s43 f195: a sale in parts the last visit let go before its newest
+  -- part's gold had landed (A.Settle, `partsAt`): that gold may be a mail
+  -- of its own, so from its hour on, "+" until the next visit. Before it,
+  -- the icon is told when (MM._landNext, as a sale's landing).
+  local parts = tonumber(watch.partsAt)
+  if parts ~= nil then
+    if parts <= now then
+      if now - parts < MAIL_LIFE then return true end
+    elseif not MM._landNext or parts < MM._landNext then
+      MM._landNext = parts
+    end
+  end
   -- An auction posted since the last visit has ended by 48 hours on, and
   -- every ending, sold, expired or canceled, sends mail. Only one posted
   -- AFTER the visit: one carried over a visit (auctionAt is then the
@@ -5099,11 +5111,21 @@ do
         if (tonumber(known[i].t) or 0) > cutoff then S.n, S.matched = S.n + 1, S.matched + 1 end
       end
     end
+    -- s43 f195: a sale in parts (2g, `f`) is judged here by its first
+    -- notice's hour, and its newest part's (`ft`) can land after the look:
+    -- one let go then is told on (`partsAt`, the soonest a part's gold
+    -- can still land, below: "+" from it until a visit after it,
+    -- Uncounted), as that gold may be a mail of its own.
+    -- Never a count: it may as well be in the mail the look holds. One
+    -- told by the visit before and landed by this look is in this look.
+    local later = tonumber(watch.partsAt)
+    if later and later <= seenAt then later = nil end
     if pending then
       local n, write = #pending, 0
       for i = 1, n do
         local e = pending[i]
         local t = tonumber(e.t) or 0
+        local held = write
         -- (s42 ah F11: or whose mail lands after the look, `lt`.)
         if t > seenAt or (tonumber(e.lt) or 0) > seenAt then
           write = write + 1
@@ -5136,10 +5158,19 @@ do
           S.n = S.n + 1
           if room <= 0 then S.matched = S.matched + 1 end
         end
+        -- (Not kept in `pending`, its newest part's hour after the look: from
+        -- that hour, or with parts between whose times are not kept, from the
+        -- look; of several, the soonest, from which the "+" is true.)
+        local ft = write == held and e.k == "sold" and tonumber(e.ft)
+        if ft and ft + MM.SALE_LANDS > seenAt then
+          local from = (tonumber(e.f) or 2) > 2 and seenAt or ft + MM.SALE_LANDS
+          if not later or from < later then later = from end
+        end
       end
       for i = n, write + 1, -1 do pending[i] = nil end
       if write == 0 then watch.pending = nil end
     end
+    watch.partsAt = later
     -- The tallies past the cap, settled after the notes (A.SettleOver).
     local over = A.SettleOver(watch, snapshot, room, cutoff, known ~= nil or pending ~= nil)
     -- More than the server holds back: some are no longer true and nothing
