@@ -4213,11 +4213,19 @@ do
     -- commodity's sale its item) joins that note: one mail counted, `f`
     -- the parts, `ft` the newest one's time, and the count says "N+" while
     -- the note stands (LivePendingCount's third value).
+    -- s43 f195: and a stack sale of another auction of that item joins it
+    -- too: one buyer's purchase across two of them is one mail, and nothing
+    -- says how buyers are grouped, so one counted, with the "+". Across
+    -- auctions only by the item's id (two items can share a name, a
+    -- reagent's qualities); by its name only where one of the two has no
+    -- auction id, as before. `each` false: a stack whose parts were asked
+    -- at different prices each (A.Sold).
     if kind == "sold" then
       for i = #pending, 1, -1 do
         local e = pending[i]
         if e.k == "sold" and MM.OnItsWay(e, now) and ((auctionID and e.a == auctionID)
-            or (tonumber(e.each) and not (auctionID and e.a) and SameSoldItem(e, itemID, name))) then
+            or (e.each ~= nil and ((itemID and tonumber(e.i) == itemID)
+              or (not (auctionID and e.a) and SameSoldItem(e, itemID, name))))) then
           -- (s42 R03: in parts, its gold's time is the notices' hour again,
           -- O.Lands: still on its way, so still in no count.)
           e.f, e.ft, e.gl = (tonumber(e.f) or 1) + 1, now, nil
@@ -4638,7 +4646,16 @@ do
     -- s39 f100: a commodity's price each, as it was posted, for its row's
     -- tooltip while its gold is on its way (how many went is not known).
     local each = note and tonumber(note.u)
-    if entry and each and each > 0 then entry.each = each end
+    -- (s43 f195: a stack joined from another auction asked at another
+    -- price each says none, false, rather than the wrong one: still a
+    -- stack's note, which more parts join.)
+    if entry and each and each > 0 then
+      if new or entry.each == nil then
+        entry.each = each
+      elseif entry.each ~= each then
+        entry.each = false
+      end
+    end
     return entry, new
   end
 
