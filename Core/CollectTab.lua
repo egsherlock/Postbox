@@ -7488,7 +7488,10 @@ function CT.UpdateTabCounts(panel)
         -- With the read letters kept in Done it lists (RV.KeptList).
         n = done + RV.keptAll
       elseif tabbed then
-        n = toCollect + max(0, server - total)
+        -- The mail past the list, less the read letters kept in Done
+        -- (RV.KeptList), which the Done tab counts: Inbox and Done add up
+        -- to the box.
+        n = toCollect + max(0, server - total - RV.keptAll)
       else
         n = server
       end

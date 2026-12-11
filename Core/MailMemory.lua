@@ -1381,6 +1381,26 @@ local function Status(realm, name, now, look, st)
   end
   local unlistedGone
   st.unlisted, unlistedGone = Unlisted(snap, now)
+  -- The read letters kept in Done past the list (3d) are mail past the
+  -- list too: Done mail, as the Mail tab lists and counts them (its Done
+  -- tab, its bar), so they leave the unlisted for the finished. At a
+  -- mailbox this visit's (R.Kept, as the Mail tab reads them), away the
+  -- record's, as its close saved them; never more than the unlisted. The
+  -- box's count is the same either way.
+  if st.unlisted > 0 then
+    local kept = 0
+    if look then
+      local rows = MM.Remembered.Kept(now, st.unlisted)
+      kept = #rows
+    else
+      local list = snap.kept
+      for i = 1, type(list) == "table" and #list or 0 do
+        if (tonumber(list[i].e) or 0) > now then kept = kept + 1 end
+      end
+    end
+    if kept > st.unlisted then kept = st.unlisted end
+    st.unlisted, st.finished = st.unlisted - kept, st.finished + kept
+  end
   local watch = WatchFor(realm, name, false)
   -- At a mailbox the look holds what came since the visit before: counted
   -- once, there.
@@ -9097,6 +9117,9 @@ do
   -- The Mail tab, told the rows moved: it lists them again once.
   local function Tell()
     st.gen = st.gen + 1
+    -- The tally counts the letters kept in Done (Status): the lists that
+    -- read it are read again.
+    CharactersChanged()
     local UI = ns.MailboxUI
     local panel = UI and UI._frame and UI._frame.Tabs and UI._frame.Tabs.collect
     local CT = ns.CollectTab
