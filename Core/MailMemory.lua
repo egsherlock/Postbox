@@ -4353,6 +4353,22 @@ do
     -- s42 ah: this character's auction ended where it was heard: its end
     -- says nothing unheard any more (MM.Owned, Uncounted).
     if auctionID and kind ~= "bought" then MM.Owned.Heard(watch, auctionID) end
+    -- s43: an auction noted as ended (A.NoteEnded, from the auction house's
+    -- list) whose own notice comes after all: one auction, one mail, and the
+    -- notice says what it is. The ended note is let go and the notice noted
+    -- as if it had come alone (a sale on its way from now, joined and
+    -- settled as any), keeping the item the ended note knew. Its end was
+    -- taken away when it was noted (Heard): nothing of MM.Owned's to undo.
+    local was
+    if auctionID and (kind == "sold" or kind == "expired" or kind == "canceled") then
+      for i = #pending, 1, -1 do
+        if pending[i].k == "ended" and pending[i].a == auctionID then
+          was = table.remove(pending, i)
+          CharactersChanged()
+          break
+        end
+      end
+    end
     local found
     if auctionID then
       for i = #pending, 1, -1 do
@@ -4410,6 +4426,13 @@ do
     end
     local entry = { k = kind, t = now, s = 0 }
     Fill(entry, src, auctionID, itemID, name, qty, money, link, deposit, rate)
+    -- (The item an ended note of this auction knew, above, where the notice
+    -- did not say it.)
+    if was then
+      if not entry.i then entry.i = tonumber(was.i) end
+      if not entry.l then entry.l = was.l end
+      if not (type(entry.item) == "string" and entry.item ~= "") then entry.item = A.Name(was) end
+    end
     -- The item's id, and its own icon where one was noted, where this
     -- account put it up for auction (2e): its row's icon (PendingIcon) then
     -- needs no asking by name.
