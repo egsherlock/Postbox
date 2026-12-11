@@ -237,6 +237,9 @@ local function CaptureNow()
   local prev = live
   local mails = prev and prev.mails or {}
   local count, waiting = 0, 0
+  -- The dates of the mail holding something (MM.Characters' warnings read
+  -- them): a sum that moves when one is taken or comes.
+  local held = 0
   -- The last look lined up with this one (rawLook): inv[index] is the
   -- record of the mail now at `index`, or false. Records no mail of this
   -- look claims are free for the mail that has none (`free`).
@@ -484,6 +487,7 @@ local function CaptureNow()
       mail.expires = now + floor((tonumber(daysLeft) or 0) * 86400)
       -- Still waiting, by the rule every count follows (Holds, section 2b).
       if mail.items > 0 or mail.money > 0 or mail.cod > 0 or not mail.read then waiting = waiting + 1 end
+      if mail.items > 0 or mail.money > 0 or mail.cod > 0 then held = held + mail.expires end
       if count >= MAX_MAILS then break end
     end
   end
@@ -507,9 +511,13 @@ local function CaptureNow()
   -- still waiting (the tally's `collect`, which its kinds and its tooltip
   -- read), or the whole box (its number: every mail listed and the mail the
   -- server holds past them), whose part held past the list is waiting too.
+  -- And the character list, whose entry for this character is this look
+  -- (MM.Characters): its count, and the warnings, from the mail holding
+  -- something (`held`), read again.
   local counted = count + math.max(0, totalItems - count)
-  if counted ~= liveCounted or waiting ~= liveWaiting then
-    liveCounted, liveWaiting = counted, waiting
+  if counted ~= liveCounted or waiting ~= liveWaiting or held ~= RL.held then
+    liveCounted, liveWaiting, RL.held = counted, waiting, held
+    charactersGen = charactersGen + 1
     local Icon = ns.MinimapButton
     -- The frame probe's "icon and words wait" mode (Postbox.lua, "The frame
     -- probe"; Perf.lean is nil but during a probed run): the icon is told
@@ -600,7 +608,7 @@ local function PersistOnClose()
   if not live then return end
   local snapshot = live
   live = nil
-  liveCounted, liveWaiting = nil, nil
+  liveCounted, liveWaiting, rawLook.held = nil, nil, nil
 
   -- The arrival baseline, taken at the boundary the badge measures from:
   -- what the client's unread indicators said the moment the box closed.
@@ -1353,7 +1361,11 @@ local function Status(realm, name, now, look, st)
   st.collect = st.waiting + st.unlisted + st.pending
   st.count = st.collect + st.finished
   st.box = st.count
-  if watch then
+  -- At a mailbox the look is the box as it stands: nothing came that it
+  -- does not hold, and the box is open now, so no "+" and no "unopened"
+  -- warning from the watch (MM.Characters builds this character's entry
+  -- from the look too, so its warnings say what is listed).
+  if watch and not look then
     st.uncounted = Uncounted(watch, st.seenAt, now)
     -- s41 f113 P01: a character left with auctions still running, whose
     -- endings this client could not hear (MM.EndedAway): "N+" too, on a
@@ -1663,10 +1675,17 @@ function MM.Characters()
   local watches = get and get("mailWatch")
   local hiddenRoot = get and get("hiddenChars")
   local minute = math.floor(now / 60)
+  -- At an open mailbox the character being played is this visit's look, as
+  -- the tally reads it (MM.Tally): its count, its warnings and the expiry
+  -- marker say what is listed now, not what the last visit left. The
+  -- capture moves charactersGen when what it counts or warns of changes
+  -- (CaptureNow); a look a missed close left behind is not read here.
+  local state = MailboxState()
+  local look = (state and state.mailboxOpen) and live or nil
   local memo = charactersMemo
   if memo.list and memo.gen == charactersGen and memo.minute == minute and memo.memory == memory
     and memo.watches == watches and memo.hiddenRoot == hiddenRoot
-    and memo.realm == myRealm and memo.name == myName then
+    and memo.realm == myRealm and memo.name == myName and memo.look == look then
     return memo.list
   end
   local seen, list = {}, {}
@@ -1680,8 +1699,12 @@ function MM.Characters()
   end
   -- The character being played is always a choice, recorded or not: a
   -- character that has never opened a mailbox is exactly the one that
-  -- comes here for its alts', and needs a way back to its own.
-  if myRealm and myName then Add(myRealm, myName) end
+  -- comes here for its alts', and needs a way back to its own. At an open
+  -- mailbox, its look (above).
+  if myRealm and myName then
+    seen[myRealm .. "\001" .. myName] = true
+    list[1] = Status(myRealm, myName, now, look)
+  end
   for _, rootName in ipairs({ "mailMemory", "mailWatch" }) do
     local root = ns.Store and ns.Store.Get and ns.Store.Get(rootName)
     if type(root) == "table" then
@@ -1711,7 +1734,7 @@ function MM.Characters()
   end
   memo.list, memo.gen, memo.minute = list, charactersGen, minute
   memo.memory, memo.watches, memo.hiddenRoot = memory, watches, hiddenRoot
-  memo.realm, memo.name = myRealm, myName
+  memo.realm, memo.name, memo.look = myRealm, myName, look
   return list
 end
 
