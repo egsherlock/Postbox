@@ -5344,9 +5344,9 @@ local function BuildViewToggle(panel)
   local hist = T.CreatePlate(container, "segment")
   hist.segId = VIEW_HISTORY
   -- The history glyph (a clock with a counter-clockwise arrow round it),
-  -- its 16-unit master at 16, four units in on the 24-unit plate, made once
-  -- with the plate.
-  hist.Icon = T.Glyph and T.Glyph(hist, "history-16", 16, "OVERLAY") or nil
+  -- its 16-unit cell master at 16 (ink 11 by 11, the sort mark's air round
+  -- it on the 24-unit plate), made once with the plate.
+  hist.Icon = T.Glyph and T.Glyph(hist, "history-cell", 16, "OVERLAY") or nil
   if hist.Icon then
     hist:SetText("")
     -- Centred on whole screen pixels wherever the plate stands

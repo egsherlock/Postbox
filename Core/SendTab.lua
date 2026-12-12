@@ -8836,8 +8836,8 @@ local function BuildRecipientField(panel)
   -- and sort keys and the Sent clock are) joined to the field's right end
   -- in its ring (Theme.JoinCell: the wrap's height, its own ring put away,
   -- a divider a unit wide on its left), with its own fill, hover and
-  -- pressed looks. Manage Recipients' own glyph, its 16-unit master at 16,
-  -- is its caption in the chrome's grey, as History's clock is (chrome
+  -- pressed looks. Manage Recipients' own glyph, its 16-unit cell master at
+  -- 16 (ink 11 by 11, the sort mark's air round it), is its caption in the chrome's grey, as History's clock is (chrome
   -- stays neutral; Theme.SetPlateGlyph). A plate carries no skin tag, so
   -- no host skin's button pass (EllesmereUI's, ElvUI's, the Postbox
   -- style's) repaints it: Postbox paints it under every look, as it does
@@ -8848,7 +8848,7 @@ local function BuildRecipientField(panel)
   manage:SetWidth(24)
   manage:SetFrameLevel(panel.ToWrap:GetFrameLevel() + 5)
   manage:SetText("")
-  local art = Theme.Glyph and Theme.Glyph(manage, "recipients", 16, "OVERLAY") or nil
+  local art = Theme.Glyph and Theme.Glyph(manage, "recipients-cell", 16, "OVERLAY") or nil
   if art then
     -- Centred on whole screen pixels wherever the key stands
     -- (Theme.SeatGlyph; the Blizzard look leans it off the field's rim).
