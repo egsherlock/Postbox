@@ -6058,6 +6058,10 @@ Theme.AtlasSets = {
 --     Mail tab's History key, the Send tab's Sent clock; the options'
 --     Reset to defaults); history and reset stay for the places that draw
 --     them small (the arrange mode's column heads, the sort menus' Reset).
+--   history-cell, recipients-cell  the History clock and the address book
+--     re-fitted smaller in the same 16 units (ink 11 by 11, the sort
+--     mark's rows): the Mail tab's History key and the Send tab's Manage
+--     Recipients key, seated by their ink in a 24-unit cell.
 --   bug  the options' Report a bug, 16 units.
 --   history-16, bug and reset-16 are GitHub's Octicons (history, bug,
 --   undo; MIT, Media/LICENSE-Octicons.txt), each scaled to the size of the
@@ -6163,6 +6167,12 @@ do
     hourglass = { file = MEDIA .. "glyph-hourglass.tga", w = 11, h = 11, l = 0.03125, r = 0.71875, t = 0.03125, b = 0.71875 },
     history = { file = MEDIA .. "glyph-history.tga", w = 12, h = 12, l = 0.0625, r = 0.8125, t = 0.0625, b = 0.8125, px = true },
     ["history-16"] = { file = MEDIA .. "glyph-history-16.tga", w = 16, h = 16, l = 0.03125, r = 0.53125, t = 0.03125, b = 0.53125, px = true },
+    -- The Mail tab's History clock in its 24-unit cell: the same Octicon
+    -- fitted at longer side 11 (icons-r13's fit_oct), so its ink stands on
+    -- the sort mark's 11 rows with the sort mark's air round it (f191 G01,
+    -- 2026-12-12). The Sent clock keeps "history-16".
+    ["history-cell"] = { file = MEDIA .. "glyph-history-cell-16.tga", w = 16, h = 16, l = 0.03125, r = 0.53125, t = 0.03125, b = 0.53125, px = true,
+      ink1 = { 3, 2, 14, 13 }, ink2 = { 3, 2, 14, 13 } },
     ["expiry-back"] = { file = MEDIA .. "glyph-expiry-back.tga", w = 11, h = 11, l = 0.03125, r = 0.71875, t = 0.03125, b = 0.71875, pad = 1 },
     ["expiry-bin"] = { file = MEDIA .. "glyph-expiry-bin.tga", w = 11, h = 11, l = 0.03125, r = 0.71875, t = 0.03125, b = 0.71875, pad = 1 },
     ["expiry-back-clean"] = { file = MEDIA .. "glyph-expiry-back-clean.tga", w = 9, h = 9, l = 0.03125, r = 0.59375, t = 0.03125, b = 0.59375 },
@@ -6186,6 +6196,13 @@ do
       large = { from = 21, file = MEDIA .. "glyph-groups-large.tga", w = 30, h = 30, l = 0.03125, r = 0.96875, t = 0.03125, b = 0.96875, px = true } },
     recipients = { file = MEDIA .. "glyph-recipients-16.tga", w = 16, h = 16, l = 0.03125, r = 0.53125, t = 0.03125, b = 0.53125, px = true,
       large = { from = 21, file = MEDIA .. "glyph-recipients-large.tga", w = 30, h = 30, l = 0.03125, r = 0.96875, t = 0.03125, b = 0.96875, px = true } },
+    -- The Send tab's Manage Recipients key in its 24-unit cell: the same
+    -- Phosphor address book scaled to longer side 12 inside the 16 (ink
+    -- 11 by 11), fitted as fit_ph fits it at 16, so it has the sort mark's
+    -- air round it (f191 G01, 2026-12-12). The Recipient Manager's title and
+    -- the options' button keep "recipients".
+    ["recipients-cell"] = { file = MEDIA .. "glyph-recipients-cell-16.tga", w = 16, h = 16, l = 0.03125, r = 0.53125, t = 0.03125, b = 0.53125, px = true,
+      ink1 = { 2, 3, 13, 14 }, ink2 = { 1.5, 2.5, 13, 14.5 } },
     pin = { file = MEDIA .. "glyph-pin-12.tga", w = 12, h = 12, l = 0.0625, r = 0.8125, t = 0.0625, b = 0.8125, px = true },
     note = { file = MEDIA .. "glyph-note-16.tga", w = 16, h = 16, l = 0.03125, r = 0.53125, t = 0.03125, b = 0.53125, px = true },
     x = { file = MEDIA .. "glyph-x-16.tga", w = 16, h = 16, l = 0.03125, r = 0.53125, t = 0.03125, b = 0.53125, px = true },
