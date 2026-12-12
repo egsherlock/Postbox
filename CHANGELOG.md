@@ -52,6 +52,10 @@
   EllesmereUI's Rounded Buttons too.
 - Options and Manage Recipients, EllesmereUI style: the tabs, filters and
   search boxes round with EllesmereUI's Rounded Buttons too.
+- Mail tab: the History clock's icon is a touch smaller, with the same
+  room around it as Sort and One bag beside the search box.
+- Send tab: the Manage Recipients icon at the end of the To field is a
+  touch smaller, to match.
 
 ## 2.1.1
 
