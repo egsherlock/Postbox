@@ -4192,6 +4192,18 @@ function RV.Place(row, s)
   local gap, two, force = s.gap, s.two, s.force
   -- Lanes are a one-line row's: the two-line row writes its figures out.
   local lanes = not two and RV.LinedUp()
+  -- s44 f197 T04: a count where the slots stand ("× 107", s.times: a
+  -- remembered tally's, an AH Ended line's) starts at its lane's left edge,
+  -- one under another; slots stay right-justified, and so does everything
+  -- packed or on two lines. Rows are reused: set only when it changes.
+  do
+    local fs = el.slots
+    local left = (lanes and s.times) or nil
+    if fs and fs.__pbCountLeft ~= left then
+      fs:SetJustifyH(left and "LEFT" or "RIGHT")
+      fs.__pbCountLeft = left
+    end
+  end
   local publish = lanes and s.publish ~= false
   local laneX, laneW = s.laneX, s.laneW
   if publish then
@@ -12089,6 +12101,7 @@ local function BindRow(panel, row, index, position, compact, done, skip, shade)
   spec.markW = RV.NameMarkRoom()
   text.sender, text.subject = senderText, displaySubject
   text.time, text.money, text.slots = expiry, money, slots
+  spec.times = times and true or nil
   spec.size.icon = compact and ROW_ICON_COMPACT or ROW_ICON
   spec.width = UsableWidth(panel.MailListChild, FALLBACK_PANEL_WIDTH - 2 * M.inset)
   spec.left, spec.trail, spec.gap = M.inset, trailing, M.gap

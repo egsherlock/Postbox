@@ -8384,7 +8384,7 @@ function Pages.mail(col)
   -- and the choice of bag or list is kept for when it is on again
   -- (Core/BagView.lua, BV.Offered). Last in the group: the rarest change.
   Rows.Check(col, {
-    title = L["OPT_BAG_BUTTON_TITLE"], text = L["OPT_BAG_BUTTON_DESC"],
+    title = L["OPT_BAG_BUTTON_TITLE_2"], text = L["OPT_BAG_BUTTON_DESC"],
     get = function() return ns.MailboxUI.GetOption("bagButton") end,
     set = function(on)
       ns.MailboxUI.SetOption("bagButton", on)

@@ -553,7 +553,7 @@ end
 -- tab (or its group) where the feature's name is the row's own title, and
 -- every place it has links.
 PLACE.LINKS = {
-  WHATSNEW_210_MAIL_LINES = { [1] = { "mail", "OPT_BAG_BUTTON_TITLE" }, [2] = { "mail", "OPT_ROW_MARKS_TITLE" },
+  WHATSNEW_210_MAIL_LINES = { [1] = { "mail", "OPT_BAG_BUTTON_TITLE_2" }, [2] = { "mail", "OPT_ROW_MARKS_TITLE" },
     [3] = { "mail", "OPT_ALL_TAKES_TITLE" }, [4] = { "general", "OPT_RUN_LINE_TITLE" } },
   -- When it shows is a group: its first tile, New mail. Icon is a group
   -- too: the row the line is about, Anchor, the first of the place's rows
