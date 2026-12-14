@@ -95,8 +95,10 @@
   them. Once its gold arrives, the count keeps its "+" until you visit
   the mailbox.
 - Mail Memory and the minimap count: an auction bought by several
-  buyers a few minutes apart counts each buyer's sale as its own mail,
-  and On its way shows every sale and when its gold arrives.
+  buyers a few minutes apart counts each buyer's sale as its own mail.
+- Mail Memory and the minimap tooltip: On its way counts every sale,
+  several auctions bought in one purchase included, and shows when
+  each item's gold arrives, from its first sale to its last.
 - Mail Memory and the character list: a mailbox whose listed mail has
   passed its date no longer reads "new mail" when nothing new came.
 - Mail Memory and the minimap count: with more than a hundred auction
