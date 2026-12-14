@@ -1210,12 +1210,24 @@ local function Counts(mail)
   return (mail.items or 0) > 0 or (mail.money or 0) > 0 or (mail.cod or 0) > 0
 end
 
+-- Why a count is "N+" (f205 M41): the tally's `moreWhy` adds up the causes
+-- that hold, one bit each, in the order their lines are said
+-- (MM.MoreWhy): mail came that nothing named (`uncountedAt`, or an arrival
+-- drawn that no count holds, MM.Tally); auctions ended that nothing heard
+-- (the ends kept); auctions that could end while the character was left,
+-- or ended past the ends kept (MM.EndedAway, `endsMore`, a build before's
+-- `auctionEnd`); mail past the list that may have run out (Unlisted); one
+-- buyer's gold in more mails than one (a sale in parts). Numbers only: the
+-- words are made when a tooltip asks.
+MM.WHY = { ARRIVED = 1, ENDED = 2, AWAY = 4, UNLISTED = 8, PARTS = 16, ORDER = { 1, 2, 4, 8, 16 }, MOST = 2 }
+
 -- watch, seenAt, now -> whether mail nothing named has come since the last
--- visit (uncountedAt), while it can still be there.
+-- visit (uncountedAt), while it can still be there: 0 for none, else the
+-- first cause found (MM.WHY), as it was looked for.
 local function Uncounted(watch, seenAt, now, mine)
-  if not watch then return false end
+  if not watch then return 0 end
   local at = tonumber(watch.uncountedAt)
-  if at ~= nil and now - at < MAIL_LIFE then return true end
+  if at ~= nil and now - at < MAIL_LIFE then return MM.WHY.ARRIVED end
   -- s43 f195: a sale in parts the last visit let go before its newest
   -- part's gold had landed (A.Settle, `partsAt`): that gold may be a mail
   -- of its own, so from its hour on, "+" until the next visit. Before it,
@@ -1223,7 +1235,7 @@ local function Uncounted(watch, seenAt, now, mine)
   local parts = tonumber(watch.partsAt)
   if parts ~= nil then
     if parts <= now then
-      if now - parts < MAIL_LIFE then return true end
+      if now - parts < MAIL_LIFE then return MM.WHY.PARTS end
     elseif not MM._landNext or parts < MM._landNext then
       MM._landNext = parts
     end
@@ -1238,31 +1250,25 @@ local function Uncounted(watch, seenAt, now, mine)
   -- after the visit that has passed, with no notice of that auction heard
   -- (a notice takes its end away), sent mail nothing named. A little
   -- slack, so a notice a few seconds late is never read as unheard.
+  -- (MM.Owned.Unheard, asked for the first only.)
   local kept = watch.ends
   if type(kept) == "table" then
     local seen, by = tonumber(seenAt) or 0, now - MM.Owned.SLACK
-    -- (s43: one counted as ended, MM.Owned.Counts, is named: no "+".)
-    local x = watch.endsX
-    for j = 1, #kept, 2 do
-      local e = kept[j]
-      if type(e) ~= "number" or e > by then break end
-      if e > seen and now - e < MAIL_LIFE and not (x and MM.Owned.Counts(watch, (j + 1) / 2, seen, now, mine)) then
-        return true
-      end
-    end
+    if MM.Owned.Unheard(watch, seen, now, mine, false) > 0 then return MM.WHY.ENDED end
+    -- Past the ends kept, how many is not known: as if left (MM.WHY).
     local more = tonumber(watch.endsMore)
-    return (more and more > seen and more <= by and now - more < MAIL_LIFE) and true or false
+    return (more and more > seen and more <= by and now - more < MAIL_LIFE) and MM.WHY.AWAY or 0
   end
   -- s42: by the soonest real end of those (`auctionEnd`, the length each
   -- was listed for), where it was kept; else, as a build before kept it,
   -- the longest any listing runs.
   local ends = tonumber(watch.auctionEnd)
-  if ends then return (now >= ends and now - ends < MAIL_LIFE) and true or false end
+  if ends then return (now >= ends and now - ends < MAIL_LIFE) and MM.WHY.AWAY or 0 end
   local seen = tonumber(seenAt) or 0
   local posted = tonumber(watch.auctionAt)
   if posted ~= nil and posted <= seen then posted = tonumber(watch.auctionAfter) end
   return (posted ~= nil and posted > seen
-    and now - posted >= AUCTION_LONGEST and now - posted < UNSEEN_STOP) and true or false
+    and now - posted >= AUCTION_LONGEST and now - posted < UNSEEN_STOP) and MM.WHY.AWAY or 0
 end
 
 -- s41 f113 P01. watch, seenAt, now -> whether that character's auctions
@@ -1348,7 +1354,7 @@ local function Status(realm, name, now, look, st)
       gone = nil, goneSoonest = nil, goneText = nil,
       me = nil, hidden = nil, label = nil, text = nil,
       stuck = 0, finished = 0, unlisted = 0, collect = 0, count = 0, box = 0, more = false, onWay = 0, waySales = 0,
-      returning = 0, partsOnly = false }
+      returning = 0, partsOnly = false, moreWhy = 0 }
   end
   st.seenAt = snap and snap.seenAt or nil
   local mails = snap and snap.mails or {}
@@ -1448,8 +1454,10 @@ local function Status(realm, name, now, look, st)
   -- does not hold, and the box is open now, so no "+" and no "unopened"
   -- warning from the watch (MM.Characters builds this character's entry
   -- from the look too, so its warnings say what is listed).
+  local why = 0
   if watch and not look then
-    st.uncounted = Uncounted(watch, st.seenAt, now, mine)
+    why = Uncounted(watch, st.seenAt, now, mine)
+    st.uncounted = why ~= 0
     -- s41 f113 P01: a character left with auctions still running, whose
     -- endings this client could not hear (MM.EndedAway): "N+" too, on a
     -- count above 0 only. With nothing counted it would read "new", and no
@@ -1461,6 +1469,7 @@ local function Status(realm, name, now, look, st)
     if not st.uncounted and not look and st.collect > 0 and MM.EndedAway(watch, st.seenAt, now)
         and not (watch.endsW and MM.Owned.Clear(watch, tonumber(st.seenAt) or 0, now, mine)) then
       st.uncounted = true
+      why = MM.WHY.AWAY
     end
     local since = watch.newAt
     if watch.auctionAt and (not since or watch.auctionAt < since) then since = watch.auctionAt end
@@ -1472,7 +1481,10 @@ local function Status(realm, name, now, look, st)
   -- (Unlisted): "N+" for what may still be there. On a count above 0 only,
   -- as for an ending unheard (above): with nothing counted it would read
   -- "new", and nothing is known to have come.
-  if unlistedGone and st.count > 0 then st.uncounted = true end
+  if unlistedGone and st.count > 0 then
+    st.uncounted = true
+    why = why + MM.WHY.UNLISTED
+  end
   -- A sale noted in parts (2g): its gold may come in more mails than one.
   -- `partsOnly`: that is the whole of the "+", so it says how many mails
   -- the count may still grow by and nothing more: no mail has come that the
@@ -1480,10 +1492,61 @@ local function Status(realm, name, now, look, st)
   if parts and not look then
     st.partsOnly = not st.uncounted
     st.uncounted = true
+    -- (Once, where a sale let go in parts said it already, Uncounted.)
+    if why % 32 < 16 then why = why + MM.WHY.PARTS end
   end
   st.warn = (st.soon ~= nil) or (st.unseenDays ~= nil)
   st.more = st.uncounted
+  -- The causes of the "+" (MM.WHY), 0 for none: a number, nothing made.
+  st.moreWhy = why
   return st
+end
+
+-- f205 M41. why (a tally's `moreWhy`), k[, realm, name] -> the k-th cause
+-- of a "+" in words, for a tooltip, as one muted line and, for auctions
+-- ended unheard, a note under it; nil past the last, and past MM.WHY.MOST
+-- (two causes at most, three lines). The box of the character being played
+-- unless named. Made only when a tooltip asks: the ended auctions are
+-- counted then (MM.Owned.Unheard, every one), in the AH Ended line's own
+-- words (MM.EndedLineTip); with none kept to count, "ended while you were
+-- away", as for a character left with auctions running.
+function MM.MoreWhy(why, k, realm, name)
+  why = tonumber(why) or 0
+  if why <= 0 or k > MM.WHY.MOST then return nil end
+  local W, found, cause = MM.WHY, 0, nil
+  for i = 1, #W.ORDER do
+    local b = W.ORDER[i]
+    if math.floor(why / b) % 2 == 1 then
+      found = found + 1
+      if found == k then cause = b break end
+    end
+  end
+  if not cause then return nil end
+  if cause == W.ARRIVED then return L["MEMORY_PLUS_ARRIVED"] end
+  if cause == W.PARTS then return L["MEMORY_PLUS_PARTS"] end
+  local myRealm, myName = Me()
+  realm, name = realm or myRealm, name or myName
+  local now = time()
+  local snap = SnapshotFor(realm, name)
+  if cause == W.UNLISTED then
+    local listed = snap and type(snap.mails) == "table" and #snap.mails or 0
+    return ns.Plural("MEMORY_PLUS_UNLISTED", listed)
+  end
+  if cause == W.ENDED then
+    local watch = WatchFor(realm, name, false)
+    local mine = realm == myRealm and name == myName
+    -- (Counted as Status reads them; the icon's next landing, which the
+    -- count may set, is left as Status left it.)
+    local landNext = MM._landNext
+    local n = watch and MM.Owned.Unheard(watch, snap and tonumber(snap.seenAt) or 0, now, mine, true) or 0
+    MM._landNext = landNext
+    if n > 0 then
+      local note = mine and L["MEMORY_ENDED_HERE"]
+        or L("MEMORY_ENDED_ON", MM.ClassName(realm, name, true, "tooltip"))
+      return ns.Plural("MEMORY_ENDED_LINE", n), note
+    end
+  end
+  return L["MEMORY_PLUS_AWAY"]
 end
 
 -- The status as a phrase, in the warning tone; nil when there is none.
@@ -5763,6 +5826,26 @@ do
     return false
   end
 
+  -- watch, seen, now, mine, all -> how many ends kept passed after the
+  -- visit `seen`, within mail's life and a little slack, with no notice of
+  -- their auction heard (a notice takes its end away) and not counted as
+  -- ended (O.Counts): each sent mail nothing named (Uncounted's "+").
+  -- Stops at the first unless `all` (the "+"'s line, MM.MoreWhy).
+  function O.Unheard(watch, seen, now, mine, all)
+    local kept = watch.ends
+    if type(kept) ~= "table" then return 0 end
+    local by, x, n = now - O.SLACK, watch.endsX, 0
+    for j = 1, #kept, 2 do
+      local e = kept[j]
+      if type(e) ~= "number" or e > by then break end
+      if e > seen and now - e < MAIL_LIFE and not (x and O.Counts(watch, (j + 1) / 2, seen, now, mine)) then
+        n = n + 1
+        if not all then return n end
+      end
+    end
+    return n
+  end
+
   -- watch, seen, now, mine -> how many of its ends count (O.Counts). Read,
   -- never written: any character's.
   function O.Ended(watch, seen, now, mine)
@@ -9824,7 +9907,7 @@ do
     -- (s43: and its auctions that ended since, MM.Owned.Ended; another
     -- character's, never the one being played's here.)
     if LivePendingCount(watch, now, snap and tonumber(snap.seenAt) or 0, false) > 0 then return true end
-    if Uncounted(watch, snap and snap.seenAt or nil, now, false) then return true end
+    if Uncounted(watch, snap and snap.seenAt or nil, now, false) ~= 0 then return true end
     local since = watch.newAt
     if watch.auctionAt and (not since or watch.auctionAt < since) then since = watch.auctionAt end
     return (since and now - since >= UNSEEN_WARN and now - since < UNSEEN_STOP) and true or false
@@ -10883,6 +10966,8 @@ do
               or (t.sent or 0) > 0
               or (t.returning or 0) > 0
             t.more = Arrivals.Unnamed(true, from, snapshot, named) > 0
+            -- (f205: mail came that nothing named, MM.WHY.)
+            if t.more then t.moreWhy = MM.WHY.ARRIVED end
           end
         end
       end
@@ -12140,9 +12225,32 @@ function MM.PlateTipShow(frame, owner, width)
   tip:Show()
 end
 
+-- f205 M41. plate (the header's, PaintWho) -> while its count wears a "+",
+-- why, under the name: each cause a muted line (MM.MoreWhy), the ended
+-- auctions' note under theirs, as the minimap tooltip says them under In
+-- the mailbox. The box's tally is read now, for its causes. -> the widest
+-- line's width (0 for none), for the tooltip's side (MM.PlateTipShow).
+function MM.MoreWhyTip(plate)
+  if not (plate and plate._uncounted == true and plate._name) then return 0 end
+  local why = MM.Tally(plate._realm, plate._name).moreWhy
+  local T, width = ns.Theme, 0
+  for k = 1, MM.WHY.MOST do
+    local line, note = MM.MoreWhy(why, k, plate._realm, plate._name)
+    if not line then break end
+    T.TipLine(T.TipTone("muted", line))
+    width = math.max(width, T.TipTextWidth(line))
+    if note then
+      T.TipNote(note)
+      width = math.max(width, T.TipTextWidth(note, "hint"))
+    end
+  end
+  return width
+end
+
 -- The plate's tooltip while the picker lies over it: the whole name, realm
 -- and all (the plate may show only its start), then its clicks -- the way
 -- back only while there is one to take. Beside the window (MM.PlateTipShow).
+-- (f205: and why its count is "N+", MM.MoreWhyTip.)
 local function PickerButtonTip(frame)
   -- None while its list is open: it would stand over the list (MM.OpenPicker).
   if MM.PickerOpen(frame.Picker) then return end
@@ -12150,7 +12258,7 @@ local function PickerButtonTip(frame)
   T.TipBegin(frame.Picker, "ANCHOR_NONE")
   local title = frame.Who and frame.Who.fullName or L["PICKER_TITLE"]
   T.TipTitle(title)
-  local width = T.TipTextWidth(title, "head")
+  local width = math.max(T.TipTextWidth(title, "head"), MM.MoreWhyTip(frame.Who))
   -- With no list to open (Refresh's `picking`), the name alone, as the
   -- plate's own tooltip has it.
   if frame.picking then
@@ -12251,7 +12359,7 @@ local function BuildHeader(frame)
     local T = ns.Theme
     T.TipBegin(self, "ANCHOR_NONE")
     T.TipTitle(self.fullName)
-    MM.PlateTipShow(frame, self, T.TipTextWidth(self.fullName, "head"))
+    MM.PlateTipShow(frame, self, math.max(T.TipTextWidth(self.fullName, "head"), MM.MoreWhyTip(self)))
   end)
   plate:HookScript("OnLeave", function(self)
     if GameTooltip:IsOwned(self) then GameTooltip:Hide() end
@@ -13307,6 +13415,8 @@ function MM.MailboxSummary(most)
     onWay       = t.onWay,
     -- And the sales heard of them, a note of several parts each one.
     waySales    = t.waySales,
+    -- f205: why the count is "N+" (MM.WHY, MM.MoreWhy); 0 without one.
+    moreWhy     = more == true and t.moreWhy or 0,
   }
 end
 

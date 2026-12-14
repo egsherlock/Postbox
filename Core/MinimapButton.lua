@@ -4449,6 +4449,25 @@ function TIP.Heading(Memory, me)
   GameTooltip:AddLine(string.format(L["MINIMAP_TIP_MAILBOX"], who), TIP.MUTED, TIP.MUTED, TIP.MUTED)
 end
 
+-- f205 M41. Memory, state (MailMemory.MailboxSummary) -> whether it said,
+-- while the box's count wears a "+", why: each cause one muted line, as
+-- "Nothing waiting." is, two at most (MailMemory.MoreWhy), and under
+-- auctions ended unheard the AH Ended line's note, set in. Nothing for a
+-- "?" (its own line, under Last seen) or no "+".
+function TIP.Why(Memory, state)
+  local why = state.more == true and tonumber(state.moreWhy) or 0
+  if why == 0 or type(Memory.MoreWhy) ~= "function" then return false end
+  local said = false
+  for k = 1, 2 do
+    local line, note = Memory.MoreWhy(why, k)
+    if not line then break end
+    GameTooltip:AddLine(line, TIP.MUTED, TIP.MUTED, TIP.MUTED)
+    if note then ns.Theme.TipNote(TIP.INDENT .. note) end
+    said = true
+  end
+  return said
+end
+
 -- st (one of MailMemory.Characters) -> whether its box holds mail, as
 -- the icon's number and Mail Memory's list count it (MailMemory.HasMail):
 -- the tally's `count` (the mail to collect and the Done mail kept), or
@@ -4578,9 +4597,12 @@ ShowTooltip = function(button, hostMode)
     local waiting = tonumber(state.waiting) or 0
     local finished = tonumber(state.finished) or 0
     local box = waiting + (tonumber(state.stuck) or 0) + finished
+    -- f205 M41: and right under it, why it wears a "+" (TIP.Why).
+    local said = false
     if box > 0 then
       TIP.Fact(L["MINIMAP_TIP_BOX"], Memory.CountText and Memory.CountText(box, state.more) or box)
       if state.arrived then ns.Theme.TipRoom(TIP.SEEN_ROOM) end
+      said = TIP.Why(Memory, state)
     end
     -- The mail to collect (MailMemory's tally, `collect`), less the stuck
     -- mail, said apart below; with Stuck and Done it adds up to In the
@@ -4611,7 +4633,10 @@ ShowTooltip = function(button, hostMode)
         TIP.Fact(L["MINIMAP_TIP_STUCK"], state.stuck, "warning")
         TIP.Senders(state.stuckGroups)
       end
-    elseif not state.arrived then
+    elseif box == 0 and TIP.Why(Memory, state) then
+      -- f205 M40: with nothing counted, why there is a "+" stands where
+      -- "Nothing waiting." would: never that under a "+".
+    elseif not state.arrived and not said then
       -- "Nothing waiting" only while nothing has arrived since: over new
       -- mail it would be the snapshot's stale answer.
       GameTooltip:AddLine(L["MEMORY_NOTHING_WAITING"], TIP.MUTED, TIP.MUTED, TIP.MUTED)
