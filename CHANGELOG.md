@@ -19,6 +19,11 @@
 - Mail Memory and the minimap tooltip: where Postbox cannot be sure an
   auction ended, the count keeps its "+" rather than promise mail that
   may not be there.
+- Send tab, the recipient bar: right-click it to choose which buttons it
+  shows (Recent, Alts, Friends, Guild). A hidden button's names are still
+  offered as you type and under All; the star and All always stay.
+- Options > Send tab > Recipients: the same choice is a new row, Buttons
+  on the bar.
 - Options > Minimap, Play: four short bars under the enlarged preview show
   which kind is playing and how long until the next. A kind Play skips is
   faint.

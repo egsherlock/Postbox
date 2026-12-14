@@ -429,6 +429,9 @@ Warnings first, Expiring soonest, Most mail, Name or Last played.
   Shift+Tab walk the suggestions, Enter takes the whole name, and the
   realm is added only when it's another realm. Right-click a suggestion to
   hide it; the star at its end favorites it.
+- **Choose the bar's buttons:** right-click the recipient bar to hide
+  Recent, Alts, Friends or Guild. A hidden button's names are still
+  offered as you type and under All.
 - **Pin a name** with the small pin in the Recipient box and that
   character starts every mailbox with it: a miner that always mails your
   banker. The Subject box has the same pin. A pinned box keeps its words
