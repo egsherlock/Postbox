@@ -1078,6 +1078,8 @@ end
 -- sales of those still on their way, which the first leaves out.
 -- Third: whether a sale noted is one of several parts (2g, `f`): how many
 -- mails its gold comes in is not known, so the count is "N+" (Status).
+-- Only once its gold has landed: before, no mail of it can be there, and
+-- the count holds none of it.
 -- s43: `seenAt` (that box's last visit, 0 for none; nil: not asked) and
 -- `mine` (the character being played): and the auctions of one item that
 -- ended since, unheard, counted as they are read (MM.Owned.Ended), never
@@ -1091,8 +1093,12 @@ local function LivePendingCount(watch, now, seenAt, mine)
   for i = 1, #pending do
     local e = pending[i]
     if (tonumber(e.te or e.t) or 0) > cutoff and (e.lt == nil or not MM.Waits(e, now)) then
-      if MM.OnItsWay(e, now) then onWay = onWay + 1 else count = count + 1 end
-      if e.f then parts = true end
+      if MM.OnItsWay(e, now) then
+        onWay = onWay + 1
+      else
+        count = count + 1
+        if e.f then parts = true end
+      end
     end
   end
   local more = tonumber(watch.pendingMore)
@@ -1100,10 +1106,12 @@ local function LivePendingCount(watch, now, seenAt, mine)
     -- s33 tiles: sales let go past the cap before their gold landed are on
     -- their way until the newest of them lands (`pendingMoreWay`, at
     -- `pendingMoreWayAt`), as their item's tally is hidden till then.
+    -- When each of them lands is not kept, so the ones landed by now are
+    -- in no count: "N+" till then (the third value).
     local way = tonumber(watch.pendingMoreWay)
     if way and way > 0 and MM.LandsLater(tonumber(watch.pendingMoreWayAt), now) then
       if way > more then way = more end
-      count, onWay = count + more - way, onWay + way
+      count, onWay, parts = count + more - way, onWay + way, true
     else
       count = count + more
     end
@@ -1457,8 +1465,10 @@ local function Status(realm, name, now, look, st)
     end
   end
   -- s42: the mail past the list counted no more, as it may have expired
-  -- (Unlisted): "N+" for what may still be there.
-  if unlistedGone then st.uncounted = true end
+  -- (Unlisted): "N+" for what may still be there. On a count above 0 only,
+  -- as for an ending unheard (above): with nothing counted it would read
+  -- "new", and nothing is known to have come.
+  if unlistedGone and st.count > 0 then st.uncounted = true end
   -- A sale noted in parts (2g): its gold may come in more mails than one.
   -- `partsOnly`: that is the whole of the "+", so it says how many mails
   -- the count may still grow by and nothing more: no mail has come that the
@@ -4415,23 +4425,27 @@ do
       if Fill(found, src, auctionID, itemID, name, qty, money, link, deposit, rate) and MM.Refresh then MM.Refresh() end
       return found, false
     end
-    -- s42: a commodity sells part by part, a notice a part, and how its
-    -- parts' gold is sent (one mail or several) is not known. A part of an
-    -- auction whose sale is noted and still on its way (its id, or for a
-    -- commodity's sale its item) joins that note: one mail counted, `f`
-    -- the parts, `ft` the newest one's time, and the count says "N+" while
-    -- the note stands (LivePendingCount's third value).
-    -- s43 f195: and a stack sale of another auction of that item joins it
-    -- too: one buyer's purchase across two of them is one mail, and nothing
-    -- says how buyers are grouped, so one counted, with the "+". Across
-    -- auctions only by the item's id (two items can share a name, a
-    -- reagent's qualities); by its name only where one of the two has no
-    -- auction id, as before. `each` false: a stack whose parts were asked
-    -- at different prices each (A.Sold).
+    -- s42: a commodity sells part by part, a notice a part. The game sends
+    -- one mail a buyer's purchase: one purchase that empties several
+    -- auctions of an item (or several parts of one) sends its notices
+    -- within seconds and its gold in one mail; another buyer's purchase,
+    -- minutes later, is a mail of its own. So a sold notice joins a sale
+    -- noted and still on its way only within PAIR seconds of that note's
+    -- newest part (`ft`, else its own time): the same auction (its id), or
+    -- for a commodity's sale another auction of its item. Then one mail is
+    -- counted, `f` the parts, `ft` the newest one's time, and the count
+    -- says "N+" from when its gold lands while the note stands
+    -- (LivePendingCount's third value), as how the parts were bought is
+    -- not known. Later than that, it is a
+    -- sale of its own: a note, a mail. Across auctions only by the item's
+    -- id (two items can share a name, a reagent's qualities); by its name
+    -- only where one of the two has no auction id. `each` false: a stack
+    -- whose parts were asked at different prices each (A.Sold).
     if kind == "sold" then
       for i = #pending, 1, -1 do
         local e = pending[i]
-        if e.k == "sold" and MM.OnItsWay(e, now) and ((auctionID and e.a == auctionID)
+        if e.k == "sold" and now - (tonumber(e.ft) or tonumber(e.t) or 0) <= PAIR
+            and MM.OnItsWay(e, now) and ((auctionID and e.a == auctionID)
             or (e.each ~= nil and ((itemID and tonumber(e.i) == itemID)
               or (not (auctionID and e.a) and SameSoldItem(e, itemID, name))))) then
           -- (s42 R03: in parts, its gold's time is the notices' hour again,
@@ -4529,7 +4543,10 @@ do
   -- What the hooks heard, for the event that follows: session only, in
   -- tables made once.
   ---------------------------------------------------------
-  local RING = 8
+  -- RING: a cancel of many auctions at once (an addon's "cancel all")
+  -- calls CancelAuction for each before the first AUCTION_CANCELED comes,
+  -- so the ring holds as many as one such run; past it the oldest go.
+  local RING = 32
   -- The last bids placed and auctions canceled, by auction id.
   local function NewRing()
     local ring = { at = 0 }
@@ -13347,7 +13364,8 @@ function MM.ClosedAt() return closedAt end
 do
   local SIZE = 8
   local ring = {}
-  for i = 1, SIZE do ring[i] = { at = 0, bare = false } end
+  -- (`a`, `made`, `f`: a sold notice's auction id and what it made, log.Sold.)
+  for i = 1, SIZE do ring[i] = { at = 0, bare = false, a = false, made = false, f = false } end
   -- `n`: events written this session. `played`: the event being handled
   -- played the sound (OnPendingMail, MB.NotifyArrival's answer). `held`:
   -- the event whose sound is waiting (its `n`), or nil.
@@ -13368,6 +13386,7 @@ do
     e.closed = closedAt > 0 and now - closedAt or nil
     e.loaded = loginAt and now - loginAt or nil
     e.bare = bare and true or false
+    e.a, e.made, e.f = false, false, false
     if bare then return end
     local snap = StoredSnapshot()
     e.unread = snap and snap.baseNew
@@ -13387,6 +13406,26 @@ do
     ring[(n - 1) % SIZE + 1].played = word
   end
 
+  -- s44: a sold notice's auction id and what its note did (A.Sold's entry
+  -- and whether it is new), on that notice's record, the newest: "new", a
+  -- note of its own; "joined", a part joined to a sale on its way (the
+  -- note's `ft` is this second), with its parts `f`; "said", a signal of
+  -- that sale heard already. Numbers and constant words only.
+  function log.Sold(auctionID, entry, new)
+    if log.n == 0 then return end
+    local e = ring[(log.n - 1) % SIZE + 1]
+    if not e.bare or type(entry) ~= "table" then return end
+    if type(issecretvalue) == "function" and issecretvalue(auctionID) then auctionID = nil end
+    e.a = tonumber(auctionID) or false
+    if new then
+      e.made = "new"
+    elseif entry.f and tonumber(entry.ft) == time() then
+      e.made, e.f = "joined", tonumber(entry.f) or false
+    else
+      e.made = "said"
+    end
+  end
+
   local function YesNo(v)
     if v == nil then return "?" end
     if type(v) == "string" then return v end
@@ -13399,7 +13438,11 @@ do
     for k = 0, math.min(log.n, SIZE) - 1 do
       local e = ring[(log.n - 1 - k) % SIZE + 1]
       -- A notice says only when it came, and a sold notice what it played.
-      if e.bare and type(e.played) == "string" then
+      if e.bare and e.made then
+        -- s44: a sold notice's auction and its note (log.Sold).
+        out[#out + 1] = string.format("  %s %s | sound %s | auction %s %s%s", date("%H:%M:%S", e.at), tostring(e.verdict),
+          YesNo(e.played), e.a and tostring(e.a) or "?", e.made, e.f and (" f=" .. e.f) or "")
+      elseif e.bare and type(e.played) == "string" then
         out[#out + 1] = string.format("  %s %s | sound %s", date("%H:%M:%S", e.at), tostring(e.verdict), e.played)
       elseif e.bare then
         out[#out + 1] = string.format("  %s %s", date("%H:%M:%S", e.at), tostring(e.verdict))
@@ -13884,7 +13927,7 @@ if bus then
       local said = false
       if Icon and type(Icon.NotifySale) == "function" then said = Icon.NotifySale() end
       MM.PendingLog.Note("sold notice", said, true)
-      A.Sold(item, auctionID)
+      MM.PendingLog.Sold(auctionID, A.Sold(item, auctionID))
     elseif notification == E.AuctionExpired then
       MM.PendingLog.Note("expired notice", false, true)
       A.Ended("expired", A.SRC.notice, auctionID, item)

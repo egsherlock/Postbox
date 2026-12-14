@@ -87,12 +87,23 @@
   other characters could list its sender as Unknown until you reopened
   the mailbox. The name now appears by itself a moment later, and Mail
   Memory and History keep it.
-- Minimap icon: a stack that sold in parts no longer shows the Mail
-  waiting look while its gold is still on its way. The count keeps its
-  "+" until the gold lands.
+- Minimap icon and its count: a stack bought in one go across several
+  of your auctions no longer shows the Mail waiting look, or a "+" on
+  the count, while its gold is still on its way.
 - Mail Memory and the minimap count: two stacks of one item bought
   together are one sale row and one counted mail, as the game sends
-  them. The count keeps its "+" until you visit the mailbox.
+  them. Once its gold arrives, the count keeps its "+" until you visit
+  the mailbox.
+- Mail Memory and the minimap count: an auction bought by several
+  buyers a few minutes apart counts each buyer's sale as its own mail,
+  and On its way shows every sale and when its gold arrives.
+- Mail Memory and the character list: a mailbox whose listed mail has
+  passed its date no longer reads "new mail" when nothing new came.
+- Mail Memory and the minimap count: with more than a hundred auction
+  results noted between mailbox visits, the count shows its "+" once
+  their gold starts arriving.
+- Mail Memory: canceling many auctions quickly counts every canceled
+  auction's returned item.
 - Mail Memory and the minimap count: a stack sold in parts keeps its "+"
   after a mailbox visit while more of its gold is still to come.
 - Mail Memory and the minimap count: an item that sells again while an
