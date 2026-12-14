@@ -1059,6 +1059,8 @@ end
 -- sales of those still on their way, which the first leaves out.
 -- Third: whether a sale noted is one of several parts (2g, `f`): how many
 -- mails its gold comes in is not known, so the count is "N+" (Status).
+-- Only once its gold has landed: before, no mail of it can be there, and
+-- the count holds none of it.
 local function LivePendingCount(watch, now)
   local pending = watch and type(watch.pending) == "table" and watch.pending or nil
   if not pending then return 0, 0, false end
@@ -1067,8 +1069,12 @@ local function LivePendingCount(watch, now)
   for i = 1, #pending do
     local e = pending[i]
     if (tonumber(e.t) or 0) > cutoff and (e.lt == nil or not MM.Waits(e, now)) then
-      if MM.OnItsWay(e, now) then onWay = onWay + 1 else count = count + 1 end
-      if e.f then parts = true end
+      if MM.OnItsWay(e, now) then
+        onWay = onWay + 1
+      else
+        count = count + 1
+        if e.f then parts = true end
+      end
     end
   end
   local more = tonumber(watch.pendingMore)
@@ -4349,8 +4355,9 @@ do
     -- newest part (`ft`, else its own time): the same auction (its id), or
     -- for a commodity's sale another auction of its item. Then one mail is
     -- counted, `f` the parts, `ft` the newest one's time, and the count
-    -- says "N+" while the note stands (LivePendingCount's third value), as
-    -- how the parts were bought is not known. Later than that, it is a
+    -- says "N+" from when its gold lands while the note stands
+    -- (LivePendingCount's third value), as how the parts were bought is
+    -- not known. Later than that, it is a
     -- sale of its own: a note, a mail. Across auctions only by the item's
     -- id (two items can share a name, a reagent's qualities); by its name
     -- only where one of the two has no auction id. `each` false: a stack
