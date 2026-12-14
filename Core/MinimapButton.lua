@@ -541,8 +541,11 @@ end
 --   count   the number the icon wears: the whole box, Done mail included
 --           (the tally's `count`, the number Mail Memory's window and the
 --           tooltip's In the mailbox say), this character's or the sum over
---           every one not hidden; none (0) with Count on icon Off. Worn at
---           full size whenever it is above 0, on any kind; never Small.
+--           every one not hidden; none (0) with Count on icon Off, and none
+--           on a kind it does not fit (MB.CountFits: This character on New
+--           mail and Mail waiting here, All characters on any kind but
+--           Nothing waiting). Worn at full size whenever it is above 0;
+--           never Small.
 --   alert   the marker is drawn: mail on some character is close to being
 --           lost -- the list's own `warn`, the rule Mail Memory's chat
 --           warning and character list already use (under three days left,
@@ -825,6 +828,18 @@ MB.COUNT_MODES = { "off", "me", "all" }
 local function CountMode(prefs)
   local mode = (prefs or Settings()).count
   return COUNT_MODES[mode] and mode or DEFAULTS.count
+end
+
+-- Whether the number stands on kind `row` (an MB.LOOK_ROWS id) with Count
+-- on icon `mode`: only on a picture about the mail it counts. This
+-- character's box on New mail and Mail waiting here; every character's on
+-- any kind but Nothing waiting; Off on none. What the number counts and
+-- which kind shows are the same either way; the map (Evaluate) and the
+-- options' sample (MB.PaintStage) both ask here. On MB, a chunk-level
+-- local fewer; no table, no closure.
+function MB.CountFits(mode, row)
+  if mode == "me" then return row == "new" or row == "here" end
+  return mode == "all" and row ~= "none"
 end
 
 -- Expiry marker (`expiry`, under Expiring mail): whether the marker
@@ -1523,7 +1538,10 @@ local function Evaluate(v)
   v.glow = shown and glow
   v.small = shown and small
   v.shown = shown
-  v.count = (countMode == "me" and boxMine) or (countMode == "all" and boxAll) or 0
+  -- The number only on a picture about the mail it counts (MB.CountFits):
+  -- elsewhere none, and no "+" either.
+  local fits = MB.CountFits(countMode, row)
+  v.count = fits and ((countMode == "me" and boxMine) or (countMode == "all" and boxAll)) or 0
   -- The count is a floor where the tooltip's is: this character's by the
   -- one tally the tooltip's Waiting reads (MailMemory.Tally's `more`, false
   -- at a mailbox, where the look holds what came), and in All characters
@@ -1534,7 +1552,7 @@ local function Evaluate(v)
   -- All characters the sum wears it when this character's part does. (s42
   -- T03: the tally gives no "?" while an arrival is announced.)
   local more = false
-  if countMode ~= "off" and memory and Memory then
+  if fits and memory and Memory then
     if not here and type(Memory.Tally) == "function" then more = Memory.Tally().more or false end
     if countMode == "all" and altMore and more ~= "?" then more = true end
   end
@@ -6160,9 +6178,11 @@ function MB.PaintStage(fig, kind, size, o, move)
   -- (Shown below, with the motion: Motion.Ground.)
   local shadow = fig.shadow
   shadow:SetSize(size * 1.8, size * 1.8)
-  -- The count's sample at full size only, in once a grow is over; the
-  -- marker on the full-size rect, as on the map.
-  local n = (not small) and (MB.STAGE_COUNT[CountMode(prefs)] or 0) or 0
+  -- The count's sample at full size only, in once a grow is over, and only
+  -- on a kind the map's number stands on (MB.CountFits); the marker on the
+  -- full-size rect, as on the map.
+  local cmode = CountMode(prefs)
+  local n = (not small and MB.CountFits(cmode, kind)) and (MB.STAGE_COUNT[cmode] or 0) or 0
   fig.__pbN = n
   PaintCount(over, ref, size, (animate and k > wasK) and 0 or n, false)
   local m = o.mark or MB.STAGE_MARK
