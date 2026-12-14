@@ -104,6 +104,12 @@
   their gold starts arriving.
 - Mail Memory: canceling many auctions quickly counts every canceled
   auction's returned item.
+- Mail Memory and the minimap count: an auction sold to many buyers no
+  longer leaves a "+" on the count once everything has arrived and you
+  have visited the mailbox.
+- Mail Memory and the minimap count: a sale that arrives in several
+  mails keeps its "+" when you open the mailbox twice in quick
+  succession before the last of its gold arrives.
 - Mail Memory and the minimap count: a stack sold in parts keeps its "+"
   after a mailbox visit while more of its gold is still to come.
 - Mail Memory and the minimap count: an item that sells again while an

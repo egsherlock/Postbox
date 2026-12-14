@@ -5454,8 +5454,11 @@ do
     -- Uncounted), as that gold may be a mail of its own.
     -- Never a count: it may as well be in the mail the look holds. One
     -- told by the visit before and landed by this look is in this look.
-    local later = tonumber(watch.partsAt)
-    if later and later <= seenAt then later = nil end
+    -- s44: one told from a look (parts between) is told on from this one
+    -- while its newest part's gold can still land (`partsUntil`).
+    local later, untilAt = tonumber(watch.partsAt), tonumber(watch.partsUntil)
+    if untilAt and untilAt <= seenAt then untilAt = nil end
+    if later and later <= seenAt then later = untilAt and seenAt or nil end
     if pending then
       local n, write = #pending, 0
       for i = 1, n do
@@ -5506,12 +5509,13 @@ do
         if ft and ft + MM.SALE_LANDS > seenAt then
           local from = (tonumber(e.f) or 2) > 2 and seenAt or ft + MM.SALE_LANDS
           if not later or from < later then later = from end
+          if from == seenAt and (not untilAt or ft + MM.SALE_LANDS > untilAt) then untilAt = ft + MM.SALE_LANDS end
         end
       end
       for i = n, write + 1, -1 do pending[i] = nil end
       if write == 0 then watch.pending = nil end
     end
-    watch.partsAt = later
+    watch.partsAt, watch.partsUntil = later, later and untilAt or nil
     -- The tallies past the cap, settled after the notes (A.SettleOver).
     local over = A.SettleOver(watch, snapshot, room, cutoff, known ~= nil or pending ~= nil)
     -- More than the server holds back: some are no longer true and nothing
@@ -5597,6 +5601,10 @@ do
   -- s42 ah2: the price each auction read can only sell for, and its item,
   -- by auction id (Price): made once, emptied each pass.
   local price, itemOf = {}, {}
+  -- s44: the sold rows nobody heard, by auction id: their soonest and
+  -- latest end and how many (Pass). Made once, emptied each pass.
+  -- (And the item each of them is one of, soldX, as OneItem.)
+  local soldLo, soldHi, soldN, soldX = {}, {}, {}, {}
   local queued, on, lastAt = false, false, -GAP
 
   -- s43 AH Ended (f173 U06). Beside `ends`, in a key of its own that a
@@ -6096,6 +6104,7 @@ do
     local whole = told and full and n > 0
     for id in pairs(inList) do inList[id] = nil end
     for id in pairs(price) do price[id], itemOf[id] = nil, nil end
+    for id in pairs(soldLo) do soldLo[id], soldHi[id], soldN[id], soldX[id] = nil, nil, nil, nil end
     for i = 1, read do
       local info = house.GetOwnedAuctionInfo(i)
       if type(info) == "table" then
@@ -6120,7 +6129,19 @@ do
             -- s42 R03: a sale heard by its id: when its gold lands.
             if type(heard) == "table" then O.Lands(heard, info, now) end
           end
-          if not heard then
+          if not heard and sold and id > 0 then
+            -- s44: the list gives a row for each sold part of a commodity's
+            -- auction, all under its id; they are kept after the list, the
+            -- soonest and the latest of them (below), so one auction's parts
+            -- take two ends at most and push no running auction's end out.
+            local e = now + (left > 0 and left or 0)
+            if not latest or e > latest then latest = e end
+            local lo = soldLo[id]
+            if not lo then soldX[id] = OneItem(info) end
+            if not lo or e < lo then soldLo[id] = e end
+            if not lo or e > soldHi[id] then soldHi[id] = e end
+            soldN[id] = (soldN[id] or 0) + 1
+          elseif not heard then
             local e = now + (left > 0 and left or 0)
             if not latest or e > latest then latest = e end
             local out
@@ -6139,6 +6160,17 @@ do
         end
       else
         whole = false
+      end
+    end
+    -- s44: each auction's sold rows: its soonest end, and its latest where
+    -- there were two or more (the ones between land before the latest).
+    for id, lo in pairs(soldLo) do
+      local out
+      k, out = Keep(k, lo, id, soldX[id], now)
+      if out and (not cut or out < cut) then cut = out end
+      if soldN[id] > 1 then
+        k, out = Keep(k, soldHi[id], id, soldX[id], now)
+        if out and (not cut or out < cut) then cut = out end
       end
     end
     local notes = 0
