@@ -1082,10 +1082,12 @@ local function LivePendingCount(watch, now)
     -- s33 tiles: sales let go past the cap before their gold landed are on
     -- their way until the newest of them lands (`pendingMoreWay`, at
     -- `pendingMoreWayAt`), as their item's tally is hidden till then.
+    -- When each of them lands is not kept, so the ones landed by now are
+    -- in no count: "N+" till then (the third value).
     local way = tonumber(watch.pendingMoreWay)
     if way and way > 0 and MM.LandsLater(tonumber(watch.pendingMoreWayAt), now) then
       if way > more then way = more end
-      count, onWay = count + more - way, onWay + way
+      count, onWay, parts = count + more - way, onWay + way, true
     else
       count = count + more
     end
