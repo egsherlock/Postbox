@@ -5477,6 +5477,9 @@ do
   -- s42 ah2: the price each auction read can only sell for, and its item,
   -- by auction id (Price): made once, emptied each pass.
   local price, itemOf = {}, {}
+  -- s44: the sold rows nobody heard, by auction id: their soonest and
+  -- latest end and how many (Pass). Made once, emptied each pass.
+  local soldLo, soldHi, soldN = {}, {}, {}
   local queued, on, lastAt = false, false, -GAP
 
   local function Num(v)
@@ -5660,6 +5663,7 @@ do
     local read, k, cut, latest = n, 0, nil, nil
     if read > READ then read, full = READ, false end
     for id in pairs(price) do price[id], itemOf[id] = nil, nil end
+    for id in pairs(soldLo) do soldLo[id], soldHi[id], soldN[id] = nil, nil, nil end
     for i = 1, read do
       local info = house.GetOwnedAuctionInfo(i)
       if type(info) == "table" then
@@ -5681,7 +5685,18 @@ do
             -- s42 R03: a sale heard by its id: when its gold lands.
             if type(heard) == "table" then O.Lands(heard, info, now) end
           end
-          if not heard then
+          if not heard and sold and id > 0 then
+            -- s44: the list gives a row for each sold part of a commodity's
+            -- auction, all under its id; they are kept after the list, the
+            -- soonest and the latest of them (below), so one auction's parts
+            -- take two ends at most and push no running auction's end out.
+            local e = now + (left > 0 and left or 0)
+            if not latest or e > latest then latest = e end
+            local lo = soldLo[id]
+            if not lo or e < lo then soldLo[id] = e end
+            if not lo or e > soldHi[id] then soldHi[id] = e end
+            soldN[id] = (soldN[id] or 0) + 1
+          elseif not heard then
             local e = now + (left > 0 and left or 0)
             if not latest or e > latest then latest = e end
             local out
@@ -5698,6 +5713,17 @@ do
             end
           end
         end
+      end
+    end
+    -- s44: each auction's sold rows: its soonest end, and its latest where
+    -- there were two or more (the ones between land before the latest).
+    for id, lo in pairs(soldLo) do
+      local out
+      k, out = Keep(k, lo, id)
+      if out and (not cut or out < cut) then cut = out end
+      if soldN[id] > 1 then
+        k, out = Keep(k, soldHi[id], id)
+        if out and (not cut or out < cut) then cut = out end
       end
     end
     if not full then
