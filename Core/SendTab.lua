@@ -7228,7 +7228,8 @@ end
 --
 -- Nothing runs until the pointer is on the key. Resting on it or clicking
 -- it looks through the bags once: an item ID and its class for every filled
--- slot, the slot's own record only for an item the menu lists. The click
+-- slot, the slot's own record only for an item the menu lists; a bag the
+-- game has not reported changed since is not read again (Kind.Bag). The click
 -- reuses the look the pointer just made while nothing has changed since.
 -- The lines, their items and the menu's rows are kept and filled again,
 -- never made again. With nothing to take the key is dim and says so; a
@@ -7258,6 +7259,12 @@ do
     -- A heading's menu id is its place times this; its lines' follow it.
     STEP = 100,
     spare = {},
+    -- What each bag gave the last look (Kind.Bag), by bag; the stack a
+    -- count is handed, filled from it (Kind.Look); each stack's place in a
+    -- bag's list is WIDTH entries.
+    bags = {},
+    row = {},
+    WIDTH = 10,
   }
   local Kind = ST.Kind
   -- The three headings, in the menu's order: what each takes, its rows in
@@ -7515,6 +7522,8 @@ do
           warbound = true
         end
       elseif bindType == nil or bindType ~= Kind.WARBAND or not Kind.Warbound(location) then
+        -- Not loaded yet: the bag is read again at the next look (Kind.Slot).
+        if bindType == nil then Kind.late = true end
         return nil
       else
         warbound = true
@@ -7522,6 +7531,7 @@ do
     end
     local info = Q.ContainerInfo(bag, slot)
     local quality = info and tonumber((Kind.Plain(info.quality)))
+    if not quality then Kind.late = true end
     if not (quality and Kind.GROUPS[4].names[quality]) then return nil end
     return quality, info, warbound
   end
@@ -7590,10 +7600,34 @@ do
   -- class and its own icon. The test a pick's sweep runs
   -- (Q.AttachMatching), and the one a look counts by.
   function Kind.At(bag, slot, want)
+    local takes, info, g, k, name, classID, icon, warbound, guid = Kind.Slot(bag, slot, want)
+    if not takes or Kind.Held(guid) then return false end
+    return true, info, g, k, name, classID, icon, warbound
+  end
+
+  -- The stack with that GUID is in the queue, or is the one a waiting pass
+  -- has taken out of the queue to attach: the client is asking about it,
+  -- and it is in neither the queue nor a slot.
+  function Kind.Held(guid)
+    local queued = Q.queuedGuids
+    if queued and queued[guid] then return true end
+    local pending = Q.fillState and Q.fillState.pending
+    return (pending and pending.entry.guid == guid) and true or false
+  end
+
+  -- Kind.At's test of the slot itself, all but the queue's (Kind.Held):
+  -- the same answers, and the stack's GUID last. What a look keeps of a bag
+  -- (Kind.Bag). `Kind.late` is set where the client could not answer yet
+  -- (an item it has not loaded, a slot with no record or no GUID), so the
+  -- bag is read again at the next look rather than kept.
+  function Kind.Slot(bag, slot, want)
     local okID, id = pcall(C_Container.GetContainerItemID, bag, slot)
     if not okID or not id then return false end
     local ok, _, typeName, subName, _, icon, classID, subID = pcall(C_Item.GetItemInfoInstant, id)
-    if not ok then return false end
+    if not ok then
+      Kind.late = true
+      return false
+    end
     local g, k = Kind.Where(classID, subID)
     if not g then return false end
     local info, warbound
@@ -7609,21 +7643,22 @@ do
     end
     if want and (want.g ~= g or (want.key ~= nil and want.key ~= k)) then return false end
     info = info or Q.ContainerInfo(bag, slot)
+    if not info then
+      Kind.late = true
+      return false
+    end
     -- Warbound gear, for one of the player's own characters, is bound to
     -- the Warband already: the record may say so (Kind.Gear).
-    if not info or info.isLocked or (info.isBound and not warbound) then return false end
+    if info.isLocked or (info.isBound and not warbound) then return false end
     if Kind.IsQuest(bag, slot) then return false end
     local guid = Kind.Guid(bag, slot)
-    if not guid then return false end
-    local queued = Q.queuedGuids
-    if queued and queued[guid] then return false end
-    -- Nor the one a waiting pass has taken out of the queue to attach: the
-    -- client is asking about it, and it is in neither the queue nor a slot.
-    local pending = Q.fillState and Q.fillState.pending
-    if pending and pending.entry.guid == guid then return false end
+    if not guid then
+      Kind.late = true
+      return false
+    end
     local whole = Kind.GROUPS[g].whole
     if whole and whole[classID] then subName = typeName end
-    return true, info, g, k, subName, classID, icon, warbound
+    return true, info, g, k, subName, classID, icon, warbound, guid
   end
 
   -- A line under the heading `group` for its key `k`, from the spare ones:
@@ -7728,6 +7763,56 @@ do
     end
   end
 
+  -- bag -> its stacks a look counts, as Kind.Slot answers for each, WIDTH
+  -- entries apiece in slot order (heading, line key, name, class, icon,
+  -- warbound, GUID, link, item ID, stack count; `n` stacks), in one table
+  -- kept for the bag and filled again in place. Read from the client again
+  -- only where what it holds can have moved since the last read: the game
+  -- said the bag changed (Kind.Forget), its size moved, the client could
+  -- not answer for a slot yet (Kind.late), or it holds gear the To box
+  -- decides and the To box now says otherwise (`own`, what Kind.Warbound
+  -- asked of it); else the client is asked its size and nothing per slot.
+  function Kind.Bag(panel, bag)
+    local c = Kind.bags[bag]
+    if not c then
+      c = { n = 0 }
+      Kind.bags[bag] = c
+    end
+    local ok, size = pcall(C_Container.GetContainerNumSlots, bag)
+    size = (ok and tonumber(size)) or 0
+    if c.kept and c.size == size and (c.own == nil or c.own == Kind.Own(panel)) then return c end
+    local W, n = Kind.WIDTH, 0
+    Kind.late, Kind.lookOwn = false, nil
+    for slot = 1, size do
+      local takes, info, g, k, name, classID, icon, warbound, guid = Kind.Slot(bag, slot)
+      if takes then
+        local at = n * W
+        n = n + 1
+        c[at + 1], c[at + 2], c[at + 3], c[at + 4], c[at + 5] = g, k, name, classID, icon
+        c[at + 6], c[at + 7], c[at + 8], c[at + 9], c[at + 10] = warbound, guid, info.hyperlink, info.itemID, info.stackCount
+      end
+    end
+    -- What a larger read left past the end lets go of its strings.
+    for i = n * W + 1, c.n * W do c[i] = nil end
+    c.n, c.size, c.own, c.kept = n, size, Kind.lookOwn, not Kind.late
+    return c
+  end
+
+  -- The game's word that a bag changed (BAG_UPDATE names the bag;
+  -- ITEM_LOCK_CHANGED the bag and slot locked or unlocked): its stacks are
+  -- read again at the next look. nil: every bag (news that names no bag, a
+  -- loading screen, the tab shown after it heard nothing while hidden, a
+  -- pick's own sweep).
+  function Kind.Forget(bag)
+    local bags = Kind.bags
+    if bag == nil then
+      for _, c in pairs(bags) do c.kept = false end
+      return
+    end
+    local c = bags[bag]
+    if c then c.kept = false end
+  end
+
   -- One look through the bags: the lines, each with what a pick of it would
   -- add, and each heading with what a pick of it would add. -> how many
   -- lines. `keep`: the lines stand as they are (the menu is open on them)
@@ -7757,21 +7842,29 @@ do
     -- (Kind.Warbound): what it answered stays with the look (Kind.Fresh).
     Kind.panel, Kind.lookOwn = panel, nil
     if Kind.Ready() and not Kind.Busy(panel) and limit ~= 0 then
+      -- Each bag's stacks as Kind.At finds them, kept from the last look
+      -- for a bag the game has not reported changed (Kind.Bag), in bag and
+      -- slot order; the queue's are left out here (Kind.Held), as At does.
+      local own
+      local row, W = Kind.row, Kind.WIDTH
       for bag = 0, Q.LAST_BAG do
-        local ok, count = pcall(C_Container.GetContainerNumSlots, bag)
-        for slot = 1, (ok and tonumber(count)) or 0 do
-          local takes, info, g, k, name, classID, icon, warbound = Kind.At(bag, slot)
-          if takes then
+        local c = Kind.Bag(panel, bag)
+        if c.own ~= nil then own = c.own end
+        for at = 0, (c.n - 1) * W, W do
+          if not Kind.Held(c[at + 7]) then
+            local g, k, warbound = c[at + 1], c[at + 2], c[at + 6]
             local group = G[g]
             local line = group.by[k]
-            if not line and not keep then line = Kind.Line(group, k, name, classID, icon) end
+            if not line and not keep then line = Kind.Line(group, k, c[at + 3], c[at + 4], c[at + 5]) end
             if line then
-              Kind.Count(line, info, limit, warbound)
-              Kind.Count(group, info, limit, warbound)
+              row.hyperlink, row.itemID, row.stackCount = c[at + 8], c[at + 9], c[at + 10]
+              Kind.Count(line, row, limit, warbound)
+              Kind.Count(group, row, limit, warbound)
             end
           end
         end
       end
+      Kind.lookOwn = own
     end
     local n = 0
     for g = 1, #G do
@@ -7911,6 +8004,9 @@ do
       if line.hex then name = line.hex .. name .. "|r" end
       ns.Print(ns.Plural(group.gear and "MSG_ATTACH_GEAR" or "MSG_ATTACH_KIND", added, name))
     end
+    -- Counted from the bags as the sweep left them, before the game's news
+    -- of what it locked has come.
+    Kind.Forget()
     Kind.Look(panel, true)
     if Kind.menu then Kind.menu:Repaint() end
   end
@@ -9742,6 +9838,9 @@ local VISIBILITY_EVENTS = {
   -- Alt+right-click on a bag item (section 18a), which no click hook sees.
   -- One comparison per click, and only while this tab is showing.
   "GLOBAL_MOUSE_DOWN",
+  -- A loading screen while this tab shows: every bag the kinds' look kept
+  -- is read again (18b). Once per loading screen.
+  "PLAYER_ENTERING_WORLD",
 }
 
 local function InstallEvents(panel)
@@ -9758,6 +9857,9 @@ local function InstallEvents(panel)
   panel:SetScript("OnEvent", function(self, event, arg1, arg2)
     if event == "GLOBAL_MOUSE_DOWN" then
       ST.OnGlobalMouseDown(arg1)
+      return
+    elseif event == "PLAYER_ENTERING_WORLD" then
+      ST.Kind.Forget()
       return
     end
     -- The send outcome is settled BEFORE any visibility guard: the user can
@@ -9806,9 +9908,14 @@ local function InstallEvents(panel)
       ST._bagsNews = false
       Invalidate(self, "cost")
     elseif event == "ITEM_LOCK_CHANGED" then
+      -- The kinds' look reads that bag again (18b); a lock with no slot is
+      -- one of the character's own equipment slots, and every bag is read.
+      ST.Kind.Forget(arg2 ~= nil and arg1 or nil)
       Invalidate(self, "slots")
       ST._markGen = ST._markGen + 1
     elseif event == "BAG_UPDATE" or event == "MAIL_SUCCESS" then
+      -- The bag BAG_UPDATE names; MAIL_SUCCESS names none (18b).
+      ST.Kind.Forget(event == "BAG_UPDATE" and arg1 or nil)
       Invalidate(self, "slots")
       ST._bagsNews = event == "MAIL_SUCCESS"
       Invalidate(self, "bags")
@@ -9848,8 +9955,12 @@ local function InstallEvents(panel)
     if ns.MailRules and type(ns.MailRules.Invalidate) == "function" then
       ns.MailRules.Invalidate()
     end
-    -- And Attach by kind's answer for the name in the To box (18b).
-    if ST.Kind then ST.Kind.ownTo = nil end
+    -- And Attach by kind's answer for the name in the To box, and what it
+    -- kept of the bags, whose news this tab did not hear while hidden (18b).
+    if ST.Kind then
+      ST.Kind.ownTo = nil
+      ST.Kind.Forget()
+    end
     ST.RefreshAttachmentSlots(self)
     ST.SyncCOD(self)
     ST.UpdateSendCost(self)

@@ -1781,18 +1781,21 @@ local function RoundCorners(frame, shell, unit, inner, show, alpha, color)
   -- The strip: full width below the corners, between them above. Its own
   -- texture stays where it is, clear: the title bar is seated on it.
   shell.strip:SetColorTexture(s[1], s[2], s[3], 0)
+  -- A shell painted with no strip (Skin.PaintShell at 0: the kinds' line
+  -- beside the Send window) has none of it: its top corners are the fill's.
+  local strip = stripH > 0
   b.stripLow:ClearAllPoints()
   b.stripLow:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -R)
   b.stripLow:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, -R)
   b.stripLow:SetHeight(max(1, stripH - R))
   b.stripLow:SetColorTexture(s[1], s[2], s[3], s[4] * alpha)
-  b.stripLow:Show()
+  b.stripLow:SetShown(strip)
   b.stripTop:ClearAllPoints()
   b.stripTop:SetPoint("TOPLEFT", frame, "TOPLEFT", R, 0)
   b.stripTop:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -R, 0)
   b.stripTop:SetHeight(R)
   b.stripTop:SetColorTexture(s[1], s[2], s[3], s[4] * alpha)
-  b.stripTop:Show()
+  b.stripTop:SetShown(strip)
 
   local o, tone = P.keyOuter, P.inner
   local innerArt = (inner > unit * 1.5) and art.inner2 or art.inner1
@@ -1808,7 +1811,7 @@ local function RoundCorners(frame, shell, unit, inner, show, alpha, color)
     f:SetVertexColor(color[1], color[2], color[3], alpha)
     f:Show()
     -- The strip's pieces at the top only.
-    if i <= 2 then
+    if i <= 2 and strip then
       CornerPiece(st, art.fill, flipX, flipY)
       st:SetVertexColor(s[1], s[2], s[3], s[4] * alpha)
       st:Show()
