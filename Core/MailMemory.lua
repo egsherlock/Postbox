@@ -1061,16 +1061,19 @@ end
 -- mails its gold comes in is not known, so the count is "N+" (Status).
 -- Only once its gold has landed: before, no mail of it can be there, and
 -- the count holds none of it.
+-- Fourth: the sales heard of those on their way, a note of several parts
+-- counting each (`f`); the second counts their mails.
 local function LivePendingCount(watch, now)
   local pending = watch and type(watch.pending) == "table" and watch.pending or nil
-  if not pending then return 0, 0, false end
+  if not pending then return 0, 0, false, 0 end
   local cutoff = now - MAIL_LIFE
-  local count, onWay, parts = 0, 0, false
+  local count, onWay, parts, sales = 0, 0, false, 0
   for i = 1, #pending do
     local e = pending[i]
     if (tonumber(e.t) or 0) > cutoff and (e.lt == nil or not MM.Waits(e, now)) then
       if MM.OnItsWay(e, now) then
         onWay = onWay + 1
+        sales = sales + (tonumber(e.f) or 1)
       else
         count = count + 1
         if e.f then parts = true end
@@ -1087,12 +1090,12 @@ local function LivePendingCount(watch, now)
     local way = tonumber(watch.pendingMoreWay)
     if way and way > 0 and MM.LandsLater(tonumber(watch.pendingMoreWayAt), now) then
       if way > more then way = more end
-      count, onWay, parts = count + more - way, onWay + way, true
+      count, onWay, parts, sales = count + more - way, onWay + way, true, sales + way
     else
       count = count + more
     end
   end
-  return count, onWay, parts
+  return count, onWay, parts, sales
 end
 
 -- Mail the server holds past what it listed at the last look: `total`, the
@@ -1275,6 +1278,7 @@ end
 --   pending    the auctions noted since the visit, one each (2g), and `sent`;
 --              a sale only once its gold has landed (MM.OnItsWay)
 --   onWay      the sales noted whose gold has not landed yet: in no count
+--   waySales   the sales heard of those, a note of several parts each one
 --   sent       the mail Postbox sent it from another character since
 --              (MM.SentSince; not at a mailbox, whose look holds it)
 --   returning  the mail it sent another character that ran out there
@@ -1303,7 +1307,7 @@ local function Status(realm, name, now, look, st)
     st.realm, st.name, st.waiting, st.pending, st.sent = realm, name, 0, 0, 0
     st.soon, st.soonest, st.held, st.unseenDays, st.warn = nil, nil, nil, nil, false
     st.gone, st.goneSoonest, st.goneText, st.uncounted = nil, nil, nil, false
-    st.stuck, st.finished, st.onWay, st.partsOnly = 0, 0, 0, false
+    st.stuck, st.finished, st.onWay, st.waySales, st.partsOnly = 0, 0, 0, 0, false
   else
     -- Every field it will carry, here and in MM.Characters, named at once so
     -- the table is sized once rather than grown twice; the ones left nil are
@@ -1312,8 +1316,8 @@ local function Status(realm, name, now, look, st)
       soon = nil, soonest = nil, held = nil, pending = 0, sent = 0, uncounted = false, unseenDays = nil, warn = false,
       gone = nil, goneSoonest = nil, goneText = nil,
       me = nil, hidden = nil, label = nil, text = nil,
-      stuck = 0, finished = 0, unlisted = 0, collect = 0, count = 0, box = 0, more = false, onWay = 0, returning = 0,
-      partsOnly = false }
+      stuck = 0, finished = 0, unlisted = 0, collect = 0, count = 0, box = 0, more = false, onWay = 0, waySales = 0,
+      returning = 0, partsOnly = false }
   end
   st.seenAt = snap and snap.seenAt or nil
   local mails = snap and snap.mails or {}
@@ -1363,8 +1367,8 @@ local function Status(realm, name, now, look, st)
   -- once, there.
   -- (A sale on its way is on its way at a mailbox too: the look holds
   -- only what has landed.)
-  local noted, onWay, parts = LivePendingCount(watch, now)
-  st.pending, st.onWay = look and 0 or noted, onWay
+  local noted, onWay, parts, sales = LivePendingCount(watch, now)
+  st.pending, st.onWay, st.waySales = look and 0 or noted, onWay, sales
   -- And the mail Postbox sent it from another of the player's characters
   -- since its last visit (MM.SentSince), counted with the mail known to
   -- be on its way: the character being played's too, until a visit lists
@@ -6709,13 +6713,18 @@ do
       local e = list[i]
       local item = (A and A.Name(e)) or e.item or L["MEMORY_NEW_UNOPENED"]
       local lands = MM.SaleLands(e)
+      -- A note of several parts (`f`) is that many sales, its last part's
+      -- gold an hour after its newest notice (`ft`).
+      local last = tonumber(e.ft)
+      last = last and last + MM.SALE_LANDS or lands
+      if last < lands then last = lands end
       if not counts[item] then
         k = k + 1
-        names[k], counts[item], firsts[item], lasts[item] = item, 0, lands, lands
+        names[k], counts[item], firsts[item], lasts[item] = item, 0, lands, last
       end
-      counts[item] = counts[item] + 1
+      counts[item] = counts[item] + (tonumber(e.f) or 1)
       if lands < firsts[item] then firsts[item] = lands end
-      if lands > lasts[item] then lasts[item] = lands end
+      if last > lasts[item] then lasts[item] = last end
     end
     table.sort(names, function(a, b)
       if firsts[a] ~= firsts[b] then return firsts[a] < firsts[b] end
@@ -8083,7 +8092,8 @@ function Arrivals.Row(p, gen)
 end
 
 -- s39 f100. watch, pending (LivePending's), now -> the one line that stands
--- for this box's sales on their way, from two of them on, or nil: "On its
+-- for this box's sales on their way, from two of them on (sales heard, a
+-- note of several parts counting each), or nil: "On its
 -- way | 12 sales" (s42 f125 N08: the sender in the hourglass's gray,
 -- MM.OutcomeWords), the hourglass in the dot's place, and when the
 -- first lands where a time left stands (`at`, the oldest notice: RowTexts).
@@ -8100,7 +8110,9 @@ function Arrivals.WayLine(watch, pending, now)
   for i = 1, #pending do
     local e = pending[i]
     if MM.OnItsWay(e, now) then
-      n = n + 1
+      -- Every sale heard counts, a note joined from one purchase's parts
+      -- (`f`) as many as it holds: the mail it comes in is one.
+      n = n + (tonumber(e.f) or 1)
       local t = tonumber(e.t) or 0
       if not first or t < first then first = t end
       local l = MM.SaleLands(e)
@@ -12225,6 +12237,8 @@ function MM.MailboxSummary(most)
     pendingN    = noted,
     -- s33 mmcount: the sales noted whose gold has not landed, in no count.
     onWay       = t.onWay,
+    -- And the sales heard of them, a note of several parts each one.
+    waySales    = t.waySales,
   }
 end
 
@@ -12263,8 +12277,10 @@ function MM.Diagnose()
     -- purchase show here as the same kind seconds apart.
     local prior = pending and pending[#pending - 1]
     local over = watch and type(watch.over) == "table" and watch.over or nil
-    local landed, onWay = LivePendingCount(watch, time())
-    parts[#parts + 1] = string.format("auctions noted %d, sales on their way %d%s%s%s%s", landed, onWay,
+    -- (Every sale heard; where one purchase's parts are one mail, its mails.)
+    local landed, onWay, _, sales = LivePendingCount(watch, time())
+    parts[#parts + 1] = string.format("auctions noted %d, sales on their way %d%s%s%s%s%s", landed, sales,
+      sales ~= onWay and string.format(" in %d mails", onWay) or "",
       last and string.format(" (last %s, signals %s, id %s)", tostring(last.k), tostring(last.s), tostring(last.a)) or "",
       (last and prior) and string.format(" (before it %s, signals %s, %ds earlier)", tostring(prior.k), tostring(prior.s),
         (tonumber(last.t) or 0) - (tonumber(prior.t) or 0)) or "",

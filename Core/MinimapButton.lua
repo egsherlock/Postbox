@@ -4349,7 +4349,9 @@ ShowTooltip = function(button, hostMode)
     -- s33 mmcount. The sales whose gold has not landed yet: in no count, so
     -- a line of their own, with the auction house's word for them under it;
     -- under the box's parts (f112 M01), as it is not in the box yet.
-    local onWay = tonumber(state.onWay) or 0
+    -- Every sale heard (`waySales`): one purchase's parts are one mail on
+    -- its way, but each a sale.
+    local onWay = tonumber(state.waySales) or tonumber(state.onWay) or 0
     if onWay > 0 then
       TIP.Fact(L["MEMORY_ON_WAY"], onWay)
       local R = ns.CollectTab and ns.CollectTab.RowRules
