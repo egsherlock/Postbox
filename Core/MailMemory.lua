@@ -4436,7 +4436,10 @@ do
   -- What the hooks heard, for the event that follows: session only, in
   -- tables made once.
   ---------------------------------------------------------
-  local RING = 8
+  -- RING: a cancel of many auctions at once (an addon's "cancel all")
+  -- calls CancelAuction for each before the first AUCTION_CANCELED comes,
+  -- so the ring holds as many as one such run; past it the oldest go.
+  local RING = 32
   -- The last bids placed and auctions canceled, by auction id.
   local function NewRing()
     local ring = { at = 0 }
