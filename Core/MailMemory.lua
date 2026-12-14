@@ -8325,6 +8325,9 @@ function MM.FillRow(row, mail, now, cols, position, onHeader, realm, name)
     -- form where the column holds it (the rules' Firsts.Flex, RV.Place).
     if R.Firsts and R.Firsts.Flex then R.Firsts.Flex(spec, wholeName, senderText) end
     text.time, text.money, text.slots = timeText, moneyText, slotsText
+    -- A tally's or an AH Ended line's count stands from its column's start
+    -- (RV.Place).
+    spec.times = (mail.tally or mail.endedLine) and true or nil
     spec.size.icon = ROW_ICON
     spec.width, spec.left, spec.trail, spec.gap = width, 6, trail, 6
     -- This window's rows start right at the list's edge (the card's ring;
