@@ -20,7 +20,7 @@
 
 | | |
 |---|---|
-| **Mail tab** | One-click collection in the order your list shows, search, sort and filter, row selection, buttons by kind (three on by default) and for your own character groups, Done mail under one quiet bar, a one-bag view of every item, Return and Delete with Alt, and a History of what you collected and sent. |
+| **Mail tab** | One-click collection in the order your list shows, search, sort and filter, row selection, buttons by kind (three on by default) and for your own character groups, Done mail under one quiet bar, a Combined bag view of every item, Return and Delete with Alt, and a History of what you collected and sent. |
 | **Arrange** | Drag, hide and set up every column and button right in the window; each list keeps its own layout. |
 | **Mail Memory** | Every character's last-seen mailbox, from anywhere, searchable across characters, with warnings before mail is lost. |
 | **Send tab** | Names complete as you type, a line says what a send will do, gold always asks first, every stack of an item, a kind of material or your unbound gear attaches at once, and more than twelve items go out in one press. |
@@ -115,13 +115,13 @@ instead, or be deleted the moment Postbox empties it (**Done mail**,
   marks away; the row lights to say which. A click on mail that can be
   neither, such as auction mail, says why in its tooltip, and the title
   bar counts what you send back and delete ("Returned: 3 · Deleted: 2",
-  the one bag's returns included) until you next collect or close the
+  the Combined bag's returns included) until you next collect or close the
   mailbox. Double-tap Alt to keep them on (a small chip in the title
   bar and a line along the top of the list say so); one tap, or a click
   on the chip, ends it. Alt does nothing while you are typing, and a
   click acts only once the marks are fully showing. **Return and Delete
   with Alt** (Options > Mail tab > Collecting) turns it off. In the
-  one-bag view the marks show on your own Inbox's tiles: one mail holding
+  Combined bag the marks show on your own Inbox's tiles: one mail holding
   only that item goes back at the click; anything more asks first, naming
   every sender and what else their mails hold, then sends back exactly
   those mails.
@@ -163,7 +163,7 @@ instead, or be deleted the moment Postbox empties it (**Done mail**,
   herb bag, a quiver, a profession bag, the reagent bag) count only for
   the items that fit them, and a run that has reached the slots it keeps
   free goes on taking what fits one of those or tops up a stack.
-- **One bag:** the pouch button after Sort shows the list on screen as
+- **Combined bag:** the pouch button after Sort shows the list on screen as
   a bag: one tile for each kind of item with its total, gold first,
   green items and better framed in their quality color as in your bags
   (so are a row's icon, a mail's attachments and the Send tab's
@@ -183,7 +183,7 @@ instead, or be deleted the moment Postbox empties it (**Done mail**,
   and **By kind** (the tiles under Materials, Consumables, Gems and
   recipes, Gear and Other). A right-click, or Show the list in the menu,
   goes back to the list; the bag comes back in the view you used last.
-  Options > Mail tab > One-bag button takes it away.
+  Options > Mail tab > Combined bag button takes it away.
 - **All mail can say what fits your bags** at its right end, off by
   default: **Show free slots on All mail button** (Options > Mail tab, or
   the All mail card in Arrange). It reads "66 free · 4 kept"; "fits 36 ·
@@ -321,7 +321,7 @@ while you arrange, or on its own from the **Test mail** switch over the
 Preview in the options, which reads **Testing** while it is on. The samples show what your
 settings do: under **Delete when Done** there is no read mail and no
 bar, resting on an item icon lists its items or fans them out, as
-**Attachments on hover** is set, and the **One bag** button shows them as
+**Attachments on hover** is set, and the **Combined bag** button shows them as
 a bag, though nothing can be taken. **Arrange**
 works away from a mailbox too, opening the window beside the options.
 

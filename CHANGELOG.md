@@ -53,9 +53,15 @@
 - Options and Manage Recipients, EllesmereUI style: the tabs, filters and
   search boxes round with EllesmereUI's Rounded Buttons too.
 - Mail tab: the History clock's icon is a touch smaller, with the same
-  room around it as Sort and One bag beside the search box.
+  room around it as Sort and Combined bag beside the search box.
 - Send tab: the Manage Recipients icon at the end of the To field is a
   touch smaller, to match.
+- Mail tab: **One bag** is now called **Combined bag**, the game's own
+  name for it. The button, what it shows and its setting are the same
+  (Options > Mail tab > Combined bag button).
+- Mail tab and Mail Memory: the counts on the gray rows past the game's
+  100 mails ("× 107") now start at the left of their column, one under
+  another.
 
 ## 2.1.1
 
