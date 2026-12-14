@@ -582,6 +582,9 @@ local function ApplyResetLive(partial)
   if send then ResetStep(send.RefreshSendHint) end
   -- And the recipient pin, back on.
   if send then ResetStep(send.ApplyPinOption) end
+  -- And Attach shortcuts, back on the menu (Core/KindLine.lua).
+  local kindLine = ns.KindLine
+  if kindLine then ResetStep(kindLine.Apply) end
   -- The Offer switches, back on: the Send tab's names and Manage
   -- Recipients follow them, as each switch's own setter has them do.
   local contacts = ns.ContactService

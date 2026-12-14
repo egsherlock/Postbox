@@ -461,6 +461,15 @@ Warnings first, Expiring soonest, Most mail, Name or Last played.
   what is past twelve waits in the queue and goes as the next mail, and a
   stack the game will not attach is named in chat and leaves the rest to
   go on.
+- **The kinds beside the window:** **Attach shortcuts** (Options > Send
+  tab) chooses what the + offers: its menu (the default), a line of
+  squares joined to the window's right side, or nothing (Off). **Line:
+  materials** has a square for each kind of material and one each for
+  Consumables, Gems and recipes and Unbound gear; **Line: every kind** has
+  a square for every kind. A square shows only for a kind in your bags; a
+  click attaches every stack of it, and where they do not all fit the
+  last square, +N, lists the rest. With a line chosen, the + shows or
+  hides it.
 - **Gold asks first**, and asks again if the name, the amount, C.O.D. or the
   number of mails changes before you answer.
 - **Ctrl+Enter sends** from any box (a setting, on by default; the Send button

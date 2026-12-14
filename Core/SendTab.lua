@@ -7975,7 +7975,10 @@ do
   -- the plate's paint (Kind.Mirror).
   function Kind.Ink(key)
     local lit = not key.none
-    local open = Kind.Open()
+    -- The line beside the window showing is the key held open, as its menu
+    -- open is (Core/KindLine.lua).
+    local line = ns.KindLine
+    local open = Kind.Open() or (line and line.active and true or false)
     key._empty = not lit
     if lit and open then key:LockHighlight() else key:UnlockHighlight() end
     Theme.SetPlateHover(key, key.hover and true or false)
@@ -8050,6 +8053,10 @@ do
     else
       Theme.TipLine(L["KIND_TIP"])
     end
+    -- With a line chosen (Options > Send tab > Attach shortcuts) the key
+    -- shows or hides it (Core/KindLine.lua).
+    local line = ns.KindLine
+    if line and line.IsLine() then Theme.TipLine(L["KIND_TIP_LINE"]) end
     GameTooltip:Show()
   end
 
@@ -8091,6 +8098,12 @@ do
       Kind.menu:Close()
       return
     end
+    -- A line chosen: the key shows or hides it, remembered (Core/KindLine.lua).
+    local line = ns.KindLine
+    if line and line.IsLine() then
+      line.Toggle(panel)
+      return
+    end
     if Kind.Busy(panel) then return end
     local n = Kind.Fresh(panel)
     key.none = n == 0
@@ -8114,6 +8127,10 @@ do
       key.none = false
       Kind.Ink(key)
     end
+    -- The line of kinds beside the window, while it shows (Core/KindLine.lua):
+    -- one look on the next frame, however many changes this frame brings.
+    local line = ns.KindLine
+    if line and line.active then line.Stale() end
   end
 
   -- The key at the caption's end. The caption's box is made as wide as its
@@ -8126,6 +8143,20 @@ do
   function Kind.Place(panel)
     local key, label = panel.KindKey, panel.AttachLabel
     if not (key and label) then return end
+    -- Attach shortcuts Off (Options > Send tab, Core/KindLine.lua): no key,
+    -- and the caption as wide as its words, as it was before the key.
+    local line = ns.KindLine
+    if line and line.GetMode() == "off" then
+      if key.off then return end
+      key.off, key.at = true, nil
+      key:Hide()
+      label:SetWidth(0)
+      return
+    end
+    if key.off then
+      key.off = nil
+      key:Show()
+    end
     -- The key as tall as the caption's line (the height the caption's box
     -- was given, LabelHeight), so it is exactly as far from the slots under
     -- it and the message box over it as the caption is.
@@ -9836,6 +9867,8 @@ local function InstallEvents(panel)
     ST.FitSendHint(self)
     -- Whatever went stale while the tab was hidden, plus the bag pass.
     Invalidate(self, "bags")
+    -- The kinds beside the window, where a line is chosen (Core/KindLine.lua).
+    if ns.KindLine then ns.KindLine.PanelShown(self) end
   end)
 
   panel:SetScript("OnHide", function(self)
@@ -9862,6 +9895,8 @@ local function InstallEvents(panel)
     -- to scroll rather than see, and coming back to a screen they had made
     -- deliberately short must not undo that. It decays with the text on its own
     -- (section 16b), and a fresh draft clears it outright (ST.Reset).
+    -- The kinds beside the window go with the tab (Core/KindLine.lua).
+    if ns.KindLine then ns.KindLine.PanelHidden() end
   end)
 end
 
