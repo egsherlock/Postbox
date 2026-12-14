@@ -24,6 +24,15 @@
   offered as you type and under All; the star and All always stay.
 - Options > Send tab > Recipients: the same choice is a new row, Buttons
   on the bar.
+- Minimap tooltip: a "+" on your mail count now says why, in one short
+  line under In the mailbox: mail that came uncounted, auctions that
+  ended, old mail that may have run out, or a buyer's gold that may come
+  in more than one mail.
+- Minimap tooltip: auctions that ended while you were away read "3
+  auctions ended" with "Sold or expired? Visit a mailbox to see.", where
+  the tooltip said "Nothing waiting." under a lit icon.
+- Mail Memory: pointing at the name at the top gives the same reason
+  while its count wears a "+".
 - Options > Minimap, Play: four short bars under the enlarged preview show
   which kind is playing and how long until the next. A kind Play skips is
   faint.
