@@ -5336,8 +5336,11 @@ do
     -- Uncounted), as that gold may be a mail of its own.
     -- Never a count: it may as well be in the mail the look holds. One
     -- told by the visit before and landed by this look is in this look.
-    local later = tonumber(watch.partsAt)
-    if later and later <= seenAt then later = nil end
+    -- s44: one told from a look (parts between) is told on from this one
+    -- while its newest part's gold can still land (`partsUntil`).
+    local later, untilAt = tonumber(watch.partsAt), tonumber(watch.partsUntil)
+    if untilAt and untilAt <= seenAt then untilAt = nil end
+    if later and later <= seenAt then later = untilAt and seenAt or nil end
     if pending then
       local n, write = #pending, 0
       for i = 1, n do
@@ -5388,12 +5391,13 @@ do
         if ft and ft + MM.SALE_LANDS > seenAt then
           local from = (tonumber(e.f) or 2) > 2 and seenAt or ft + MM.SALE_LANDS
           if not later or from < later then later = from end
+          if from == seenAt and (not untilAt or ft + MM.SALE_LANDS > untilAt) then untilAt = ft + MM.SALE_LANDS end
         end
       end
       for i = n, write + 1, -1 do pending[i] = nil end
       if write == 0 then watch.pending = nil end
     end
-    watch.partsAt = later
+    watch.partsAt, watch.partsUntil = later, later and untilAt or nil
     -- The tallies past the cap, settled after the notes (A.SettleOver).
     local over = A.SettleOver(watch, snapshot, room, cutoff, known ~= nil or pending ~= nil)
     -- More than the server holds back: some are no longer true and nothing
