@@ -12298,7 +12298,8 @@ function MM.ClosedAt() return closedAt end
 do
   local SIZE = 8
   local ring = {}
-  for i = 1, SIZE do ring[i] = { at = 0, bare = false } end
+  -- (`a`, `made`, `f`: a sold notice's auction id and what it made, log.Sold.)
+  for i = 1, SIZE do ring[i] = { at = 0, bare = false, a = false, made = false, f = false } end
   -- `n`: events written this session. `played`: the event being handled
   -- played the sound (OnPendingMail, MB.NotifyArrival's answer). `held`:
   -- the event whose sound is waiting (its `n`), or nil.
@@ -12319,6 +12320,7 @@ do
     e.closed = closedAt > 0 and now - closedAt or nil
     e.loaded = loginAt and now - loginAt or nil
     e.bare = bare and true or false
+    e.a, e.made, e.f = false, false, false
     if bare then return end
     local snap = StoredSnapshot()
     e.unread = snap and snap.baseNew
@@ -12338,6 +12340,26 @@ do
     ring[(n - 1) % SIZE + 1].played = word
   end
 
+  -- s44: a sold notice's auction id and what its note did (A.Sold's entry
+  -- and whether it is new), on that notice's record, the newest: "new", a
+  -- note of its own; "joined", a part joined to a sale on its way (the
+  -- note's `ft` is this second), with its parts `f`; "said", a signal of
+  -- that sale heard already. Numbers and constant words only.
+  function log.Sold(auctionID, entry, new)
+    if log.n == 0 then return end
+    local e = ring[(log.n - 1) % SIZE + 1]
+    if not e.bare or type(entry) ~= "table" then return end
+    if type(issecretvalue) == "function" and issecretvalue(auctionID) then auctionID = nil end
+    e.a = tonumber(auctionID) or false
+    if new then
+      e.made = "new"
+    elseif entry.f and tonumber(entry.ft) == time() then
+      e.made, e.f = "joined", tonumber(entry.f) or false
+    else
+      e.made = "said"
+    end
+  end
+
   local function YesNo(v)
     if v == nil then return "?" end
     if type(v) == "string" then return v end
@@ -12350,7 +12372,11 @@ do
     for k = 0, math.min(log.n, SIZE) - 1 do
       local e = ring[(log.n - 1 - k) % SIZE + 1]
       -- A notice says only when it came, and a sold notice what it played.
-      if e.bare and type(e.played) == "string" then
+      if e.bare and e.made then
+        -- s44: a sold notice's auction and its note (log.Sold).
+        out[#out + 1] = string.format("  %s %s | sound %s | auction %s %s%s", date("%H:%M:%S", e.at), tostring(e.verdict),
+          YesNo(e.played), e.a and tostring(e.a) or "?", e.made, e.f and (" f=" .. e.f) or "")
+      elseif e.bare and type(e.played) == "string" then
         out[#out + 1] = string.format("  %s %s | sound %s", date("%H:%M:%S", e.at), tostring(e.verdict), e.played)
       elseif e.bare then
         out[#out + 1] = string.format("  %s %s", date("%H:%M:%S", e.at), tostring(e.verdict))
@@ -12827,7 +12853,7 @@ if bus then
       local said = false
       if Icon and type(Icon.NotifySale) == "function" then said = Icon.NotifySale() end
       MM.PendingLog.Note("sold notice", said, true)
-      A.Sold(item, auctionID)
+      MM.PendingLog.Sold(auctionID, A.Sold(item, auctionID))
     elseif notification == E.AuctionExpired then
       MM.PendingLog.Note("expired notice", false, true)
       A.Ended("expired", A.SRC.notice, auctionID, item)
