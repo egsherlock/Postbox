@@ -1983,7 +1983,7 @@ end
 function BV.SwitchTip(cell)
   local T, L0 = Th(), L()
   T.TipBegin(cell)
-  T.TipTitle(L0["BAG_TIP_TITLE"])
+  T.TipTitle(L0["BAG_TIP_TITLE_2"])
   T.TipLine(L0["BAG_TIP_LINE"])
   if cell._gray then
     local P, panel = Parts(), cell._panel
