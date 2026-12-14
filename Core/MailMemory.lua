@@ -5695,6 +5695,9 @@ do
   local inList = {}
   local lI, lX, lE = {}, {}, {}
   local sI, sX, sE = {}, {}, {}
+  -- s44: the auctions whose ends Spend let go to the "+" (0: an end with no
+  -- id to hear it by), false once the list's pass noted it as ended.
+  local gI = {}
   -- What /postbox debug says of the list (O.Report): session only.
   local stat = { reads = 0, at = 0, n = 0, read = 0, whole = false, told = "?", noted = 0, err = false }
   -- When the list last came (OWNED_AUCTIONS_UPDATED, the first of a burst).
@@ -5953,10 +5956,12 @@ do
   -- s43: one that counts (O.Counts) is noted as ended instead (2g, A.NoteEnded:
   -- this character's own notes, Pass and O.Add being its own), so a list
   -- read in part or a post never takes a counted one away.
+  -- (s44: each end let go within mail's life into gI, for Pass.)
   local function Spend(watch, now, seen)
     local by, last = now - O.SLACK, nil
     local ends = watch.ends
-    local m = 0
+    local m, g = 0, 0
+    for i = #gI, 1, -1 do gI[i] = nil end
     if type(ends) == "table" then
       local x = type(watch.endsX) == "table" and watch.endsX or nil
       for j = 1, #ends, 2 do
@@ -5967,14 +5972,26 @@ do
           sI[m], sX[m], sE[m] = ends[j + 1], x[2 * j + 1], e
         elseif e > seen then
           last = e
+          if now - e < MAIL_LIFE then
+            g = g + 1
+            gI[g] = tonumber(ends[j + 1]) or 0
+          end
         end
       end
     else
       local e = tonumber(watch.auctionEnd)
-      if e and e > seen and e <= by then last = e end
+      if e and e > seen and e <= by then
+        last = e
+        g = g + 1
+        gI[g] = 0
+      end
     end
     local more = tonumber(watch.endsMore)
-    if more and more > seen and more <= by and (not last or more > last) then last = more end
+    if more and more > seen and more <= by and (not last or more > last) then
+      last = more
+      g = g + 1
+      gI[g] = 0
+    end
     if last and now - last < MAIL_LIFE and (tonumber(watch.uncountedAt) or 0) < last then watch.uncountedAt = last end
     local A = MM.Auctions
     for i = 1, m do
@@ -6160,7 +6177,10 @@ do
     local now = time()
     local snap = SnapshotFor(realm, who)
     local seen = snap and tonumber(snap.seenAt) or 0
+    -- s44: the "+" as it was, and as Spend left it (put back below).
+    local was = watch.uncountedAt
     Spend(watch, now, seen)
+    local spent = watch.uncountedAt
     -- The sales this client heard whose gold is still on its way (or came
     -- in the last minutes, a row the list may still hold): their notes
     -- count it when it lands.
@@ -6286,7 +6306,25 @@ do
       local e = lE[i]
       local lt = now + MM.SALE_LANDS
       if e <= now and e + MM.SALE_LANDS + O.SLACK < lt then lt = e + MM.SALE_LANDS + O.SLACK end
-      if A and A.NoteEnded then A.NoteEnded(lI[i], lX[i], e, lt) end
+      local noted = A and A.NoteEnded and A.NoteEnded(lI[i], lX[i], e, lt)
+      if noted then
+        for g = 1, #gI do
+          if gI[g] == lI[i] then gI[g] = false end
+        end
+      end
+    end
+    -- s44: an end Spend let go and the list noted as ended is one mail, held
+    -- once: where every end Spend let go was so noted, and nothing since
+    -- raised the "+", it is as before Spend.
+    if spent ~= was and watch.uncountedAt == spent then
+      local all = true
+      for g = 1, #gI do
+        if gI[g] ~= false then
+          all = false
+          break
+        end
+      end
+      if all then watch.uncountedAt = was end
     end
     stat.reads, stat.at, stat.n, stat.read, stat.whole = stat.reads + 1, now, n, read, whole
     stat.noted = stat.noted + notes
