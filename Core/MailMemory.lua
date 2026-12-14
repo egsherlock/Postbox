@@ -1404,8 +1404,10 @@ local function Status(realm, name, now, look, st)
     end
   end
   -- s42: the mail past the list counted no more, as it may have expired
-  -- (Unlisted): "N+" for what may still be there.
-  if unlistedGone then st.uncounted = true end
+  -- (Unlisted): "N+" for what may still be there. On a count above 0 only,
+  -- as for an ending unheard (above): with nothing counted it would read
+  -- "new", and nothing is known to have come.
+  if unlistedGone and st.count > 0 then st.uncounted = true end
   -- A sale noted in parts (2g): its gold may come in more mails than one.
   -- `partsOnly`: that is the whole of the "+", so it says how many mails
   -- the count may still grow by and nothing more: no mail has come that the
