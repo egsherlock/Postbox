@@ -1281,6 +1281,8 @@ end
 -- Re-draw the outer border from the saved style/size. Safe to call any time.
 function Skin.ApplyBorder(frame)
   if not frame then return Skin.ForEachWindow(Skin.ApplyBorder) end
+  -- The kinds' drawer beside the Send window draws its own three lines.
+  if frame.__pbDrawerOpen then return Skin.PaintDrawer(frame) end
   local key = Skin.GetBorderStyle()
 
   -- Match: the resolver's edge, where it is a line (compat); on the api
@@ -1330,6 +1332,77 @@ function Skin.ApplyBorder(frame)
   host:Show()
   pcall(EUI.ApplyBorderStyle, host, Skin.GetBorderSize(),
         color.r or 1, color.g or 1, color.b or 1, 1, key)
+end
+
+-- The kinds' drawer beside the Send window (Core/KindLine.lua): a strip that
+-- comes out of the window's side, open toward it, so the window keeps its
+-- whole edge. Its own lines on its top, its outer side and its foot only,
+-- each the edge of the windows beside Postbox (Beside: its colour and its
+-- thickness in physical pixels, as Match draws the window's; where the
+-- shell's chrome is the edge, on the api backend, EllesmereUI's one-pixel
+-- black line), the top and foot running to its open edge; none with the
+-- border None. Laid with Postbox's own textures, not ApplyBorder's four
+-- sides. Its ground is Postbox's own fill (__pbEuiShellArt) in the windows'
+-- colour lifted a step, as an always-opaque window's is, at the window's
+-- opacity (ApplyBgOpacity). frame.__pbDrawerOpen is the open side ("LEFT"
+-- or "RIGHT"); frame.__pbDrawerRing is left as the lines' depth in the
+-- frame's units, and frame.__pbDrawerMoved is called when it moved. On the
+-- windows' list, so a border, opacity or scale change repaints it here.
+function Skin.PaintDrawer(frame)
+  local fill = frame.__pbEuiShellArt
+  if not fill then
+    fill = frame:CreateTexture(nil, "BACKGROUND", nil, -8)
+    fill:SetAllPoints(frame)
+    frame.__pbEuiShellArt = fill
+  end
+  local lines = frame.__pbEuiDrawerLines
+  if not lines then
+    lines = {}
+    for i = 1, 3 do
+      local t = frame:CreateTexture(nil, "BORDER", nil, 7)
+      if t.SetSnapToPixelGrid then
+        t:SetSnapToPixelGrid(false)
+        t:SetTexelSnappingBias(0)
+      end
+      lines[i] = t
+    end
+    frame.__pbEuiDrawerLines = lines
+  end
+  local _, _, _, _, er, eg, eb, ea, px = Beside()
+  if not (type(px) == "number" and px > 0) then er, eg, eb, ea, px = 0, 0, 0, 1, 1 end
+  local show = Skin.GetBorderStyle() ~= BORDER_NONE
+  local w = px * OnePixel(frame)
+  local open = frame.__pbDrawerOpen
+  if lines.width ~= w or lines.open ~= open then
+    lines.width, lines.open = w, open
+    -- The top and the foot across the whole frame, open edge to outer edge;
+    -- the outer side between them.
+    local top, bottom, side = lines[1], lines[2], lines[3]
+    top:ClearAllPoints()
+    top:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
+    top:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, 0)
+    top:SetHeight(w)
+    bottom:ClearAllPoints()
+    bottom:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 0, 0)
+    bottom:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
+    bottom:SetHeight(w)
+    local edge = (open == "RIGHT") and "LEFT" or "RIGHT"
+    side:ClearAllPoints()
+    side:SetPoint("TOP" .. edge, frame, "TOP" .. edge, 0, -w)
+    side:SetPoint("BOTTOM" .. edge, frame, "BOTTOM" .. edge, 0, w)
+    side:SetWidth(w)
+  end
+  for i = 1, 3 do
+    lines[i]:SetColorTexture(er, eg, eb, ea)
+    lines[i]:SetShown(show)
+  end
+  Skin.ApplyBgOpacity(frame)
+  local ring = show and w or 0
+  if frame.__pbDrawerRing ~= ring then
+    frame.__pbDrawerRing = ring
+    local moved = frame.__pbDrawerMoved
+    if moved then moved() end
+  end
 end
 
 -- The window scale moved (MailboxUI.ApplyWindowScale). A pixel line is sized
@@ -1446,9 +1519,11 @@ function Skin.ApplyBgOpacity(frame)
 
     local art = f.__pbEuiShellArt
     if art then
-      if opaque then
+      if opaque or f.__pbDrawerOpen then
         -- Lift the fill a little so the panel is legible and not a flat black
-        -- slab; the main window keeps the exact baseline colour.
+        -- slab; the main window keeps the exact baseline colour. The kinds'
+        -- drawer (Skin.PaintDrawer) wears the same lift at the window's
+        -- opacity: a step lighter than the window it comes out of.
         art:SetColorTexture(r + 0.045, g + 0.045, b + 0.05, 1)
       else
         art:SetColorTexture(r, g, b, 1)
