@@ -61,6 +61,9 @@ Core\HistoryView.lua
 Core\BagView.lua
 Core\DividerNotch.lua
 Core\SendTab.lua
+# The kinds beside the Send window (Options > Send tab > Attach shortcuts);
+# reads ns.SendTab at call time, and runs nothing unless a line is chosen.
+Core\KindLine.lua
 Core\MailboxUI.lua
 Core\MailMemory.lua
 Core\MinimapButton.lua

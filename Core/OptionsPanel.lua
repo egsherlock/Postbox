@@ -8845,6 +8845,21 @@ function Pages.send(col)
       if ns.SendTab and ns.SendTab.RefreshSendHint then ns.SendTab.RefreshSendHint() end
     end,
   }).findAlso = L["OPT_FIND_WORDS_SHORTCUT"]
+  -- What the "+" after Attachments offers (Core/KindLine.lua): nothing, its
+  -- menu (the default), or a line of squares beside the window, materials
+  -- or every kind. With the form's own settings, over the one reached from
+  -- the Mail tab. Applies to an open Send tab at once.
+  Rows.Dropdown(col, {
+    title = L["OPT_KIND_SHORTCUTS_TITLE"], text = L["OPT_KIND_SHORTCUTS_DESC"],
+    items = {
+      { id = "off",   name = L["OPT_KIND_SHORTCUTS_OFF"] },
+      { id = "menu",  name = L["OPT_KIND_SHORTCUTS_MENU"] },
+      { id = "mats",  name = L["OPT_KIND_SHORTCUTS_MATS"] },
+      { id = "every", name = L["OPT_KIND_SHORTCUTS_EVERY"] },
+    },
+    get = function() return ns.KindLine and ns.KindLine.GetMode() or "menu" end,
+    set = function(id) if ns.KindLine then ns.KindLine.SetMode(id) end end,
+  })
   Rows.Check(col, {
     title = L["OPT_ATTACH_MAIL_TITLE"], text = L["OPT_ATTACH_MAIL_DESC"],
     get = function() return ns.MailboxUI.GetOption("attachFromMail") end,

@@ -24,6 +24,17 @@
   offered as you type and under All; the star and All always stay.
 - Options > Send tab > Recipients: the same choice is a new row, Buttons
   on the bar.
+- Send tab: the kinds in your bags can stand as a line of squares joined
+  to the window's right side. A click on a square attaches every stack of
+  that kind, and pointing at it lists the items first. Choose Line:
+  materials or Line: every kind in Options > Send tab > Attach shortcuts.
+- Send tab, the line beside the window: where the squares do not all fit,
+  the last one, +N, lists the rest. The list stays open, so you can take
+  several.
+- Send tab: with a line chosen, the + after Attachments shows or hides it,
+  and Postbox remembers which.
+- Options > Send tab > Attach shortcuts: Off takes the + away; Menu at the
+  + keeps it as it was, and is where a new setup starts.
 - Minimap tooltip: a "+" on your mail count now says why, in one short
   line under In the mailbox: mail that came uncounted, auctions that
   ended, old mail that may have run out, or a buyer's gold that may come
