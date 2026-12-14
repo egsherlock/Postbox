@@ -4340,23 +4340,26 @@ do
       if Fill(found, src, auctionID, itemID, name, qty, money, link, deposit, rate) and MM.Refresh then MM.Refresh() end
       return found, false
     end
-    -- s42: a commodity sells part by part, a notice a part, and how its
-    -- parts' gold is sent (one mail or several) is not known. A part of an
-    -- auction whose sale is noted and still on its way (its id, or for a
-    -- commodity's sale its item) joins that note: one mail counted, `f`
-    -- the parts, `ft` the newest one's time, and the count says "N+" while
-    -- the note stands (LivePendingCount's third value).
-    -- s43 f195: and a stack sale of another auction of that item joins it
-    -- too: one buyer's purchase across two of them is one mail, and nothing
-    -- says how buyers are grouped, so one counted, with the "+". Across
-    -- auctions only by the item's id (two items can share a name, a
-    -- reagent's qualities); by its name only where one of the two has no
-    -- auction id, as before. `each` false: a stack whose parts were asked
-    -- at different prices each (A.Sold).
+    -- s42: a commodity sells part by part, a notice a part. The game sends
+    -- one mail a buyer's purchase: one purchase that empties several
+    -- auctions of an item (or several parts of one) sends its notices
+    -- within seconds and its gold in one mail; another buyer's purchase,
+    -- minutes later, is a mail of its own. So a sold notice joins a sale
+    -- noted and still on its way only within PAIR seconds of that note's
+    -- newest part (`ft`, else its own time): the same auction (its id), or
+    -- for a commodity's sale another auction of its item. Then one mail is
+    -- counted, `f` the parts, `ft` the newest one's time, and the count
+    -- says "N+" while the note stands (LivePendingCount's third value), as
+    -- how the parts were bought is not known. Later than that, it is a
+    -- sale of its own: a note, a mail. Across auctions only by the item's
+    -- id (two items can share a name, a reagent's qualities); by its name
+    -- only where one of the two has no auction id. `each` false: a stack
+    -- whose parts were asked at different prices each (A.Sold).
     if kind == "sold" then
       for i = #pending, 1, -1 do
         local e = pending[i]
-        if e.k == "sold" and MM.OnItsWay(e, now) and ((auctionID and e.a == auctionID)
+        if e.k == "sold" and now - (tonumber(e.ft) or tonumber(e.t) or 0) <= PAIR
+            and MM.OnItsWay(e, now) and ((auctionID and e.a == auctionID)
             or (e.each ~= nil and ((itemID and tonumber(e.i) == itemID)
               or (not (auctionID and e.a) and SameSoldItem(e, itemID, name))))) then
           -- (s42 R03: in parts, its gold's time is the notices' hour again,
