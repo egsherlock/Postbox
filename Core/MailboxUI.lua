@@ -271,6 +271,18 @@ local OPTION_DEFAULTS = {
   -- Players near you: OFF by default. This line is the one place that
   -- says so; true here offers them to everyone who has not chosen.
   offerNear       = false,
+  -- Which of the Send tab's recipient bar buttons stand on the bar, one
+  -- switch per button (the options' Send tab, Buttons on the bar, and a
+  -- right-click on the bar). Off, only the button goes: its names are still
+  -- offered as you type, under All and in Manage Recipients, as its Offer
+  -- switch above says. A source switched off takes its button with it
+  -- whatever this says. On: every button stands, as it always has, so a
+  -- profile from before them reads as all shown. The star and All have none
+  -- and always stand (UI.GetBarButton).
+  barRecent       = true,
+  barAlts         = true,
+  barFriends      = true,
+  barGuild        = true,
 }
 -- What a mail row shows, and in what order, is no longer three switches here
 -- (rowGold, rowSlots, rowExpiry): it is the row's arrangement, UI.GetRowLayout
@@ -389,6 +401,37 @@ function UI.GetOfferSource(bucket)
   local key = OFFER_KEYS[bucket]
   if not key then return true end
   return UI.GetOption(key)
+end
+
+-- The recipient bar's buttons, in the bar's order (SendTab, BuildContactBar):
+-- the star (Favorites), the four that can be hidden, and All. Each one's
+-- name is its tile's word; the four have a switch above (barRecent...) and
+-- an Offer switch (OFFER_KEYS), whose title says why the button cannot
+-- stand while it is off.
+UI.BAR_BUTTONS = { "favorites", "recent", "alts", "friends", "guild", "all" }
+UI.BAR_KEYS = { recent = "barRecent", alts = "barAlts", friends = "barFriends", guild = "barGuild" }
+UI.BAR_NAMES = {
+  favorites = "CONTACT_FAVORITES", recent = "CONTACT_RECENT", alts = "CONTACT_ALTS",
+  friends = "CONTACT_FRIENDS", guild = "CONTACT_GUILD", all = "RM_FILTER_ALL",
+}
+UI.BAR_OFFER_TITLES = {
+  recent = "OPT_OFFER_RECENT", alts = "OPT_OFFER_ALTS", friends = "OPT_OFFER_FRIENDS", guild = "OPT_OFFER_GUILD",
+}
+
+-- id -> whether the player has the button on the bar: its switch, read
+-- through the memo above (nil = shown); true for one with no switch (the
+-- star and All). Says nothing of its source: UI.BarButtonShown does.
+function UI.GetBarButton(id)
+  local key = UI.BAR_KEYS[id]
+  if not key then return true end
+  return UI.GetOption(key)
+end
+
+-- id -> whether the button stands on the bar now: the star and All always;
+-- any other while its source is offered and its switch is on.
+function UI.BarButtonShown(id)
+  if not UI.BAR_KEYS[id] then return true end
+  return UI.GetOfferSource(id) and UI.GetBarButton(id)
 end
 
 -- A switch's default, for a reset of one part (the arrange mode's, which

@@ -2746,15 +2746,16 @@ local function LayoutContactBar(panel)
   local width = ResolvedWidth(bar, panel, M.inset)
   if width < 40 then return end
 
-  -- A source switched off in the options has no tile (ContactService.SourceOn):
-  -- the tiles left share the width. All always stands.
+  -- A source switched off in the options has no tile (ContactService.SourceOn),
+  -- nor has a button the player took off the bar (ST.Bar.Ticked; its names
+  -- are still offered): the tiles left share the width. All always stands.
   local tiles = panel.ContactTiles
   local CS = Contacts()
   local SourceOn = (type(CS) == "table" and type(CS.SourceOn) == "function") and CS.SourceOn or nil
   local count = 0
   for i = 1, #tiles do
     local b = tiles[i]
-    local on = (b._catId == "all") or not SourceOn or SourceOn(b._catId)
+    local on = (b._catId == "all") or ((not SourceOn or SourceOn(b._catId)) and ST.Bar.Ticked(b._catId))
     b._offered = on
     if on then count = count + 1 end
     b:SetShown(on)
@@ -8918,6 +8919,133 @@ function ST.PaintManageKey()
   if GameTooltip and GameTooltip:IsOwned(key) then ST.ManageTip(key) end
 end
 
+-- The bar's buttons, apart from the names (Options > Send tab > Buttons on
+-- the bar, and a right-click on the bar). A button the player takes off
+-- the bar is hidden as a switched-off source's is (LayoutContactBar), and
+-- only the button goes: its names are still offered as you type and under
+-- All, since the Offer switches alone decide that (ContactService.SourceOn).
+-- The menu is the house's (Dropdown.Menu, keepOpen ticks), one per panel,
+-- made on its first open and hung from the bar itself, which always
+-- stands: a tick taken off the tile it opened from leaves it open. Every
+-- button is listed: the star and All always stand (faint, ticked); a
+-- source switched off is faint and unticked, its tooltip naming the Offer
+-- row. Its ids are the buttons' places in MailboxUI.BAR_BUTTONS, so the
+-- options' row asks the same questions (Checked, Off, Pick, RowTip).
+do
+  local Bar = {}
+  ST.Bar = Bar
+
+  -- id -> the player's tick: true while the button is wanted on the bar
+  -- (nil saved = shown); the star and All have none.
+  function Bar.Ticked(id)
+    local UI = ns.MailboxUI
+    if not (UI and UI.GetBarButton) then return true end
+    return UI.GetBarButton(id) and true or false
+  end
+
+  -- A menu place -> its button, and whether it stands on the bar now.
+  function Bar.Id(i)
+    local UI = ns.MailboxUI
+    return UI and UI.BAR_BUTTONS and UI.BAR_BUTTONS[i]
+  end
+
+  function Bar.Checked(i)
+    local UI, id = ns.MailboxUI, Bar.Id(i)
+    if not (id and UI and UI.BarButtonShown) then return true end
+    return UI.BarButtonShown(id) and true or false
+  end
+
+  -- Faint, its click doing nothing: a button that always stands, and one
+  -- whose source is switched off.
+  function Bar.Off(i)
+    local UI, id = ns.MailboxUI, Bar.Id(i)
+    if not (id and UI and UI.BAR_KEYS and UI.BAR_KEYS[id]) then return true end
+    return not UI.GetOfferSource(id)
+  end
+
+  function Bar.Pick(i)
+    local UI, id = ns.MailboxUI, Bar.Id(i)
+    if Bar.Off(i) or not (id and UI and UI.SetOption) then return end
+    UI.SetOption(UI.BAR_KEYS[id], not UI.GetBarButton(id))
+    Bar.Changed()
+  end
+
+  -- A tick moved, here or in the options: the bar laid again from the
+  -- buttons that stand, an open list of a button that went closed (it no
+  -- longer has a button to say it is the open one), an open menu marked
+  -- again, and the options' row said again.
+  function Bar.Changed()
+    local panel = ActivePanel()
+    if panel and panel.ContactButtons then
+      local picker = panel.ContactPicker
+      local UI = ns.MailboxUI
+      if picker and picker:IsShown() and picker.Filter and UI and UI.BarButtonShown
+          and not UI.BarButtonShown(picker.Filter) then
+        picker:Hide()
+      end
+      RefreshContactBar(panel)
+      if panel.BarMenu then panel.BarMenu:Repaint() end
+    end
+    local OP = ns.OptionsPanel
+    if OP and type(OP.PaintBarButtons) == "function" then OP.PaintBarButtons() end
+  end
+
+  -- A faint row's tooltip, for a source switched off: its name, then which
+  -- Offer row turned it off and where that is. The rows that always stand
+  -- need none.
+  function Bar.RowTip(row, item)
+    local UI, id = ns.MailboxUI, Bar.Id(item and item.id)
+    local offer = id and UI and UI.BAR_OFFER_TITLES and UI.BAR_OFFER_TITLES[id]
+    if not offer or UI.GetOfferSource(id) then return end
+    Theme.TipBegin(row, "ANCHOR_RIGHT")
+    Theme.TipTitle(L[UI.BAR_NAMES[id]])
+    Theme.TipLine(Theme.TipTone("muted", L("BAR_SOURCE_OFF", L[offer])))
+    GameTooltip:Show()
+  end
+
+  function Bar.RowLeave()
+    GameTooltip:Hide()
+  end
+
+  -- The menu's rows: a heading, then every button by its tile's word.
+  function Bar.Items(heading)
+    local UI = ns.MailboxUI
+    local items = {}
+    if heading then items[1] = { heading = true, name = heading } end
+    local ids = UI and UI.BAR_BUTTONS or {}
+    for i = 1, #ids do items[#items + 1] = { id = i, name = L[UI.BAR_NAMES[ids[i]]] } end
+    return items
+  end
+
+  -- The right-click on any tile or the star: the menu open or shut.
+  function Bar.Toggle(panel)
+    local bar = panel and panel.ContactBar
+    local D = ns.Core and ns.Core.UI and ns.Core.UI.Dropdown
+    if not (bar and D and type(D.Menu) == "function") then return end
+    GameTooltip:Hide()
+    if not panel.BarMenu then
+      panel.BarMenu = D.Menu(bar, Bar.Items(L["BAR_MENU_TITLE"]), {
+        keepOpen = true,
+        checked = Bar.Checked,
+        disabled = Bar.Off,
+        onPick = Bar.Pick,
+        onEnter = Bar.RowTip,
+        onLeave = Bar.RowLeave,
+      })
+    end
+    panel.BarMenu:Toggle()
+  end
+
+  function Bar.Close(panel)
+    if panel and panel.BarMenu then panel.BarMenu:Close() end
+  end
+
+  -- The tiles' and the star's tooltip ends on the right-click's hint.
+  function Bar.Hint()
+    Theme.TipHint(L["BAR_TIP_HINT"])
+  end
+end
+
 local function BuildContactBar(panel)
   local bar = CreateFrame("Frame", nil, panel)
   bar:SetHeight(K.BAR_H)
@@ -8956,8 +9084,10 @@ local function BuildContactBar(panel)
     return b.Icon
   end
 
-  -- `tooltip` is wanted where the label is not on screen to read. A tile whose
-  -- own label had to be truncated gets one too.
+  -- Every tile's tooltip names it -- `tooltip` where given, the whole word
+  -- where its label had to be truncated, else the label -- and ends on the
+  -- right-click's hint (ST.Bar). A right-click opens the bar's menu; a
+  -- click closes it, and opens the tile's list as it always has.
   --
   -- SetScript, not HookScript, and therefore Theme.SetPlateHover by hand:
   -- replacing the plate's own OnEnter/OnLeave is what would otherwise leave a
@@ -8968,13 +9098,11 @@ local function BuildContactBar(panel)
     b:SetScript("OnEnter", function(self)
       Theme.SetPlateHover(self, true)
       TintEmptyCaption(self)
-      local title = tooltip or self.__pbOverflowText
-      if title then
-        Theme.TipBegin(self, "ANCHOR_RIGHT")
-        Theme.TipTitle(title)
-        GameTooltip:Show()
-        self._tipShown = true
-      end
+      Theme.TipBegin(self, "ANCHOR_RIGHT")
+      Theme.TipTitle(tooltip or self.__pbOverflowText or self._label)
+      ST.Bar.Hint()
+      GameTooltip:Show()
+      self._tipShown = true
     end)
     b:SetScript("OnLeave", function(self)
       Theme.SetPlateHover(self, false)
@@ -8984,7 +9112,15 @@ local function BuildContactBar(panel)
         self._tipShown = nil
       end
     end)
-    b:SetScript("OnClick", function() OpenContactMenu(panel, catId) end)
+    b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    b:SetScript("OnClick", function(_, button)
+      if button == "RightButton" then
+        ST.Bar.Toggle(panel)
+        return
+      end
+      ST.Bar.Close(panel)
+      OpenContactMenu(panel, catId)
+    end)
     StyleBarButton(b)
   end
 
@@ -9071,6 +9207,7 @@ local function BuildContactBar(panel)
       Theme.TipLine(L["CONTACT_FAV_NONE"])
       Theme.TipLine(L["CONTACT_FAV_HINT"])
     end
+    ST.Bar.Hint()
     GameTooltip:Show()
   end)
   star:SetScript("OnLeave", function(self)
@@ -9080,7 +9217,16 @@ local function BuildContactBar(panel)
   -- Opens even with nothing favourited. A well-written empty state teaches how
   -- to favourite someone; a button that declines to respond teaches that it is
   -- broken.
-  star:SetScript("OnClick", function() OpenContactMenu(panel, "favorites") end)
+  -- A right-click: the bar's menu, as on any tile (ST.Bar).
+  star:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  star:SetScript("OnClick", function(_, button)
+    if button == "RightButton" then
+      ST.Bar.Toggle(panel)
+      return
+    end
+    ST.Bar.Close(panel)
+    OpenContactMenu(panel, "favorites")
+  end)
   panel.FavoriteButton = star
 
   -- Synchronously, at build. The size hook is for genuine resizes only; nothing
