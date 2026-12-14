@@ -299,6 +299,76 @@ function Skin.Apply(frame)
 end
 
 -- ------------------------------------------------------------------
+-- The kinds' drawer beside the Send window (Core/KindLine.lua)
+-- ------------------------------------------------------------------
+-- A strip that comes out of the window's side, open toward it, so the
+-- window keeps its whole template edge. Its own lines on its top, its outer
+-- side and its foot only, in ElvUI's border colour, as thick as the
+-- template's own (E.mult); the top and foot run to its open edge. Postbox's
+-- own textures: SetTemplate would draw four sides. Its ground is the
+-- Default template's colour (a step lighter than Transparent's) at the
+-- Transparent template's strength, the window's. frame.__pbDrawerOpen is the
+-- open side ("LEFT" or "RIGHT"); frame.__pbDrawerRing is left as the lines'
+-- depth, and frame.__pbDrawerMoved is called when it moved. ElvUI keeps no
+-- list Postbox can join, so KindLine paints it again at each layout; nothing
+-- here allocates.
+local function Channel(c, i, key, default)
+  if type(c) ~= "table" then return default end
+  local v = c[i]
+  if type(v) ~= "number" then v = c[key] end
+  return type(v) == "number" and v or default
+end
+
+function Skin.PaintDrawer(frame)
+  local media = E.media
+  local fill = frame.__pbElvDrawerFill
+  local lines = frame.__pbElvDrawerLines
+  if not fill then
+    fill = frame:CreateTexture(nil, "BACKGROUND", nil, -8)
+    fill:SetAllPoints(frame)
+    frame.__pbElvDrawerFill = fill
+    lines = {}
+    for i = 1, 3 do
+      local t = frame:CreateTexture(nil, "BORDER", nil, 7)
+      if t.SetSnapToPixelGrid then
+        t:SetSnapToPixelGrid(false)
+        t:SetTexelSnappingBias(0)
+      end
+      lines[i] = t
+    end
+    frame.__pbElvDrawerLines = lines
+  end
+  local bg, fade, edge = media and media.backdropcolor, media and media.backdropfadecolor, media and media.bordercolor
+  fill:SetColorTexture(Channel(bg, 1, "r", 0.1), Channel(bg, 2, "g", 0.1), Channel(bg, 3, "b", 0.1), Channel(fade, 4, "a", 0.8))
+  local er, eg, eb = Channel(edge, 1, "r", 0), Channel(edge, 2, "g", 0), Channel(edge, 3, "b", 0)
+  local w = (type(E.mult) == "number" and E.mult > 0) and E.mult or 1
+  local open = frame.__pbDrawerOpen
+  if lines.width ~= w or lines.open ~= open then
+    lines.width, lines.open = w, open
+    local top, bottom, side = lines[1], lines[2], lines[3]
+    top:ClearAllPoints()
+    top:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
+    top:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, 0)
+    top:SetHeight(w)
+    bottom:ClearAllPoints()
+    bottom:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 0, 0)
+    bottom:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
+    bottom:SetHeight(w)
+    local at = (open == "RIGHT") and "LEFT" or "RIGHT"
+    side:ClearAllPoints()
+    side:SetPoint("TOP" .. at, frame, "TOP" .. at, 0, -w)
+    side:SetPoint("BOTTOM" .. at, frame, "BOTTOM" .. at, 0, w)
+    side:SetWidth(w)
+  end
+  for i = 1, 3 do lines[i]:SetColorTexture(er, eg, eb, 1) end
+  if frame.__pbDrawerRing ~= w then
+    frame.__pbDrawerRing = w
+    local moved = frame.__pbDrawerMoved
+    if moved then moved() end
+  end
+end
+
+-- ------------------------------------------------------------------
 -- Claim (deferred, and second in line to EllesmereUI)
 -- ------------------------------------------------------------------
 -- Precedence used to be decided by timing alone: this file claimed ns.Skin at

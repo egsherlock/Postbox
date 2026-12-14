@@ -259,6 +259,16 @@ do
   function Parts.Metal()
     return METAL[Parts.Size("!UI-Frame-Metal-EdgeLeft") or 0], EDGE
   end
+
+  -- The same for the kinds' drawer beside the Send window (Core/KindLine.lua),
+  -- which seats its own metal by this rule: the numbers, EDGE, and the side
+  -- piece's width they were measured on (nil where unmeasured); and an
+  -- atlas's own size (Parts.Size).
+  function Skin.FrameMetal()
+    local m, edge = Parts.Metal()
+    return m, edge, Parts.Size("!UI-Frame-Metal-EdgeLeft")
+  end
+  Skin.AtlasSize = Parts.Size
 end
 
 -- Postbox's windows are BasicFrameTemplateWithInset frames, and that

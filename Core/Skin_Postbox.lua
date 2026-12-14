@@ -1781,8 +1781,8 @@ local function RoundCorners(frame, shell, unit, inner, show, alpha, color)
   -- The strip: full width below the corners, between them above. Its own
   -- texture stays where it is, clear: the title bar is seated on it.
   shell.strip:SetColorTexture(s[1], s[2], s[3], 0)
-  -- A shell painted with no strip (Skin.PaintShell at 0: the kinds' line
-  -- beside the Send window) has none of it: its top corners are the fill's.
+  -- A shell painted with no strip (Skin.PaintShell at 0) has none of it:
+  -- its top corners are the fill's.
   local strip = stripH > 0
   b.stripLow:ClearAllPoints()
   b.stripLow:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -R)
@@ -1830,6 +1830,9 @@ end
 
 -- The window's fill, strip and keyline from the current settings.
 local function PaintWindow(frame)
+  -- The kinds' drawer beside the Send window (Skin.PaintDrawer, below) is
+  -- on the windows' list so it repaints with them, in its own drawing.
+  if frame.__pbDrawerOpen then return Skin.PaintDrawer(frame) end
   local shell = EnsureShell(frame)
   local opaque = frame.__pbEuiAlwaysOpaque and true or false
   local color = opaque and P.opaque or P.window
@@ -1872,6 +1875,154 @@ local function PaintWindow(frame)
     end
   end
   PaintSheen(frame, shell, trim)
+end
+
+-- The kinds' drawer beside the Send window (Core/KindLine.lua): a strip that
+-- comes out of the window's side and is open toward it. The window keeps its
+-- own whole keyline; the drawer has the keyline's lines, laid as the
+-- window's are, on its top, its outer side and its foot only, the top and
+-- foot running to its open edge, where they meet the window's outer line.
+-- Its ground is the band's colour (a step lighter than the window's) at the
+-- window's opacity, its outer two corners round with Corners: Rounded, no
+-- title strip, no sheen. frame.__pbDrawerOpen is the open side ("LEFT" on
+-- the window's right, "RIGHT" on its left); frame.__pbDrawerRing is left as
+-- the lines' depth in the frame's units (0 with no border), and
+-- frame.__pbDrawerMoved is called when that depth moved (a border, a scale).
+-- Keyline indices: 1 top, 2 bottom, 3 left, 4 right (SIDES).
+function Skin.LayDrawerLines(frame, lines, inset, width, trim, open)
+  local l = (open == "LEFT") and 0 or (inset + trim)
+  local r = (open == "RIGHT") and 0 or (inset + trim)
+  local top, bottom = lines[1], lines[2]
+  top:ClearAllPoints()
+  top:SetPoint("TOPLEFT", frame, "TOPLEFT", l, -inset)
+  top:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -r, -inset)
+  top:SetHeight(width)
+  bottom:ClearAllPoints()
+  bottom:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", l, inset)
+  bottom:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -r, inset)
+  bottom:SetHeight(width)
+  local side = (open == "RIGHT") and lines[3] or lines[4]
+  local edge = (open == "RIGHT") and "LEFT" or "RIGHT"
+  local x = (open == "RIGHT") and inset or -inset
+  side:ClearAllPoints()
+  side:SetPoint("TOP" .. edge, frame, "TOP" .. edge, x, -inset - trim)
+  side:SetPoint("BOTTOM" .. edge, frame, "BOTTOM" .. edge, x, inset + trim)
+  side:SetWidth(width)
+end
+
+-- The drawer's corners: as RoundCorners lays the window's, on its two outer
+-- corners only; on its open side the fill runs straight to the edge. -> how
+-- far the straight lines stop short of a rounded corner (0 when square).
+function Skin.DrawerCorners(frame, shell, unit, inner, show, alpha, color, open)
+  local round = shell.round
+  if Skin.GetCorners() ~= "rounded" then
+    if round then
+      for i = 1, 4 do
+        round.fill[i]:Hide(); round.strip[i]:Hide(); round.outer[i]:Hide(); round.inner[i]:Hide()
+      end
+      for _, t in pairs(round.bands) do t:Hide() end
+    end
+    shell.fill:ClearAllPoints()
+    shell.fill:SetAllPoints(frame)
+    return 0
+  end
+  round = EnsureRound(frame, shell)
+  local n = floor(CORNER_UNITS / unit + 0.5)
+  if n < 3 then n = 3 elseif n > 12 then n = 12 end
+  local art = CORNER_ART[n]
+  local R = n * unit
+  shell.fill:ClearAllPoints()
+  shell.fill:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -R)
+  shell.fill:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, R)
+  local l = (open == "LEFT") and 0 or R
+  local r = (open == "RIGHT") and 0 or R
+  local b = round.bands
+  b.fillTop:ClearAllPoints()
+  b.fillTop:SetPoint("TOPLEFT", frame, "TOPLEFT", l, 0)
+  b.fillTop:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -r, 0)
+  b.fillTop:SetHeight(R)
+  b.fillBottom:ClearAllPoints()
+  b.fillBottom:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", l, 0)
+  b.fillBottom:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -r, 0)
+  b.fillBottom:SetHeight(R)
+  b.fillTop:SetColorTexture(color[1], color[2], color[3], alpha)
+  b.fillBottom:SetColorTexture(color[1], color[2], color[3], alpha)
+  b.fillTop:Show(); b.fillBottom:Show()
+  b.stripTop:Hide(); b.stripLow:Hide()
+  local o, tone = P.keyOuter, P.inner
+  local innerArt = (inner > unit * 1.5) and art.inner2 or art.inner1
+  -- CORNERS: 1 top left, 2 top right, 3 bottom left, 4 bottom right.
+  local a, z = 2, 4
+  if open == "RIGHT" then a, z = 1, 3 end
+  for i = 1, 4 do
+    local f, st, ou, inn = round.fill[i], round.strip[i], round.outer[i], round.inner[i]
+    st:Hide()
+    if i == a or i == z then
+      local spec = CORNERS[i]
+      local point, flipX, flipY = spec[1], spec[4], spec[5]
+      f:ClearAllPoints(); f:SetPoint(point, frame, point, 0, 0); f:SetSize(R, R)
+      ou:ClearAllPoints(); ou:SetPoint(point, frame, point, 0, 0); ou:SetSize(R, R)
+      inn:ClearAllPoints(); inn:SetPoint(point, frame, point, 0, 0); inn:SetSize(R, R)
+      CornerPiece(f, art.fill, flipX, flipY)
+      f:SetVertexColor(color[1], color[2], color[3], alpha)
+      f:Show()
+      CornerPiece(ou, art.outer, flipX, flipY)
+      ou:SetVertexColor(o[1], o[2], o[3], o[4])
+      ou:SetShown(show)
+      CornerPiece(inn, innerArt, flipX, flipY)
+      inn:SetVertexColor(tone[1], tone[2], tone[3], tone[4])
+      inn:SetShown(show)
+    else
+      f:Hide(); ou:Hide(); inn:Hide()
+    end
+  end
+  return R
+end
+
+function Skin.PaintDrawer(frame)
+  local shell = EnsureShell(frame)
+  local open = frame.__pbDrawerOpen
+  local color = P.band
+  local alpha = Skin.GetBgOpacity()
+  shell.fill:SetColorTexture(color[1], color[2], color[3], alpha)
+  shell.strip:Hide()
+  local border = Skin.GetBorderStyle()
+  local unit = Hairline(frame)
+  local show = border ~= "none"
+  local tone = P.inner
+  local o = P.keyOuter
+  -- Edge: one screen pixel in the inner line's colour, as on the window.
+  local edge = border == "edge"
+  if edge then
+    local px = ns.Theme and ns.Theme.OnePixel and ns.Theme.OnePixel(frame) or unit
+    unit, o = px, tone
+  end
+  local inner = (border == "thick") and 2 * unit or unit
+  local trim = Skin.DrawerCorners(frame, shell, unit, inner, show, alpha, color, open)
+  Skin.LayDrawerLines(frame, shell.outer, 0, unit, trim, open)
+  Skin.LayDrawerLines(frame, shell.inner, unit, inner, (trim > 0) and (trim - unit) or 0, open)
+  local gone = (open == "RIGHT") and 4 or 3
+  for i = 1, 4 do
+    shell.outer[i]:SetColorTexture(o[1], o[2], o[3], o[4])
+    shell.inner[i]:SetColorTexture(tone[1], tone[2], tone[3], tone[4])
+    shell.outer[i]:SetShown(show and i ~= gone)
+    shell.inner[i]:SetShown(show and not edge and i ~= gone)
+  end
+  local round = shell.round
+  if edge and round and Skin.GetCorners() == "rounded" then
+    for i = 1, 4 do
+      round.outer[i]:SetVertexColor(tone[1], tone[2], tone[3], tone[4])
+      round.inner[i]:Hide()
+    end
+  end
+  if shell.sheen then shell.sheen:Hide() end
+  local ring = 0
+  if show then ring = edge and unit or (unit + inner) end
+  if frame.__pbDrawerRing ~= ring then
+    frame.__pbDrawerRing = ring
+    local moved = frame.__pbDrawerMoved
+    if moved then moved() end
+  end
 end
 
 function Skin.ApplyAppearance()
