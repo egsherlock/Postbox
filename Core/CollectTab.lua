@@ -9586,6 +9586,12 @@ do
         end
       end
     end
+    -- s44 f196 U13: a sale whose mail's gold is not known (its price was
+    -- learned without its deposit): the price it asked, never as its gold.
+    local asked = tonumber(m.asked) or 0
+    if asked > 0 and money == 0 then
+      T.TipFact(L0["MEMORY_WAY_PRICE"], Helpers().FormatMoney(asked))
+    end
     local from = FROM[m.src]
     if from then T.TipNote(L0[from]) end
     T.TipNote(L0["ROWS_REM_WHY"])

@@ -4747,6 +4747,17 @@ do
     return price - cut + deposit, cut
   end
 
+  -- e (an auction noted) -> the gold its sale's mail holds (A.Net), where
+  -- its posting said the price, the deposit and the house; else nil: no
+  -- sale, or an auction Postbox did not see posted (its price learned from
+  -- the owned list, Price, says no deposit), or a house not told. Never the
+  -- price alone: that is not what the mail holds.
+  function A.NoteNet(e)
+    local price, deposit, rate = tonumber(e.m), tonumber(e.d), tonumber(e.x)
+    if e.k ~= "sold" or not (price and price > 0 and deposit and rate) then return nil end
+    return (A.Net(price, deposit, rate))
+  end
+
   -- PostItem / PostCommodity and their confirms (2e's hooks): the item, how
   -- many an auction and what is asked for it. A commodity is one auction of
   -- the whole quantity at a price each; an item is `quantity` auctions of
@@ -7342,6 +7353,14 @@ function MM.RowTip(row, owner)
     end
     T.TipNote(L["MEMORY_WAY_QTY"])
   end
+  -- s44 f196 U13: a sale whose price was noted without its deposit or its
+  -- house (an auction Postbox did not see posted, its price from the
+  -- owned list): no gold on the row until its mail lands; its price here,
+  -- and that note.
+  if mail.pending and mail.asked and not mail.net then
+    T.TipFact(L["MEMORY_WAY_PRICE"], ns.Helpers.FormatMoney(mail.asked))
+    T.TipNote(L["MEMORY_WAY_GOLD"])
+  end
   -- When it was collected, as History says it.
   if took and empty then R.TookTime(took) end
 
@@ -7759,11 +7778,12 @@ local function RowTexts(mail, now, fs)
     end
     -- An auction noted as it happened (3b, Arrivals.Row) says what its mail
     -- will: what a won one cost, or the gold a sold one's mail will hold
-    -- (where its posting said the deposit and the house; else the price it
-    -- asked), in the gold's column, and the slots it takes, each where the
-    -- switches leave it on the row.
+    -- (where its posting said the deposit and the house; else none until
+    -- its mail lands, s44 f196 U13: its price is the tooltip's), in the
+    -- gold's column, and the slots it takes, each where the switches leave
+    -- it on the row.
     if mail.auction and R then
-      local money, moneyKind = R.MoneyText(false, tonumber(mail.net or mail.asked) or 0, 0, tonumber(mail.paid), true, nil,
+      local money, moneyKind = R.MoneyText(false, tonumber(mail.net) or 0, 0, tonumber(mail.paid), true, nil,
         R.RowCoins and R.RowCoins(nil, fs) or nil, T.ROW)
       if money and R.MoneyShown(moneyKind) then texts.money = money end
       if (mail.items or 0) > 0 and R.Shows("slots") then
@@ -8569,7 +8589,8 @@ function Arrivals.Row(p, gen)
   row.money = (p.k == "outbid") and sum or 0
   -- A sale whose deposit and house were noted with its price: the gold its
   -- mail will hold (A.Net), which the row says; the price, the deposit and
-  -- the cut are its tooltip's (MM.RowTip). Otherwise the price asked.
+  -- the cut are its tooltip's (MM.RowTip). Otherwise no gold on the row
+  -- (RowTexts), and the price asked in its tooltip.
   local deposit, rate = tonumber(p.d), tonumber(p.x)
   if row.asked and deposit and rate and A and A.Net then
     row.net, row.cut = A.Net(row.asked, deposit, rate)
@@ -8935,9 +8956,12 @@ do
     local slots = (kind ~= "sold") and (A.Slots(e) or 1) or 0
     -- `note`: the entry itself, read (never written) by the bag view for the
     -- item's id and link (Core/BagView.lua).
+    -- s44 f196 U13: a sale's gold is what its mail holds (A.NoteNet), else
+    -- none; the price it asked (`asked`) is its tooltip's (RV.RemTip).
     return { src = kind, kind = kind, ah = true, a = kind, b = item, note = e,
       sender = L["MEMORY_FROM_AH"], subject = subject,
-      money = (kind == "sold") and sum or 0, cod = 0, price = (kind == "bought") and sum or nil,
+      money = (kind == "sold") and A.NoteNet(e) or 0, asked = (kind == "sold") and sum or nil,
+      cod = 0, price = (kind == "bought") and sum or nil,
       items = slots, quantity = (slots > 0) and n or 0, stacks = (slots > 0) and 1 or 0,
       iconCount = (slots > 0) and n or 0, read = false, icon = PendingIcon(e, gen),
       expires = t + MAIL_LIFE, fate = nil, approx = true, days = 0, hay = false }
@@ -9034,13 +9058,15 @@ do
     if w < 1 then w = 1 end
     -- `note`: the tally, read (never written) by the bag view for the
     -- item's id and link, as a note's (Core/BagView.lua).
+    -- s44 f196 U13: no gold (m0 nil): a tally sums its notes' prices and
+    -- keeps no deposit, so what its mails hold is not known.
     return { src = kind, kind = kind, ah = true, a = kind, b = item, note = o, tally = true,
       sender = L["MEMORY_FROM_AH"], subject = subject,
       money = 0, cod = 0, price = nil,
       items = sold and 0 or 1, quantity = 0, stacks = sold and 0 or 1, iconCount = 0,
       read = false, icon = PendingIcon(o, gen),
       expires = (tonumber(o.u) or now) + MAIL_LIFE, fate = nil, approx = true, days = nil, hay = false,
-      n0 = n, q0 = q, w = w, m0 = (sold and n == tonumber(o.n)) and tonumber(o.m) or nil, mails = n, times = q }
+      n0 = n, q0 = q, w = w, m0 = nil, mails = n, times = q }
   end
 
   -- row (a tally's), cut -> its figures as the Mail tab shows them: the
@@ -11021,7 +11047,7 @@ do
     local row = rowOf[key]
     if not row then
       row = { rem = true, tally = false, src = "sold", kind = "sold", ah = true, entry = key,
-        sender = "", subject = "", money = 0, cod = 0, paid = false, price = nil,
+        sender = "", subject = "", money = 0, cod = 0, paid = false, price = nil, asked = false,
         items = 0, count = false, read = false, stuck = false, icon = false, expires = 0, approx = true,
         n0 = 0, q0 = 0, w = 1, m0 = nil, mails = 0, times = 0, quantity = 0, iconCount = 0, stacks = 0 }
       rowOf[key] = row
@@ -11050,7 +11076,10 @@ do
       searchText[row] = nil
       row.subject = subject
     end
-    row.money = (kind == "sold") and sum or 0
+    -- s44 f196 U13: a sale's gold is what its mail holds (A.NoteNet), else
+    -- none; the price it asked is its tooltip's (RV.RemTip).
+    row.money = (kind == "sold") and A.NoteNet(e) or 0
+    row.asked = (kind == "sold") and sum or false
     row.paid = (kind == "bought") and sum or false
     row.price = (kind == "bought") and sum or nil
     row.items, row.stacks = slots, (slots > 0) and 1 or 0
@@ -11085,7 +11114,8 @@ do
     row.icon = PendingIcon(o, gen)
     row.expires = (tonumber(o.u) or now) + MAIL_LIFE
     row.n0, row.q0, row.w = n, tonumber(o.q) or n, w
-    row.m0 = sold and tonumber(o.m) or nil
+    -- (s44 f196 U13: no gold, as the Mail tab's R.OverRow.)
+    row.m0 = nil
     row.mails, row.times = n, row.q0
     return row
   end
@@ -13917,7 +13947,11 @@ if bus then
         local named = LivePendingCount(WatchFor(realm, name, false), time(), snap and tonumber(snap.seenAt) or 0, true) > 0
           or MM.SentSince(realm, name, snap and snap.seenAt or nil, time()) > 0
           or MM.Returning(realm, name, snap and snap.seenAt or nil, time()) > 0
-        NoteArrival(realm, name, snap and snap.seenAt, not named)
+        -- s44 f196 U14: and beside those, a sender among the game's latest
+        -- that none of them names (the live count's rule, MM.Tally:
+        -- Arrivals.Unnamed): mail they cannot be, uncounted.
+        local uncounted = Arrivals.Unnamed(true, SendersList(), snap, named) > 0
+        NoteArrival(realm, name, snap and snap.seenAt, uncounted)
       end
 
       -- Chat line at login, its own switch, and Warn about's rule for

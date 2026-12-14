@@ -92,6 +92,17 @@
 - Mail Memory: mail you send to your own character stays counted on that
   character, with its row, until it opens its mailbox or the mail's 30
   days are up. History still shows only the days you chose to keep.
+- Mail Memory: a sale of an auction you posted while Postbox was not
+  running shows no gold on its row until its mail lands, and its tooltip
+  gives the price you asked. The row no longer shows the asking price as
+  the gold to come.
+- Mail tab, with more mail than the game lists: a sale among the gray
+  rows shows the gold its mail holds (the price less the auction house's
+  cut, plus your deposit back), or none where that is not known. A row
+  that stands for several sales of one item shows no gold.
+- Mail Memory and the minimap tooltip: a letter that arrived while a
+  character was logged out, beside a purchase or sale already counted,
+  now gives that character's count its "+" on your other characters too.
 - Minimap icon, at a mailbox: the expiring-mail marker and the tooltip's
   warning follow the mail as you collect it.
 - Send tab, EllesmereUI style: the Sent clock and Send mail are one
