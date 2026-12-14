@@ -12873,7 +12873,11 @@ if bus then
         local named = LivePendingCount(WatchFor(realm, name, false), time()) > 0
           or MM.SentSince(realm, name, snap and snap.seenAt or nil, time()) > 0
           or MM.Returning(realm, name, snap and snap.seenAt or nil, time()) > 0
-        NoteArrival(realm, name, snap and snap.seenAt, not named)
+        -- s44 f196 U14: and beside those, a sender among the game's latest
+        -- that none of them names (the live count's rule, MM.Tally:
+        -- Arrivals.Unnamed): mail they cannot be, uncounted.
+        local uncounted = Arrivals.Unnamed(true, SendersList(), snap, named) > 0
+        NoteArrival(realm, name, snap and snap.seenAt, uncounted)
       end
 
       -- Chat line at login, its own switch, and Warn about's rule for
