@@ -564,8 +564,9 @@ icon steps aside.
   (Options > General) says which mail counts. While it shows, the icon is
   on the map at full size, so the marker never moves.
 - **Count on icon** (all the mail in the mailbox, Done mail included, the
-  number Mail Memory shows; this character or all; on any kind whenever
-  there is mail, but never on a Small icon; always the plain number,
+  number Mail Memory shows; only on a picture about that mail: This
+  character's on New mail and Mail waiting here, All characters' on any
+  kind but Nothing waiting; never on a Small icon; always the plain number,
   with a + when mail came that Postbox could not count, a long one drawn
   smaller to fit, the same size for every number with as many digits) in
   a **Count size** of Small, Normal or Large. A kind's **Glow** is gold,

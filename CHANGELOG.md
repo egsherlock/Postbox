@@ -31,6 +31,10 @@
   brings it back.
 - Minimap icon: changing from one kind to another, the old icon now fades
   out before the new one fades in, so the two never show at once.
+- Minimap icon: the number (Count on icon) now shows only on a picture
+  about that mail. Set to This character, it no longer sits on the
+  other-characters icon or on Nothing waiting; set to All characters, it
+  no longer sits on Nothing waiting.
 - Options > Mail tab: **AH Sold icon** is now called **Sold auction icon**.
   Its two choices (Item icon, Gold) and what it does are the same.
 - Mail tab, Blizzard look: an open letter no longer sits in a black panel.
