@@ -66,7 +66,7 @@ local ONCE = {}
 --
 -- A release may also carry a note, a line of its own under the title
 -- (1.60's asked for bug reports). 1.60 was taken out early, with 2.1.0:
--- the window holds two releases until the next makes three. That Postbox
+-- the window held two releases until 2.2.0 made three. That Postbox
 -- runs on Forever too is said once, on retail's title bar (section 2d),
 -- not by a release.
 --
@@ -83,6 +83,14 @@ local KEEP = 3
 local function Releases()
   return {
     -- Each release's Forever news is a group like the others.
+    { version = "2.2.0", groups = {
+      { "WHATSNEW_220_MAIL", "WHATSNEW_220_MAIL_LINES" },
+      { "WHATSNEW_220_SENDING", "WHATSNEW_220_SENDING_LINES" },
+      { "WHATSNEW_220_MINIMAP", "WHATSNEW_220_MINIMAP_LINES" },
+      { "WHATSNEW_220_AUCTIONS", "WHATSNEW_220_AUCTIONS_LINES" },
+      { "WHATSNEW_220_LOOKS", "WHATSNEW_220_LOOKS_LINES" },
+      { "WHATSNEW_FIXED", "WHATSNEW_220_FIXED_LINES" },
+    } },
     { version = "2.1.0", groups = {
       { "WHATSNEW_210_MAIL", "WHATSNEW_210_MAIL_LINES" },
       { "WHATSNEW_210_MINIMAP", "WHATSNEW_210_MINIMAP_LINES" },
@@ -553,6 +561,10 @@ end
 -- tab (or its group) where the feature's name is the row's own title, and
 -- every place it has links.
 PLACE.LINKS = {
+  -- 2.2.0 the same: Recipients is a group, linked to the row the line is
+  -- about, Buttons on the bar.
+  WHATSNEW_220_SENDING_LINES = { [1] = { "send", "OPT_KIND_SHORTCUTS_TITLE" }, [2] = { "send", "OPT_BAR_BUTTONS_TITLE" } },
+  WHATSNEW_220_MINIMAP_LINES = { [2] = { "minimap", "OPT_MINIMAP_COUNT_TITLE" } },
   WHATSNEW_210_MAIL_LINES = { [1] = { "mail", "OPT_BAG_BUTTON_TITLE_2" }, [2] = { "mail", "OPT_ROW_MARKS_TITLE" },
     [3] = { "mail", "OPT_ALL_TAKES_TITLE" }, [4] = { "general", "OPT_RUN_LINE_TITLE" } },
   -- When it shows is a group: its first tile, New mail. Icon is a group
