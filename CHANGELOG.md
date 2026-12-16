@@ -84,8 +84,7 @@ and auctions that ended while you were away, counted.**
   letter, and Send tab, Message): an open letter sits on the game's letter
   paper in its letter font, with From and Subject above it, and what you
   write looks like what you read. Both follow Row texture (Options >
-  Window). The window's smallest height is a touch taller here, to fit
-  the letter font.
+  Window).
 - **EllesmereUI's Rounded Buttons** (EllesmereUI style, with Blizz UI
   Enhanced on): Postbox's tabs, buttons, search bars and the boxes you type
   in round their corners like EllesmereUI's own, in the mailbox window,
