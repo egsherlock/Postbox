@@ -2,166 +2,151 @@
 
 ## 2.2.0
 
-### Added
+**Reply from the letter you are reading, a side rack for sending by kind,
+and auctions that ended while you were away, counted.**
 
-- Mail tab, reading a letter: a letter from another player has a Reply
-  button, which opens the Send tab addressed to them. Mail that cannot be
-  answered (the auction house, the game's own mail) has none, as before.
-- Mail tab, Done: a letter you have read stays in Done when your mailbox
-  holds more mail than the game lists at a time, with Mail Memory's mark
-  where its read dot stood. Click it to read it again or to reply.
-- Mail tab, Done: such a letter cannot be deleted until the game lists it
-  again. Its x is faded and Delete is gray, and pointing at either says why.
-- Mail Memory and the minimap tooltip: auctions that ended while you were
-  away now count, shown in gray as "AH Ended" by item. The line's tooltip
-  says it is not yet known whether they sold, and to visit a mailbox to
-  see and relist what came back.
-- Mail Memory and the minimap tooltip: where Postbox cannot be sure an
-  auction ended, the count keeps its "+" rather than promise mail that
-  may not be there.
-- Send tab, the recipient bar: right-click it to choose which buttons it
-  shows (Recent, Alts, Friends, Guild). A hidden button's names are still
+*Restart the game once after updating (a /reload is not enough).*
+
+### At the mailbox
+
+- **Reply to a letter** (Mail tab, reading a letter): a letter from another
+  player has a Reply button, which opens the Send tab addressed to them.
+  Mail that cannot be answered (the auction house, the game's own mail)
+  has none, as before.
+- **Read letters stay in Done** (Mail tab, Done): when your mailbox holds
+  more mail than the game lists at a time, a letter you have read stays in
+  Done, with Mail Memory's mark where its read dot stood. Click it to read
+  it again or to reply; its x and Delete are gray until the game lists it
+  again, and pointing at either says why.
+- **Combined bag** (Mail tab, the button after Sort and filter): One bag's
+  new name, the game's own. The button, what it shows and its setting
+  (Options > Mail tab > Combined bag button) are the same.
+- **Sold auction icon** (Options > Mail tab): AH Sold icon's new name. Its
+  two choices (Item icon, Gold) and what it does are the same.
+- Also: the counts on the gray rows past the game's 100 ("× 107") start at
+  the left of their column, one under another (Mail tab and Mail Memory);
+  the History clock (Mail tab) is a touch smaller, with the same room
+  around it as Sort and Combined bag.
+
+### Sending
+
+- **The side rack** (Send tab; Options > Send tab > Attach shortcuts): the
+  kinds in your bags as squares in a drawer that comes out of the window's
+  side. A click on a square attaches every stack of that kind, and pointing
+  at it lists the items first; where the squares do not all fit, the last
+  one, +N, lists the rest. Choose Side rack: materials or Side rack: every
+  kind.
+- **Attach shortcuts** (Options > Send tab): + menu, where a new setup
+  starts, keeps the + after Attachments as it was, and Off takes it away.
+  With a side rack chosen, the + shows or hides the rack, and Postbox
+  remembers which.
+- **Choose the recipient bar's buttons** (Send tab, right-click the bar;
+  Options > Send tab > Recipients > Buttons on the bar): show or hide
+  Recent, Alts, Friends and Guild. A hidden button's names are still
   offered as you type and under All; the star and All always stay.
-- Options > Send tab > Recipients: the same choice is a new row, Buttons
-  on the bar.
-- Send tab: the kinds in your bags can stand in a side rack, a rack of
-  squares joined to the window's right side. A click on a square attaches
-  every stack of that kind, and pointing at it lists the items first.
-  Choose Side rack: materials or Side rack: every kind in Options > Send
-  tab > Attach shortcuts.
-- Send tab, the side rack: where the squares do not all fit, the last one,
-  +N, lists the rest. The list stays open, so you can take several.
-- Send tab: with a side rack chosen, the + after Attachments shows or
-  hides it, and Postbox remembers which.
-- Options > Send tab > Attach shortcuts: Off takes the + away; the + menu
-  keeps it as it was, and is where a new setup starts.
-- Minimap tooltip: a "+" on your mail count now says why, in one short
-  line under In the mailbox: mail that came uncounted, auctions that
-  ended, old mail that may have run out, or a buyer's gold that may come
-  in more than one mail.
-- Minimap tooltip: auctions that ended while you were away read "3
-  auctions ended" with "Sold or expired? Visit a mailbox to see.", where
-  the tooltip said "Nothing waiting." under a lit icon.
-- Mail Memory: pointing at the name at the top gives the same reason
-  while its count wears a "+".
-- Options > Minimap, Play: four short bars under the enlarged preview show
-  which kind is playing and how long until the next. A kind Play skips is
-  faint.
+- Also (Send tab): the Manage Recipients icon at the end of the To field is
+  a touch smaller, to match the History clock; the + menu and the side
+  rack read your bags with far less work, looking again only at a bag that
+  changed.
 
-### Changed
+### Minimap icon
 
-- Minimap icon: Alt-click now quiets it whatever it shows (New mail, Mail
-  waiting here or Mail on other characters). It rests as Nothing waiting
-  until more mail comes for any of your characters, and Alt-click again
-  brings it back.
-- Minimap icon: changing from one kind to another, the old icon now fades
-  out before the new one fades in, so the two never show at once.
-- Minimap icon: the number (Count on icon) now shows only on a picture
-  about that mail. Set to This character, it no longer sits on the
-  other-characters icon or on Nothing waiting; set to All characters, it
-  no longer sits on Nothing waiting.
-- Options > Mail tab: **AH Sold icon** is now called **Sold auction icon**.
-  Its two choices (Item icon, Gold) and what it does are the same.
-- Mail tab, Blizzard look: an open letter no longer sits in a black panel.
-  It is on the game's own letter paper in the game's letter font, with
-  From and Subject above it.
-- Send tab, Blizzard look: the Message box uses the same letter paper and
-  letter font, so what you write looks like what you read. Both follow
-  Row texture (Light parchment, Dark parchment or None).
-- Send tab: the recipient buttons (the star, Recent, Alts, Friends, Guild,
-  All) are now one joined bar with a thin line between buttons, like the
-  To field above them. The Blizzard look already drew them this way.
-- Manage Recipients: the filter buttons are one joined bar too, ending in
-  line with the sort button.
-- Mail tab, EllesmereUI style: with EllesmereUI's Rounded Buttons on, the
-  tabs, Inbox, the History clock and the search bar round their corners
-  like EllesmereUI's own buttons. Needs Blizz UI Enhanced on.
-- Send tab, EllesmereUI style: the boxes you type in, the "+" by
-  Attachments and the two ends of the recipient bar round with
-  EllesmereUI's Rounded Buttons too.
-- Options and Manage Recipients, EllesmereUI style: the tabs, filters and
-  search boxes round with EllesmereUI's Rounded Buttons too.
-- Mail tab: the History clock's icon is a touch smaller, with the same
-  room around it as Sort and Combined bag beside the search box.
-- Send tab: the Manage Recipients icon at the end of the To field is a
-  touch smaller, to match.
-- Mail tab: **One bag** is now called **Combined bag**, the game's own
-  name for it. The button, what it shows and its setting are the same
-  (Options > Mail tab > Combined bag button).
-- Mail tab and Mail Memory: the counts on the gray rows past the game's
-  100 mails ("× 107") now start at the left of their column, one under
-  another.
+- **Alt-click quiets every kind** (minimap icon): New mail, Mail waiting
+  here or Mail on other characters. The icon rests as Nothing waiting until
+  more mail comes for any of your characters; Alt-click again to undo the
+  quiet.
+- **One icon at a time** (minimap icon): changing from one kind to another,
+  the old icon fades out before the new one fades in, so the two never show
+  at once.
+- **The number sits on its own mail** (Options > Minimap > Count on icon):
+  on This character it shows on New mail and Mail waiting here; on All
+  characters, on every kind but Nothing waiting.
+- **Play shows where it is** (Options > Minimap, the preview): four short
+  bars under the enlarged view show which kind is playing and how long
+  until the next. A kind Play skips is faint.
 
-## 2.1.1
+### Auctions and Mail Memory
+
+- **Auctions that ended while you were away** (Mail Memory and the minimap
+  tooltip): each counts as the mail it sent, on a gray "AH Ended" line by
+  item. Its tooltip asks "Sold or expired?" and says to visit a mailbox to
+  see, then to relist what came back. Where Postbox cannot be sure an
+  auction ended, the count keeps its "+".
+- **A "+" says why** (the minimap icon's tooltip, under In the mailbox; Mail
+  Memory, pointing at the name at the top): one short line a reason, such
+  as mail that came uncounted, auctions that ended, old mail that may have
+  run out, or a buyer's gold that may come in more than one mail.
+  "Nothing waiting." no longer shows under a "+".
+
+### Window and looks
+
+- **Letters on the game's own paper** (Blizzard look; Mail tab, reading a
+  letter, and Send tab, Message): an open letter sits on the game's letter
+  paper in its letter font, with From and Subject above it, and what you
+  write looks like what you read. Both follow Row texture (Options >
+  Window).
+- **EllesmereUI's Rounded Buttons** (EllesmereUI style, with Blizz UI
+  Enhanced on): Postbox's tabs, buttons, search bars and the boxes you type
+  in round their corners like EllesmereUI's own, in the mailbox window,
+  Options and Manage Recipients.
+- **One joined bar** (Send tab, the recipient buttons; Manage Recipients,
+  the filters): the buttons stand as one bar with a thin line between
+  them, like the To field above them, and the filters end in line with the
+  sort button. The Blizzard look already drew them this way.
 
 ### Fixed
 
 - Mail tab, collecting: a stack that tops up one you already carry, or
-  joins another stack of the same item from the mail, no longer counts as
-  a new bag slot. All mail and the other collect buttons ask about bag
-  room only when it truly will not all fit.
-- Mail tab, collecting with Keep bag slots free set: no question about bag
-  room. A run takes what fits above your kept slots and the title bar
-  says where it stopped, as before.
-- Mail tab, the first visit after logging in: a letter from one of your
-  other characters could list its sender as Unknown until you reopened
-  the mailbox. The name now appears by itself a moment later, and Mail
-  Memory and History keep it.
-- Minimap icon and its count: a stack bought in one go across several
-  of your auctions no longer shows the Mail waiting look, or a "+" on
-  the count, while its gold is still on its way.
-- Mail Memory and the minimap count: two stacks of one item bought
-  together are one sale row and one counted mail, as the game sends
-  them. Once its gold arrives, the count keeps its "+" until you visit
-  the mailbox.
-- Mail Memory and the minimap count: an auction bought by several
-  buyers a few minutes apart counts each buyer's sale as its own mail.
+  joins another stack of the same item from the mail, needs no new bag
+  slot, so All mail and the other collect buttons ask about bag room only
+  when it truly will not all fit. With Keep bag slots free set they do not
+  ask: a run takes what fits above your kept slots, and the title bar says
+  where it stopped.
+- Mail tab, the first visit after logging in: a letter whose sender the
+  game had not named yet (Unknown) shows the name a moment later, with
+  no need to reopen the mailbox, and Mail Memory and History keep it.
+- Mail Memory, and the Mail tab's gray rows past the game's 100: a sale
+  shows the gold its mail holds (the price less the auction house's cut,
+  plus your deposit back). Where that is not known yet, as for an auction
+  posted while Postbox was not running, the row shows no gold and its
+  tooltip gives the price you asked until the mail lands.
+- Mail Memory and the minimap count: each buyer's purchase counts as one
+  mail, as the game sends it. Two stacks of one item bought together are
+  one sale row, and an auction bought by several buyers a few minutes
+  apart counts each buyer's mail.
 - Mail Memory and the minimap tooltip: On its way counts every sale,
-  several auctions bought in one purchase included, and shows when
-  each item's gold arrives, from its first sale to its last.
+  several auctions bought in one purchase included, and shows when each
+  item's gold arrives, from its first sale to its last.
+- Minimap icon and its count: a sale whose gold comes in more than one mail
+  no longer shows the Mail waiting look, or a "+" on the count, while its
+  gold is still on its way. Once its gold starts to arrive, the "+" stays
+  until the last of it is in and you have visited the mailbox, a second
+  visit soon after the first included, and then goes.
 - Mail Memory and the character list: a mailbox whose listed mail has
   passed its date no longer reads "new mail" when nothing new came.
-- Mail Memory and the minimap count: with more than a hundred auction
-  results noted between mailbox visits, the count shows its "+" once
-  their gold starts arriving.
-- Mail Memory: canceling many auctions quickly counts every canceled
-  auction's returned item.
-- Mail Memory and the minimap count: an auction sold to many buyers no
-  longer leaves a "+" on the count once everything has arrived and you
-  have visited the mailbox.
-- Mail Memory and the minimap count: a sale that arrives in several
-  mails keeps its "+" when you open the mailbox twice in quick
-  succession before the last of its gold arrives.
-- Mail Memory and the minimap count: a stack sold in parts keeps its "+"
-  after a mailbox visit while more of its gold is still to come.
-- Mail Memory and the minimap count: an item that sells again while an
-  earlier sale of it is still in your mailbox is counted when its gold
-  arrives.
-- Mail Memory: mail you send to your own character stays counted on that
-  character, with its row, until it opens its mailbox or the mail's 30
-  days are up. History still shows only the days you chose to keep.
-- Mail Memory: a sale of an auction you posted while Postbox was not
-  running shows no gold on its row until its mail lands, and its tooltip
-  gives the price you asked. The row no longer shows the asking price as
-  the gold to come.
-- Mail tab, with more mail than the game lists: a sale among the gray
-  rows shows the gold its mail holds (the price less the auction house's
-  cut, plus your deposit back), or none where that is not known. A row
-  that stands for several sales of one item shows no gold.
 - Mail Memory and the minimap tooltip: a letter that arrived while a
   character was logged out, beside a purchase or sale already counted,
-  now gives that character's count its "+" on your other characters too.
-- Minimap icon, at a mailbox: the expiring-mail marker and the tooltip's
-  warning follow the mail as you collect it.
-- Send tab, EllesmereUI style: the Sent clock and Send mail are one
-  button again with EllesmereUI 10's new button look, rounded or square
-  to match your EllesmereUI buttons.
-- Options > Mail tab: the Preview's sold auctions follow AH Sold icon
-  (the item that sold, or the gold coin). They always showed the coin.
+  gives that character's count its "+" on your other characters too.
+- Mail Memory: mail you send to one of your own characters stays counted
+  on that character, with its row, until it opens its mailbox or the
+  mail's 30 days are up. History still shows only the days you chose to
+  keep.
+- Minimap icon, at a mailbox: the expiry marker and the tooltip's warning
+  follow the mail as you collect it.
+- Send tab, EllesmereUI style: the Sent clock and Send mail are one button
+  again with EllesmereUI 10's new button look, rounded or square to match
+  your EllesmereUI buttons.
 - The mail window and Postbox's other windows: opening one for the first
   time in a session while in combat (a mailbox right-clicked mid-fight,
-  say) no longer puts an "action blocked" error from Postbox in your
-  error log.
+  say) no longer puts an "action blocked" error from Postbox in your error
+  log.
+- Also fixed: in Mail Memory and the minimap count, an item that sells
+  again while an earlier sale of it is still in your mailbox counts when
+  its gold arrives, more than a hundred auction results noted between
+  visits give the count its "+" once their gold starts arriving, and
+  canceling many auctions quickly counts every returned item; the Preview
+  in Options > Mail tab shows sold auctions as Sold auction icon says (the
+  item that sold, or the gold coin).
 
 ## 2.1.0
 
