@@ -82,7 +82,7 @@ local function HoverOnly(frame)
   if frame.SetMouseMotionEnabled and frame.SetMouseClickEnabled then
     frame:SetMouseClickEnabled(false)
     frame:SetMouseMotionEnabled(true)
-    if frame.SetPropagateMouseClicks then frame:SetPropagateMouseClicks(true) end
+    ns.Core.UI.Helpers.PassClicks(frame)
   else
     frame:EnableMouse(false)
   end

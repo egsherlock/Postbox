@@ -158,6 +158,10 @@
   to match your EllesmereUI buttons.
 - Options > Mail tab: the Preview's sold auctions follow AH Sold icon
   (the item that sold, or the gold coin). They always showed the coin.
+- The mail window and Postbox's other windows: opening one for the first
+  time in a session while in combat (a mailbox right-clicked mid-fight,
+  say) no longer puts an "action blocked" error from Postbox in your
+  error log.
 
 ## 2.1.0
 

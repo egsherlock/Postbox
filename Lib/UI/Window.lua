@@ -113,6 +113,52 @@ function Helpers.RegisterEscPopup(frame, close)
 end
 
 -------------------------------------------------------------
+-- Clicks passed on, out of combat
+-------------------------------------------------------------
+
+-- SetPropagateMouseClicks is one of the setters the game refuses to addons
+-- in combat on any frame, our own included (the API documentation marks it
+-- HasRestrictions, with SetPropagateMouseMotion, SetPassThroughButtons and
+-- SetPropagateKeyboardInput): called then, it is skipped and Postbox is
+-- named in ADDON_ACTION_BLOCKED. A frame made in combat (the session's
+-- first mailbox opened mid-fight) is given it when the fight ends instead:
+-- remembered here once, in order, and set at PLAYER_REGEN_ENABLED, which
+-- is heard on Postbox's event bus only while something is owed. Every
+-- frame that passes its clicks on asks for it here.
+local owedClicks = {}   -- 1..n: the frames in order; frame -> true
+local owedCount = 0
+
+local function GiveOwedClicks()
+  if InCombatLockdown() then return end
+  local bus = ns.Events
+  if bus then bus.Unregister("PLAYER_REGEN_ENABLED", GiveOwedClicks) end
+  for i = 1, owedCount do
+    local frame = owedClicks[i]
+    owedClicks[i] = nil
+    owedClicks[frame] = nil
+    frame:SetPropagateMouseClicks(true)
+  end
+  owedCount = 0
+end
+
+-- frame -> its clicks also reach what is under it: now, or out of combat
+-- when the fight ends. Nothing on a client without the setter.
+function Helpers.PassClicks(frame)
+  if not frame or type(frame.SetPropagateMouseClicks) ~= "function" then return end
+  if not InCombatLockdown() then
+    frame:SetPropagateMouseClicks(true)
+    return
+  end
+  if owedClicks[frame] then return end
+  local bus = ns.Events
+  if not bus then return end
+  if owedCount == 0 and not bus.Register("PLAYER_REGEN_ENABLED", GiveOwedClicks) then return end
+  owedCount = owedCount + 1
+  owedClicks[owedCount] = frame
+  owedClicks[frame] = true
+end
+
+-------------------------------------------------------------
 -- Geometry
 -------------------------------------------------------------
 

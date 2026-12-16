@@ -416,7 +416,7 @@ do
     -- Motion only, for the rare translation the line cuts short: a click
     -- passes on, so the window still drags from here.
     urlLine:EnableMouse(true)
-    if urlLine.SetPropagateMouseClicks then urlLine:SetPropagateMouseClicks(true) end
+    ns.Core.UI.Helpers.PassClicks(urlLine)
     urlLine:SetScript("OnEnter", function(self)
       if not self.__pbOverflowText then return end
       GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -1135,7 +1135,7 @@ do
     block.cutEntry = entry
     if entry and not block.cutWired then
       block.cutWired = true
-      if block.SetPropagateMouseClicks then block:SetPropagateMouseClicks(true) end
+      ns.Core.UI.Helpers.PassClicks(block)
       block:SetScript("OnEnter", CutEnter)
       block:SetScript("OnLeave", CutLeave)
     end
@@ -3683,7 +3683,7 @@ do
       host.entry = S.idle.window
       -- Motion only: a click passes on, so the panel still drags from here.
       host:EnableMouse(true)
-      if host.SetPropagateMouseClicks then host:SetPropagateMouseClicks(true) end
+      ns.Core.UI.Helpers.PassClicks(host)
       host:SetScript("OnEnter", HostEnter)
       host:SetScript("OnLeave", HostLeave)
     end
@@ -4247,7 +4247,7 @@ do
     -- page's) and the group heading over it.
     cell.home, cell.groupName = col, S.groupNow
     cell:EnableMouse(true)
-    if cell.SetPropagateMouseClicks then cell:SetPropagateMouseClicks(true) end
+    ns.Core.UI.Helpers.PassClicks(cell)
     cell:SetScript("OnEnter", CellEnter)
     cell:SetScript("OnLeave", CellLeave)
     S.cells[#S.cells + 1] = cell
@@ -5356,7 +5356,7 @@ do
     frame.__pbCell, cb.__pbCell = cell, cell
     frame.__pbEntry, cb.__pbEntry = entry, entry
     frame:EnableMouse(true)
-    if frame.SetPropagateMouseClicks then frame:SetPropagateMouseClicks(true) end
+    ns.Core.UI.Helpers.PassClicks(frame)
     frame:SetScript("OnEnter", ControlEnter)
     frame:SetScript("OnLeave", ControlLeave)
     Wire(cb, cell)
@@ -6080,7 +6080,7 @@ do
     f:EnableMouse(true)
     -- A click passes on where there is nothing to click, so the panel
     -- still drags from here.
-    if kind == "Frame" and f.SetPropagateMouseClicks then f:SetPropagateMouseClicks(true) end
+    if kind == "Frame" then ns.Core.UI.Helpers.PassClicks(f) end
     f:SetScript("OnEnter", Enter)
     f:SetScript("OnLeave", Leave)
     return f
@@ -6965,7 +6965,7 @@ do
       zone:SetFrameLevel(level + 3)
       zone:SetHeight(Week.LINE)
       zone:EnableMouse(true)
-      if zone.SetPropagateMouseClicks then zone:SetPropagateMouseClicks(true) end
+      ns.Core.UI.Helpers.PassClicks(zone)
       zone.entry, zone.fig = S.weekEntry, j
       zone:SetScript("OnEnter", FigureEnter)
       zone:SetScript("OnLeave", FigureLeave)
@@ -12248,7 +12248,7 @@ local function Build()
   body:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -EDGE, -top)
   body:SetHeight(300)
   body:EnableMouse(true)
-  if body.SetPropagateMouseClicks then body:SetPropagateMouseClicks(true) end
+  ns.Core.UI.Helpers.PassClicks(body)
   body:SetScript("OnLeave", BodyLeave)
   S.body = body
 
