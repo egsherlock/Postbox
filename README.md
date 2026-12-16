@@ -393,7 +393,9 @@ Warnings first, Expiring soonest, Most mail, Name or Last played.
   the count wears a +.
 - **One count everywhere:** Mail Memory and the character list give the
   same number for a mailbox, the mail the game has not listed yet and
-  read mail you keep included.
+  read mail you keep included. A count that wears a "+" says why in one
+  short line: in the minimap icon's tooltip under **In the mailbox**, and
+  in Mail Memory when you point at the name at the top.
 - **Warnings** name any character with mail holding gold or items (or a
   C.O.D.) under three days (one for C.O.D.) from expiring, or with mail
   known to be on its way and no mailbox visit in over three weeks, the
@@ -463,13 +465,13 @@ Warnings first, Expiring soonest, Most mail, Name or Last played.
   go on.
 - **The side rack:** **Attach shortcuts** (Options > Send tab) chooses
   what the + offers: its menu (**+ menu**, the default), a side rack of
-  squares joined to the window's right side, or nothing (**Off**). **Side
-  rack: materials** has a square for each kind of material and one each
-  for Consumables, Gems and recipes and Unbound gear; **Side rack: every
-  kind** has a square for every kind. A square shows only for a kind in
-  your bags; a click attaches every stack of it, and where they do not all
-  fit the last square, +N, lists the rest. With a side rack chosen, the +
-  shows or hides it.
+  squares in a drawer that comes out of the window's side, or nothing
+  (**Off**). **Side rack: materials** has a square for each kind of
+  material and one each for Consumables, Gems and recipes and Unbound
+  gear; **Side rack: every kind** has a square for every kind. A square
+  shows only for a kind in your bags; a click attaches every stack of it,
+  and where they do not all fit the last square, +N, lists the rest. With
+  a side rack chosen, the + shows or hides it.
 - **Gold asks first**, and asks again if the name, the amount, C.O.D. or the
   number of mails changes before you answer.
 - **Ctrl+Enter sends** from any box (a setting, on by default; the Send button
