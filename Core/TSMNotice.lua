@@ -136,7 +136,7 @@ local function Build()
   -- Motion only, for a translation the line cuts short: a click passes
   -- on, so the window still drags from here.
   line:EnableMouse(true)
-  if line.SetPropagateMouseClicks then line:SetPropagateMouseClicks(true) end
+  ns.Core.UI.Helpers.PassClicks(line)
   line:SetScript("OnEnter", function(self)
     if not self.__pbOverflowText then return end
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")

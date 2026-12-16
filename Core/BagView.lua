@@ -1593,7 +1593,7 @@ function BV.NewHead()
   head.pbMouse = false
   -- Heard only while BV.HeadPointer gives it the pointer; a press passes
   -- on to what is under it.
-  if head.SetPropagateMouseClicks then head:SetPropagateMouseClicks(true) end
+  ns.Core.UI.Helpers.PassClicks(head)
   head:SetScript("OnMouseDown", BV.HeadDown)
   head:SetScript("OnMouseUp", BV.HeadUp)
   head:SetScript("OnEnter", BV.HeadEnter)
