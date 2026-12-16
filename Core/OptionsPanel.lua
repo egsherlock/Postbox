@@ -865,7 +865,9 @@ function Tip.Show(owner)
   tip:Show()
   if not frame then return end
   local fs = frame:GetEffectiveScale() or 1
-  local ts = tip:GetEffectiveScale() or 1
+  local ts = tip:GetEffectiveScale()
+  if type(issecretvalue) == "function" and issecretvalue(ts) then ts = nil end
+  ts = ts or UIParent:GetEffectiveScale() or 1
   local own = owner:GetEffectiveScale() or fs
   local top, ftop = owner:GetTop(), frame:GetTop()
   local left, right = frame:GetLeft(), frame:GetRight()
