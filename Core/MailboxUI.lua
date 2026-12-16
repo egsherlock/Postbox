@@ -4878,18 +4878,31 @@ function UI.SetAttachmentRows(rows)
   rows = max(1, floor(tonumber(rows) or 1))
   if rows == UI._state.attachRows then return end
 
-  local extra = (rows - 1) * AttachmentRowHeight()
-  local delta = extra - UI._state.extraH
+  -- A row that comes adds its own height; rows that go take back everything
+  -- the rows above `rows` had been given (their height and any lift of the
+  -- floor's, below), so the clamp starts again from the rows' own height.
+  local rowH = AttachmentRowHeight()
+  local old = UI._state.attachRows
+  local delta = (rows > old) and (rows - old) * rowH or ((rows - 1) * rowH - UI._state.extraH)
   UI._state.attachRows = rows
-  UI._state.extraH = extra
+  UI._state.extraH = UI._state.extraH + delta
 
   local helpers = WindowHelpers()
   if helpers and helpers.PinFrameTopLeft then helpers.PinFrameTopLeft(frame) end
-  frame:SetHeight(frame:GetHeight() + delta)
+  local asked = frame:GetHeight() + delta
+  frame:SetHeight(asked)
   -- Then the floor, which reads the row count set above -- so when a row goes
   -- away the floor has already dropped by the time the clamp inside runs, and
   -- the window keeps the smaller height it was just given.
   ApplyResizeBounds()
+  -- The floor at more rows is whole list rows over the compose screen's need
+  -- (CT.MinPanelHeight), so it can rise by more than the row did, and the
+  -- clamp above then lifts the window the rest of the way (or a ceiling takes
+  -- some off). That difference belongs to the rows as much as the row's own
+  -- height does: it joins extraH, so it is never saved as the player's height
+  -- and the row's going gives it back, and the window stands where it stood
+  -- before the row came.
+  UI._state.extraH = UI._state.extraH + ((tonumber((frame:GetHeight())) or asked) - asked)
   -- The row just moved the window's bottom edge, so an elastic extension
   -- granted a moment ago may now hang off the bottom of the screen. Asking for
   -- the same extension re-runs the clamp and gives back whatever no longer fits.
