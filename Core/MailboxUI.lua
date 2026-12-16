@@ -5991,9 +5991,9 @@ local function BuildFrame()
     if statusHover.SetMouseMotionEnabled and statusHover.SetMouseClickEnabled then
       statusHover:SetMouseClickEnabled(false)
       statusHover:SetMouseMotionEnabled(true)
-      if statusHover.SetPropagateMouseClicks then
-        statusHover:SetPropagateMouseClicks(true)
-      end
+      -- Refused in combat: a window built mid-fight is given it as the
+      -- fight ends (Helpers.PassClicks).
+      ns.Core.UI.Helpers.PassClicks(statusHover)
     else
       statusHover:EnableMouse(false)
     end

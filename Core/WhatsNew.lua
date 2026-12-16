@@ -407,7 +407,7 @@ function PLAQUE.Build(f)
   if plaque.SetMouseClickEnabled and plaque.SetMouseMotionEnabled then
     plaque:SetMouseClickEnabled(false)
     plaque:SetMouseMotionEnabled(false)
-    if plaque.SetPropagateMouseClicks then plaque:SetPropagateMouseClicks(true) end
+    ns.Core.UI.Helpers.PassClicks(plaque)
     plaque.__motion = true
   else
     plaque:EnableMouse(false)
