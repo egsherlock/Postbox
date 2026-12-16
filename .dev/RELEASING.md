@@ -32,7 +32,8 @@ the thing this checklist exists to prevent.
       three: the release that falls to fourth goes, keys and all. A one-time
       step for upgraders, if the release needs one, goes in the list in
       `Postbox.lua` section 4b.
-- [ ] **Checkers** — all five in `.dev/tools/` clean. A bare run checks the whole
+- [ ] **Checkers** — all six in `.dev/tools/` clean (luacheck, resolvecheck,
+      globalscheck, localecheck, multiret, combatcheck). A bare run checks the whole
       addon.
 - [ ] **Interface numbers** — `Postbox.toc`'s `## Interface:` line lists the live
       retail builds and the live WoW Forever build (16001 for 1.60.1; watch `wowf`
