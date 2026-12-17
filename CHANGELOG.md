@@ -131,6 +131,9 @@ and auctions that ended while you were away, counted.**
   on that character, with its row, until it opens its mailbox or the
   mail's 30 days are up. History still shows only the days you chose to
   keep.
+- Mail Memory, and the Mail tab showing another character's box: the
+  name at the top always shows its mail count whole; a long name
+  shortens instead.
 - Minimap icon, at a mailbox: the expiry marker and the tooltip's warning
   follow the mail as you collect it.
 - Send tab, EllesmereUI style: the Sent clock and Send mail are one button
