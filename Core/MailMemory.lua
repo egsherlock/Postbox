@@ -11931,7 +11931,13 @@ function MM.FitPlate(plate, room)
   local width
   if whole then
     width = plate.natW
-    T.FitText(fs, width - pad - lead, plate.caption, plate)
+    -- The whole caption on a string with no width of its own, centred where
+    -- it was: the client never cuts an unbounded string, so the count can
+    -- never be the part that gives way, whatever the measure said (a face
+    -- drawn a hair wider than its measure, a host font come late). Any
+    -- width the cut state left is taken off first.
+    fs:SetWidth(0)
+    T.FitText(fs, 0, plate.caption, plate)
   else
     local nameW = math.min(plate.nameW, math.max(plate.minNameW, math.floor(cap - pad - lead - plate.countW)))
     T.FitText(fs, nameW, plate.nameText, plate)
