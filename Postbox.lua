@@ -605,6 +605,33 @@ local function SettleWarnSwitches(fresh, savedBy)
   db[WARN_SWITCHES] = "2.1"
 end
 
+-- 2.2: the Gold column's Written as is one choice for every list
+-- (Core/MailboxUI.lua, GetGoldLook: goldLook), where each list kept its
+-- own (rowGoldLook, largeGoldLook, historyGoldLook, saved only as
+-- "coins"). A player who chose Coins on any list has Coins on every list;
+-- anyone else has Letters, which is saved as nothing. The old keys are
+-- left as they are, only read here, so an older version still reads them.
+-- Its own mark at the root, so a later choice of Letters stays, kept
+-- through Reset everything (CENSUS_KEEP); and done again at the first load
+-- after an older Postbox saved these (`savedBy` before 2.2), whose lists
+-- were each written as their own key said. Doing it again changes
+-- nothing. `fresh`: no saved variables, so nothing to carry.
+local function SettleGoldLook(fresh, savedBy)
+  local db = PostboxDB
+  if type(db) ~= "table" then return end
+  if db.goldLookOne ~= nil and not (savedBy and savedBy < 2002000) then return end
+  local profile = db.profile
+  if not fresh and type(profile) == "table" then
+    local coins = profile.rowGoldLook == "coins" or profile.largeGoldLook == "coins"
+      or profile.historyGoldLook == "coins"
+    local UI = ns.MailboxUI
+    if not (UI and type(UI.SetGoldLook) == "function") then return end
+    -- Through the setter, which forgets what the settings memo read.
+    UI.SetGoldLook(coins and "coins" or nil)
+  end
+  db.goldLookOne = "2.2"
+end
+
 -------------------------------------------------------------
 -- 5. Error capture
 --
@@ -3812,7 +3839,7 @@ ns.Events.Register("ADDON_LOADED", function(_, loadedAddon)
   -- Each settled once, as Upgrade runs its steps: one that fails is
   -- reported, and the rest of the setup below goes on.
   for _, settle in ipairs({ SettleGridDefault, SettleGroupOrder, SettleGridShown, SettleHiddenRecipients,
-      SettleAttachHover, SettleHistoryShape, SettleWarnSwitches }) do
+      SettleAttachHover, SettleHistoryShape, SettleWarnSwitches, SettleGoldLook }) do
     local ok, err = pcall(settle, ns.freshInstall, savedBy)
     if not ok then NoteError(err) end
     if not ok and type(geterrorhandler) == "function" then
