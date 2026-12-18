@@ -1834,6 +1834,9 @@ function UI.SetHistoryDays(days)
   end
   local panel, collect = CollectPanel(), ns.CollectTab
   if panel and collect and collect.RefreshHistoryDays then collect.RefreshHistoryDays(panel) end
+  -- Mail Memory's window: its History clock, and History's words and list
+  -- where it shows (MailMemory 3g).
+  if memory and type(memory.Refresh) == "function" then memory.Refresh() end
   -- The Send tab's way into Sent goes and comes back with History.
   local send = ns.SendTab
   if send and type(send.SyncSentClock) == "function" then send.SyncSentClock() end
@@ -1862,6 +1865,8 @@ do
     if memory and type(memory.recordWrites) == "number" then memory.recordWrites = memory.recordWrites + 1 end
     local panel, collect = CollectPanel(), ns.CollectTab
     if panel and collect and collect.RefreshHistoryDays then collect.RefreshHistoryDays(panel) end
+    -- And Mail Memory's History, where it shows (MailMemory 3g).
+    if memory and type(memory.Refresh) == "function" then memory.Refresh() end
   end
 end
 

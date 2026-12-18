@@ -77,6 +77,11 @@ and auctions that ended while you were away, counted.**
   as mail that came uncounted, auctions that ended, old mail that may have
   run out, or a buyer's gold that may come in more than one mail.
   "Nothing waiting." no longer shows under a "+".
+- **History in Mail Memory** (Mail Memory, the clock beside the name): the
+  Mail tab's History clock is here too. A click shows that character's
+  History away from a mailbox, Received and Sent, to search, sort and
+  filter as on the Mail tab, every character's at once included. Click the
+  lit clock, or the name, to go back to the box.
 
 ### Window and looks
 

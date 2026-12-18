@@ -391,6 +391,10 @@ Warnings first, Expiring soonest, Most mail, Name or Last played.
   with Mail Memory's mark. Search finds them; they take no click. Once the
   first listed mail expires, the rest may have too: they stop counting and
   the count wears a +.
+- **History here too:** the clock beside the name shows that character's
+  History in Mail Memory, away from a mailbox: Received and Sent, the
+  search, Sort and filter and every character's History, as on the Mail
+  tab. Click the lit clock, or the name, to go back to the box.
 - **One count everywhere:** Mail Memory and the character list give the
   same number for a mailbox, the mail the game has not listed yet and
   read mail you keep included. A count that wears a "+" says why in one
