@@ -540,9 +540,15 @@ local function BuildShim()
     if cb.SetPushedTexture then cb:SetPushedTexture("") end
     if cb.SetHighlightTexture then cb:SetHighlightTexture("") end
     local checked = cb.GetCheckedTexture and cb:GetCheckedTexture()
+    -- The tick of a box that is on and cannot be changed (Options >
+    -- Minimap, New mail): the game draws it with its own texture while the
+    -- box is disabled, so it is kept too, in gray, as the Postbox and
+    -- Blizzard looks keep it. Faded with the rest, a ticked box that is
+    -- disabled read as an empty one.
+    local off = cb.GetDisabledCheckedTexture and cb:GetDisabledCheckedTexture()
     for i = 1, select("#", cb:GetRegions()) do
       local r = select(i, cb:GetRegions())
-      if r and r ~= checked and r.IsObjectType and r:IsObjectType("Texture") then
+      if r and r ~= checked and r ~= off and r.IsObjectType and r:IsObjectType("Texture") then
         r:SetAlpha(0)
       end
     end
@@ -554,6 +560,11 @@ local function BuildShim()
       local ar, ag, ab = ShimMark()
       checked:SetVertexColor(ar, ag, ab, 1)
       shimTicks[checked] = true
+    end
+    if off then
+      local T = ns.Theme
+      local v = (T and T.Grey) and T.Grey(0.56) or 0.56
+      off:SetVertexColor(v, v, v, 1)
     end
   end
 

@@ -146,6 +146,9 @@ and auctions that ended while you were away, counted.**
   shortens instead.
 - Minimap icon, at a mailbox: the expiry marker and the tooltip's warning
   follow the mail as you collect it.
+- Options, EllesmereUI style: a setting that is always on shows a gray
+  tick, as New mail's does (Options > Minimap, When it shows); its box
+  looked empty.
 - Send tab, EllesmereUI style: the Sent clock and Send mail are one button
   again with EllesmereUI 10's new button look, rounded or square to match
   your EllesmereUI buttons.
