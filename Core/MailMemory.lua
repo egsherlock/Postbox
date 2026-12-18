@@ -910,18 +910,35 @@ do
     return MM.SaleLandsNow(at)
   end
 
+  -- s44: and the event ends a quiet (MM._QuietHeard) where it is mail: a
+  -- note's at once, as ever, unless a sale's gold lands about now; one the
+  -- sales on their way can be (MM.SalesExplain: the game raises it at the
+  -- sale, an hour before the gold) neither counts nor wakes; one nothing
+  -- explains, once the pair's seconds have passed with no notice for it,
+  -- is mail nothing named, and wakes.
   function MM._NoteSignal()
     if not MemoryEnabled() then return end
     local realm, name = Me()
     NoteArrival(realm, name)
     local at = time()
-    if Explained(WatchFor(realm, name, false), at) then return end
+    local watch = WatchFor(realm, name, false)
+    if Explained(watch, at) then
+      if not MM.SaleLandsNow(at) then MM._QuietHeard(at) end
+      return
+    end
+    if MM.SalesExplain(watch, SnapshotFor(realm, name), at, watch and watch.quietFrom) then return end
     C_Timer.After(NOTICE_PAIR, function()
       local watch = WatchFor(realm, name, false)
-      if not watch or Explained(watch, at) then return end
+      if not watch then return end
+      if Explained(watch, at) then
+        if not MM.SaleLandsNow(at) then MM._QuietHeard(at) end
+        return
+      end
       -- A visit since then holds the mail in its record.
       local snap = SnapshotFor(realm, name)
       if snap and (tonumber(snap.seenAt) or 0) >= at then return end
+      if MM.SalesExplain(watch, snap, time(), watch.quietFrom) then return end
+      MM._QuietHeard(at)
       NoteArrival(realm, name, nil, true)
       -- The window, where it is showing, says "and more" with its count now.
       if MM.Refresh then MM.Refresh() end
@@ -8715,6 +8732,47 @@ function Arrivals.Unnamed(arrived, from, snap, named)
   return n
 end
 
+-- s44 early wake. sender (one of the latest-senders line's, or nil), snap,
+-- from -> whether that sender is mail no sale on its way can be: not the
+-- auction house, and a row of its own (Arrivals.Named: no unread mail of
+-- theirs in the record, not mail Postbox sent); with `from`, a line as
+-- SenderTriple wrote it earlier (the quiet's), not one of its senders
+-- either. Makes nothing.
+function Arrivals.Other(sender, snap, from)
+  if sender == nil then return false end
+  sender = tostring(sender)
+  if not Arrivals.Named(sender, snap, true) then return false end
+  if from then
+    local i, last = 1, #from
+    while true do
+      local a, b = string.find(from, sender, i, true)
+      if not a then break end
+      if (a == 1 or string.byte(from, a - 1) == 1) and (b == last or string.byte(from, b + 1) == 1) then return false end
+      i = a + 1
+    end
+  end
+  return true
+end
+
+-- s44 early wake. watch, snap, now[, from] -> whether the game's new-mail
+-- signals can all be the sales noted on their way, which it raises at the
+-- sale, an hour before their gold can be collected: a sale on its way
+-- (MM.FirstLanding), and no sender in the latest-senders line that is
+-- other mail (Arrivals.Other; a line that cannot be read tells none
+-- apart). Until the first of them lands those signals say nothing: no
+-- arrival, no "+", no wake from a quiet; from then the landing is mail
+-- as ever (MM.OnItsWay). Mail from anyone else still shows at once, by
+-- its sender; what is held back until then is mail the line cannot tell
+-- from the sales: the auction house's mail that no notice named, and a
+-- letter from a sender whose unread mail the record already holds.
+-- Reads only; asked once the signals have fired, while sales are noted.
+function MM.SalesExplain(watch, snap, now, from)
+  if type(watch) ~= "table" or MM.FirstLanding(watch, now) == nil then return false end
+  local _, a, b, c, known = MM.ReadMailFlags()
+  if not known then return true end
+  return not (Arrivals.Other(a, snap, from) or Arrivals.Other(b, snap, from) or Arrivals.Other(c, snap, from))
+end
+
 -- p (an auction noted, 2g), gen -> its row.
 function Arrivals.Row(p, gen)
   local row = Arrivals.rowOf[p]
@@ -10864,6 +10922,13 @@ end
 -- landed while it was logged out.
 -- The answer alone, with no list of senders made (Arrived); ArrivedSince
 -- adds who from.
+-- s44: and second, whether the three said mail came but the sales on their
+-- way are all they can be (MM.SalesExplain): no arrival then, and the
+-- game's flag that is up is theirs (the minimap icon's Mail waiting here).
+-- A sale is heard at once and its gold can be collected an hour later, but
+-- the game raises its new-mail signals around the sale itself: its unread
+-- flag, its pending-mail event, the auction house in its latest-senders
+-- line. Mail from anyone else still shows at once, by its sender.
 local function Arrived(snapshot)
   EnsureBaseline(snapshot)
   local state = MailboxState()
@@ -10879,6 +10944,18 @@ local function Arrived(snapshot)
     or (flagNow and snapshot.baseNew == false)
     or (tripleNow ~= nil and snapshot.baseFrom ~= nil and tripleNow ~= snapshot.baseFrom
       and not ((tripleNow == "" or snapshot.staleAt ~= nil) and MM.ReadMailFlags() == false))
+  -- (Not where an auction's mail is counted since the visit, LivePendingCount:
+  -- an expiry, a cancel, a win, a purchase, or a sale's gold landed. That is
+  -- mail come, and they can be its.)
+  local sales = false
+  if arrived and away then
+    local realm, name = Me()
+    local watch, now = WatchFor(realm, name, false), time()
+    if MM.SalesExplain(watch, snapshot, now)
+        and LivePendingCount(watch, now, tonumber(snapshot.seenAt) or 0, true) == 0 then
+      arrived, sales = false, true
+    end
+  end
   -- s33 mmcount. A sale noted whose gold has landed since the visit (its
   -- notice set no mark: MM.OnItsWay).
   if not arrived and away then
@@ -10904,7 +10981,7 @@ local function Arrived(snapshot)
       arrived = true
     end
   end
-  return arrived and true or false
+  return arrived and true or false, sales and not arrived
 end
 
 local function ArrivedSince(snapshot)
@@ -11038,6 +11115,8 @@ end
 -- icon's New since last visit. False at a mailbox, where that visit is
 -- under way; nil where it cannot be said -- Mail Memory off, or no visit
 -- recorded for this character yet. Makes nothing.
+-- s44: second, whether the sales on their way are all that raised the
+-- game's flag (Arrived): its unread flag then says no mail waiting here.
 function MM.NewSinceVisit()
   if not MemoryEnabled() then return nil end
   local state = MailboxState()
@@ -11059,9 +11138,11 @@ end
 -- saved, per character), and it ends at the next mailbox visit
 -- (_SettleWatch) or once more mail comes, as Postbox learns of it:
 --   * a pending-mail event that is not a noted sale's gold landing
---     (`lastNewAt`, written by PendingWatch while a quiet stands);
+--     (`lastNewAt`, written by MM._NoteSignal while a quiet stands), nor
+--     one the sales on their way can be (s44, MM.SalesExplain);
 --   * a new sender in the latest-senders line (one that changes as a
---     noted sale's gold lands is taken in instead: that mail was heard);
+--     noted sale's gold lands, or with only the auction house new while
+--     sales are on their way, is taken in instead: that mail was heard);
 --   * an auction house note after the quiet: an expiry, a cancel, a win or
 --     a purchase at once, a sale once its gold lands (MM.SaleLands), so
 --     a sale heard before the quiet lands quietly and one heard after it
@@ -11119,7 +11200,9 @@ do
       -- s42 R02: any line so on a record out of date, MM.Stale.)
       if (triple == "" or (snap and snap.staleAt ~= nil)) and MM.ReadMailFlags() == false then triple = nil end
       if triple ~= nil and triple ~= from then
-        if not MM.SaleLandsNow(now) then return nil end
+        -- (s44: or one only the sales on their way can have moved, no
+        -- sender in it new since the quiet, MM.SalesExplain: taken in.)
+        if not (MM.SaleLandsNow(now) or MM.SalesExplain(watch, snap, now, from)) then return nil end
         watch.quietFrom = triple
       end
     end
@@ -14311,10 +14394,10 @@ local function PendingWatch()
   if not MemoryEnabled() then return end
 
   -- Arrived, whatever else is known: the watch needs no snapshot. Counted
-  -- only where a notice names it (MM._NoteSignal).
+  -- only where a notice names it (MM._NoteSignal). New mail ends a quiet;
+  -- a noted sale's gold does not, nor the sales on their way (MM.Quiet):
+  -- MM._NoteSignal says which.
   MM._NoteSignal()
-  -- New mail ends a quiet; a noted sale's gold does not (MM.Quiet).
-  if not MM.SaleLandsNow(time()) then MM._QuietHeard(time()) end
 
   lastPendingVerdict = "no snapshot"
   local snap = StoredSnapshot()
@@ -14595,7 +14678,10 @@ if bus then
         -- or the mail Postbox sent it can be what raised it: their mail is
         -- counted already.
         local realm, name = Me()
-        local named = LivePendingCount(WatchFor(realm, name, false), time(), snap and tonumber(snap.seenAt) or 0, true) > 0
+        -- (s44: a sale on its way names the auction house too: the game
+        -- raises its flag at the sale, MM.SalesExplain.)
+        local landed, onWay = LivePendingCount(WatchFor(realm, name, false), time(), snap and tonumber(snap.seenAt) or 0, true)
+        local named = landed > 0 or onWay > 0
           or MM.SentSince(realm, name, snap and snap.seenAt or nil, time()) > 0
           or MM.Returning(realm, name, snap and snap.seenAt or nil, time()) > 0
         -- s44 f196 U14: and beside those, a sender among the game's latest
