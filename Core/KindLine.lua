@@ -707,17 +707,21 @@ function KL.Picked()
   KL.later = true
 end
 
+-- A square's tooltip and +N's stand beside it, top level with its top, on
+-- the side away from the window (Kind.TipShow).
 function KL.Enter(sq)
-  local T = ns.Theme
+  local Kind = ns.SendTab and ns.SendTab.Kind
+  if not Kind then return end
+  local left = KL.frame and KL.frame.side
   if sq.isPlus then
     if KL.more and KL.more:IsShown() then return end
-    T.TipBegin(sq, "ANCHOR_RIGHT")
+    local T = ns.Theme
+    T.TipBegin(sq, "ANCHOR_NONE")
     T.TipTitle(ns.Plural("KIND_MORE", KL.behind or 0))
-    GameTooltip:Show()
+    Kind.TipShow(sq, left)
     return
   end
-  local Kind = ns.SendTab and ns.SendTab.Kind
-  if Kind then Kind.RowTip(sq, sq.item) end
+  Kind.RowTip(sq, sq.item, left)
 end
 
 function KL.Leave()
