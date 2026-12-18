@@ -9152,15 +9152,16 @@ do
 
   -- A faint row's tooltip, for a source switched off: its name, then which
   -- Offer row turned it off and where that is. The rows that always stand
-  -- need none.
+  -- need none. Beside the row, top level with its top, as a kind's
+  -- (Kind.TipShow).
   function Bar.RowTip(row, item)
     local UI, id = ns.MailboxUI, Bar.Id(item and item.id)
     local offer = id and UI and UI.BAR_OFFER_TITLES and UI.BAR_OFFER_TITLES[id]
     if not offer or UI.GetOfferSource(id) then return end
-    Theme.TipBegin(row, "ANCHOR_RIGHT")
+    Theme.TipBegin(row, "ANCHOR_NONE")
     Theme.TipTitle(L[UI.BAR_NAMES[id]])
     Theme.TipLine(Theme.TipTone("muted", L("BAR_SOURCE_OFF", L[offer])))
-    GameTooltip:Show()
+    ST.Kind.TipShow(row)
   end
 
   function Bar.RowLeave()
