@@ -7253,6 +7253,9 @@ do
     REST = 0.8, LIT = 1,
     -- A line's tooltip lists this many items before "and N more".
     TIP_ITEMS = 12,
+    -- Units right of a row a kinds tooltip stands in, below which (and with
+    -- more on the left) it stands on the row's left instead (Kind.TipShow).
+    TIP_ROOM = 320,
     -- The menu's rows for materials, made for this many lines at least and
     -- this many more each time the bags hold more (Kind.Menu).
     ROWS = 8,
@@ -7939,13 +7942,14 @@ do
 
   -- A line's tooltip: every item a pick would add, how many of it and in how
   -- many stacks, in the order they would be attached. A heading's: the same
-  -- for every line under it, together.
-  function Kind.RowTip(row, item)
+  -- for every line under it, together. Stands beside the row (Kind.TipShow;
+  -- `left` as there).
+  function Kind.RowTip(row, item, left)
     local group, line = Kind.Of(item.id)
     if line == nil then line = group end
     if not line or line.stacks == 0 then return end
     local muted = Theme.TIP_MUTED
-    Theme.TipBegin(row, "ANCHOR_RIGHT")
+    Theme.TipBegin(row, "ANCHOR_NONE")
     Theme.TipTitle(line == group and L[group.head] or line.name)
     -- Gear: what it is, in the game's own words for its binding (each
     -- binding the line holds: binds when equipped, warbound until equipped);
@@ -7975,7 +7979,36 @@ do
     if wb > 0 then Theme.TipLine(Theme.TipTone("muted", L["KIND_WARBOUND_TIP"])) end
     -- More than the free slots: why the count stops there.
     if line.cut then Theme.TipLine(Theme.TipTone("muted", L["ERR_COD_QUEUE"])) end
-    GameTooltip:Show()
+    Kind.TipShow(row, left)
+  end
+
+  -- owner[, left] -> a kinds tooltip (a menu's row, a square or +N beside
+  -- the window) shown with its top level with the owner's top: its top left
+  -- on the owner's top right; mirrored, its top right on the owner's top
+  -- left, where `left` is true (the line of squares stands on the window's
+  -- left, KL.frame.side) or the screen has less than TIP_ROOM right of the
+  -- owner and more on its left. Told from Postbox's own frames and the
+  -- screen, never from the game's tooltip, which keeps itself on screen.
+  -- Placed by hand on an ANCHOR_NONE owner, as Theme.TipRowShow; the next
+  -- SetOwner elsewhere anchors it again.
+  function Kind.TipShow(owner, left)
+    local tip = GameTooltip
+    if not left then
+      local l, r, edge = owner:GetLeft(), owner:GetRight(), UIParent:GetRight()
+      if type(l) == "number" and type(r) == "number" and type(edge) == "number"
+        and not (issecretvalue and (issecretvalue(l) or issecretvalue(r) or issecretvalue(edge))) then
+        local k = (owner:GetEffectiveScale() or 1) / (UIParent:GetEffectiveScale() or 1)
+        local room = edge - r * k
+        left = room < Kind.TIP_ROOM and l * k > room
+      end
+    end
+    tip:ClearAllPoints()
+    if left then
+      tip:SetPoint("TOPRIGHT", owner, "TOPLEFT", 0, 0)
+    else
+      tip:SetPoint("TOPLEFT", owner, "TOPRIGHT", 0, 0)
+    end
+    tip:Show()
   end
 
   function Kind.RowLeave()
