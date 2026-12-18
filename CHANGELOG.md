@@ -132,6 +132,11 @@ and auctions that ended while you were away, counted.**
   gold is still on its way. Once its gold starts to arrive, the "+" stays
   until the last of it is in and you have visited the mailbox, a second
   visit soon after the first included, and then goes.
+- Minimap icon and its count, and Mail Memory: while your sales' gold is
+  on its way, the icon keeps its look, quieted included, and the count
+  shows no "+"; both change when the first sale's gold arrives, an hour
+  after the sale. A letter from anyone else in that hour still shows at
+  once.
 - Mail Memory and the character list: a mailbox whose listed mail has
   passed its date no longer reads "new mail" when nothing new came.
 - Mail Memory and the minimap tooltip: a letter that arrived while a

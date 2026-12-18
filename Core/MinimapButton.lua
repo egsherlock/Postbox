@@ -1493,8 +1493,10 @@ local function Evaluate(v)
   -- New mail: the flag, unless Mail Memory says nothing has come since the
   -- mailbox was last opened (none at a mailbox). Where it cannot say --
   -- Mail Memory off, or no visit recorded yet -- the flag alone.
-  local since = nil
-  if memory and Memory and type(Memory.NewSinceVisit) == "function" then since = Memory.NewSinceVisit() end
+  -- (s44: `sales`, the flag is up for the sales on their way alone, which
+  -- the game raises it for an hour before their gold: no mail waiting.)
+  local since, sales = nil, false
+  if memory and Memory and type(Memory.NewSinceVisit) == "function" then since, sales = Memory.NewSinceVisit() end
   local new = lit and since ~= false
   -- Quieted (MailMemory, MM.Quiet; s43 f176, from any kind): asked on every
   -- reading, so the quiet sees the other characters' mail rise or fall.
@@ -1506,7 +1508,7 @@ local function Evaluate(v)
   local row = "none"
   if new and Looks.Level(prefs, "new") > 0 then
     row = "new"
-  elseif memory and (lit or mine > 0 or unnamed) and Looks.Level(prefs, "here") > 0 then
+  elseif memory and ((lit and not sales) or mine > 0 or unnamed) and Looks.Level(prefs, "here") > 0 then
     row = "here"
   elseif alts and Looks.Level(prefs, "alts") > 0 then
     row = "alts"
