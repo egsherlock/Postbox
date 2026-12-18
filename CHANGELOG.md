@@ -23,6 +23,11 @@ and auctions that ended while you were away, counted.**
   (Options > Mail tab > Combined bag button) are the same.
 - **Sold auction icon** (Options > Mail tab): AH Sold icon's new name. Its
   two choices (Item icon, Gold) and what it does are the same.
+- **Gold as coins in every list** (arranging, the Gold column's card):
+  Written as, Coins or Letters, is now one choice for every list: the Mail
+  tab, Larger mail rows, History and Mail Memory. If you had Coins on any
+  list, every list now shows coins; a gray line under the two answers says
+  so.
 - Also: the counts on the gray rows past the game's 100 ("× 107") start at
   the left of their column, one under another (Mail tab and Mail Memory);
   the History clock (Mail tab) is a touch smaller, with the same room

@@ -735,6 +735,9 @@ local CENSUS_KEEP = {
   -- And that a player on Warn about's old Off had the warnings it silenced
   -- switched off where they live (Postbox.lua, 4b), for the same reason.
   warnSwitches = true,
+  -- And that the Gold column's Written as was carried into one choice for
+  -- every list (Postbox.lua, 4b), for the same reason.
+  goldLookOne = true,
 }
 
 -- Clears everything but the census, tells the modules that remember what
@@ -1262,21 +1265,23 @@ do
 
   -- How the rows write their sums: "letters" ("1373g", the default) or
   -- "coins", the band's coins after the figures (CollectTab, RV.RowCoins).
-  -- One per arrangement, as which gold is: rowGoldLook, largeGoldLook,
-  -- historyGoldLook; stored only as "coins". nil sets the default.
-  local LOOK_KEY = { rows = "rowGoldLook", large = "largeGoldLook", history = "historyGoldLook" }
+  -- One choice for every list, goldLook, stored only as "coins"; nil sets
+  -- the default. The arrangement is taken and not read, so every caller
+  -- asks as it did when each list kept its own (rowGoldLook, largeGoldLook,
+  -- historyGoldLook: carried into goldLook once at load, Postbox.lua 4b,
+  -- and left in place, only read there, so an older version still has
+  -- them).
   function UI.GetGoldLook(arrangement)
-    local key = LOOK_KEY[arrangement] or LOOK_KEY.rows
     local memo = Settings().gold
-    local look = memo[key]
+    local look = memo.goldLook
     if look then return look end
-    look = (Stored(key) == "coins") and "coins" or "letters"
-    memo[key] = look
+    look = (Stored("goldLook") == "coins") and "coins" or "letters"
+    memo.goldLook = look
     return look
   end
   function UI.SetGoldLook(look, arrangement)
     if look ~= nil and look ~= "letters" and look ~= "coins" then return end
-    Keep(LOOK_KEY[arrangement] or LOOK_KEY.rows, nil, look or "letters", "letters")
+    Keep("goldLook", nil, look or "letters", "letters")
   end
 
   -- (s32 widths) How far down a one-line row writes a sum under a thousand

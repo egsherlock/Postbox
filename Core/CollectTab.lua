@@ -3372,8 +3372,8 @@ end
 -- The rows' coins
 --
 -- The Gold column's choice of how its sums are written (Arrange: the
--- column's options; MailboxUI.GetGoldLook, one per arrangement as the
--- column's other choices are): the letters ("1373g", the default) or the
+-- column's options; MailboxUI.GetGoldLook, one choice for every list,
+-- asked with the row's arrangement): the letters ("1373g", the default) or the
 -- coins the totals band draws, by RV.Coins for the string the sum is drawn
 -- in. The figures keep their tones, earned green and spent and C.O.D. red;
 -- the coins wear their own colours.

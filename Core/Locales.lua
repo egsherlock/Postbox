@@ -462,6 +462,7 @@ L["OPT_GOLD_SPENT"]            = "Spent only"
 L["OPT_GOLD_AS"]               = "Written as"
 L["OPT_GOLD_LETTERS"]          = "Letters"
 L["OPT_GOLD_COINS"]            = "Coins"
+L["ARRANGE_GOLD_SAME"]         = "The same in every list."
 -- s32 widths
 L["ARRANGE_GOLD_DOWN"]         = "Down to"
 L["ARRANGE_GOLD_DOWN_GOLD"]    = "Gold"
@@ -2561,6 +2562,7 @@ if GetLocale() == "frFR" then
   L["OPT_GOLD_AS"]               = "Écrit en"
   L["OPT_GOLD_LETTERS"]          = "Lettres"
   L["OPT_GOLD_COINS"]            = "Pièces"
+  L["ARRANGE_GOLD_SAME"]         = "Le même dans toutes les listes."
   -- s32 widths
   L["ARRANGE_GOLD_DOWN"]         = "Jusqu'à"
   L["ARRANGE_GOLD_DOWN_GOLD"]    = "Or"
@@ -4045,6 +4047,7 @@ if GetLocale() == "deDE" then
   L["OPT_GOLD_AS"]               = "Geschrieben als"
   L["OPT_GOLD_LETTERS"]          = "Buchstaben"
   L["OPT_GOLD_COINS"]            = "Münzen"
+  L["ARRANGE_GOLD_SAME"]         = "In jeder Liste gleich."
   -- s32 widths
   L["ARRANGE_GOLD_DOWN"]         = "Bis"
   L["ARRANGE_GOLD_DOWN_GOLD"]    = "Gold"
@@ -5653,6 +5656,7 @@ if esLocale == "esES" or esLocale == "esMX" then
   L["OPT_GOLD_AS"]               = "Escrito con"
   L["OPT_GOLD_LETTERS"]          = "Letras"
   L["OPT_GOLD_COINS"]            = "Monedas"
+  L["ARRANGE_GOLD_SAME"]         = "Igual en todas las listas."
   -- s32 widths
   L["ARRANGE_GOLD_DOWN"]         = "Hasta"
   L["ARRANGE_GOLD_DOWN_GOLD"]    = "Oro"
@@ -7311,6 +7315,7 @@ L["OPT_GOLD_SPENT"]            = "Только потраченное"
 L["OPT_GOLD_AS"]               = "Записывать"
 L["OPT_GOLD_LETTERS"]          = "Буквы"
 L["OPT_GOLD_COINS"]            = "Монеты"
+L["ARRANGE_GOLD_SAME"]         = "Одинаково во всех списках."
 -- s32 widths
 L["ARRANGE_GOLD_DOWN"]         = "До"
 L["ARRANGE_GOLD_DOWN_GOLD"]    = "Золото"
@@ -8731,6 +8736,7 @@ if GetLocale() == "zhCN" then
   L["OPT_GOLD_AS"]             = "显示方式"
   L["OPT_GOLD_LETTERS"]        = "文字"
   L["OPT_GOLD_COINS"]          = "钱币"
+  L["ARRANGE_GOLD_SAME"]       = "所有列表都相同。"
   -- s32 widths
   L["ARRANGE_GOLD_DOWN"]       = "精确到"
   L["ARRANGE_GOLD_DOWN_GOLD"]  = "金"
@@ -10316,6 +10322,7 @@ if GetLocale() == "zhTW" then
   L["OPT_GOLD_AS"]             = "顯示方式"
   L["OPT_GOLD_LETTERS"]        = "文字"
   L["OPT_GOLD_COINS"]          = "錢幣"
+  L["ARRANGE_GOLD_SAME"]       = "所有清單都相同。"
   -- s32 widths
   L["ARRANGE_GOLD_DOWN"]       = "精確到"
   L["ARRANGE_GOLD_DOWN_GOLD"]  = "金"

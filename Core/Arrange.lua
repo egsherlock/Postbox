@@ -284,7 +284,8 @@ function AR.Reset(kind, blocks)
   if kind == nil then kind = AR.ListKind() end
   AR.SetLayout(nil, kind)
   if ui.SetGoldMode then ui.SetGoldMode("both", kind) end
-  if ui.SetGoldLook then ui.SetGoldLook(nil, kind) end
+  -- The gold's Written as is every list's (MailboxUI.GetGoldLook), not this
+  -- list's, so it stays as it is.
   if ns.IsForever and ui.SetSenderName then ui.SetSenderName(nil, kind) end
   if kind == "history" then
     if ui.SetHistoryAge then ui.SetHistoryAge(nil) end
@@ -4889,8 +4890,8 @@ function AR.ChooseSender(id)
 end
 
 -- The gold's second choice: how its sums are written, the letters or the
--- coins (MailboxUI.GetGoldLook), the arrangement's being edited as its
--- first choice is. The list is made once; nil without the accessors.
+-- coins (MailboxUI.GetGoldLook), one choice for every list whichever list
+-- is being edited. The list is made once; nil without the accessors.
 function AR.GoldLooks()
   local ui = UI()
   if not (ui and ui.GetGoldLook and ui.SetGoldLook) then return nil end
@@ -7091,6 +7092,9 @@ local function FillColumn(id, y)
         for i = 1, #looks do
           y = PutRadio(#choices + i, looks[i], looks[i].id == look, shown and true or false, y)
         end
+        -- One choice for every list (MailboxUI.GetGoldLook), which one
+        -- quiet line under the answers says, as the sender's says its rule.
+        y = PutText(insp.LayoutNote, L()["ARRANGE_GOLD_SAME"], y, "note")
         insp.set = set
       end
       -- And, on the one-line rows, how far down a sum is written, each
