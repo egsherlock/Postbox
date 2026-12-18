@@ -5295,6 +5295,12 @@ local SetViewMode  -- forward declaration; the segments call it
 -- the half that was left (`_hside` is kept).
 function RV.LeaveHistory(panel)
   if panel.viewMode ~= VIEW_HISTORY then return false end
+  -- History in another window (Mail Memory's, HistoryView's HV.Host): that
+  -- window's own way back to its box.
+  if panel.SetHistory then
+    panel.SetHistory(panel, false)
+    return true
+  end
   SetViewMode(panel, VIEW_COLLECT)
   return true
 end
@@ -5311,46 +5317,12 @@ function RV.HistoryMoved(ruler)
   if T and T.SeatGlyph then T.SeatGlyph(ruler.glyph) end
 end
 
-local function BuildViewToggle(panel)
+-- The History clock: a square icon plate, made once by the Mail tab's top
+-- row (BuildViewToggle) and by Mail Memory's bar (HistoryView's HV.Host),
+-- so the two are one control: the same art, ink, seat and clicks. The
+-- caller sizes and places it. -> the plate.
+function RV.BuildClock(panel, container)
   local T = Th()
-  local container = CreateFrame("Frame", nil, panel)
-  container:SetPoint("TOPLEFT", panel, "TOPLEFT", T.Metrics.inset, -T.Metrics.inset)
-  container:SetHeight(T.Metrics.segmentHeight)
-
-  container.buttons = {}
-  -- The inbox, and -- only when read mail is kept in a tab of its own -- the
-  -- Done segment beside it.
-  local segments = {
-    { id = VIEW_COLLECT, label = L()["VIEW_INBOX"] },
-    { id = VIEW_DONE, label = L()["VIEW_DONE"] },
-  }
-
-  for i = 1, #segments do
-    local seg = T.CreatePlate(container, "segment")
-    seg.segId = segments[i].id
-    -- The base caption is kept apart from the displayed text so the optional
-    -- "(count)" suffix can be added and removed without corrupting the label.
-    seg.baseLabel = segments[i].label
-    seg:SetText(segments[i].label)
-    -- From another character's box, a segment is the way home first.
-    seg:SetScript("OnClick", function(self)
-      -- From another character's History, Inbox is that character's box:
-      -- the picker chose whose mail, the segment chooses which list.
-      if not (panel.viewMode == VIEW_HISTORY and AV.Other(panel)) then AV.Leave(panel) end
-      SetViewMode(panel, self.segId)
-    end)
-    -- Hover is the plate's own OnEnter/OnLeave, installed by the factory and
-    -- deliberately left alone: these segments carry no tooltip, so there is
-    -- nothing to hook and nothing to replace them with.
-    container.buttons[i] = seg
-  end
-  -- Inbox (or the other box's name) and Done in one ring while both stand
-  -- in the row (RV.JoinSegs): the row's own texture under the plates, as
-  -- History's switch has (RV.BuildSides).
-  local segRing = container:CreateTexture(nil, "BACKGROUND", nil, -1)
-  segRing:Hide()
-  container.segRing = segRing
-
   -- History: a square icon plate after the captions. Kept out of `buttons`,
   -- which the counts and the caption sizing walk -- it has neither.
   local hist = T.CreatePlate(container, "segment")
@@ -5403,9 +5375,15 @@ local function BuildViewToggle(panel)
       if self._tipUp then self.ShowTip(self) end
       return
     end
-    -- From another character's box, that character's History.
-    if not AV.Other(panel) then AV.Leave(panel) end
-    SetViewMode(panel, self.segId)
+    -- History in another window (Mail Memory's, HistoryView's HV.Host):
+    -- that window's own way in.
+    if panel.SetHistory then
+      panel.SetHistory(panel, true)
+    else
+      -- From another character's box, that character's History.
+      if not AV.Other(panel) then AV.Leave(panel) end
+      SetViewMode(panel, self.segId)
+    end
     if self._tipUp then self.ShowTip(self) end
   end)
   -- Its tooltip; while History shows, with its right-click. Shown again
@@ -5428,7 +5406,50 @@ local function BuildViewToggle(panel)
     self._tipUp = nil
     GameTooltip:Hide()
   end)
-  container.history = hist
+  return hist
+end
+
+local function BuildViewToggle(panel)
+  local T = Th()
+  local container = CreateFrame("Frame", nil, panel)
+  container:SetPoint("TOPLEFT", panel, "TOPLEFT", T.Metrics.inset, -T.Metrics.inset)
+  container:SetHeight(T.Metrics.segmentHeight)
+
+  container.buttons = {}
+  -- The inbox, and -- only when read mail is kept in a tab of its own -- the
+  -- Done segment beside it.
+  local segments = {
+    { id = VIEW_COLLECT, label = L()["VIEW_INBOX"] },
+    { id = VIEW_DONE, label = L()["VIEW_DONE"] },
+  }
+
+  for i = 1, #segments do
+    local seg = T.CreatePlate(container, "segment")
+    seg.segId = segments[i].id
+    -- The base caption is kept apart from the displayed text so the optional
+    -- "(count)" suffix can be added and removed without corrupting the label.
+    seg.baseLabel = segments[i].label
+    seg:SetText(segments[i].label)
+    -- From another character's box, a segment is the way home first.
+    seg:SetScript("OnClick", function(self)
+      -- From another character's History, Inbox is that character's box:
+      -- the picker chose whose mail, the segment chooses which list.
+      if not (panel.viewMode == VIEW_HISTORY and AV.Other(panel)) then AV.Leave(panel) end
+      SetViewMode(panel, self.segId)
+    end)
+    -- Hover is the plate's own OnEnter/OnLeave, installed by the factory and
+    -- deliberately left alone: these segments carry no tooltip, so there is
+    -- nothing to hook and nothing to replace them with.
+    container.buttons[i] = seg
+  end
+  -- Inbox (or the other box's name) and Done in one ring while both stand
+  -- in the row (RV.JoinSegs): the row's own texture under the plates, as
+  -- History's switch has (RV.BuildSides).
+  local segRing = container:CreateTexture(nil, "BACKGROUND", nil, -1)
+  segRing:Hide()
+  container.segRing = segRing
+
+  container.history = RV.BuildClock(panel, container)
   -- History's two halves, Received and Sent, right of the clock while
   -- History is on screen (RV.LayoutSides).
   RV.BuildSides(panel, container)
@@ -5827,6 +5848,12 @@ end
 -- rebuilt once. The shift-click anchor is a place in the list, so it goes
 -- with its mail to that mail's new place.
 function RV.SFChanged(panel)
+  -- History in another window (HistoryView's HV.Host): drawn by that
+  -- window, from its top; it picks nothing.
+  if panel.HistRedraw then
+    if panel.MailListScroll then panel.MailListScroll:SetVerticalScroll(0) end
+    return panel.HistRedraw(panel)
+  end
   local filtered, anchor = panel._filtered, panel._selectAnchor
   -- (A place on screen: what it holds, RV.Slot.)
   local at = anchor and filtered and filtered[RV.Slot(panel, anchor)]
@@ -7139,15 +7166,20 @@ function RV.PaintStrip(panel, on)
     panel._stripOn = on
     row:SetShown(on and not panel._topHidden)
     local area = panel.MailListArea
-    local M = T.Metrics
-    area:ClearAllPoints()
-    if on then
-      area:SetPoint("TOPLEFT", row, "BOTTOMLEFT", 0, -M.tightGap)
-    else
-      area:SetPoint("TOPLEFT", panel.ViewToggle, "BOTTOMLEFT", 0, -M.gap)
+    if area then
+      local M = T.Metrics
+      area:ClearAllPoints()
+      if on then
+        area:SetPoint("TOPLEFT", row, "BOTTOMLEFT", 0, -M.tightGap)
+      else
+        area:SetPoint("TOPLEFT", panel.ViewToggle, "BOTTOMLEFT", 0, -M.gap)
+      end
+      area:SetPoint("RIGHT", panel, "RIGHT", -M.inset, 0)
+      area:SetPoint("BOTTOM", panel.Footer, "TOP", 0, M.gap)
     end
-    area:SetPoint("RIGHT", panel, "RIGHT", -M.inset, 0)
-    area:SetPoint("BOTTOM", panel.Footer, "TOP", 0, M.gap)
+    -- History in another window (HistoryView's HV.Host) hangs its list
+    -- from the row itself.
+    if panel.StripMoved then panel.StripMoved(panel, on) end
   end
   if not on then return end
   local list = RV.SFList(panel)

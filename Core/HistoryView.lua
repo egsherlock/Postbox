@@ -378,6 +378,8 @@ function HV.BuildHistoryRow(panel)
   -- hears the left button only, so a right-click is still nothing.
   row._panel = panel
   row:SetScript("OnClick", ns.Guard(HV.RowClick))
+  -- A host's own rule for its rows (HV.Host: Mail Memory's, hover only).
+  if panel.OnHistRow then panel.OnHistRow(row) end
   return row
 end
 
@@ -691,7 +693,9 @@ function HV.ForgetSearch(panel, closing)
     HV.mtext = { t = {}, n = 0, hexP = false, hexN = false }
   end
   if HV.prev.q then HV.prev = {} end
-  if panel and HV.long then
+  -- The long list is let go where it was built: `HV.long` is its owner,
+  -- the Mail tab's panel or a host (HV.Host).
+  if panel and HV.long == panel then
     HV.long = nil
     panel._history = {}
   end
@@ -977,7 +981,7 @@ end
 function HV.BuildHistoryList(panel, query)
   local out = panel._history
   -- A search let go: what it held goes with it.
-  if query == "" and (HV.prev.q or HV.namesN > 0 or HV.long) then
+  if query == "" and (HV.prev.q or HV.namesN > 0 or HV.long == panel) then
     HV.ForgetSearch(panel)
     out = panel._history
   end
@@ -1018,7 +1022,9 @@ function HV.BuildHistoryList(panel, query)
     and prev.markOff == markOff and prev.alt == panel._alt and prev.gen == panel._sfGen
   if not narrow then Clear(out) end
   local R = CT.RowRules
-  local sample = AcquireRow(panel, 1)
+  -- The measuring sample: the Mail tab's first mail row, or a host's own
+  -- row in the same faces (HV.Host: Mail Memory's).
+  local sample = panel.HistSample and panel.HistSample(panel) or AcquireRow(panel, 1)
   local cap = SenderColumnWidth(panel, sample.Sender)
   local cols = panel._hcols
   -- A packed row measures its own figures as the columns are measured here.
@@ -1027,7 +1033,9 @@ function HV.BuildHistoryList(panel, query)
   local layout = HV.Layout()
   local showSender, showAge = layout.shown.sender, layout.shown.age
   -- Received only: a sent row's names are never cut (RV.Place).
-  RV.SenderBegin(panel, cols, (showSender and not sent) and cap or 0)
+  -- The width added past the window's smallest: the Mail tab's, or a
+  -- host's own (HV.Host).
+  RV.SenderBegin(panel, cols, (showSender and not sent) and cap or 0, panel.SenderPast and panel.SenderPast(panel) or nil)
   local style = HV.AgeStyle()
   -- Whether the gold column shows each kind, asked once for the list rather
   -- than once per entry: a month of History is a thousand of them.
@@ -1223,7 +1231,7 @@ function HV.BuildHistoryList(panel, query)
     -- them is told by its count (panel._sfGen), never by the set.
     prev.order, prev.show, prev.markOff, prev.alt, prev.gen = order, show, markOff, panel._alt, panel._sfGen
     prev.writes = Memory and Memory.recordWrites or 0
-    if chars and #out > HV.LONG then HV.long = true end
+    if chars and #out > HV.LONG then HV.long = panel end
   elseif prev.q then
     HV.prev = {}
   end
@@ -1389,7 +1397,9 @@ function RV.BuildSides(panel, container)
   local T = Th()
   local sides = { opts = {} }
   local holder = CreateFrame("Frame", nil, container)
-  holder:SetHeight(T.Metrics.segmentHeight)
+  -- The row's height: the Mail tab's segments', or a host's own bar's
+  -- (`_sideH`, Mail Memory's: HV.Host).
+  holder:SetHeight(panel._sideH or T.Metrics.segmentHeight)
   local ring = container:CreateTexture(nil, "BACKGROUND", nil, -1)
   ring:SetPoint("TOPLEFT", container.history, "TOPLEFT", 0, 0)
   ring:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", 0, 0)
@@ -1452,7 +1462,7 @@ function RV.LayoutSides(panel, container)
   local T = Th()
   local M = T.Metrics
   local opts = sides.opts
-  opts.height, opts.minWidth = M.segmentHeight, 0
+  opts.height, opts.minWidth = panel._sideH or M.segmentHeight, 0
   local x = 0
   for i = 1, 2 do
     local seg = sides[i]
@@ -1544,6 +1554,9 @@ function HV.SetSide(panel, side)
   panel._hside = side
   RV.ForgetShows(panel, "history")
   if panel.MailListScroll then panel.MailListScroll:SetVerticalScroll(0) end
+  -- History in another window (HV.Host): that window draws its bar and
+  -- its list.
+  if panel.HistRedraw then return panel.HistRedraw(panel) end
   if panel.Search then AV.PaintSearch(panel, panel._searchOthers) end
   PaintViewToggle(panel)
   CT.RefreshMailList(panel)
@@ -1789,4 +1802,229 @@ function CT.SentChanged()
   local UI = ns.MailboxUI
   local panel = UI and UI._frame and UI._frame.Tabs and UI._frame.Tabs.collect
   if panel and panel.viewMode == VIEW_HISTORY and HV.Sent(panel) then RequestRefresh(panel) end
+end
+
+-------------------------------------------------------------
+-- History :: in another window (f212 U15)
+--
+-- History's list in a window of its own, away from a mailbox: Mail
+-- Memory's (MailMemory 3g). The window hands over a host -- a frame of its
+-- own standing for the Mail tab's panel, with the fields History reads of
+-- the panel (the list's child and scroll frame, its row pools, columns and
+-- placement table, the half on screen, whose History, the search's state,
+-- the sort and its filters) -- and every rule above runs on it as it runs
+-- on the Mail tab's: the rows, the columns, the search, the every-character
+-- search, the halves, the sort and its filters and their chips. What is the
+-- window's own it says through the host's functions:
+--   HistSample(host)     a row in the faces History's list is measured in
+--   SenderPast(host)     the width the window stands past its smallest
+--   HistRedraw(host)     the window's bar and list drawn again
+--   SetHistory(host, on) History in or out (the clock, the halves'
+--                        right-click, the lit clock's click)
+--   OnHistRow(row)       its rule for a History row (Mail Memory's: hover
+--                        only, so the window is dragged by it)
+--   StripMoved(host, on) the chips' row came or went
+-- Nothing here reads the mailbox: a character's History is a read of the
+-- saved records (MailMemory 2c, 2d), so it works wherever the window does.
+-------------------------------------------------------------
+
+do
+  local Host = {}
+  HV.Host = Host
+  CT.HistoryHost = Host
+
+  -- frame (the window), bar (its top row, where the clock and the halves
+  -- stand), opts -> the host. `opts`: height (the bar's), list, scroll,
+  -- search (Theme.CreateSearchBox's), sort (the find plate's last cell),
+  -- card (the list's frame), empty (the list's words), and the functions
+  -- above (sample, past, redraw, set, rowRule, stripMoved). Made once,
+  -- with the window.
+  function Host.New(frame, bar, opts)
+    local T = Th()
+    local h = CreateFrame("Frame", nil, frame)
+    h:SetSize(1, 1)
+    h:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
+    h:EnableMouse(false)
+    h.owner = frame
+    h.MailListChild, h.MailListScroll = opts.list, opts.scroll
+    h._history, h._hrows, h._hheads, h._hcols = {}, {}, {}, {}
+    h._histSpec = RV.NewSpec()
+    h._sideH = opts.height
+    h.ViewToggle = bar
+    local search = opts.search
+    h.Search, h.SearchWrap, h.SearchBox, h.SearchPlaceholder = search, search.Wrap, search.Box, search.Placeholder
+    h.Sort = opts.sort
+    h._searchW = SEARCH_W
+    h.HistSample, h.SenderPast, h.HistRedraw = opts.sample, opts.past, opts.redraw
+    h.SetHistory, h.OnHistRow, h.StripMoved = opts.set, opts.rowRule, opts.stripMoved
+    -- The clock, the Mail tab's own (RV.BuildClock), and Received and Sent
+    -- joined to it (RV.BuildSides): the halves' holder over the clock's last
+    -- column, as the Mail tab's row places it.
+    local clock = RV.BuildClock(h, bar)
+    bar.history = clock
+    RV.BuildSides(h, bar)
+    bar.sides.holder:SetPoint("LEFT", clock, "RIGHT", -1, 0)
+    -- The chips under the find plate while a filter is on (RV.BuildStrip).
+    RV.BuildStrip(h)
+    -- Under the list's words while a filter has left it empty: Clear
+    -- filter, as the Mail tab's (RV.PaintEmptyClear).
+    local card, empty = opts.card, opts.empty
+    if card and empty and T.CreateButton then
+      local clear = T.CreateButton(nil, card)
+      clear:SetText(L()["SF_CLEAR"])
+      clear:SetPoint("TOP", empty, "CENTER", 0, -(T.Metrics.gap + 6))
+      clear:SetFrameLevel((opts.scroll:GetFrameLevel() or 0) + 10)
+      clear:SetScript("OnClick", function() RV.ClearFilter(h) end)
+      clear:Hide()
+      h.EmptyClear = clear
+    end
+    -- The sort cell's ways while History is on screen: the Mail tab's sort
+    -- and filter (MailMemory's NewSortButton reads `over`).
+    h.SortOver = {
+      lit = function() return RV.SFLit(h) end,
+      ascending = function() return RV.SORT_UP[RV.SortOf(RV.SFList(h))] == true end,
+      click = function(_, button)
+        if button == "RightButton" then RV.ResetAll(h) else RV.OpenSFMenu(h) end
+      end,
+      tip = function(owner) RV.SFTip(h, owner) end,
+      paint = function()
+        RV.PaintStrip(h, RV.ShowOf(h, RV.SFList(h)) ~= nil)
+        if h._sfOpen then RV.SFCloseStale(h) end
+      end,
+    }
+    return h
+  end
+
+  -- Whether History is on screen in the host's window.
+  function Host.On(h)
+    return h ~= nil and h.viewMode == VIEW_HISTORY
+  end
+
+  -- Whether the clock stands: History is kept (Options > General).
+  function Host.Offered()
+    return RV.HistoryOn()
+  end
+
+  -- History in: its list, Received or the half last left (`_hside`, kept
+  -- for the session as the Mail tab keeps its own). The caller clears the
+  -- search and draws.
+  function Host.Enter(h)
+    h.viewMode = VIEW_HISTORY
+  end
+
+  -- History out: its filters, its search's folded names and its chips go,
+  -- as they do when the Mail tab leaves it (SetViewMode), the halves step
+  -- out of the row, the clock unjoins and unlights, and its rows are put
+  -- away. The half stays for the next time. The caller draws the box.
+  function Host.Leave(h)
+    h.viewMode = nil
+    RV.ForgetShows(h, "history")
+    HV.ForgetSearch(h)
+    if h._sfOpen then RV.SFCloseStale(h) end
+    RV.PaintStrip(h, false)
+    RV.PaintEmptyClear(h, false)
+    Host.Sides(h)
+    h._searchHistory = false
+    RV.FitPlaceholder(h)
+    Host.Hide(h)
+  end
+
+  -- The halves laid out for where History stands (RV.LayoutSides), the
+  -- clock lit while it is on screen. -> the halves' width, 0 without them.
+  function Host.Sides(h)
+    local bar = h.ViewToggle
+    local width = RV.LayoutSides(h, bar)
+    if bar.history then Th().SetPlateSelected(bar.history, Host.On(h)) end
+    return width
+  end
+
+  -- The search's narrowest beside the halves (RV.SearchLeast), and its
+  -- placeholder for the width it stands at (`_searchW`, RV.FitPlaceholder):
+  -- History's words where they fit.
+  function Host.SearchLeast(h)
+    return RV.SearchLeast(h)
+  end
+  function Host.FitPlaceholder(h, width)
+    h._searchW = width
+    h._searchHistory = Host.On(h)
+    RV.FitPlaceholder(h)
+  end
+
+  -- The every-character toggle in the search while History shows: another
+  -- character has History (or Sent) to search, as AV.PaintSearch asks it.
+  function Host.Toggle(h)
+    local Memory = AV.Memory()
+    local others = Memory and (HV.Sent(h) and Memory.SentOthers or Memory.HistoryOthers)
+    return others ~= nil and others() and true or false
+  end
+
+  -- The search box's words as the Mail tab's list reads them: trimmed and
+  -- folded (CollectTab's SearchQuery and Fold).
+  function Host.Query(text)
+    local H = Helpers()
+    return H.Lower(H.NormalizeText(text or ""))
+  end
+
+  -- The list built for `query` (HV.BuildHistoryList), in a measuring pass
+  -- of the host's own, as CT.RefreshMailList makes one for the Mail tab's.
+  -- -> how many it lists, headings included.
+  function Host.Build(h, query)
+    RV.TrimCaches()
+    h._measurePass = (h._measurePass or 0) + 1
+    h._measureWalk = h._measurePass
+    RV.MeasureScale(h)
+    HV.BuildHistoryList(h, query)
+    h._measureWalk = nil
+    return #h._history
+  end
+
+  -- The rows the viewport shows, bound (HV.UpdateHistoryRows).
+  function Host.Bind(h)
+    HV.UpdateHistoryRows(h)
+  end
+
+  -- Its rows and headings put away.
+  function Host.Hide(h)
+    local pool = h._hrows
+    for i = 1, #pool do
+      pool[i].entry = nil
+      pool[i]:Hide()
+    end
+    HV.HideHeads(h)
+  end
+
+  -- The line under the list (HV.Note), and the list's words with nothing
+  -- listed: a search's, a filter's (with Clear filter under them) or
+  -- History's own (HV.SideText), as the Mail tab's list says them. ->
+  -- the note, the words, and whether a filter left it empty.
+  function Host.Words(h, count, query)
+    local filter = count == 0 and RV.ShowOf(h, RV.SFList(h)) ~= nil
+    local empty
+    if filter then
+      empty = L()["SF_EMPTY"]
+    elseif query ~= "" then
+      empty = L()["EMPTY_LIST_SEARCH"]
+    else
+      empty = HV.SideText(h, "empty")
+    end
+    RV.PaintEmptyClear(h, filter)
+    return HV.Note(h), empty, filter
+  end
+
+  -- The arrange mode takes the list: History's filters go, as the Mail
+  -- tab's arrange host lets them go. -> whether the chips stood, so the
+  -- caller draws the list once more without them.
+  function Host.Prepare(h)
+    RV.ForgetShows(h)
+    return h._stripOn == true
+  end
+
+  -- The bar's ring and the halves in the look's tones again (a change of
+  -- accent, Mode or look: MailMemory.RepaintLook).
+  function Host.Repaint(h)
+    if h and h.ViewToggle and h.ViewToggle.sides then RV.PaintSides(h) end
+  end
+
+  -- The chips' row's height, for the window that hangs its list under it.
+  Host.CHIP_H = RV.CHIP_H
 end

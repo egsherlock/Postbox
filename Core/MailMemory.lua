@@ -2079,6 +2079,8 @@ function MM.OpenCharacter(realm, name)
     frame = MM._frame
   end
   if not (frame and frame:IsShown()) then return end
+  -- A box was asked for: from History, the box (3g).
+  MM.Hist.Leave(frame)
   frame.viewing = (not mine) and { realm = realm, name = name } or nil
   frame.searchAll = false
   if frame.SearchAllButton then frame.SearchAllButton.Paint() end
@@ -11995,6 +11997,11 @@ function MM.RepaintLook()
   if frame.Search and frame.Search.PaintJoin then frame.Search.PaintJoin() end
   -- The every-character toggle, in the accent it now has.
   if frame.SearchAllButton then frame.SearchAllButton.Paint() end
+  -- History's halves and their ring (3g).
+  if frame.hist and MM.Hist.On(frame) then
+    local G = MM.Hist.Glue()
+    if G then G.Repaint(frame.hist) end
+  end
 end
 
 -- The order a list is shown in, from its sort (MailboxUI.GetListSort):
@@ -12037,8 +12044,18 @@ function MM.NewSortButton(parent, size, spec)
   else
     sort:SetText("v")
   end
+  -- `spec.over()`, where given: a table of ways that stand in for the
+  -- spec's own while it answers one (Mail Memory's window while History is
+  -- on screen: the Mail tab's sort and filter for History, HistoryView's
+  -- HV.Host) -- lit(), ascending(), click(self, button), tip(self) and
+  -- paint(), which Paint runs after its own.
+  local function Over()
+    return spec.over and spec.over() or nil
+  end
   -- The house's form: the control's name, what is in force, the gestures.
   local function Tip(self)
+    local over = Over()
+    if over then return over.tip(self) end
     T.TipBegin(self, "ANCHOR_TOPRIGHT")
     T.TipTitle(L["SF_SORT_HEAD"])
     spec.tip()
@@ -12046,13 +12063,15 @@ function MM.NewSortButton(parent, size, spec)
     GameTooltip:Show()
   end
   function sort.Paint()
-    local on = spec.lit() and true or false
+    local over = Over()
+    local on = (over or spec).lit() and true or false
     local turned = sort.isSelected ~= on
     if turned then T.SetPlateSelected(sort, on) end
     if sort.Icon then
-      T.SetGlyphArt(sort.Icon, spec.ascending() and "sort-list" or "sort-list-turned")
+      T.SetGlyphArt(sort.Icon, (over or spec).ascending() and "sort-list" or "sort-list-turned")
       if on or turned then MM.PaintSortMark(sort.Icon) end
     end
+    if over then over.paint() end
   end
   function sort.Told()
     sort.Paint()
@@ -12066,6 +12085,8 @@ function MM.NewSortButton(parent, size, spec)
   end
   sort:RegisterForClicks("LeftButtonUp", "RightButtonUp")
   sort:SetScript("OnClick", function(self, button)
+    local over = Over()
+    if over then return over.click(self, button) end
     if button == "RightButton" then
       if spec.lit() then spec.reset() end
       return
@@ -12194,6 +12215,12 @@ local function BuildSearch(frame)
     tip = function()
       T.TipFact(L["SF_TIP_SORT"], L[MM.SORT_WORDS[MM.SortOf("memory")] or "SORT_NEWEST_TITLE"])
     end,
+    -- While History is on screen: the Mail tab's sort and filter for it
+    -- (3g, HistoryView's HV.Host).
+    over = function()
+      local h = frame.hist
+      return MM.Hist.On(frame) and h.SortOver or nil
+    end,
   })
   frame.Sort = sort
   -- Theme's search box, as the Mail tab's is: the toggle inside its right end
@@ -12201,7 +12228,8 @@ local function BuildSearch(frame)
   -- button beside it).
   local search
   search = T.CreateSearchBox(frame, SEARCH_W, HEADER_H, L["SEARCH_PLACEHOLDER"], {
-    onTextChanged = function() Refresh(frame) end,
+    -- Emptied as History comes or goes (3g), which draws once itself.
+    onTextChanged = function() if not frame._searchQuiet then Refresh(frame) end end,
     onToggle = function()
       frame.searchAll = not frame.searchAll
       search.PaintToggle(frame.searchAll)
@@ -12209,7 +12237,12 @@ local function BuildSearch(frame)
     end,
     toggleTip = function()
       T.TipTitle(L["MEMORY_SEARCH_ALL_TITLE"])
-      T.TipLine(L[frame.searchAll and "MEMORY_SEARCH_ALL_ON" or "MEMORY_SEARCH_ALL_OFF"])
+      local key = frame.searchAll and "MEMORY_SEARCH_ALL_ON" or "MEMORY_SEARCH_ALL_OFF"
+      -- Over History, every character's History, as the Mail tab's says.
+      if MM.Hist.On(frame) then
+        key = frame.searchAll and "MEMORY_SEARCH_ALL_HISTORY_ON" or "MEMORY_SEARCH_ALL_HISTORY_OFF"
+      end
+      T.TipLine(L[key])
     end,
   })
   -- One find plate at the row's right end, as the Mail tab's: the search,
@@ -12315,8 +12348,12 @@ local function PickerButtonTip(frame)
       T.TipLine(T.TipTone("muted", said))
       width = math.max(width, T.TipTextWidth(said))
     end
-    T.TipHint(L["PICKER_SWITCH_HINT"])
-    width = math.max(width, T.TipTextWidth(L["PICKER_SWITCH_HINT"], "hint"))
+    -- Not while History is on screen: the plate is not the lit one, and
+    -- its click goes back to the box (3g), as the Mail tab's does.
+    if not MM.Hist.On(frame) then
+      T.TipHint(L["PICKER_SWITCH_HINT"])
+      width = math.max(width, T.TipTextWidth(L["PICKER_SWITCH_HINT"], "hint"))
+    end
   end
   if frame.viewing then
     T.TipHint(L["PICKER_BACK_HINT"])
@@ -12371,6 +12408,14 @@ local function BuildHeader(frame)
   picker:SetScript("OnClick", function(self, button)
     if button == "RightButton" then
       Back(frame)
+      return
+    end
+    -- While History is on screen the plate is not the lit one: its click
+    -- is its own, back to the box it names, as the Mail tab's plate's is
+    -- (its picker's rule); the next opens the list.
+    if MM.Hist.On(frame) then
+      MM.Hist.Set(frame, false)
+      if GameTooltip:IsOwned(self) then PickerButtonTip(frame) end
       return
     end
     if not frame.picking then return end
@@ -12430,9 +12475,12 @@ local function PaintWho(frame, info, picking)
   -- R02: or "?", the number may be out of date (MM.Stale).
   local uncounted = info.more == "?" and "?" or (info.more and true or false)
   local n = tonumber(info.box) or 0
+  -- Lit while its box is the list on screen; not while History is (3g),
+  -- as the Mail tab's Inbox is not while its History is.
+  local lit = not MM.Hist.On(frame)
   if plate._realm ~= info.realm or plate._name ~= info.name or plate._n ~= n
       or plate._uncounted ~= uncounted or plate._warn ~= warn or plate._gen ~= frame._whoGen
-      or plate._mLead ~= (plate.lead or 0) then
+      or plate._mLead ~= (plate.lead or 0) or plate._lit ~= lit then
     plate._realm, plate._name, plate._n, plate._uncounted, plate._warn = info.realm, info.name, n, uncounted, warn
     plate._gen = frame._whoGen
     -- Counts always show here, "N+" or "new" with mail come uncounted, "N?"
@@ -12440,13 +12488,14 @@ local function PaintWho(frame, info, picking)
     -- look.
     local count = " (" .. (uncounted and MM.CountText(n, uncounted) or tostring(n)) .. ")"
     if warn then count = T.Colorize("warning", count) end
-    MM.MeasurePlate(plate, info.realm, info.name, count, true, MM.MeasureWith, frame)
-    -- The window is never narrower than the plate's widest beside the cell
-    -- and the search, so it is fitted to that.
-    MM.FitPlate(plate, MM.PLATE_MAX)
+    MM.MeasurePlate(plate, info.realm, info.name, count, lit, MM.MeasureWith, frame)
+    -- Fitted again below, to the room its row leaves it.
+    plate._fitAt = nil
   end
-  T.SetPlateSelected(plate, true)
+  T.SetPlateSelected(plate, lit)
   MM.PaintPlateCount(plate)
+  -- The rest of the row, and the plate fitted to what it leaves (3g).
+  MM.Hist.Bar(frame)
 end
 
 -------------------------------------------------------------
@@ -12596,6 +12645,8 @@ end
 -- once at creation, down a list that a resize or a reset had just rebuilt,
 -- drew only the first of them until something forced a redraw.
 local function BindRows(frame)
+  -- History on screen: its rows instead (3g).
+  if MM.Hist.On(frame) then return MM.Hist.Bind(frame) end
   local rows = frame._list or {}
   local scroll = frame.Scroll
   local viewport = scroll:GetHeight() or 0
@@ -12693,7 +12744,7 @@ end
 function MM.FootAgain()
   local frame = MM._frame
   local info = frame and frame._info
-  if not (info and frame:IsShown()) or info.matched then return end
+  if not (info and frame:IsShown()) or info.matched or MM.Hist.On(frame) then return end
   local seenAt = info.snapshot and tonumber(info.snapshot.seenAt)
   if not seenAt or frame._footAge == math.floor((time() - seenAt) / 60) then return end
   PaintFoot(frame, info)
@@ -12710,6 +12761,8 @@ local function OnHeader(frame, realm, name)
 end
 
 function Refresh(frame)
+  -- History on screen: its list instead (3g).
+  if MM.Hist.On(frame) then return MM.Hist.Refresh(frame) end
   local T = ns.Theme
   local v = frame.viewing
   local query = SearchQuery(frame)
@@ -12862,6 +12915,8 @@ function MM.ArrangeHost(frame)
   -- button clears it, so the rows the header arranges are the whole box.
   -- It does not come back when the mode ends.
   function host.Prepare()
+    -- History's filters go as the search does, as on the Mail tab (3g).
+    MM.Hist.Prepare(frame)
     local box = frame.SearchBox
     if box then
       if box:GetText() ~= "" then box:SetText("") end
@@ -12878,11 +12933,24 @@ function MM.ArrangeHost(frame)
   -- What the header and the rows' marks read: the list's placement table
   -- (whose lanes RV.Place publishes), its rows, its scroll frame and the
   -- frame its rows stand in. Its rows are always one line.
-  function host.Spec() return MM.PlaceSpec(frame.ListChild) end
-  function host.Pool() return frame.Rows end
+  -- History's own while it is on screen (3g).
+  function host.Spec()
+    if MM.Hist.On(frame) then return frame.hist._histSpec end
+    return MM.PlaceSpec(frame.ListChild)
+  end
+  function host.Pool()
+    if MM.Hist.On(frame) then return frame.hist._hrows end
+    return frame.Rows
+  end
   function host.Scroll() return frame.Scroll end
   function host.List() return frame.ListChild end
   function host.TwoLine() return false end
+  -- Which arrangement the list on screen follows: History's own while
+  -- History shows (3g), and the mode may switch the list under it, as the
+  -- Mail tab's own box does (its CanSwitch, ShowHistory).
+  function host.History() return MM.Hist.On(frame) end
+  function host.CanSwitch() return MM.Hist.Offered(frame) end
+  function host.ShowHistory(on) MM.Hist.Set(frame, on) end
   -- Preview mail, from the overview (Arrange.lua): a new sample set in the
   -- box's place, from its top; switched off -- or the mode ending, which
   -- switches it off -- the box as it was, at the place it was scrolled to.
@@ -13016,6 +13084,336 @@ function MM.Grip.Hint(grip, saved)
     w ~= nil and MM.Grip.AtKept(frame), saved == "saved")
 end
 
+-------------------------------------------------------------
+-- 3g. History in this window (f212 U15)
+--
+-- The Mail tab's History clock in the top row, right of the name: the same
+-- plate, art and clicks (CollectTab's RV.BuildClock), square at this row's
+-- height. A click lists the History of the character whose box is on
+-- screen -- the clock lit, Received and Sent joined to it, the search
+-- narrowed as the Mail tab's is while they stand, History's rows, its line
+-- at the foot -- and the lit clock's click, a right-click on it or on a
+-- half, or a click on the name (no longer the lit plate) goes back to the
+-- box. Every rule of the list is the Mail tab's History's, through its own
+-- code (HistoryView's HV.Host): the rows and their columns, the search and
+-- the every-character search, the halves, the sort and its filters and
+-- their chips, the tooltips, the arrange mode over History's columns.
+-- What stays this window's own: its height (six rows by default and at the
+-- least, the player's after a drag, never taller than the list, the chips'
+-- row added while it stands), its rows hover only (the window is dragged by
+-- them, and away from a mailbox a click on a row answers nothing, as on
+-- the box), Escape closing it, the picker on the name, and every way in
+-- opening on the box: History ends as the window closes. Nothing here
+-- reads the mailbox: the records are read as they were saved.
+--
+-- The row, left to right: the name (fitted to the room the row leaves it,
+-- its count always whole: MM.FitPlate), the clock the snug step after it,
+-- the halves over the clock's last column while History shows, then the
+-- find plate at the far end, the base gap before it. At the narrowest
+-- window the name gives way first in the box; in History the search gives
+-- back what the name needs, down to its narrowest (the Mail tab's
+-- RV.SearchLeast), before the name is cut. No wider window: 400 still.
+-------------------------------------------------------------
+MM.Hist = {}
+do
+  local HI = MM.Hist
+
+  -- What HistoryView lends this window (its HV.Host), nil where it did not
+  -- load.
+  function HI.Glue()
+    local CT = ns.CollectTab
+    return CT and CT.HistoryHost or nil
+  end
+
+  -- Whether History is on screen in the window.
+  function HI.On(frame)
+    local h = frame and frame.hist
+    return h ~= nil and h.viewMode == "history"
+  end
+
+  -- Whether the clock stands: History is kept (Options > General).
+  function HI.Offered(frame)
+    local G = HI.Glue()
+    return frame ~= nil and frame.hist ~= nil and G ~= nil and G.Offered()
+  end
+
+  -- The search emptied without a draw, every-character search off, and
+  -- what was open over the row shut: a search is a question about the
+  -- list on screen, so the next one starts empty and on this character
+  -- alone, as the Mail tab's does between its Inbox and History
+  -- (AV.ResetSearch).
+  local function Quiet(frame)
+    frame.searchAll = false
+    if frame.SearchAllButton then frame.SearchAllButton.Paint() end
+    local box = frame.SearchBox
+    if box and box:GetText() ~= "" then
+      frame._searchQuiet = true
+      box:SetText("")
+      frame._searchQuiet = nil
+    end
+    if frame.Sort and frame.Sort.open then frame.Sort.open:Close() end
+    MM.ClosePicker()
+  end
+
+  -- History in or out, from the top of the list, drawn once.
+  function HI.Set(frame, on)
+    local h, G = frame and frame.hist, HI.Glue()
+    if not (h and G) then return end
+    on = on and true or false
+    if HI.On(frame) == on then return end
+    if on and not G.Offered() then return end
+    Quiet(frame)
+    if on then
+      G.Enter(h)
+      -- The box's rows step aside, and with them the wash over its new
+      -- mail (MM.Wash) and a fan open over one.
+      MM.Wash.Stop()
+      for i = 1, #frame.Rows do frame.Rows[i]:Hide() end
+      local R = Rules()
+      if R and R.FanCheck then R.FanCheck() end
+      frame.Empty:SetWordWrap(true)
+    else
+      HI.Out(frame)
+    end
+    frame.Scroll:SetVerticalScroll(0)
+    Refresh(frame)
+  end
+
+  -- The host's way in and out (the clock, the halves, RV.LeaveHistory).
+  function HI.SetFrom(h, on) HI.Set(h.owner, on) end
+
+  -- History let go, and the list's words the box's again. Drawn by the
+  -- caller.
+  function HI.Out(frame)
+    HI.Glue().Leave(frame.hist)
+    frame.Empty:SetWordWrap(false)
+    frame.Empty:SetText(L["EMPTY_LIST_SEARCH"])
+  end
+
+  -- Out of History without a draw: the window closing, a box asked for
+  -- (MM.OpenCharacter), the records emptied (MM.DataCleared). Their
+  -- caller draws, or the next open does.
+  function HI.Leave(frame)
+    if not HI.On(frame) then return end
+    Quiet(frame)
+    HI.Out(frame)
+    if frame.Scroll then frame.Scroll:SetVerticalScroll(0) end
+  end
+
+  -- The arrange mode takes the list (MM.ArrangeHost's Prepare): History's
+  -- filters go as the search does, and their chips with them, as on the
+  -- Mail tab.
+  function HI.Prepare(frame)
+    if not HI.On(frame) then return end
+    if HI.Glue().Prepare(frame.hist) then Refresh(frame) end
+  end
+
+  -- The host's measuring sample: a row of this window's, in the faces the
+  -- Mail tab's rows are measured in (the box's first, or one made for it,
+  -- out of sight until the box binds it).
+  function HI.Sample(h)
+    local frame = h.owner
+    local row = frame.Rows[1]
+    if not row then
+      row = MM.NewRow(frame.ListChild)
+      row:Hide()
+      frame.Rows[1] = row
+    end
+    return row
+  end
+
+  -- The width the window stands past its smallest (MM.SenderPast's).
+  function HI.Past(h)
+    local past = math.floor((h.owner:GetWidth() or WINDOW_WIDTH) - WINDOW_WIDTH + 0.5)
+    return past > 0 and past or 0
+  end
+
+  function HI.Redraw(h) Refresh(h.owner) end
+
+  -- The chips' row's room over the list: the Mail tab's tight gap either
+  -- side of it, less this window's own gap under its top row.
+  function HI.Strip()
+    local G = HI.Glue()
+    local tight = ns.Theme.Metrics.tightGap or 4
+    return -HEADER_Y + HEADER_H + 2 * tight + (G and G.CHIP_H or 18) - CHROME_TOP
+  end
+
+  -- The chips came or went (RV.PaintStrip): the list hangs under them.
+  -- The window's height follows in the draw that showed them.
+  function HI.StripMoved(h, on)
+    local frame = h.owner
+    frame.Card:SetPoint("TOPLEFT", frame, "TOPLEFT", 10, -(CHROME_TOP + (on and HI.Strip() or 0)))
+  end
+
+  -- Built with the window (Build), after its row, list and words.
+  function HI.Build(frame)
+    local G = HI.Glue()
+    if not G or frame.hist then return end
+    frame.hist = G.New(frame, frame.WhoBar, {
+      height = HEADER_H, list = frame.ListChild, scroll = frame.Scroll, search = frame.Search,
+      sort = frame.Sort, card = frame.Card, empty = frame.Empty,
+      sample = HI.Sample, past = HI.Past, redraw = HI.Redraw, set = HI.SetFrom,
+      rowRule = HoverOnly, stripMoved = HI.StripMoved,
+    })
+    local clock = frame.WhoBar.history
+    clock:SetSize(HEADER_H, HEADER_H)
+    clock:SetPoint("LEFT", frame.Who, "RIGHT", ns.Theme.Metrics.space.snug, 0)
+    clock:SetShown(G.Offered())
+    -- The row laid out again as the window's width changes (HI.Bar).
+    frame:HookScript("OnSizeChanged", HI.Resized)
+  end
+
+  function HI.Resized(frame, width)
+    if width and frame._barW ~= width then
+      frame._barW = width
+      HI.Bar(frame)
+    end
+  end
+
+  -- The row after the name (PaintWho measured it): the clock, the halves
+  -- while History shows, the search's width, and the name fitted to the
+  -- room that leaves it. Only what changed is set.
+  function HI.Bar(frame)
+    local plate = frame.Who
+    if not (plate and plate.natW and frame.Search) then return end
+    local M = ns.Theme.Metrics
+    local h, G = frame.hist, HI.Glue()
+    local on = HI.On(frame)
+    -- The row: from the name's left end (PAD) to the find plate's right
+    -- (PAD - 2 in from the window's edge).
+    local row = (frame:GetWidth() or WINDOW_WIDTH) - PAD - (PAD - 2)
+    local left = 0
+    local clock = h and G and frame.WhoBar.history
+    if clock then
+      local offered = G.Offered()
+      if clock:IsShown() ~= offered then clock:SetShown(offered) end
+      if offered then left = M.space.snug + HEADER_H end
+      local sidesW = G.Sides(h)
+      if sidesW > 0 then left = left + sidesW - 1 end
+    end
+    -- While History's halves stand, the search gives back what the name
+    -- needs, down to its narrowest (the Mail tab's rule, LayoutViewToggle).
+    local endW = frame.Search.endW or 0
+    local searchW = SEARCH_W
+    if on then
+      local want = SEARCH_W + endW + math.min(plate.natW, MM.PLATE_MAX + (plate.lead or 0))
+      local give = math.max(0, SEARCH_W - G.SearchLeast(h))
+      searchW = SEARCH_W - math.min(give, math.max(0, math.ceil(want - (row - left - M.gap))))
+    end
+    if frame._searchW ~= searchW then
+      frame._searchW = searchW
+      frame.SearchWrap:SetWidth(searchW + endW)
+    end
+    -- Its words for that width: History's where they fit.
+    if h and G then G.FitPlaceholder(h, searchW) end
+    local room = row - left - M.gap - searchW - endW
+    if plate._fitAt == nil or plate._fitRoom ~= room then
+      plate._fitAt, plate._fitRoom = true, room
+      MM.FitPlate(plate, room)
+    end
+  end
+
+  -- The plate's words for whose History is on screen: the box's count, as
+  -- the box's draw has it (the tally's, MM.RowsFor). One table, kept.
+  local INFO = {}
+  function HI.Info(v)
+    local myRealm, myName = Me()
+    local realm, name = v and v.realm or myRealm, v and v.name or myName
+    local t = MM.Tally(realm, name)
+    INFO.realm, INFO.name, INFO.box, INFO.more = realm, name, t.box, t.more
+    return INFO
+  end
+
+  -- Refresh while History is on screen: the row as the box's draw lays it,
+  -- the list, the foot and the window's height by this window's rule.
+  function HI.Refresh(frame)
+    local h, G = frame.hist, HI.Glue()
+    -- History no longer kept (Options > General, Never): the box.
+    if not G.Offered() then
+      HI.Leave(frame)
+      return Refresh(frame)
+    end
+    local v = frame.viewing
+    -- What the host reads of the window, as it stands now.
+    h._alt, h._searchAll, h._preview, h._topHidden = v, frame.searchAll == true, frame._preview, frame._topHidden
+    local characters = MM.Characters()
+    local info = HI.Info(v)
+    MM.PaintCap(frame.Picker, info.realm, info.name)
+    local others, hiddenN = MM.HasOthers(characters)
+    others = (others and true or false) or v ~= nil
+    -- History's sort and filter, and its chips (the sort's `over`).
+    frame.Sort.Paint()
+    frame.Search.PaintJoin()
+    -- The every-character toggle while another character has History (or
+    -- Sent) to search.
+    frame.Search.Place(G.Toggle(h))
+    PaintWho(frame, info, others or (tonumber(hiddenN) or 0) > 0)
+    if frame._topHidden then MM.HideTopRow(frame) end
+
+    local query = G.Query(frame.SearchBox and frame.SearchBox:GetText() or "")
+    local count = G.Build(h, query)
+    local note, empty, filtered = G.Words(h, count, query)
+    -- The foot: History's own line, as the Mail tab's.
+    if frame._footText ~= note then
+      frame._footText = note
+      frame.Status:SetText(note)
+    end
+    frame._footAge = nil
+    -- With nothing listed, the list's words where it stands.
+    frame.Card:Show()
+    if count == 0 then frame.Empty:SetText(empty) end
+    frame.Empty:SetShown(count == 0)
+    frame._list = h._history
+    frame._rule = nil
+    local listH = count * ROW_PITCH - ROW_GAP
+    frame.ListChild:SetHeight(math.max(1, listH))
+    local scroll = frame.Scroll
+    if scroll.UpdateScrollChildRect then scroll:UpdateScrollChildRect() end
+    local most = math.max(0, listH - (scroll:GetHeight() or 0))
+    if (scroll:GetVerticalScroll() or 0) > most then scroll:SetVerticalScroll(most) end
+    HI.Bind(frame)
+
+    -- This window's height rule (Refresh's), with the chips' row's room
+    -- while it stands. With nothing listed the list is its words, one row;
+    -- three while Clear filter stands under them.
+    local extra = h._stripOn and HI.Strip() or 0
+    local maxH = RowsHeight(count > 0 and count or (filtered and 3 or 1)) + extra
+    local minH = math.min(RowsHeight(MIN_ROWS) + extra, maxH)
+    frame:SetResizeBounds(WINDOW_WIDTH, minH, WINDOW_MAX_WIDTH, math.max(maxH, minH))
+    if frame.sizing then return end
+    local wanted = frame.userHeight or math.min(RowsHeight(DEFAULT_ROWS) + extra, maxH)
+    if wanted < minH then wanted = minH end
+    if wanted > maxH then wanted = maxH end
+    local width = math.max(WINDOW_WIDTH, math.min(WINDOW_MAX_WIDTH, frame:GetWidth() or WINDOW_WIDTH))
+    frame:SetSize(width, wanted)
+  end
+
+  -- BindRows while History is on screen: its rows the viewport shows, as
+  -- the box's are bound (the arrange mode told before and after, the
+  -- look's ground under the empty part, the tooltip following its row).
+  function HI.Bind(frame)
+    local h, G = frame.hist, HI.Glue()
+    local A = ns.Arrange
+    local arranging = A ~= nil and A.host ~= nil and A.host.owner == frame
+    if arranging and A.ListPlacing then A.ListPlacing(frame) end
+    -- The width past the smallest, for the sender's column as the window
+    -- is dragged (the Mail tab's RV.SenderResized): a list walked at the
+    -- smallest is walked once more as the window first grows past it.
+    local past = HI.Past(h)
+    if past > 0 and (h._senderPast or 0) <= 0 and h._senderFull == false and not frame._senderAsk
+        and C_Timer and C_Timer.After then
+      frame._senderAsk = true
+      C_Timer.After(0, MM.SenderRefresh)
+    end
+    h._senderPast = past
+    G.Bind(h)
+    if arranging and A.ListPlaced then A.ListPlaced(frame) end
+    local listGround = ns.Theme.ListGround
+    if listGround then listGround(frame.Scroll, frame.ListChild, #h._history, ROW_PITCH, 0, ROW_GAP, frame.Empty) end
+    ns.Theme.TipFollow(frame.ListChild)
+  end
+end
+
 local function Build()
   if MM._frame then return MM._frame end
 
@@ -13135,6 +13533,9 @@ local function Build()
   frame.Rows = {}
   -- A click on a character's heading, among every box's matches.
   frame._onHeader = function(realm, name) OnHeader(frame, realm, name) end
+  -- History in this window: its clock in the top row, its list in this
+  -- one (3g).
+  MM.Hist.Build(frame)
 
   -- The grip changes both: once the user has chosen a size it is theirs for
   -- the session; Refresh keeps honouring it within the content's bounds.
@@ -13155,6 +13556,8 @@ local function Build()
   end
   frame:HookScript("OnHide", function()
     MM.ClosePicker()
+    -- History ends with the window: the next open is the box (3g).
+    MM.Hist.Leave(frame, true)
     -- The wash over new mail ends with the window (MM.Wash).
     MM.Wash.Stop()
     -- A fan open over the window's rows goes with it.
@@ -13272,6 +13675,8 @@ function MM.DataCleared()
   MM.Remembered.Reset()
   local frame = MM._frame
   if not frame then return end
+  -- The records History lists were emptied with the rest: the box (3g).
+  MM.Hist.Leave(frame)
   frame.viewing = nil
   frame.searchAll = false
   if frame.SearchAllButton then frame.SearchAllButton.Paint() end
@@ -13310,7 +13715,8 @@ function MM.Toggle()
     return
   end
 
-  -- Every open starts on the character being played, unsearched.
+  -- Every open starts on the character being played, unsearched, on its
+  -- box (History is left as the window closes, 3g).
   frame.viewing = nil
   frame.searchAll = false
   if frame.SearchAllButton then frame.SearchAllButton.Paint() end
