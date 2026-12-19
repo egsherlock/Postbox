@@ -1896,6 +1896,25 @@ function UI.SetShowRecipientPin(on)
   if on then profile.showRecipientPin = nil else profile.showRecipientPin = false end
 end
 
+-- The keys that send from the Send tab's fields (Options > Send tab, Keys):
+-- a chord's id from SendTab's list (ST.CHORDS), "ctrl" (Ctrl+Enter, the
+-- default), "shift" or "ctrlshift". Stored only when it is not Ctrl+Enter,
+-- so nothing saved, a reset or anything unknown is Ctrl+Enter. Whether the
+-- keys send at all is still the "Ctrl+Enter sends" tick (ctrlEnterSends).
+function UI.GetSendKeys()
+  local stored = ns.Store and ns.Store.Get and ns.Store.Get("profile.sendKeys")
+  local ST = ns.SendTab
+  local known = ST and ST.CHORD_BY
+  return (type(stored) == "string" and known and known[stored]) and stored or "ctrl"
+end
+function UI.SetSendKeys(id)
+  local ST = ns.SendTab
+  local known = ST and ST.CHORD_BY
+  if not (known and known[id]) then return end
+  local profile = ns.Store and ns.Store.EnsurePath and ns.Store.EnsurePath("profile")
+  if profile then profile.sendKeys = (id ~= "ctrl") and id or nil end
+end
+
 -- Warn about: which mail the expiring-mail warnings speak of, all of them --
 -- the line in chat at login, the minimap marker and the minimap icon
 -- tooltip's words (Core/MailMemory.lua, MM.Warns, holds the rule): "any"
