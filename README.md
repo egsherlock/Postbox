@@ -468,14 +468,15 @@ Warnings first, Expiring soonest, Most mail, Name or Last played.
   stack the game will not attach is named in chat and leaves the rest to
   go on.
 - **The side rack:** **Attach shortcuts** (Options > Send tab) chooses
-  what the + offers: its menu (**+ menu**, the default), a side rack of
-  squares in a drawer that comes out of the window's side, or nothing
-  (**Off**). **Side rack: materials** has a square for each kind of
-  material and one each for Consumables, Gems and recipes and Unbound
-  gear; **Side rack: every kind** has a square for every kind. A square
-  shows only for a kind in your bags; a click attaches every stack of it,
-  and where they do not all fit the last square, +N, lists the rest. With
-  a side rack chosen, the + shows or hides it.
+  how the kinds in your bags are offered: the menu under the + (**Menu
+  under the +**, the default), a **Side rack** of squares in a drawer that
+  comes out of the window's side, in the +'s place, or nothing (**Off**).
+  The rack has a square for each group in your bags (Materials,
+  Consumables, Gems and recipes, Unbound gear): a click attaches every
+  stack in the group, and resting the pointer on a square opens its kinds
+  in a list to take one by one. **Rack position** stands it on any side of
+  the window, from either end or in the middle, and **Rack size** has
+  three sizes.
 - **Gold asks first**, and asks again if the name, the amount, C.O.D. or the
   number of mails changes before you answer.
 - **Ctrl+Enter sends** from any box (a setting, on by default; the Send button

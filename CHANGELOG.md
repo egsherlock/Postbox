@@ -35,16 +35,17 @@ and auctions that ended while you were away, counted.**
 
 ### Sending
 
-- **The side rack** (Send tab; Options > Send tab > Attach shortcuts): the
-  kinds in your bags as squares in a drawer that comes out of the window's
-  side. A click on a square attaches every stack of that kind, and pointing
-  at it lists the items first; where the squares do not all fit, the last
-  one, +N, lists the rest. Choose Side rack: materials or Side rack: every
-  kind.
-- **Attach shortcuts** (Options > Send tab): + menu, where a new setup
-  starts, keeps the + after Attachments as it was, and Off takes it away.
-  With a side rack chosen, the + shows or hides the rack, and Postbox
-  remembers which.
+- **The side rack** (Send tab; Options > Send tab > Attach shortcuts): a
+  square for each group in your bags (Materials, Consumables, Gems and
+  recipes, Unbound gear) in a drawer that comes out of the window's side.
+  A click on a square attaches every stack in that group; rest the pointer
+  on it and its kinds open in a list, as under the +, to take one by one.
+- **Where the side rack stands, and how big** (Options > Send tab > Rack
+  position, Rack size): any side of the window, from either end or in the
+  middle, in three sizes.
+- **Attach shortcuts** (Options > Send tab): Menu under the +, where a new
+  setup starts, keeps the + after Attachments as it was; Side rack puts
+  the rack in the +'s place; Off takes both away.
 - **Choose the recipient bar's buttons** (Send tab, right-click the bar;
   Options > Send tab > Recipients > Buttons on the bar): show or hide
   Recent, Alts, Friends and Guild. A hidden button's names are still
