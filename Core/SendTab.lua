@@ -2253,11 +2253,15 @@ end
 -- 8b. Ctrl+Enter
 --
 -- The draft's fields (To:, Subject, the message and the gold, silver and
--- copper boxes) send on Ctrl+Enter while "Ctrl+Enter sends" is on
+-- copper boxes) send on the chosen keys while "Ctrl+Enter sends" is on
 -- (the options' Send tab page; MailboxUI, ctrlEnterSends, on by default).
--- Off, Ctrl+Enter is the field's plain Enter. Every field asks ST.CtrlEnter,
--- the one way in from the keyboard, and a send still goes through
--- DoSendMail's guard: a press while a mail is with the server does nothing.
+-- The keys are the player's pick from ST.CHORDS (Options > Send tab, Keys;
+-- UI.GetSendKeys): Ctrl+Enter unless another is chosen. Each is Enter with
+-- modifiers, which every field already hands to its OnEnterPressed, so no
+-- key is listened for anywhere else. Off, the keys are the field's plain
+-- Enter. Every field asks ST.CtrlEnter, the one way in from the keyboard,
+-- and a send still goes through DoSendMail's guard: a press while a mail is
+-- with the server does nothing.
 --
 -- While it is on, the Send button says so at its right end, small and in the
 -- secondary grey, in the client's own words for the keys (ST.SendKeys).
@@ -2276,28 +2280,92 @@ function ST.CtrlEnterSends()
   return UI.GetOption("ctrlEnterSends")
 end
 
--- A field's Enter: true when Ctrl+Enter sent (or was refused by the send
--- itself), so the field's own Enter does not follow.
+-- The modifiers a chord can name: the client's test for each, the client's
+-- name for it, and the English word where the client has none.
+ST.KEYS = {
+  CTRL  = { down = "IsControlKeyDown", text = "CTRL_KEY_TEXT",  word = "Ctrl" },
+  SHIFT = { down = "IsShiftKeyDown",   text = "SHIFT_KEY_TEXT", word = "Shift" },
+}
+
+-- The keys a player can send with, in the Keys list's order; the first is
+-- the default (nothing saved). Each is Enter with the modifiers in `hold`
+-- down and those in `free` up. Ctrl+Enter asks only for Ctrl, whatever else
+-- is held, as it always has; Shift+Enter is Shift without Ctrl, so it never
+-- answers for Ctrl+Shift+Enter. A chord added later is one line here.
+-- (Alt+Enter is left out: the game's own window and full-screen switch.)
+ST.CHORDS = {
+  { id = "ctrl",      hold = { "CTRL" } },
+  { id = "shift",     hold = { "SHIFT" }, free = { "CTRL" } },
+  { id = "ctrlshift", hold = { "CTRL", "SHIFT" } },
+}
+ST.CHORD_BY = {}
+for i = 1, #ST.CHORDS do ST.CHORD_BY[ST.CHORDS[i].id] = ST.CHORDS[i] end
+
+-- The chosen chord (UI.GetSendKeys; Ctrl+Enter where nothing is saved).
+function ST.Chord()
+  local UI = ns.MailboxUI
+  local id = UI and type(UI.GetSendKeys) == "function" and UI.GetSendKeys() or nil
+  return ST.CHORD_BY[id] or ST.CHORDS[1]
+end
+
+function ST.KeyDown(name)
+  local test = _G[ST.KEYS[name].down]
+  return type(test) == "function" and test() and true or false
+end
+
+-- Whether `chord`'s modifiers are held as it names them. Builds nothing.
+function ST.ChordHeld(chord)
+  local hold, free = chord.hold, chord.free
+  for i = 1, #hold do
+    if not ST.KeyDown(hold[i]) then return false end
+  end
+  if free then
+    for i = 1, #free do
+      if ST.KeyDown(free[i]) then return false end
+    end
+  end
+  return true
+end
+
+-- A field's Enter: true when the chosen keys sent (or the send itself
+-- refused), so the field's own Enter does not follow.
 function ST.CtrlEnter(panel)
-  if not (IsControlKeyDown() and ST.CtrlEnterSends()) then return false end
+  if not (ST.ChordHeld(ST.Chord()) and ST.CtrlEnterSends()) then return false end
   DoSendMail(panel)
   return true
 end
 
--- "Ctrl+Enter", made once from the client's names for the two keys: the
--- modifier's (CTRL_KEY_TEXT), and Enter's as the key bindings list it
--- (GetBindingText). An all-capitals Latin name (CTRL, STRG) is written as a
--- key cap's word is, "Ctrl", "Strg"; any other is kept as the client has it.
-function ST.SendKeys()
-  local keys = ST._sendKeys
-  if keys then return keys end
-  local ctrl = (type(CTRL_KEY_TEXT) == "string" and CTRL_KEY_TEXT ~= "") and CTRL_KEY_TEXT or "Ctrl"
-  if ctrl:find("^%u%u+$") then ctrl = ctrl:sub(1, 1) .. ctrl:sub(2):lower() end
+-- A modifier's word: the client's name for it (CTRL_KEY_TEXT and the
+-- like). An all-capitals Latin name (CTRL, STRG, SHIFT) is written as a key
+-- cap's word is, "Ctrl", "Strg", "Shift"; any other is kept as the client
+-- has it.
+function ST.KeyWord(name)
+  local key = ST.KEYS[name]
+  local text = _G[key.text]
+  if type(text) ~= "string" or text == "" then return key.word end
+  if text:find("^%u%u+$") then text = text:sub(1, 1) .. text:sub(2):lower() end
+  return text
+end
+
+-- "Ctrl+Enter", "Shift+Enter", "Ctrl+Shift+Enter": made once per chord
+-- from the client's names for the keys, the modifiers' (ST.KeyWord) and
+-- Enter's as the key bindings list it (GetBindingText), and kept on it.
+function ST.ChordWords(chord)
+  local words = chord.words
+  if words then return words end
   local enter = type(GetBindingText) == "function" and GetBindingText("ENTER") or nil
   if type(enter) ~= "string" or enter == "" then enter = "Enter" end
-  keys = ctrl .. "+" .. enter
-  ST._sendKeys = keys
-  return keys
+  words = ""
+  for i = 1, #chord.hold do words = words .. ST.KeyWord(chord.hold[i]) .. "+" end
+  words = words .. enter
+  chord.words = words
+  return words
+end
+
+-- The chosen keys in the client's own words. Each chord keeps its own, so
+-- the words follow a new choice, or a reset, at once.
+function ST.SendKeys()
+  return ST.ChordWords(ST.Chord())
 end
 
 -- The hint on the Send button, made with it: a quiet reminder, so a step
@@ -2321,7 +2389,8 @@ function ST.BuildSendHint(button)
   hint:SetPoint("RIGHT", button, "RIGHT", -ST.HINT.PAD, 0)
   hint:SetJustifyH("RIGHT")
   hint:SetWordWrap(false)
-  hint:SetText(ST.SendKeys())
+  hint.keys = ST.SendKeys()
+  hint:SetText(hint.keys)
   hint:Hide()
   button.KeyHint = hint
 end
@@ -2333,6 +2402,13 @@ function ST.FitSendHint(panel)
   local hint = button and button.KeyHint
   if not hint then return end
   local show = ST.CtrlEnterSends() and button:IsEnabled() and true or false
+  -- The chosen keys' words, set where the choice moved (a string compare,
+  -- nothing made).
+  local keys = ST.SendKeys()
+  if hint.keys ~= keys then
+    hint.keys = keys
+    hint:SetText(keys)
+  end
   if show then
     local caption = button:GetFontString()
     local captionW = caption and caption:GetStringWidth() or 0
@@ -2346,7 +2422,7 @@ function ST.FitSendHint(panel)
   hint:SetShown(show)
 end
 
--- The option changed, or a reset put it back.
+-- The option or the keys changed, or a reset put them back.
 function ST.RefreshSendHint()
   ST.FitSendHint(ActivePanel())
 end
@@ -10141,9 +10217,10 @@ function ST.Build(parent)
   panel.BodyWrap, panel.BodyBox = CreateFieldRow(panel, panel.MessageLabel, true)
   -- The server's body cap, same number as Blizzard's send frame.
   panel.BodyBox:SetMaxLetters(500)
-  -- Plain Enter is a new line, as it should be in a message; Ctrl+Enter
-  -- sends, from here as from the other two fields, while its option is on.
-  -- (The line break the keypress adds is trimmed with the rest of the draft's
+  -- Plain Enter is a new line, as it should be in a message; the chosen
+  -- keys (Ctrl+Enter unless another is picked, 8b) send, from here as from
+  -- the other two fields, while their option is on. (The line break the
+  -- keypress adds, whichever keys, is trimmed with the rest of the draft's
   -- edges on send.)
   panel.BodyBox:SetScript("OnEnterPressed", function()
     ST.CtrlEnter(panel)

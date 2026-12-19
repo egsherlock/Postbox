@@ -5880,7 +5880,9 @@ do
         if kind == "dropdown" then
           -- A row's own column where it asks for one (Options > Minimap's
           -- kinds of mail, the box and its adjust button).
-          local want = cell.wantW or DD_W
+          -- Or as wide as its widest value needs, where that is past the
+          -- usual box (cell.fitValues: Send tab's Keys in German).
+          local want = cell.wantW or (cell.fitValues and cell.dd:FitWidth()) or DD_W
           local nameW = TextW(cell.Name)
           if nameW + NAME_GAP + want > inner then
             want = math.max(DD_MIN_W, inner - nameW - NAME_GAP)
@@ -8807,6 +8809,33 @@ function Pages.mail(col)
   -- Pages.general.)
 end
 
+-- The Send tab's keys: the "<keys> sends" tick named, and described, with
+-- the keys chosen (made again only where they moved: a choice, a reset),
+-- and Keys grey, saying why, while the tick is off. On every open, after a
+-- reset, a choice and the tick.
+function State.SendKeys()
+  local tick, cell = S.sendKeysTick, S.sendKeysCell
+  if not tick then return end
+  local ST = ns.SendTab
+  local keys = ST and ST.SendKeys and ST.SendKeys()
+  if keys and keys ~= S.sendKeysWords then
+    S.sendKeysWords = keys
+    local title = L("OPT_CTRL_ENTER_TITLE", keys)
+    tick.nameText = title
+    tick.Name:SetText(title)
+    local entry = tick.entry
+    entry.title, entry.text = title, L("OPT_CTRL_ENTER_DESC", keys)
+    S.textGen = S.textGen + 1
+    if S.shown == entry then
+      S.shown = false
+      Insp.Show(entry)
+    end
+  end
+  if cell then
+    Rows.SetEnabled(cell, ns.MailboxUI.GetOption("ctrlEnterSends") and true or false, "OPT_SEND_KEYS_WHY")
+  end
+end
+
 -- The Send tab: the way into the address book first, then the settings
 -- about composing, the form's own first, then the one that reaches it from
 -- the Mail tab, then where the names it offers come from. The address book
@@ -8837,16 +8866,46 @@ function Pages.send(col)
   -- Ctrl+Enter in the draft's fields, named in the client's own words for
   -- the keys, as the Send button's hint names them (SendTab, 8b).
   -- Its name made with the keys, so search's words for it are its own
-  -- (Find's RowLines), not by the name (Find's WORDS).
+  -- (Find's RowLines), not by the name (Find's WORDS). The name and its
+  -- text follow the keys chosen under it (State.SendKeys).
   local keys = (ns.SendTab and ns.SendTab.SendKeys) and ns.SendTab.SendKeys() or "Ctrl+Enter"
-  Rows.Check(col, {
+  local tick = Rows.Check(col, {
     title = L("OPT_CTRL_ENTER_TITLE", keys), text = L("OPT_CTRL_ENTER_DESC", keys),
     get = function() return ns.MailboxUI.GetOption("ctrlEnterSends") end,
     set = function(on)
       ns.MailboxUI.SetOption("ctrlEnterSends", on)
       if ns.SendTab and ns.SendTab.RefreshSendHint then ns.SendTab.RefreshSendHint() end
+      State.SendKeys()
     end,
-  }).findAlso = L["OPT_FIND_WORDS_SHORTCUT"]
+  })
+  tick.findAlso = L["OPT_FIND_WORDS_SHORTCUT"]
+  S.sendKeysTick, S.sendKeysWords = tick, keys
+  -- Which keys send (SendTab's ST.CHORDS, in the client's words): grey,
+  -- saying why, while the tick above is off. Found by the tick's words.
+  -- Its box is as wide as the others unless a value would be cut (a long
+  -- translation), then just wide enough (Rows.Fit, fitValues).
+  local ST = ns.SendTab
+  if ST and ST.CHORDS and ns.MailboxUI.GetSendKeys then
+    local items = {}
+    for i = 1, #ST.CHORDS do
+      items[i] = { id = ST.CHORDS[i].id, name = ST.ChordWords(ST.CHORDS[i]) }
+    end
+    local cell = Rows.Dropdown(col, {
+      title = L["OPT_SEND_KEYS_TITLE"], text = L("OPT_SEND_KEYS_DESC", ST.ChordWords(ST.CHORDS[1])), items = items,
+      get = function() return ns.MailboxUI.GetSendKeys() end,
+      set = function(id)
+        ns.MailboxUI.SetSendKeys(id)
+        if ST.RefreshSendHint then ST.RefreshSendHint() end
+        -- The tick's name and text, the search's words, the layout.
+        Panel.RefreshControls()
+      end,
+    })
+    cell.findAlso = L["OPT_FIND_WORDS_SHORTCUT"]
+    cell.fitValues = true
+    Rows.Why(cell, "OPT_SEND_KEYS_WHY")
+    S.sendKeysCell = cell
+    S.refresh[#S.refresh + 1] = State.SendKeys
+  end
   -- What the "+" after Attachments offers (Core/KindLine.lua): nothing, its
   -- menu (the default), or a line of squares beside the window, materials
   -- or every kind. With the form's own settings, over the one reached from
