@@ -49,6 +49,9 @@ and auctions that ended while you were away, counted.**
   Options > Send tab > Recipients > Buttons on the bar): show or hide
   Recent, Alts, Friends and Guild. A hidden button's names are still
   offered as you type and under All; the star and All always stay.
+- **Choose the keys that send** (Options > Send tab > Keys): Ctrl+Enter,
+  Shift+Enter or Ctrl+Shift+Enter. Ctrl+Enter is still the default, and
+  the tick above it still turns the keys off.
 - Also (Send tab): the Manage Recipients icon at the end of the To field is
   a touch smaller, to match the History clock; the + menu and the side
   rack read your bags with far less work, looking again only at a bag that

@@ -2292,7 +2292,8 @@ ST.KEYS = {
 -- down and those in `free` up. Ctrl+Enter asks only for Ctrl, whatever else
 -- is held, as it always has; Shift+Enter is Shift without Ctrl, so it never
 -- answers for Ctrl+Shift+Enter. A chord added later is one line here.
--- (Alt+Enter is left out: the game's own window and full-screen switch.)
+-- (Alt+Enter is left out: reported to be the game's own switch between a
+-- window and full screen; not confirmed from the client's files.)
 ST.CHORDS = {
   { id = "ctrl",      hold = { "CTRL" } },
   { id = "shift",     hold = { "SHIFT" }, free = { "CTRL" } },

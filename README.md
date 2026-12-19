@@ -479,7 +479,8 @@ Warnings first, Expiring soonest, Most mail, Name or Last played.
 - **Gold asks first**, and asks again if the name, the amount, C.O.D. or the
   number of mails changes before you answer.
 - **Ctrl+Enter sends** from any box (a setting, on by default; the Send button
-  shows the keys). After a send the form clears, and each pinned box takes
+  shows the keys; **Keys**, under it in Options > Send tab, changes them to
+  Shift+Enter or Ctrl+Shift+Enter). After a send the form clears, and each pinned box takes
   its words back.
 - Shift-click an attached item to link it, Ctrl-click to try it on.
 - Unmailable items in your bags are grayed with a padlock while you compose,
