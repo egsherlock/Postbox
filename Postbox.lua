@@ -632,6 +632,18 @@ local function SettleGoldLook(fresh, savedBy)
   db.goldLookOne = "2.2"
 end
 
+-- 2.2: the side rack takes the "+"'s place and is always out on the Send
+-- tab (Core/KindLine.lua); the "+" no longer shows or hides it. Where a 2.2
+-- build before that hid it (profile.kindLineHidden), the saved choice goes,
+-- so the rack shows. Nothing reads or writes the key any more, so it is
+-- cleared wherever it stands, with no mark of its own: a load with nothing
+-- there writes nothing. `fresh`: no saved variables.
+local function SettleRackShown(fresh)
+  local profile = type(PostboxDB) == "table" and PostboxDB.profile
+  if fresh or type(profile) ~= "table" or profile.kindLineHidden == nil then return end
+  profile.kindLineHidden = nil
+end
+
 -------------------------------------------------------------
 -- 5. Error capture
 --
@@ -3839,7 +3851,7 @@ ns.Events.Register("ADDON_LOADED", function(_, loadedAddon)
   -- Each settled once, as Upgrade runs its steps: one that fails is
   -- reported, and the rest of the setup below goes on.
   for _, settle in ipairs({ SettleGridDefault, SettleGroupOrder, SettleGridShown, SettleHiddenRecipients,
-      SettleAttachHover, SettleHistoryShape, SettleWarnSwitches, SettleGoldLook }) do
+      SettleAttachHover, SettleHistoryShape, SettleWarnSwitches, SettleGoldLook, SettleRackShown }) do
     local ok, err = pcall(settle, ns.freshInstall, savedBy)
     if not ok then NoteError(err) end
     if not ok and type(geterrorhandler) == "function" then

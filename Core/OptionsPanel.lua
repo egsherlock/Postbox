@@ -8847,21 +8847,57 @@ function Pages.send(col)
       if ns.SendTab and ns.SendTab.RefreshSendHint then ns.SendTab.RefreshSendHint() end
     end,
   }).findAlso = L["OPT_FIND_WORDS_SHORTCUT"]
-  -- What the "+" after Attachments offers (Core/KindLine.lua): nothing, its
-  -- menu (the default), or a line of squares beside the window, materials
-  -- or every kind. With the form's own settings, over the one reached from
-  -- the Mail tab. Applies to an open Send tab at once.
+  -- How the kinds in the bags are offered (Core/KindLine.lua): nothing,
+  -- the menu under the "+" after Attachments (the default), or the side
+  -- rack in the "+"'s place; then where the rack stands and how large it
+  -- is, grey unless it is chosen (State.Rack). With the form's own
+  -- settings, over the one reached from the Mail tab. Applies to an open
+  -- Send tab at once. Each answer with art has its picture in the list only
+  -- (KL.PaintArt): the "+" key itself, the window with its rack, the
+  -- window with the rack in each place.
+  local KL = ns.KindLine
+  local paint = KL and KL.PaintArt
   Rows.Dropdown(col, {
     title = L["OPT_KIND_SHORTCUTS_TITLE"], text = L["OPT_KIND_SHORTCUTS_DESC"],
     items = {
-      { id = "off",   name = L["OPT_KIND_SHORTCUTS_OFF"] },
-      { id = "menu",  name = L["OPT_KIND_SHORTCUTS_MENU"] },
-      { id = "mats",  name = L["OPT_KIND_SHORTCUTS_MATS"] },
-      { id = "every", name = L["OPT_KIND_SHORTCUTS_EVERY"] },
+      { id = "off",  name = L["OPT_KIND_SHORTCUTS_OFF"], icon = { blank = true } },
+      { id = "menu", name = L["OPT_KIND_SHORTCUTS_MENU"], icon = { art = "key" } },
+      { id = "rack", name = L["OPT_KIND_SHORTCUTS_RACK"], icon = { art = "rack" } },
     },
+    listArt = true, paintArt = paint,
     get = function() return ns.KindLine and ns.KindLine.GetMode() or "menu" end,
-    set = function(id) if ns.KindLine then ns.KindLine.SetMode(id) end end,
+    set = function(id)
+      if ns.KindLine then ns.KindLine.SetMode(id) end
+      State.Rack()
+    end,
   })
+  local places = {}
+  local PLACES = KL and KL.PLACES or {}
+  for i = 1, #PLACES do
+    local id = PLACES[i]
+    -- A hairline between the sides: right, left, above, below.
+    if i > 1 and i % 3 == 1 then places[#places + 1] = { divider = true } end
+    places[#places + 1] = { id = id, name = L[KL.PLACE[id].word], icon = { art = "place", place = id } }
+  end
+  S.rackPlaceCell = Rows.Dropdown(col, {
+    title = L["OPT_RACK_PLACE_TITLE"], text = L["OPT_RACK_PLACE_DESC"], items = places,
+    listArt = true, paintArt = paint,
+    get = function() return ns.KindLine and ns.KindLine.GetPlace() or "right-start" end,
+    set = function(id) if ns.KindLine then ns.KindLine.SetPlace(id) end end,
+  })
+  Rows.Why(S.rackPlaceCell, "OPT_RACK_WHY")
+  S.rackSizeCell = Rows.Dropdown(col, {
+    title = L["OPT_RACK_SIZE_TITLE"], text = L["OPT_RACK_SIZE_DESC"],
+    items = {
+      { id = "normal", name = L["OPT_RACK_SIZE_NORMAL"] },
+      { id = "large",  name = L["OPT_RACK_SIZE_LARGE"] },
+      { id = "xlarge", name = L["OPT_RACK_SIZE_XLARGE"] },
+    },
+    get = function() return ns.KindLine and ns.KindLine.GetSize() or "normal" end,
+    set = function(id) if ns.KindLine then ns.KindLine.SetSize(id) end end,
+  })
+  Rows.Why(S.rackSizeCell, "OPT_RACK_WHY")
+  S.refresh[#S.refresh + 1] = State.Rack
   Rows.Check(col, {
     title = L["OPT_ATTACH_MAIL_TITLE"], text = L["OPT_ATTACH_MAIL_DESC"],
     get = function() return ns.MailboxUI.GetOption("attachFromMail") end,
@@ -8911,6 +8947,15 @@ function Pages.send(col)
   -- Not in a guild: Offer your guild has nothing to offer, and says so.
   Rows.Why(S.offerCells.guild, "CONTACT_EMPTY_GUILD")
   S.refresh[#S.refresh + 1] = State.Sources
+end
+
+-- Rack position and Rack size are live while Attach shortcuts is Side
+-- rack, grey under Off and Menu under the +, saying so. On every open,
+-- after a reset and after Attach shortcuts is picked.
+function State.Rack()
+  local on = ns.KindLine and ns.KindLine.IsRack() or false
+  if S.rackPlaceCell then Rows.SetEnabled(S.rackPlaceCell, on, "OPT_RACK_WHY") end
+  if S.rackSizeCell then Rows.SetEnabled(S.rackSizeCell, on, "OPT_RACK_WHY") end
 end
 
 -- The Send tab's source switches: Offer your guild grey, saying why, while the
