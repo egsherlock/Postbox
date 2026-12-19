@@ -308,7 +308,9 @@ end
 -- own textures: SetTemplate would draw four sides. Its ground is the
 -- Default template's colour (a step lighter than Transparent's) at the
 -- Transparent template's strength, the window's. frame.__pbDrawerOpen is the
--- open side ("LEFT" or "RIGHT"); frame.__pbDrawerRing is left as the lines'
+-- open side ("LEFT", "RIGHT", "TOP" or "BOTTOM": turned above or below the
+-- window, its two ends run to the open edge, its outer side between them,
+-- Skin.DrawerLines); frame.__pbDrawerRing is left as the lines'
 -- depth, and frame.__pbDrawerMoved is called when it moved. ElvUI keeps no
 -- list Postbox can join, so KindLine paints it again at each layout; nothing
 -- here allocates.
@@ -317,6 +319,48 @@ local function Channel(c, i, key, default)
   local v = c[i]
   if type(v) ~= "number" then v = c[key] end
   return type(v) == "number" and v or default
+end
+
+-- A drawer's three lines, `w` deep: the two that run from its open edge to
+-- its outer edge, the whole length of the frame (its top and foot on the
+-- window's side, its two ends above or below it), and the outer side
+-- between them.
+function Skin.DrawerLines(frame, lines, w, open)
+  local a, b, side = lines[1], lines[2], lines[3]
+  a:ClearAllPoints()
+  b:ClearAllPoints()
+  side:ClearAllPoints()
+  if open == "TOP" or open == "BOTTOM" then
+    a:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
+    a:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 0, 0)
+    a:SetWidth(w)
+    b:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, 0)
+    b:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
+    b:SetWidth(w)
+    if open == "TOP" then
+      side:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", w, 0)
+      side:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -w, 0)
+    else
+      side:SetPoint("TOPLEFT", frame, "TOPLEFT", w, 0)
+      side:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -w, 0)
+    end
+    side:SetHeight(w)
+    return
+  end
+  a:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
+  a:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, 0)
+  a:SetHeight(w)
+  b:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 0, 0)
+  b:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
+  b:SetHeight(w)
+  if open == "RIGHT" then
+    side:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -w)
+    side:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 0, w)
+  else
+    side:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, -w)
+    side:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, w)
+  end
+  side:SetWidth(w)
 end
 
 function Skin.PaintDrawer(frame)
@@ -345,20 +389,7 @@ function Skin.PaintDrawer(frame)
   local open = frame.__pbDrawerOpen
   if lines.width ~= w or lines.open ~= open then
     lines.width, lines.open = w, open
-    local top, bottom, side = lines[1], lines[2], lines[3]
-    top:ClearAllPoints()
-    top:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
-    top:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, 0)
-    top:SetHeight(w)
-    bottom:ClearAllPoints()
-    bottom:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 0, 0)
-    bottom:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
-    bottom:SetHeight(w)
-    local at = (open == "RIGHT") and "LEFT" or "RIGHT"
-    side:ClearAllPoints()
-    side:SetPoint("TOP" .. at, frame, "TOP" .. at, 0, -w)
-    side:SetPoint("BOTTOM" .. at, frame, "BOTTOM" .. at, 0, w)
-    side:SetWidth(w)
+    Skin.DrawerLines(frame, lines, w, open)
   end
   for i = 1, 3 do lines[i]:SetColorTexture(er, eg, eb, 1) end
   if frame.__pbDrawerRing ~= w then

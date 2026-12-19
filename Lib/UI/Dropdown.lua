@@ -1884,6 +1884,10 @@ function Dropdown.Menu(owner, items, opts)
   local ascending = type(opts.ascending) == "function" and opts.ascending or nil
   local caption = type(opts.caption) == "function" and opts.caption or nil
   local icon = caption and type(opts.icon) == "function" and opts.icon or nil
+  -- opts.place(list): the owner places the list itself, each time it opens,
+  -- once it is laid out and as wide as its rows (the Send tab's side rack:
+  -- beside the square it opens from). Kept on the screen as any list.
+  local place = type(opts.place) == "function" and opts.place or nil
 
   -- A two-way row's words and its turn mark, as the choice stands now. A
   -- mark is turned while out of sight where `still` (the menu opening), so
@@ -2224,7 +2228,9 @@ function Dropdown.Menu(owner, items, opts)
     list:ClearAllPoints()
     -- opts.alignRight: the list's right edge on the owner's, so it opens
     -- leftward over its own window instead of past the window's edge.
-    if opts.alignRight then
+    if place then
+      place(list)
+    elseif opts.alignRight then
       if up then
         list:SetPoint("BOTTOMRIGHT", owner, "TOPRIGHT", 0, LIST_GAP)
       else

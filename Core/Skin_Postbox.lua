@@ -1885,11 +1885,37 @@ end
 -- Its ground is the band's colour (a step lighter than the window's) at the
 -- window's opacity, its outer two corners round with Corners: Rounded, no
 -- title strip, no sheen. frame.__pbDrawerOpen is the open side ("LEFT" on
--- the window's right, "RIGHT" on its left); frame.__pbDrawerRing is left as
--- the lines' depth in the frame's units (0 with no border), and
--- frame.__pbDrawerMoved is called when that depth moved (a border, a scale).
+-- the window's right, "RIGHT" on its left, "BOTTOM" above it, "TOP" below
+-- it); frame.__pbDrawerRing is left as the lines' depth in the frame's
+-- units (0 with no border), and frame.__pbDrawerMoved is called when that
+-- depth moved (a border, a scale). Turned above or below the window, its
+-- two ends run to the open edge and the outer side lies between them.
 -- Keyline indices: 1 top, 2 bottom, 3 left, 4 right (SIDES).
 function Skin.LayDrawerLines(frame, lines, inset, width, trim, open)
+  if open == "TOP" or open == "BOTTOM" then
+    local t = (open == "TOP") and 0 or (inset + trim)
+    local b = (open == "BOTTOM") and 0 or (inset + trim)
+    local left, right = lines[3], lines[4]
+    left:ClearAllPoints()
+    left:SetPoint("TOPLEFT", frame, "TOPLEFT", inset, -t)
+    left:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", inset, b)
+    left:SetWidth(width)
+    right:ClearAllPoints()
+    right:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -inset, -t)
+    right:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -inset, b)
+    right:SetWidth(width)
+    local side = (open == "TOP") and lines[2] or lines[1]
+    side:ClearAllPoints()
+    if open == "TOP" then
+      side:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", inset + trim, inset)
+      side:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -inset - trim, inset)
+    else
+      side:SetPoint("TOPLEFT", frame, "TOPLEFT", inset + trim, -inset)
+      side:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -inset - trim, -inset)
+    end
+    side:SetHeight(width)
+    return
+  end
   local l = (open == "LEFT") and 0 or (inset + trim)
   local r = (open == "RIGHT") and 0 or (inset + trim)
   local top, bottom = lines[1], lines[2]
@@ -1931,29 +1957,46 @@ function Skin.DrawerCorners(frame, shell, unit, inner, show, alpha, color, open)
   if n < 3 then n = 3 elseif n > 12 then n = 12 end
   local art = CORNER_ART[n]
   local R = n * unit
-  shell.fill:ClearAllPoints()
-  shell.fill:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -R)
-  shell.fill:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, R)
-  local l = (open == "LEFT") and 0 or R
-  local r = (open == "RIGHT") and 0 or R
   local b = round.bands
   b.fillTop:ClearAllPoints()
-  b.fillTop:SetPoint("TOPLEFT", frame, "TOPLEFT", l, 0)
-  b.fillTop:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -r, 0)
-  b.fillTop:SetHeight(R)
   b.fillBottom:ClearAllPoints()
-  b.fillBottom:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", l, 0)
-  b.fillBottom:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -r, 0)
-  b.fillBottom:SetHeight(R)
-  b.fillTop:SetColorTexture(color[1], color[2], color[3], alpha)
-  b.fillBottom:SetColorTexture(color[1], color[2], color[3], alpha)
-  b.fillTop:Show(); b.fillBottom:Show()
+  shell.fill:ClearAllPoints()
+  if open == "TOP" or open == "BOTTOM" then
+    -- Turned: the ground whole but for the outer side's band, which runs
+    -- between its two round corners.
+    local top = open == "TOP"
+    shell.fill:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, top and 0 or -R)
+    shell.fill:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, top and R or 0)
+    local band = top and b.fillBottom or b.fillTop
+    local edge = top and "BOTTOM" or "TOP"
+    band:SetPoint(edge .. "LEFT", frame, edge .. "LEFT", R, 0)
+    band:SetPoint(edge .. "RIGHT", frame, edge .. "RIGHT", -R, 0)
+    band:SetHeight(R)
+    band:SetColorTexture(color[1], color[2], color[3], alpha)
+    band:Show()
+    if top then b.fillTop:Hide() else b.fillBottom:Hide() end
+  else
+    shell.fill:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -R)
+    shell.fill:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, R)
+    local l = (open == "LEFT") and 0 or R
+    local r = (open == "RIGHT") and 0 or R
+    b.fillTop:SetPoint("TOPLEFT", frame, "TOPLEFT", l, 0)
+    b.fillTop:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -r, 0)
+    b.fillTop:SetHeight(R)
+    b.fillBottom:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", l, 0)
+    b.fillBottom:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -r, 0)
+    b.fillBottom:SetHeight(R)
+    b.fillTop:SetColorTexture(color[1], color[2], color[3], alpha)
+    b.fillBottom:SetColorTexture(color[1], color[2], color[3], alpha)
+    b.fillTop:Show(); b.fillBottom:Show()
+  end
   b.stripTop:Hide(); b.stripLow:Hide()
   local o, tone = P.keyOuter, P.inner
   local innerArt = (inner > unit * 1.5) and art.inner2 or art.inner1
-  -- CORNERS: 1 top left, 2 top right, 3 bottom left, 4 bottom right.
+  -- CORNERS: 1 top left, 2 top right, 3 bottom left, 4 bottom right: the
+  -- two away from the window.
   local a, z = 2, 4
-  if open == "RIGHT" then a, z = 1, 3 end
+  if open == "RIGHT" then a, z = 1, 3 elseif open == "TOP" then a, z = 3, 4 elseif open == "BOTTOM" then a, z = 1, 2 end
   for i = 1, 4 do
     local f, st, ou, inn = round.fill[i], round.strip[i], round.outer[i], round.inner[i]
     st:Hide()
@@ -2001,7 +2044,9 @@ function Skin.PaintDrawer(frame)
   local trim = Skin.DrawerCorners(frame, shell, unit, inner, show, alpha, color, open)
   Skin.LayDrawerLines(frame, shell.outer, 0, unit, trim, open)
   Skin.LayDrawerLines(frame, shell.inner, unit, inner, (trim > 0) and (trim - unit) or 0, open)
-  local gone = (open == "RIGHT") and 4 or 3
+  -- The window's side of it has no line: 1 top, 2 bottom, 3 left, 4 right.
+  local gone = 3
+  if open == "RIGHT" then gone = 4 elseif open == "TOP" then gone = 1 elseif open == "BOTTOM" then gone = 2 end
   for i = 1, 4 do
     shell.outer[i]:SetColorTexture(o[1], o[2], o[3], o[4])
     shell.inner[i]:SetColorTexture(tone[1], tone[2], tone[3], tone[4])

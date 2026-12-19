@@ -1355,8 +1355,10 @@ end
 -- border None. Laid with Postbox's own textures, not ApplyBorder's four
 -- sides. Its ground is Postbox's own fill (__pbEuiShellArt) in the windows'
 -- colour lifted a step, as an always-opaque window's is, at the window's
--- opacity (ApplyBgOpacity). frame.__pbDrawerOpen is the open side ("LEFT"
--- or "RIGHT"); frame.__pbDrawerRing is left as the lines' depth in the
+-- opacity (ApplyBgOpacity). frame.__pbDrawerOpen is the open side ("LEFT",
+-- "RIGHT", "TOP" or "BOTTOM": turned above or below the window, its two
+-- ends run to the open edge, its outer side between them, Skin.DrawerLines);
+-- frame.__pbDrawerRing is left as the lines' depth in the
 -- frame's units, and frame.__pbDrawerMoved is called when it moved. On the
 -- windows' list, so a border, opacity or scale change repaints it here.
 function Skin.PaintDrawer(frame)
@@ -1386,22 +1388,7 @@ function Skin.PaintDrawer(frame)
   local open = frame.__pbDrawerOpen
   if lines.width ~= w or lines.open ~= open then
     lines.width, lines.open = w, open
-    -- The top and the foot across the whole frame, open edge to outer edge;
-    -- the outer side between them.
-    local top, bottom, side = lines[1], lines[2], lines[3]
-    top:ClearAllPoints()
-    top:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
-    top:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, 0)
-    top:SetHeight(w)
-    bottom:ClearAllPoints()
-    bottom:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 0, 0)
-    bottom:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
-    bottom:SetHeight(w)
-    local edge = (open == "RIGHT") and "LEFT" or "RIGHT"
-    side:ClearAllPoints()
-    side:SetPoint("TOP" .. edge, frame, "TOP" .. edge, 0, -w)
-    side:SetPoint("BOTTOM" .. edge, frame, "BOTTOM" .. edge, 0, w)
-    side:SetWidth(w)
+    Skin.DrawerLines(frame, lines, w, open)
   end
   for i = 1, 3 do
     lines[i]:SetColorTexture(er, eg, eb, ea)
@@ -1414,6 +1401,48 @@ function Skin.PaintDrawer(frame)
     local moved = frame.__pbDrawerMoved
     if moved then moved() end
   end
+end
+
+-- A drawer's three lines, `w` deep: the two that run from its open edge to
+-- its outer edge, the whole length of the frame (its top and foot on the
+-- window's side, its two ends above or below it), and the outer side
+-- between them.
+function Skin.DrawerLines(frame, lines, w, open)
+  local a, b, side = lines[1], lines[2], lines[3]
+  a:ClearAllPoints()
+  b:ClearAllPoints()
+  side:ClearAllPoints()
+  if open == "TOP" or open == "BOTTOM" then
+    a:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
+    a:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 0, 0)
+    a:SetWidth(w)
+    b:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, 0)
+    b:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
+    b:SetWidth(w)
+    if open == "TOP" then
+      side:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", w, 0)
+      side:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -w, 0)
+    else
+      side:SetPoint("TOPLEFT", frame, "TOPLEFT", w, 0)
+      side:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -w, 0)
+    end
+    side:SetHeight(w)
+    return
+  end
+  a:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
+  a:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, 0)
+  a:SetHeight(w)
+  b:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 0, 0)
+  b:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
+  b:SetHeight(w)
+  if open == "RIGHT" then
+    side:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -w)
+    side:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 0, w)
+  else
+    side:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, -w)
+    side:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, w)
+  end
+  side:SetWidth(w)
 end
 
 -- The window scale moved (MailboxUI.ApplyWindowScale). A pixel line is sized
