@@ -124,10 +124,16 @@ and auctions that ended while you were away, counted.**
   plus your deposit back). Where that is not known yet, as for an auction
   posted while Postbox was not running, the row shows no gold and its
   tooltip gives the price you asked until the mail lands.
-- Mail Memory and the minimap count: each buyer's purchase counts as one
-  mail, as the game sends it. Two stacks of one item bought together are
-  one sale row, and an auction bought by several buyers a few minutes
-  apart counts each buyer's mail.
+- Mail Memory and the minimap count: sales of stackable items count as the
+  mails the game sends. On Retail that is one for each buyer's purchase. On
+  WoW Forever it is one for each item and price, however many buyers there
+  were, so a busy evening's selling no longer shows far more mail than the
+  mailbox holds.
+- Mail Memory and the minimap count, on WoW Forever: canceling an auction
+  of a stackable item counts the mail that brings it back.
+- Minimap icon: once quieted with Alt-click, it lights again when gold
+  arrives from a sale made before you quieted it, on this character or
+  another. It used to stay quiet.
 - Mail Memory and the minimap tooltip: On its way counts every sale,
   several auctions bought in one purchase included, and shows when each
   item's gold arrives, from its first sale to its last.
