@@ -1450,9 +1450,9 @@ local function Evaluate(v)
   -- EndedAway), so the icon's All characters number never reads exact
   -- beside a list that says "28+".
   local altMore, here, hereBox = false, nil, nil
-  -- `altSum`: the other characters' mail to collect and sales on their
-  -- way, not hidden (a sale landing moves one into the other, so it holds
-  -- still): what a quiet watches for a rise (MailMemory, MM.QuietAll).
+  -- `altSum`: the other characters' mail to collect, not hidden (a sale of
+  -- theirs once its gold lands): what a quiet watches for a rise
+  -- (MailMemory, MM.QuietAll).
   local altSum = 0
   if memory and Memory and type(Memory.Characters) == "function" then
     local list = Memory.Characters()
@@ -1480,7 +1480,7 @@ local function Evaluate(v)
         else
           if n > 0 or came then alts = true end
           if st.uncounted then altMore = true end
-          altSum = altSum + n + (tonumber(st.onWay) or 0)
+          altSum = altSum + n
         end
         all, boxAll = all + n, boxAll + b
         if not warn and warns and warns(st, warnMode) then warn = true end
