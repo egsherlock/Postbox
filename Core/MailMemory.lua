@@ -1035,9 +1035,19 @@ function MM.FirstLanding(watch, now)
   return first
 end
 
+-- s45. e (a sale noted) -> whether the mail its gold comes in is known, so
+-- its count needs no "+": on WoW Forever, where a stackable's sales at one
+-- price share one mail (2g, `j`), and its price was noted. Not where that
+-- mail was only matched by its gold in the record (`j` 2).
+function MM.MailKnown(e)
+  return ns.IsForever and type(e.each) == "number" and e.j ~= 2 or false
+end
+
 -- The notifications' rows still describing mail that exists: an auction's
 -- mail lands within the hour and lives thirty days. `landed`: only the
 -- ones that are mail by now (a sale on its way left out).
+-- s45: nor a sale whose gold joined a mail already told of (2g, `j`), once
+-- it has landed: that mail's own note stands for it.
 local function LivePending(watch, now, landed)
   local out = {}
   local pending = watch and type(watch.pending) == "table" and watch.pending or {}
@@ -1045,7 +1055,8 @@ local function LivePending(watch, now, landed)
   local cutoff = now - MAIL_LIFE
   for i = 1, #pending do
     if (tonumber(pending[i].t) or 0) > cutoff and not (landed and MM.OnItsWay(pending[i], now))
-        and (pending[i].lt == nil or not MM.Waits(pending[i], now)) then
+        and (pending[i].lt == nil or not MM.Waits(pending[i], now))
+        and (pending[i].j == nil or MM.OnItsWay(pending[i], now)) then
       out[#out + 1] = pending[i]
     end
   end
@@ -1075,8 +1086,9 @@ local function LivePendingCount(watch, now)
         onWay = onWay + 1
         sales = sales + (tonumber(e.f) or 1)
       else
-        count = count + 1
-        if e.f then parts = true end
+        -- (s45: a sale whose gold joined a mail counted already, `j`.)
+        if not e.j then count = count + 1 end
+        if (e.f or e.j) and not MM.MailKnown(e) then parts = true end
       end
     end
   end
@@ -4135,6 +4147,9 @@ end
 --   gl    s42 R03: a sale's, when its gold lands, as the auction house's own
 --         list of this character's auctions gave it (MM.Owned's O.Lands,
 --         MM.SaleLands); unset, its notice's time and SALE_LANDS
+--   j     s45, WoW Forever: a sale whose gold joins a mail told of already,
+--         so it is no mail of its own (A.Joins): true, a sale noted before it;
+--         2, a mail the last visit left in the box
 --
 -- Heard, never asked for: the game's own events, and post-hooks
 -- (hooksecurefunc) on the calls that place a bid, buy a commodity, cancel
@@ -4311,11 +4326,47 @@ do
     return grew
   end
 
+  -- s45. WoW Forever puts a stackable's sales in one mail an item and price:
+  -- gold that lands while a mail of that item at that price is still in the
+  -- box is added to it, and once that one is taken the next starts a new one
+  -- (measured on 333 such mails: 330 so, the other three taken as they
+  -- landed). Retail does not (three of one price side by side), so nothing
+  -- here speaks for it.
+  -- mails (a box's record), item, each -> whether a sale mail of that item at
+  -- that price is in it: its gold is the price of its count less the house's
+  -- cut, and the deposit back, a small part of it.
+  local function InBox(mails, item, each)
+    if type(mails) ~= "table" or not item then return false end
+    for i = 1, #mails do
+      local mail = mails[i]
+      if mail.kind == "sold" and A.SubjectItem(mail.subject) == item then
+        local gross = each * A.QtyOf(mail.subject)
+        local over = (tonumber(mail.money) or 0) - (gross - math.floor(gross * A.CUT / 100))
+        if over >= 0 and over <= gross / 100 then return true end
+      end
+    end
+    return false
+  end
+
+  -- pending, i, mails -> pending[i]'s `j`: true where a sale noted before it
+  -- is of its item and price, 2 where the box's record holds that mail, else
+  -- nil. Asked as a sale is noted, and again as a visit ends.
+  function A.Joins(pending, i, mails)
+    local e = pending[i]
+    local id, each = tonumber(e.i), e.each
+    if not ns.IsForever or e.k ~= "sold" or not id or type(each) ~= "number" then return nil end
+    for k = 1, i - 1 do
+      local o = pending[k]
+      if o.k == "sold" and o.each == each and tonumber(o.i) == id then return true end
+    end
+    return InBox(mails, A.Name(e), each) and 2 or nil
+  end
+
   -- One signal that an auction of this character's ended in mail: the
   -- entry it is noted in, a new one or the one another signal already made
   -- for that auction (above), and whether it is new. Nil while Mail Memory
   -- is off.
-  local function Note(kind, src, auctionID, itemID, name, qty, money, link, deposit, rate)
+  local function Note(kind, src, auctionID, itemID, name, qty, money, link, deposit, rate, each)
     if not MemoryEnabled() then return nil end
     local realm, who = Me()
     local watch = WatchFor(realm, who, true)
@@ -4370,11 +4421,14 @@ do
     -- id (two items can share a name, a reagent's qualities); by its name
     -- only where one of the two has no auction id. `each` false: a stack
     -- whose parts were asked at different prices each (A.Sold).
+    -- (s45: on WoW Forever two prices are two mails, never joined.)
     if kind == "sold" then
+      local apart = ns.IsForever and each or nil
       for i = #pending, 1, -1 do
         local e = pending[i]
         if e.k == "sold" and now - (tonumber(e.ft) or tonumber(e.t) or 0) <= PAIR
-            and MM.OnItsWay(e, now) and ((auctionID and e.a == auctionID)
+            and MM.OnItsWay(e, now) and not (apart and tonumber(e.each) and e.each ~= apart)
+            and ((auctionID and e.a == auctionID)
             or (e.each ~= nil and ((itemID and tonumber(e.i) == itemID)
               or (not (auctionID and e.a) and SameSoldItem(e, itemID, name))))) then
           -- (s42 R03: in parts, its gold's time is the notices' hour again,
@@ -4396,17 +4450,22 @@ do
       local id, icon = MM.PostedItem(entry.item)
       if id then entry.i, entry.c = id, icon end
     end
+    if kind == "sold" and each then entry.each = each end
     if #pending >= PENDING_MAX then
       local gone = table.remove(pending, 1)
-      watch.pendingMore = (tonumber(watch.pendingMore) or 0) + 1
-      watch.pendingMoreAt = math.max(tonumber(watch.pendingMoreAt) or 0, tonumber(gone and gone.t) or 0)
-      -- What it was stays told, in its item's tally (A.Over).
-      if gone then A.Over(watch, gone) end
-      -- A sale whose gold has not landed is on its way, not yet counted
-      -- (LivePendingCount).
-      if gone and MM.OnItsWay(gone, now) then
-        watch.pendingMoreWay = (tonumber(watch.pendingMoreWay) or 0) + 1
-        watch.pendingMoreWayAt = math.max(tonumber(watch.pendingMoreWayAt) or 0, tonumber(gone.t) or 0)
+      -- (s45: one that is no mail of its own is let go uncounted.)
+      if gone and gone.j then gone = nil end
+      if gone then
+        watch.pendingMore = (tonumber(watch.pendingMore) or 0) + 1
+        watch.pendingMoreAt = math.max(tonumber(watch.pendingMoreAt) or 0, tonumber(gone.t) or 0)
+        -- What it was stays told, in its item's tally (A.Over).
+        A.Over(watch, gone)
+        -- A sale whose gold has not landed is on its way, not yet counted
+        -- (LivePendingCount).
+        if MM.OnItsWay(gone, now) then
+          watch.pendingMoreWay = (tonumber(watch.pendingMoreWay) or 0) + 1
+          watch.pendingMoreWayAt = math.max(tonumber(watch.pendingMoreWayAt) or 0, tonumber(gone.t) or 0)
+        end
       end
     end
     -- s42 ah F11: a purchase's or a cancel's mail the auction house said
@@ -4414,6 +4473,10 @@ do
     local wait = (kind == "bought" or kind == "canceled") and A.delay[kind] or 0
     if wait > 0 then entry.lt = now + wait end
     pending[#pending + 1] = entry
+    if entry.each then
+      local box = StoredSnapshot()
+      entry.j = A.Joins(pending, #pending, box and box.mails)
+    end
     CharactersChanged()
     NoteArrival(realm, who)
     -- A sale is new mail when its gold lands (MM.OnItsWay, Arrived), not at
@@ -4444,10 +4507,12 @@ do
   -- calls CancelAuction for each before the first AUCTION_CANCELED comes,
   -- so the ring holds as many as one such run; past it the oldest go.
   local RING = 32
+  -- s45: how long a cancel waits for the game's own word of it (A.CancelsDue).
+  local CANCEL_WAIT = 3
   -- The last bids placed and auctions canceled, by auction id.
   local function NewRing()
     local ring = { at = 0 }
-    for i = 1, RING do ring[i] = { a = false, i = false, l = false, item = false, m = false, low = false, t = 0 } end
+    for i = 1, RING do ring[i] = { a = false, i = false, l = false, item = false, m = false, low = false, t = 0, w = 0, held = false } end
     return ring
   end
   local bids, cancels = NewRing(), NewRing()
@@ -4503,6 +4568,43 @@ do
     local slot = RingPut(cancels, auctionID)
     slot.a, slot.i, slot.l, slot.item = auctionID, itemID or false, link or false, LinkName(link) or false
     slot.m, slot.low, slot.t = false, false, Now()
+    slot.w, slot.held = time(), false
+    C_Timer.After(CANCEL_WAIT, A.CancelsDue)
+  end
+
+  -- s45. The game's own word of a cancel (AUCTION_CANCELED with the auction's
+  -- id) comes for an item's auction and not, on WoW Forever, for a
+  -- stackable's. So a cancel placed that nothing said more of CANCEL_WAIT
+  -- seconds on is noted by its placing: one mail, by its auction's id, so
+  -- the event coming late is no second one (A.Ended lets the slot go).
+  -- Not where a mailbox is open or was visited since (that visit lists its
+  -- mail), nor where the auction house answered with an error
+  -- (A.CancelFailed). One one-shot wait a cancel; the function is one for all.
+  function A.CancelsDue()
+    local now, state = Now(), MailboxState()
+    local snap = StoredSnapshot()
+    local seen = snap and tonumber(snap.seenAt) or 0
+    for i = 1, RING do
+      local slot = cancels[i]
+      if slot.a and not slot.held and now - slot.t >= CANCEL_WAIT - 0.1 then
+        if now - slot.t > INTENT_AGE or (state and state.mailboxOpen) or seen >= (slot.w or 0) then
+          slot.a = false
+        else
+          A.Ended("canceled", SRC.notice, slot.a)
+        end
+      end
+    end
+  end
+
+  -- The auction house reported an error: the oldest cancel still waiting is
+  -- the one it answers, most likely, and only the game's event says it now.
+  function A.CancelFailed()
+    local now, first = Now(), nil
+    for i = 1, RING do
+      local slot = cancels[i]
+      if slot.a and not slot.held and now - slot.t <= CANCEL_WAIT and (not first or slot.t < first.t) then first = slot end
+    end
+    if first then first.held = true end
   end
 
   -- A commodity purchase under way: what and how many (the hooks on
@@ -4806,8 +4908,11 @@ do
       rate = deposit and A.Rate(note.h) or nil
       up[auctionID] = nil
     end
+    -- (s45: its price each goes with it: which mail its gold comes in.)
+    local unit = note and tonumber(note.u)
+    if unit and unit <= 0 then unit = nil end
     local entry, new = Note("sold", SRC.notice, auctionID, note and tonumber(note.i) or nil, name or (note and Text(note.item)),
-      nil, asked, nil, deposit, rate)
+      nil, asked, nil, deposit, rate, unit)
     -- s39 f100: a commodity's price each, as it was posted, for its row's
     -- tooltip while its gold is on its way (how many went is not known).
     local each = note and tonumber(note.u)
@@ -4846,6 +4951,14 @@ do
     name = name or (slot and slot.item) or (note and Text(note.item)) or NameOfID(itemID)
     if note then up[auctionID] = nil end
     if slot then slot.a = false end
+    -- (s45: canceled twice in a row, one auction: one mail.)
+    if kind == "canceled" then
+      local watch = WatchFor(ns.Helpers.PlayerRealm(), ns.Helpers.PlayerName(), false)
+      local pending = watch and type(watch.pending) == "table" and watch.pending or nil
+      for i = pending and #pending or 0, 1, -1 do
+        if pending[i].k == "canceled" and pending[i].a == auctionID then return pending[i], false end
+      end
+    end
     return Note(kind, src, auctionID, itemID, name or nil, nil, nil, link or nil)
   end
 
@@ -5358,13 +5471,17 @@ do
         elseif onWay and e.k == "sold" and t > landsAfter and (e.gl or t + MM.SALE_LANDS) > seenAt then
           -- On its way at the look, and no mail the visit had is it: one
           -- sent since its notice (A.Fresh; an older one of its item is
-          -- another sale's, left in the box).
-          if not (A.Fresh(e) and Listed(e)) then
+          -- another sale's, left in the box). (s45: one that joins a mail
+          -- told of already is never that mail: still on its way.)
+          if e.j or not (A.Fresh(e) and Listed(e)) then
             write = write + 1
             pending[write] = e
           else
             S.n, S.matched = S.n + 1, S.matched + 1
           end
+        elseif e.j then
+          -- s45: its gold is in a mail another note stands for. Let go.
+          S.n, S.matched = S.n + 1, S.matched + 1
         elseif onWay and room <= 0 then
           -- In the visit's record; its mail answers for it first.
           if Listed(e) and e.k == "sold" then A.Fresh(e) end
@@ -5399,6 +5516,9 @@ do
         end
       end
       for i = n, write + 1, -1 do pending[i] = nil end
+      -- s45: of those left, which come in a mail of their own now: a mail the
+      -- visit took holds no more gold, one it left in the box does.
+      for i = 1, write do pending[i].j = A.Joins(pending, i, snapshot and snapshot.mails) end
       if write == 0 then watch.pending = nil end
     end
     watch.partsAt, watch.partsUntil = later, later and untilAt or nil
@@ -9919,10 +10039,10 @@ end
 --   * a new sender in the latest-senders line (one that changes as a
 --     noted sale's gold lands is taken in instead: that mail was heard);
 --   * an auction house note after the quiet: an expiry, a cancel, a win or
---     a purchase at once, a sale once its gold lands (MM.SaleLands), so
---     a sale heard before the quiet lands quietly and one heard after it
---     wakes it (the icon's one landing timer is armed while quiet:
---     MinimapButton's Evaluate);
+--     a purchase at once, a sale once its gold lands (MM.SaleLands),
+--     whether it was heard before the quiet (s45) or after it, but not
+--     where its gold joins a mail there already (2g, `j`) (the icon's one
+--     landing timer is armed while quiet: MinimapButton's Evaluate);
 --   * notes let go past the list's cap since the quiet.
 -- With Remember mailboxes off there is no quiet: New mail is the game's
 -- flag alone then.
@@ -9976,15 +10096,21 @@ do
     end
     local pending = watch.pending
     if type(pending) == "table" then
+      -- s45: by when each became mail, not when it was heard: a sale made
+      -- before the quiet wakes it as its gold lands. (Not one whose gold
+      -- joins a mail there already, `j`: no more mail than there was.)
       for i = #pending, 1, -1 do
         local e = pending[i]
-        local t = tonumber(e.t) or 0
-        if t <= at then break end
-        if e.k ~= "sold" or MM.SaleLands(e) <= now then return nil end
+        if (tonumber(e.t) or 0) <= at - MM.SALE_LANDS - MM.SALE_QUIET then break end
+        local lands = e.k == "sold" and MM.SaleLands(e) or tonumber(e.lt) or tonumber(e.t) or 0
+        if lands > at and lands <= now and not (e.j and MM.MailKnown(e)) then return nil end
       end
     end
     local more = tonumber(watch.pendingMoreAt)
     if more and more > at and more + MM.SALE_LANDS <= now then return nil end
+    -- (s45: and the sales let go before the quiet, by the newest's gold.)
+    local way = tonumber(watch.pendingMoreWayAt)
+    if way and way + MM.SALE_LANDS > at and way + MM.SALE_LANDS <= now then return nil end
     return at
   end
 
@@ -12490,7 +12616,7 @@ do
     for i = 1, pending and #pending or 0 do
       local e = pending[i]
       local k = KINDS[e.k]
-      if k and (tonumber(e.t) or 0) > cutoff and not MM.OnItsWay(e, now) and not MM.Waits(e, now) then v[6 + k] = v[6 + k] + 1 end
+      if k and (tonumber(e.t) or 0) > cutoff and not e.j and not MM.OnItsWay(e, now) and not MM.Waits(e, now) then v[6 + k] = v[6 + k] + 1 end
     end
   end
 
@@ -12858,7 +12984,10 @@ if bus then
   -- still waiting when the auction house closes: their deposits are dropped.
   registered.postWarning = bus.Register("AUCTION_HOUSE_POST_WARNING", function() MM.PostWarned() end)
   registered.postError = bus.Register("AUCTION_HOUSE_POST_ERROR", function() MM.PostFailed() end)
-  registered.auctionError = bus.Register("AUCTION_HOUSE_SHOW_ERROR", function() MM.PostFailed() end)
+  registered.auctionError = bus.Register("AUCTION_HOUSE_SHOW_ERROR", function()
+    MM.PostFailed()
+    MM.Auctions.CancelFailed()
+  end)
   registered.auctionClosed = bus.Register("AUCTION_HOUSE_CLOSED", function()
     MM.PostsClosed()
     MM.Auctions.PostsClosed()
