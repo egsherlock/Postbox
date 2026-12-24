@@ -3356,9 +3356,14 @@ end
 -- (Formatting.CoinSet).
 -------------------------------------------------------------
 
--- fs (a font string, or a font object: anything with GetFont) -> the coin
--- set for money drawn in its font.
-function RV.Coins(fs)
+-- fs (a font string, or a font object: anything with GetFont), middle ->
+-- the coin set for money drawn in its font. `middle`: the string stands on
+-- the middle of a row an even number of units tall (the one-line rows). There
+-- the client's own rounding is known (RV.LineAt for the digits; a texture an
+-- odd number of units tall starts half a unit up), so the coin is moved by
+-- what is really drawn: without it a coin at 13 units stood 0.9 high, as
+-- measured on Elliott's screenshot of 2026-12-24.
+function RV.Coins(fs, middle)
   local Fm = ns.Core.Formatting
   if not (fs and fs.GetFont) then return Fm.DefaultCoins() end
   local face, size = RV.FaceOf(fs)
@@ -3366,7 +3371,13 @@ function RV.Coins(fs)
   local asc = face[1] * size
   local line = asc + face[2] * size
   local h = floor(RV.DIGIT * size * 16 / 14 + 0.5)
-  local off = floor(asc + 0.5) - RV.DIGIT * size / 2 - line / 2
+  local off
+  if middle then
+    local _, base = RV.LineAt(face, size, 0, 0)
+    off = base - RV.DIGIT * size / 2 + (h % 2) / 2
+  else
+    off = floor(asc + 0.5) - RV.DIGIT * size / 2 - line / 2
+  end
   return Fm.CoinSet(h, -floor(off + 0.5), Fm.COIN_GAP)
 end
 
@@ -3481,7 +3492,7 @@ do
     local UI = ns.MailboxUI
     if not (UI and UI.GetGoldLook) then return nil end
     if UI.GetGoldLook(layout and layout.arrangement) ~= "coins" then return nil end
-    return RV.Coins(fs)
+    return RV.Coins(fs, not (layout and layout.arrangement == "large"))
   end
 
   -- fs, text -> the room the coins of a text measured in `fs` take, which
