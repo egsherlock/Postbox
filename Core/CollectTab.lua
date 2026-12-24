@@ -3332,10 +3332,12 @@ end
 -- Sent's, the rows' coins, the options' drawings, the Send tab), drawn by
 -- one builder (Formatting.FormatMoneyIcons) from one set per font: RV.Coins.
 --
--- SIZE AND PLACE, by rule from the font the figure is drawn in. A coin is
--- as tall as the font's size, as the game's own money strings make theirs
--- (its art fills 14 of the texture's 16 rows, centred), and never taller
--- than the line it stands on. The client centres an inline texture on its
+-- SIZE AND PLACE, by rule from the font the figure is drawn in. A coin's
+-- art is as tall as the digits beside it (RV.DIGIT of the font's size; the
+-- art fills 14 of the texture's 16 rows, centred, so the texture is that
+-- much taller), to the nearest whole unit. Until s49 the texture was the
+-- font's size, as the game's own money strings make theirs, and the coin
+-- stood taller than its figure (Elliott, 2026-12-24). The client centres an inline texture on its
 -- line, but puts the digits on the baseline the face's ascent under the
 -- line's top (RV.LineAt), so the digits' middle is off the line's by
 -- round(ascent) - (DIGIT + ascent + descent) / 2 of the size, which moves
@@ -3363,7 +3365,7 @@ function RV.Coins(fs)
   if size <= 0 then size = 12 end
   local asc = face[1] * size
   local line = asc + face[2] * size
-  local h = min(floor(size + 0.5), floor(line))
+  local h = floor(RV.DIGIT * size * 16 / 14 + 0.5)
   local off = floor(asc + 0.5) - RV.DIGIT * size / 2 - line / 2
   return Fm.CoinSet(h, -floor(off + 0.5), Fm.COIN_GAP)
 end

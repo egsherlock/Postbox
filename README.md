@@ -343,7 +343,7 @@ long ago it was seen; it never pretends to be live. When unread mail it
 remembers was opened on another computer, or with Postbox off, your own
 box's number wears a ? (249?) and its foot says "Some mail was opened
 since.", until your next visit (while new mail is announced it reads 249+
-instead, and the ? comes back once you quiet it). Mail you sent or
+instead, and the ? comes back once you snooze it). Mail you sent or
 returned to one of your characters since then is listed on top, so you
 know what is waiting there. Mail that came since you last looked glows softly as the window opens, then fades. Hover a mail to see what it holds. A character you no longer play can be hidden (right-click
 it in the list, or tick it under Options > General > Characters > **Hidden
@@ -569,11 +569,11 @@ icon steps aside.
   icon off the map it stays off. Glow color, Pulse and Shadow you set
   before a kind had its own stay what every kind wears until you change
   that kind's; Reset this tab clears them all.
-- **Alt-click the icon** to quiet it, whichever kind it shows (New mail, Mail
+- **Alt-click the icon** to snooze it, whichever kind it shows (New mail, Mail
   waiting here or Mail on other characters), until more mail comes for any of
   your characters: it wears Nothing waiting's look with a small zZ and no
   count (the zZ shows at no other time), nothing is marked read, and the
-  tooltip still counts your mail and says when you quieted it. It lasts
+  tooltip still counts your mail and says when you snoozed it. It lasts
   through a reload or a quick relog, and ends when more mail comes, a sale's
   gold included, when you open the mailbox, or when you log in after an hour
   or more away; Alt-click again undoes it. With Nothing waiting unticked, the

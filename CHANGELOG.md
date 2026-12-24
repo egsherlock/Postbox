@@ -33,6 +33,9 @@ and auctions that ended while you were away, counted.**
 - **Gold down to silver or copper everywhere** (arranging, the Gold column's
   card): Down to now reaches History and Larger mail rows too, so a mail
   reads the same after you collect it.
+- **Coins the size of the figures** (every list with Gold written as Coins,
+  and the totals under the list): each coin is as tall as the numbers
+  beside it. They stood taller.
 - Also: the counts on the gray rows past the game's 100 ("× 107") start at
   the left of their column, one under another (Mail tab and Mail Memory);
   the History clock (Mail tab) is a touch smaller, with the same room
@@ -70,17 +73,17 @@ and auctions that ended while you were away, counted.**
 
 ### Minimap icon
 
-- **Alt-click quiets every kind** (minimap icon): New mail, Mail waiting
+- **Alt-click snoozes every kind** (minimap icon): New mail, Mail waiting
   here or Mail on other characters. The icon rests as Nothing waiting until
   more mail comes for any of your characters; Alt-click again to undo the
-  quiet. With Nothing waiting unticked, the icon is off the map until then.
-- **zZ means quieted** (minimap icon): the small zZ shows only while you have
-  quieted the icon, so mail you put off no longer looks like no mail. With
+  snooze. With Nothing waiting unticked, the icon is off the map until then.
+- **zZ means snoozed** (minimap icon): the small zZ shows only while you have
+  snoozed the icon, so mail you put off no longer looks like no mail. With
   nothing waiting the icon is plain, and the Snooze mark tick (Options >
   Minimap) is gone.
-- **A long break ends the quiet** (minimap icon): log in after an hour or
+- **A long break ends the snooze** (minimap icon): log in after an hour or
   more away and the icon shows your mail again. A /reload or a quick relog
-  keeps it quiet.
+  keeps it snoozed.
 - **One icon at a time** (minimap icon): changing from one kind to another,
   the old icon fades out before the new one fades in, so the two never show
   at once.
@@ -150,8 +153,8 @@ and auctions that ended while you were away, counted.**
   mailbox holds.
 - Mail Memory and the minimap count, on WoW Forever: canceling an auction
   of a stackable item counts the mail that brings it back.
-- Minimap icon: once quieted with Alt-click, it lights again when gold
-  arrives from a sale made before you quieted it, on this character or
+- Minimap icon: once snoozed with Alt-click, it lights again when gold
+  arrives from a sale made before you snoozed it, on this character or
   another. It used to stay quiet.
 - Mail Memory and the minimap tooltip: On its way counts every sale,
   several auctions bought in one purchase included, and shows when each
@@ -162,7 +165,7 @@ and auctions that ended while you were away, counted.**
   until the last of it is in and you have visited the mailbox, a second
   visit soon after the first included, and then goes.
 - Minimap icon and its count, and Mail Memory: while your sales' gold is
-  on its way, the icon keeps its look, quieted included, and the count
+  on its way, the icon keeps its look, snoozed included, and the count
   shows no "+"; both change when the first sale's gold arrives, an hour
   after the sale. A letter from anyone else in that hour still shows at
   once.
