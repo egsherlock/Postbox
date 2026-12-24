@@ -431,7 +431,7 @@ Warnings first, Expiring soonest, Most mail, Name or Last played.
 
 - **Names complete in place** from your favorites, recent contacts, alts,
   guild, friends (Battle.net included) and players you grouped with
-  recently; **Options > Send tab** chooses which sources are offered,
+  recently; **Options > Send tab** chooses who is suggested as you type,
   and two more come after your own lists: **Offer players you
   whispered** (on) and **Offer players near you** (off). Tab and
   Shift+Tab walk the suggestions, Enter takes the whole name, and the
@@ -439,7 +439,7 @@ Warnings first, Expiring soonest, Most mail, Name or Last played.
   hide it; the star at its end favorites it.
 - **Choose the bar's buttons:** right-click the recipient bar to hide
   Recent, Alts, Friends or Guild. A hidden button's names are still
-  offered as you type and under All.
+  under All.
 - **Pin a name** with the small pin in the Recipient box and that
   character starts every mailbox with it: a miner that always mails your
   banker. The Subject box has the same pin. A pinned box keeps its words

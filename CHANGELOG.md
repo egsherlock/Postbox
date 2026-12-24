@@ -53,7 +53,12 @@ and auctions that ended while you were away, counted.**
 - **Choose the recipient bar's buttons** (Send tab, right-click the bar;
   Options > Send tab > Recipients > Buttons on the bar): show or hide
   Recent, Alts, Friends and Guild. A hidden button's names are still
-  offered as you type and under All; the star and All always stay.
+  under All; the star and All always stay.
+- **Choose who is suggested as you type** (Options > Send tab > Suggested
+  as you type): the Offer ticks are now only about typing. All and Manage
+  Recipients list everyone, and a tick no longer takes a button off the
+  bar. Your bar stays as it was: a button a tick had hidden is unticked in
+  Buttons on the bar, where you can bring it back.
 - **Choose the keys that send** (Options > Send tab > Keys): Ctrl+Enter,
   Shift+Enter or Ctrl+Shift+Enter. Ctrl+Enter is still the default, and
   the tick above it still turns the keys off.
