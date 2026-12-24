@@ -8,6 +8,9 @@
   Postbox asks again without the "No list yet" message, as the list nearly
   always comes a moment later. If it still doesn't come, the title bar says
   so, and that a /reload helps.
+- **Coins level with their figures** (every list with Gold written as Coins):
+  each coin now sits in line with the numbers beside it, in every window
+  style, font and text size.
 
 ## 2.2.0
 

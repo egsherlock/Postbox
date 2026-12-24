@@ -3337,16 +3337,17 @@ end
 -- art fills 14 of the texture's 16 rows, centred, so the texture is that
 -- much taller), to the nearest whole unit. Until s49 the texture was the
 -- font's size, as the game's own money strings make theirs, and the coin
--- stood taller than its figure (Elliott, 2026-12-24). The client centres an inline texture on its
--- line, but puts the digits on the baseline the face's ascent under the
+-- stood taller than its figure (Elliott, 2026-12-24). The client centres an
+-- inline texture on its line, but puts the digits on the baseline the face's ascent under the
 -- line's top (RV.LineAt), so the digits' middle is off the line's by
 -- round(ascent) - (DIGIT + ascent + descent) / 2 of the size, which moves
 -- with the size as the baseline rounds: up to 0.9 of a unit up in Friz
 -- Quadrata and 0.75 down in Expressway between sizes 9 and 19, 1.1 in
 -- Barlow, 3 in HWT Artz. A coin centred on the line sat that far high or
 -- low as the text size, the face or the style moved. So the coin is moved
--- by it, in whole units (the escape takes no fraction): its middle within
--- half a unit of the digits' at every size, in every face RV.FACES knows
+-- by it, whole units by the escape's offset and the rest by the part of the
+-- art it draws (Formatting.CoinSet, `low`): its middle on the digits' at
+-- every size, in every face RV.FACES knows
 -- and in the common proportions for one it does not. It stands
 -- COIN_GAP units after the figure (Formatting.COIN_GAP), the texture's
 -- own offset, so no space character is needed.
@@ -3356,29 +3357,37 @@ end
 -- (Formatting.CoinSet).
 -------------------------------------------------------------
 
--- fs (a font string, or a font object: anything with GetFont), middle ->
+-- What the client draws, measured by fitting the game's own coin art to four
+-- of Elliott's screenshots (2026-12-24, .dev/audit/s51-coin): the digits
+-- stand on whole pixels, the coin floats: its middle is the line's own,
+-- fractions and all. So whole units alone left it up to a pixel off, high
+-- one build and low the next; the fraction is the set's `low`.
+--
+-- fs (a font string, or a font object: anything with GetFont), middle, k ->
 -- the coin set for money drawn in its font. `middle`: the string stands on
--- the middle of a row an even number of units tall (the one-line rows). There
--- the client's own rounding is known (RV.LineAt for the digits; a texture an
--- odd number of units tall starts half a unit up), so the coin is moved by
--- what is really drawn: without it a coin at 13 units stood 0.9 high, as
--- measured on Elliott's screenshot of 2026-12-24.
-function RV.Coins(fs, middle)
+-- the middle of a row an even number of units tall (the one-line rows), so
+-- where a unit is one pixel its line's top is known to fall between two (at
+-- 13 units, 0.45 short), and the digits' rounding is counted with the rest.
+-- `k`: screen pixels to a unit (RV.PxOf); nil: 1.
+function RV.Coins(fs, middle, k)
   local Fm = ns.Core.Formatting
   if not (fs and fs.GetFont) then return Fm.DefaultCoins() end
   local face, size = RV.FaceOf(fs)
   if size <= 0 then size = 12 end
+  k = k or 1
   local asc = face[1] * size
   local line = asc + face[2] * size
   local h = floor(RV.DIGIT * size * 16 / 14 + 0.5)
+  -- How far the digits' middle stands under the line's.
   local off
-  if middle then
+  if middle and k == 1 then
     local _, base = RV.LineAt(face, size, 0, 0)
-    off = base - RV.DIGIT * size / 2 + (h % 2) / 2
+    off = base - RV.DIGIT * size / 2
   else
-    off = floor(asc + 0.5) - RV.DIGIT * size / 2 - line / 2
+    off = floor(asc * k + 0.5) / k - RV.DIGIT * size / 2 - line / 2
   end
-  return Fm.CoinSet(h, -floor(off + 0.5), Fm.COIN_GAP)
+  local whole = floor(off + 0.5)
+  return Fm.CoinSet(h, -whole, Fm.COIN_GAP, off - whole)
 end
 
 -------------------------------------------------------------
@@ -3492,14 +3501,8 @@ do
     local UI = ns.MailboxUI
     if not (UI and UI.GetGoldLook) then return nil end
     if UI.GetGoldLook(layout and layout.arrangement) ~= "coins" then return nil end
-    -- (Where a unit is one pixel, a pixel-perfect UI scale: at any other the
-    -- client's rounding is in pixels, and the plain rule is the nearer.)
-    local middle = not (layout and layout.arrangement == "large")
-    if middle then
-      local host = fs.GetEffectiveScale and fs or (fs.GetParent and fs:GetParent())
-      middle = host ~= nil and RV.PxOf(host) == 1
-    end
-    return RV.Coins(fs, middle)
+    local host = fs.GetEffectiveScale and fs or (fs.GetParent and fs:GetParent()) or nil
+    return RV.Coins(fs, not (layout and layout.arrangement == "large"), host and RV.PxOf(host) or 1)
   end
 
   -- fs, text -> the room the coins of a text measured in `fs` take, which

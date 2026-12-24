@@ -294,28 +294,41 @@ Formatting.COIN_GAP = COIN_GAP
 
 -- The sets made, by key, and how many: a handful (one per font size and
 -- face a surface draws money in), let go whole past COIN_SETS_MAX.
-local coinSets, coinSetCount, COIN_SETS_MAX = {}, 0, 24
+local coinSets, coinSetCount, COIN_SETS_MAX = {}, 0, 48
 
 -- h, dy, gap -> the coins h units tall, `dy` units up from the line's centre
 -- (negative: down) and `gap` units right of what comes before them: a table
 -- of the escapes (gold, silver, copper) and the room each takes across (w),
 -- which a string's measure leaves out. Made once per (h, dy, gap) and kept.
-function Formatting.CoinSet(h, dy, gap)
+-- `low`: how far below that the art stands, a fraction of a unit between
+-- -0.5 (up) and 0.5 (down); nil: none. The escape takes whole units only, so
+-- the fraction is made by the part of the art it draws: a window one unit
+-- short of the art's height, slid over it by up to half a unit either way
+-- (the escape's own size and crop fields, as the game's
+-- CreateTextureMarkup writes them; the art is 16 rows, counted here in
+-- tenths). Its first and last rows are clear, so nothing seen is cut.
+function Formatting.CoinSet(h, dy, gap, low)
   h = floor(tonumber(h) or ICON_SIZE)
   if h < 1 then h = 1 end
   dy, gap = floor(tonumber(dy) or 0), floor(tonumber(gap) or COIN_GAP)
-  local key = (h * 1000 + dy + 500) * 100 + gap
+  low = low and h > 2 and math.max(-0.5, math.min(0.5, low)) or nil
+  local top = low and floor((80 - 160 * low) / h + 0.5) or nil
+  local key = ((h * 1000 + dy + 500) * 100 + gap) * 1000 + (top or 999)
   local set = coinSets[key]
   if set then return set end
   if coinSetCount >= COIN_SETS_MAX then
     for k in pairs(coinSets) do coinSets[k] = nil end
     coinSetCount = 0
   end
+  local shape = format("%d:%d:%d:%d", h, h, gap, dy)
+  if top then
+    shape = format("%d:%d:%d:%d:160:160:0:160:%d:%d", h - 1, h, gap, dy, top, top + floor(160 * (h - 1) / h + 0.5))
+  end
   set = {
-    gold = format("|TInterface\\MoneyFrame\\UI-GoldIcon:%d:%d:%d:%d|t", h, h, gap, dy),
-    silver = format("|TInterface\\MoneyFrame\\UI-SilverIcon:%d:%d:%d:%d|t", h, h, gap, dy),
-    copper = format("|TInterface\\MoneyFrame\\UI-CopperIcon:%d:%d:%d:%d|t", h, h, gap, dy),
-    w = h + gap, h = h, dy = dy, gap = gap,
+    gold = format("|TInterface\\MoneyFrame\\UI-GoldIcon:%s|t", shape),
+    silver = format("|TInterface\\MoneyFrame\\UI-SilverIcon:%s|t", shape),
+    copper = format("|TInterface\\MoneyFrame\\UI-CopperIcon:%s|t", shape),
+    w = h + gap, h = h, dy = dy, gap = gap, low = low or 0,
   }
   coinSets[key] = set
   coinSetCount = coinSetCount + 1
