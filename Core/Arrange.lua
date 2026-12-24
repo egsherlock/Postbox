@@ -7060,7 +7060,10 @@ local function FillColumn(id, y)
   local choices, current, set = AR.Choices(spec.choice)
   insp.set = set
   if #choices > 0 then
-    y = PutKicker(L()["COL_SHOW"], y)
+    -- The slots' and the age's answers are one figure written two ways; the
+    -- others pick what shows, or when.
+    local written = spec.choice == "slots" or spec.choice == "age"
+    y = PutKicker(L()[written and "ARRANGE_WRITTEN_AS" or "COL_SHOW"], y)
     -- The age's kind first, then that kind's formats.
     if spec.choice == "age" then y = PutSegs(shown and true or false, y) end
     for i = 1, #choices do

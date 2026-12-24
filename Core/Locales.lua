@@ -460,6 +460,7 @@ L["OPT_GOLD_BOTH"]             = "Earned and spent"
 L["OPT_GOLD_EARNED"]           = "Earned only"
 L["OPT_GOLD_SPENT"]            = "Spent only"
 L["OPT_GOLD_AS"]               = "Written as"
+L["ARRANGE_WRITTEN_AS"]        = "Written as"
 L["OPT_GOLD_LETTERS"]          = "Letters"
 L["OPT_GOLD_COINS"]            = "Coins"
 -- s32 widths
@@ -2580,6 +2581,7 @@ if GetLocale() == "frFR" then
   L["OPT_GOLD_EARNED"]           = "Gagné seulement"
   L["OPT_GOLD_SPENT"]            = "Dépensé seulement"
   L["OPT_GOLD_AS"]               = "Écrit en"
+  L["ARRANGE_WRITTEN_AS"]        = "Écrit comme"
   L["OPT_GOLD_LETTERS"]          = "Lettres"
   L["OPT_GOLD_COINS"]            = "Pièces"
   -- s32 widths
@@ -4082,6 +4084,7 @@ if GetLocale() == "deDE" then
   L["OPT_GOLD_EARNED"]           = "Nur Einnahmen"
   L["OPT_GOLD_SPENT"]            = "Nur Ausgaben"
   L["OPT_GOLD_AS"]               = "Geschrieben als"
+  L["ARRANGE_WRITTEN_AS"]        = "Geschrieben als"
   L["OPT_GOLD_LETTERS"]          = "Buchstaben"
   L["OPT_GOLD_COINS"]            = "Münzen"
   -- s32 widths
@@ -5708,6 +5711,7 @@ if esLocale == "esES" or esLocale == "esMX" then
   L["OPT_GOLD_EARNED"]           = "Solo ganado"
   L["OPT_GOLD_SPENT"]            = "Solo gastado"
   L["OPT_GOLD_AS"]               = "Escrito con"
+  L["ARRANGE_WRITTEN_AS"]        = "Escrito como"
   L["OPT_GOLD_LETTERS"]          = "Letras"
   L["OPT_GOLD_COINS"]            = "Monedas"
   -- s32 widths
@@ -7384,6 +7388,7 @@ L["OPT_GOLD_BOTH"]             = "Получено и потрачено"
 L["OPT_GOLD_EARNED"]           = "Только полученное"
 L["OPT_GOLD_SPENT"]            = "Только потраченное"
 L["OPT_GOLD_AS"]               = "Записывать"
+L["ARRANGE_WRITTEN_AS"]        = "Записывать"
 L["OPT_GOLD_LETTERS"]          = "Буквы"
 L["OPT_GOLD_COINS"]            = "Монеты"
 -- s32 widths
@@ -8818,6 +8823,7 @@ if GetLocale() == "zhCN" then
   L["OPT_GOLD_EARNED"]         = "仅收入"
   L["OPT_GOLD_SPENT"]          = "仅支出"
   L["OPT_GOLD_AS"]             = "显示方式"
+  L["ARRANGE_WRITTEN_AS"]        = "显示方式"
   L["OPT_GOLD_LETTERS"]        = "文字"
   L["OPT_GOLD_COINS"]          = "钱币"
   -- s32 widths
@@ -10421,6 +10427,7 @@ if GetLocale() == "zhTW" then
   L["OPT_GOLD_EARNED"]         = "僅收入"
   L["OPT_GOLD_SPENT"]          = "僅支出"
   L["OPT_GOLD_AS"]             = "顯示方式"
+  L["ARRANGE_WRITTEN_AS"]        = "顯示方式"
   L["OPT_GOLD_LETTERS"]        = "文字"
   L["OPT_GOLD_COINS"]          = "錢幣"
   -- s32 widths

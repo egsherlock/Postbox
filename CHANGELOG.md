@@ -36,7 +36,8 @@ and auctions that ended while you were away, counted.**
 - **Coins the size of the figures** (every list with Gold written as Coins,
   and the totals under the list): each coin is as tall as the numbers
   beside it. They stood taller.
-- Also: the counts on the gray rows past the game's 100 ("× 107") start at
+- Also: arranging, the Slots card and History's Age card head their choice
+  Written as, like Gold's; the counts on the gray rows past the game's 100 ("× 107") start at
   the left of their column, one under another (Mail tab and Mail Memory);
   the History clock (Mail tab) is a touch smaller, with the same room
   around it as Sort and Combined bag.
