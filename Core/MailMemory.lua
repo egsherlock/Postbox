@@ -1071,9 +1071,11 @@ function MM.FirstLanding(watch, now)
 end
 
 -- s45. e (a sale noted) -> whether the mail its gold comes in is known, so
--- its count needs no "+": on WoW Forever, where a stackable's sales at one
--- price share one mail (2g, `j`), and its price was noted. Not where that
--- mail was only matched by its gold in the record (`j` 2).
+-- its count needs no "+": a stackable's sales at one price share one mail
+-- (2g, `j`), and its price was noted. Not where that mail was only matched
+-- by its gold in the record (`j` 2). On WoW Forever only: there 333 mails
+-- say so; on Retail it is Blizzard's word (A.Joins) and no mail seen yet,
+-- so the count is the same and keeps its "+".
 function MM.MailKnown(e)
   return ns.IsForever and type(e.each) == "number" and e.j ~= 2 or false
 end
@@ -4467,12 +4469,15 @@ do
     return grew
   end
 
-  -- s45. WoW Forever puts a stackable's sales in one mail an item and price:
+  -- s45. The game puts a stackable's sales in one mail an item and price:
   -- gold that lands while a mail of that item at that price is still in the
   -- box is added to it, and once that one is taken the next starts a new one
-  -- (measured on 333 such mails: 330 so, the other three taken as they
-  -- landed). Retail does not (three of one price side by side), so nothing
-  -- here speaks for it.
+  -- (measured on WoW Forever, on 333 such mails: 330 so, the other three
+  -- taken as they landed). s51: Retail by the same rule. Blizzard's preview
+  -- of its auction house (8.3, October 2019) says the mail of sold auctions
+  -- of one item at one price is made one; until then one saved box with
+  -- three such mails side by side had it left out. The count there keeps
+  -- its "+" (MM.MailKnown).
   -- mails (a box's record), item, each -> whether a sale mail of that item at
   -- that price is in it: its gold is the price of its count less the house's
   -- cut, and the deposit back, a small part of it.
@@ -4495,7 +4500,7 @@ do
   function A.Joins(pending, i, mails)
     local e = pending[i]
     local id, each = tonumber(e.i), e.each
-    if not ns.IsForever or e.k ~= "sold" or not id or type(each) ~= "number" then return nil end
+    if e.k ~= "sold" or not id or type(each) ~= "number" then return nil end
     for k = 1, i - 1 do
       local o = pending[k]
       if o.k == "sold" and o.each == each and tonumber(o.i) == id then return true end
@@ -4578,9 +4583,9 @@ do
     -- id (two items can share a name, a reagent's qualities); by its name
     -- only where one of the two has no auction id. `each` false: a stack
     -- whose parts were asked at different prices each (A.Sold).
-    -- (s45: on WoW Forever two prices are two mails, never joined.)
+    -- (s45: two prices are two mails, never joined.)
     if kind == "sold" then
-      local apart = ns.IsForever and each or nil
+      local apart = each or nil
       for i = #pending, 1, -1 do
         local e = pending[i]
         if e.k == "sold" and now - (tonumber(e.ft) or tonumber(e.t) or 0) <= PAIR

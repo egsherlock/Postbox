@@ -375,8 +375,9 @@ Warnings first, Expiring soonest, Most mail, Name or Last played.
   tooltip says when it sold and the price each where Postbox knows it.
   Two sales or more share one line, "On its way" and "12 sales", whose
   tooltip lists them by item. Once the gold lands, the row says AH Sold.
-  On WoW Forever the game puts an item's sales at one price in one mail,
-  so they count, and show, as that one mail.
+  The game puts an item's sales at one price in one mail, so they count,
+  and show, as that one mail (on Retail with a "+", for the odd time it
+  sends more).
 - **Auctions that ended while you were away:** an auction of a single
   item whose time ran out with no sale heard counts as one mail and shows
   in gray as "AH Ended" with the item, in Mail Memory and the minimap

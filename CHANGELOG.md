@@ -12,6 +12,12 @@
   each coin now sits in line with the numbers beside it, in every window
   style, font and text size.
 
+### Fixed
+
+- Mail Memory and the minimap count, on Retail: selling an item bit by bit
+  counts as one mail for each price, as on WoW Forever since 2.2.0. The
+  count shows a "+" there, for the odd time the game sends more.
+
 ## 2.2.0
 
 **Reply from the letter you are reading, a side rack for sending by kind,
@@ -156,11 +162,10 @@ and auctions that ended while you were away, counted.**
   plus your deposit back). Where that is not known yet, as for an auction
   posted while Postbox was not running, the row shows no gold and its
   tooltip gives the price you asked until the mail lands.
-- Mail Memory and the minimap count: sales of stackable items count as the
-  mails the game sends. On Retail that is one for each buyer's purchase. On
-  WoW Forever it is one for each item and price, however many buyers there
-  were, so a busy evening's selling no longer shows far more mail than the
-  mailbox holds.
+- Mail Memory and the minimap count, on WoW Forever: selling an item bit by
+  bit no longer counts as lots of mails. The game puts the gold for one item
+  at one price into one mail, however many people bought it, so Postbox
+  counts it as one.
 - Mail Memory and the minimap count, on WoW Forever: canceling an auction
   of a stackable item counts the mail that brings it back.
 - Minimap icon: once snoozed with Alt-click, it lights again when gold
