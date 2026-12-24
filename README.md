@@ -210,7 +210,8 @@ instead, or be deleted the moment Postbox empties it (**Done mail**,
   again as it ends), while rows are picked, and in History or another
   character's box until you are back on your own list.
 - **An opened letter has Reply** where the game says it can be answered
-  (a letter from another player): it opens the Send tab addressed to them.
+  (a letter from another player): it opens the Send tab addressed to them,
+  and asks first if you have a mail started there.
   Auction house mail and the game's own mail have none.
 - **An opened mail's Delete is grayed** where the game will not delete the
   mail for what it still holds, with the reason in its tooltip; a delete
