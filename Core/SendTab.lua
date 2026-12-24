@@ -1249,6 +1249,13 @@ local function FinishSend(outcome)
     -- Attachments still queued: the next mail goes out from here and the
     -- draft stands until the last one has. ContinueQueue settles it itself.
     if ContinueQueue(panel, pending) then
+      -- The gold went with this mail: out of the boxes now, so a run that
+      -- stops short and is pressed again never sends it a second time.
+      if (pending.gold or 0) > 0 then
+        panel.GoldBox:SetText("")
+        panel.SilverBox:SetText("")
+        panel.CopperBox:SetText("")
+      end
       SetSendButtonBusy(panel, true, true)
       return
     end
@@ -2525,11 +2532,12 @@ function ST.PrepareReply(recipient, subject, confirmed)
   end
 
   ST.SetRecipient(panel, recipient)
-  panel._replySubject = subject or ""
 
   if panel.SubjectBox then
     panel.SubjectBox:SetText(subject or "")
     panel.SubjectBox:SetCursorPosition(0)
+    -- As the box holds it (cut to its length), for ST.Begun.
+    panel._replySubject = FieldText(panel.SubjectBox)
   end
   if panel.BodyBox then
     panel.BodyBox:SetText("")

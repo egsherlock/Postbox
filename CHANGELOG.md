@@ -179,7 +179,9 @@ and auctions that ended while you were away, counted.**
   tick, as New mail's does (Options > Minimap, When it shows); its box
   looked empty.
 - Send tab: when one press sends several mails, each carries the subject
-  and message you pressed Send on, whatever you type while they go out.
+  and message you pressed Send on, whatever you type while they go out. If
+  a later one is not sent, the gold that went with the first is out of the
+  gold boxes.
 - Send tab, EllesmereUI style: the Sent clock and Send mail are one button
   again with EllesmereUI 10's new button look, rounded or square to match
   your EllesmereUI buttons.
