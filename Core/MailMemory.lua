@@ -5236,7 +5236,8 @@ do
     for j = 1, RING do
       local slot = cancels[j]
       if slot.back and shown[slot.n] ~= 2 then
-        if time() - (slot.w or 0) <= BACK then
+        -- (s47: not one another note stands for already: it sold since.)
+        if time() - (slot.w or 0) <= BACK and not MM.Owned.Held(watch, slot.n) then
           slot.a, slot.t = slot.n, Now()
           A.Ended("canceled", SRC.notice, slot.n)
         else
@@ -5754,8 +5755,12 @@ do
         local e = pending[i]
         local t = tonumber(e.t) or 0
         local held = write
-        -- (s42 ah F11: or whose mail lands after the look, `lt`.)
-        if t > seenAt or (tonumber(e.lt) or 0) > seenAt then
+        -- (s42 ah F11: or whose mail lands after the look, `lt`. s47: never an
+        -- auction noted as ended: the auction house's list shows a sale until
+        -- its gold is sent, so one gone from it has its mail in the box, and
+        -- this look has seen or taken it. Kept, its `lt` lit the icon an hour
+        -- later over a box already emptied.)
+        if t > seenAt or ((tonumber(e.lt) or 0) > seenAt and e.k ~= "ended") then
           write = write + 1
           pending[write] = e
         elseif onWay and e.k == "sold" and t > landsAfter and (e.gl or t + MM.SALE_LANDS) > seenAt then
