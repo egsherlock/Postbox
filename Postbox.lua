@@ -632,6 +632,35 @@ local function SettleGoldLook(fresh, savedBy)
   db.goldLookOne = "2.2"
 end
 
+-- 2.2: the Offer switches (Options > Send tab) choose only what is suggested
+-- as you type, and Buttons on the bar alone which buttons stand on the
+-- recipient bar (Core/MailboxUI.lua, UI.GetBarButton). Until now an Offer
+-- switch that was off took its button off the bar too, so a player with one
+-- off has that button unticked, and the bar after the update is the bar
+-- before it. A button with a choice saved keeps it. Once only, by its own
+-- mark at the root, kept through Reset everything (CENSUS_KEEP): after it,
+-- an Offer switch turned off leaves the bar alone at every load. `fresh`:
+-- no saved variables, so nothing to carry.
+local BAR_SETTLED = "barButtons"
+
+local function SettleBarButtons(fresh)
+  local db = PostboxDB
+  if type(db) ~= "table" or db[BAR_SETTLED] ~= nil then return end
+  local profile = db.profile
+  if not fresh and type(profile) == "table" then
+    local UI = ns.MailboxUI
+    if not (UI and type(UI.SetOption) == "function" and type(UI.OfferKey) == "function"
+        and type(UI.BAR_KEYS) == "table") then
+      return
+    end
+    for id, key in pairs(UI.BAR_KEYS) do
+      -- Through the setter, which forgets what the settings memo read.
+      if profile[UI.OfferKey(id)] == false and profile[key] == nil then UI.SetOption(key, false) end
+    end
+  end
+  db[BAR_SETTLED] = "2.2"
+end
+
 -- 2.2: the side rack takes the "+"'s place and is always out on the Send
 -- tab (Core/KindLine.lua); the "+" no longer shows or hides it. Where a 2.2
 -- build before that hid it (profile.kindLineHidden), the saved choice goes,
@@ -3851,7 +3880,8 @@ ns.Events.Register("ADDON_LOADED", function(_, loadedAddon)
   -- Each settled once, as Upgrade runs its steps: one that fails is
   -- reported, and the rest of the setup below goes on.
   for _, settle in ipairs({ SettleGridDefault, SettleGroupOrder, SettleGridShown, SettleHiddenRecipients,
-      SettleAttachHover, SettleHistoryShape, SettleWarnSwitches, SettleGoldLook, SettleRackShown }) do
+      SettleAttachHover, SettleHistoryShape, SettleWarnSwitches, SettleGoldLook, SettleBarButtons,
+      SettleRackShown }) do
     local ok, err = pcall(settle, ns.freshInstall, savedBy)
     if not ok then NoteError(err) end
     if not ok and type(geterrorhandler) == "function" then

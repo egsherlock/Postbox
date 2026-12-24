@@ -1753,28 +1753,27 @@ function CS.SaveRecipient(name)
 end
 
 -------------------------------------------------------------
--- Which sources are offered
+-- Which sources are suggested as you type
 --
 -- The options' Send tab has a switch per source (MailboxUI, offerAlts and its
--- three neighbours). A source switched off is still COLLECTED -- its names
--- keep the client's own autocomplete leftovers (`other`) from offering them
--- under another heading -- but none of them is handed out: not in the To:
--- box's suggestions, not in the picker, not in Manage Recipients, which asks
--- SourceOn for its tiles itself. What the player curated stays his whatever
--- the switches say: a favorite is offered under Favorites, a name added by
--- hand under Added by you once no source still offering it holds it, and no
--- favorite, hidden mark or note is ever touched by a switch.
+-- neighbours), and each says one thing: whether its names are suggested in
+-- the To: box. A source switched off is still COLLECTED -- its names keep the
+-- client's own autocomplete leftovers (`other`) from suggesting them under
+-- another heading -- and every list a player opens has it all the same: the
+-- bar's lists, All and Manage Recipients ask with `includeOff`
+-- (CS.BuildSuggestions). What the player curated is suggested whatever the
+-- switches say: a favorite, and a name added by hand once no source still
+-- suggesting it holds it.
 --
 -- People recently grouped with (`grouped`) have a switch of their own, though
--- no tile: they are suggested as you type, the five most recent are under
--- Recently grouped in the Send tab's All view, and they are listed in Manage
--- Recipients under All; "Offer recent recipients" means only the people you
--- mailed.
+-- no tile: the five most recent are under Recently grouped in the Send tab's
+-- All view, and they are listed in Manage Recipients under All; "Offer recent
+-- recipients" means only the people you mailed.
 -------------------------------------------------------------
 
--- bucket -> whether its names are offered. "alts", "guild", "friends",
--- "recent", "grouped" by their switches, and the two kinds of name the game
--- itself completes for what is typed (both listed under `other`):
+-- bucket -> whether its names are suggested as you type. "alts", "guild",
+-- "friends", "recent", "grouped" by their switches, and the two kinds of name
+-- the game itself completes for what is typed (both listed under `other`):
 -- "whispered" by Offer players you whispered, "near" by Offer players near
 -- you; anything else true.
 -- Allocation-free: the switches are read through MailboxUI's memo.
@@ -1784,28 +1783,19 @@ function CS.SourceOn(bucket)
   return UI.GetOfferSource(bucket) and true or false
 end
 
--- A switch was changed: everything that lists the sources is drawn again --
--- the Send tab's bar loses or gains its tile and an open list closes
--- (SendTab), and Manage Recipients follows.
-function CS.SourcesChanged()
-  local ST = ns.SendTab
-  if type(ST) == "table" and type(ST.SourcesChanged) == "function" then ST.SourcesChanged() end
-  local RM = ns.RecipientManager
-  if type(RM) == "table" and type(RM.Refresh) == "function" then RM.Refresh() end
-end
-
 -- The switches as one build reads them, read once at its start (and by
 -- CS.HiddenIn): a table kept for the session, so a keystroke builds none.
+-- `all`: every source, whatever its switch says.
 local offered = {
   recent = true, alts = true, friends = true, guild = true, grouped = true,
   whispered = true, near = true,
 }
 
-local function ReadOffered()
-  for id in pairs(offered) do offered[id] = CS.SourceOn(id) end
+local function ReadOffered(all)
+  for id in pairs(offered) do offered[id] = all or CS.SourceOn(id) end
 end
 
--- key -> whether a source that is offered holds it. A hand-added name is
+-- key -> whether a source this build hands out holds it. A hand-added name is
 -- listed under Added by you exactly when this is false.
 local function HeldByOffered(key)
   for i = 1, #SOURCES do
@@ -1819,17 +1809,16 @@ end
 -- foot: `id` a source ("recent", "alts", "friends", "guild") or "manual";
 -- each address appended to `out` unless its key is already in `seen` (which
 -- it then joins), so one call per section on screen lists each name once.
--- Nothing for a source that is not offered. Walks the stored rows once, and
--- the section's list only when something is hidden; asked when the picker is
--- filled, never on a keystroke.
+-- Whatever the switches say, as the picker's sections are. Walks the stored
+-- rows once, and the section's list only when something is hidden; asked when
+-- the picker is filled, never on a keystroke.
 local hiddenScratch = {}
 
 function CS.HiddenIn(id, out, seen)
   local R = ns.Recipients
   if type(R) ~= "table" or type(R.ForEach) ~= "function" then return out end
   EnsureSources()
-  ReadOffered()
-  if id ~= "manual" and not offered[id] then return out end
+  ReadOffered(true)
 
   for key in pairs(hiddenScratch) do hiddenScratch[key] = nil end
   local any = false
@@ -1881,9 +1870,9 @@ end
 --         name typed out in full is still a perfectly good recipient. What
 --         hiding buys is that the addon stops OFFERING it.
 --         { includeOff = bool } -- defaults to FALSE: a source the options
---         switched off hands out nothing. The recipient manager passes true,
---         to know those names and keep them out of its list (CS.INCLUDE_OFF
---         says this build honours it).
+--         switched off hands out nothing, which is the rule of the Send
+--         tab's typing list alone. Every list a player opens passes true:
+--         the picker, the recipient manager, the character groups' search.
 --         { hiddenMatches = bool } -- the Send tab's typing list: the names
 --         the player hid that match `text` are handed back too, apart, in
 --         `hidden` (each once, in the order the sources give them), so its
@@ -1918,7 +1907,6 @@ end
 -- realm, "Name-Realm" everywhere else, never the raw string a collector happened
 -- to return. Callers may therefore put an entry straight into the To: box, and
 -- Recipients.Key on an entry always yields that recipient's key.
-CS.INCLUDE_OFF = true
 
 -------------------------------------------------------------
 -- The typing list's order (opts.ranked)
@@ -2179,20 +2167,17 @@ function CS.BuildSuggestions(text, opts)
     end
   end
 
-  -- A source switched off leaves its list empty (see CS.SourceOn), for every
-  -- caller but one that asks for it with `includeOff`: Manage Recipients,
-  -- which keeps those names out of its own list by them, so a guildmate
-  -- whose source is off is never taken there for a name no list offers.
-  ReadOffered()
-  local all = (type(opts) == "table" and opts.includeOff) and true or false
+  -- A source switched off leaves its list empty as you type (see
+  -- CS.SourceOn); a list the player opens asks for every source.
+  ReadOffered((type(opts) == "table" and opts.includeOff) and true or false)
   -- The counts only while Recent is offered (Rank).
   if rankCap and offered.recent then rCount, rLast = Rank.Counts() end
   local B = Rank.BUCKET
-  if all or offered.recent then Emit(results.recent, sources.recent.list, B.recent) end
-  if all or offered.alts then Emit(results.alts, sources.alts.list, B.alts) end
-  if all or offered.friends then Emit(results.friends, sources.friends.list, B.friends) end
-  if all or offered.guild then Emit(results.guild, sources.guild.list, B.guild) end
-  if all or offered.grouped then Emit(results.grouped, sources.grouped.list, B.grouped) end
+  if offered.recent then Emit(results.recent, sources.recent.list, B.recent) end
+  if offered.alts then Emit(results.alts, sources.alts.list, B.alts) end
+  if offered.friends then Emit(results.friends, sources.friends.list, B.friends) end
+  if offered.guild then Emit(results.guild, sources.guild.list, B.guild) end
+  if offered.grouped then Emit(results.grouped, sources.grouped.list, B.grouped) end
 
   -- Whatever the client itself would complete, for names no cached source
   -- claimed. Only for a typed query: that is this API's documented use, and it
@@ -2206,8 +2191,9 @@ function CS.BuildSuggestions(text, opts)
   --
   -- Offer players you whispered and Offer players near you switch their
   -- kind off as a switch does a source: the game is not asked for it at all
-  -- (Manage Recipients' includeOff still asks for both). Whispered first.
-  local whispered, near = all or offered.whispered, all or offered.near
+  -- (the character groups' search, typed with includeOff, asks for both).
+  -- Whispered first.
+  local whispered, near = offered.whispered, offered.near
   if query ~= "" and (whispered or near) then
     local extraRaw = {}
     CollectQueryAutoComplete(clean, extraRaw, whispered, near)

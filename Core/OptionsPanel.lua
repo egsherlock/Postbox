@@ -8138,12 +8138,12 @@ end
 
 -- Buttons on the bar (Options > Send tab > Recipients, first): which of
 -- the Send tab's recipient bar buttons stand on it, apart from the names
--- the Offer rows under it offer (MailboxUI, barRecent and its three
--- neighbours). A dropdown in the row's control place, as All mail
+-- the Offer rows under it suggest as you type (MailboxUI, barRecent and its
+-- three neighbours). A dropdown in the row's control place, as All mail
 -- button takes': its caption "Every button" while all four stand, else
 -- the ones that stand in one phrase ("Recent, Alts, Friends"), or "None";
--- open, the bar's own menu (SendTab, ST.Bar: the same rows, ticks, faint
--- rows and tooltips, without its heading, which this row's name says),
+-- open, the bar's own menu (SendTab, ST.Bar: the same rows, ticks and faint
+-- rows, without its heading, which this row's name says),
 -- each click ticking or unticking a button at once with the list left
 -- open. The buttons are the row's choices, so the options search finds
 -- the row by them; Reset this tab reads the four switches through the
@@ -8159,8 +8159,7 @@ function State.BarKey()
   return word
 end
 
--- The caption: the buttons that stand now, a source switched off taking
--- its button with it, in the bar's order.
+-- The caption: the buttons that stand, in the bar's order.
 function State.BarWords()
   local UI = ns.MailboxUI
   local ids = UI.BAR_BUTTONS
@@ -8169,7 +8168,7 @@ function State.BarWords()
     local id = ids[i]
     if UI.BAR_KEYS[id] then
       all = all + 1
-      if UI.BarButtonShown(id) then
+      if UI.GetBarButton(id) then
         n = n + 1
         local name = L[UI.BAR_NAMES[id]]
         words = words and (words .. L["OPT_TAKES_SEP"] .. name) or name
@@ -8180,8 +8179,8 @@ function State.BarWords()
   return words or L["OPT_BAR_BUTTONS_NONE"]
 end
 
--- The caption painted, and the open menu's ticks (S.refresh, an Offer
--- row's click, a pick here or in the bar's menu).
+-- The caption painted, and the open menu's ticks (S.refresh, a pick here or
+-- in the bar's menu).
 function State.BarButtons()
   local cell = S.barRow
   if not cell then return end
@@ -8211,8 +8210,6 @@ function State.BarToggle(cell)
       checked = Bar.Checked,
       disabled = Bar.Off,
       onPick = Bar.Pick,
-      onEnter = Bar.RowTip,
-      onLeave = Bar.RowLeave,
       onOpen = function()
         Rows.Hold(cell)
         Drop.TurnCaret(cell.control, true)
@@ -8970,10 +8967,11 @@ function Pages.send(col)
   -- Which buttons the recipient bar shows, apart from the names: first,
   -- as the row that shapes the bar (State.BarRow).
   State.BarRow(col)
-  -- Where the names the form offers come from, one switch per source
-  -- (ContactService.SourceOn). A source
-  -- that cannot apply is listed grey with its reason, never left out:
-  -- State.Sources.
+  -- What the Recipient box suggests as you type, one switch per source
+  -- (ContactService.SourceOn), under a heading of their own that says so:
+  -- the bar and its lists do not follow them. A source that cannot apply is
+  -- listed grey with its reason, never left out: State.Sources.
+  Rows.Group(col, L["OPT_SUGGEST_HEADING"])
   S.offerCells = {}
   local sources = {
     { id = "alts",    key = "offerAlts",    title = "OPT_OFFER_ALTS",    text = "OPT_OFFER_ALTS_DESC" },
@@ -8992,14 +8990,7 @@ function Pages.send(col)
     local cell = Rows.Check(col, {
       title = L[src.title], text = L[src.text],
       get = function() return ns.MailboxUI.GetOption(src.key) end,
-      set = function(on)
-        ns.MailboxUI.SetOption(src.key, on)
-        local CS = ns.ContactService
-        if CS and type(CS.SourcesChanged) == "function" then CS.SourcesChanged() end
-        -- A source off takes its button off the bar: Buttons on the bar
-        -- says so.
-        State.BarButtons()
-      end,
+      set = function(on) ns.MailboxUI.SetOption(src.key, on) end,
     })
     S.offerCells[src.id] = cell
   end

@@ -1371,7 +1371,7 @@ local SUGGESTION_SOURCES = {
 
 -- Hidden recipients included: hiding a name is the Send tab's, and stops it
 -- being offered there, never here. So are the sources switched off: the
--- Send tab's Offer switches are the Send tab's and Manage Recipients' alone.
+-- Offer switches choose what the Send tab suggests as you type, alone.
 -- Kept, so a search builds no options table.
 local SUGGESTION_OPTS = { includeHidden = true, includeOff = true }
 
