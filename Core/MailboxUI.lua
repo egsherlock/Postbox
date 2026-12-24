@@ -1286,8 +1286,9 @@ do
 
   -- (s32 widths) How far down a one-line row writes a sum under a thousand
   -- gold: "gold" ("8g"), "silver" ("8g 73s"; "73s" with no gold) or
-  -- "copper" ("8g 73s 12c"). The one-line rows' alone (rowGoldDown): Larger
-  -- mail rows write two coins and History its own way, as before. The
+  -- "copper" ("8g 73s 12c"). One choice (rowGoldDown) for the one-line rows
+  -- and History, so a mail reads the same before and after it is taken;
+  -- Larger mail rows write two coins. The
   -- default is the game's: silver on WoW Forever, where a sum's silver is
   -- worth reading, and gold on Retail; stored only where it differs from
   -- that. nil sets the default.

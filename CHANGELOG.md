@@ -28,6 +28,10 @@ and auctions that ended while you were away, counted.**
   tab, Larger mail rows, History and Mail Memory. If you had Coins on any
   list, every list now shows coins; a gray line under the two answers says
   so.
+- **History writes gold as the Mail tab does** (arranging History, the Gold
+  column's card): Down to, Gold, Silver or Copper, now reaches History
+  too, so a mail reads the same after you collect it. Larger mail rows
+  keep their two coins.
 - Also: the counts on the gray rows past the game's 100 ("× 107") start at
   the left of their column, one under another (Mail tab and Mail Memory);
   the History clock (Mail tab) is a touch smaller, with the same room
@@ -80,7 +84,8 @@ and auctions that ended while you were away, counted.**
   tooltip): each counts as the mail it sent, on a gray "AH Ended" line by
   item. Its tooltip asks "Sold or expired?" and says to visit a mailbox to
   see, then to relist what came back. Where Postbox cannot be sure an
-  auction ended, the count keeps its "+".
+  auction ended, the count keeps its "+". When the auction house is slow
+  to list or cancel an auction, its own list has the last word.
 - **A "+" says why** (the minimap icon's tooltip, under In the mailbox; Mail
   Memory, pointing at the name at the top): one short line a reason, such
   as mail that came uncounted, auctions that ended, old mail that may have

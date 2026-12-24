@@ -321,9 +321,9 @@ function HV.HistoryMoney(entry, brief, coins, passing)
   end
   -- A row's short form: each text made once (HV.LetterText).
   if brief then
-    if (entry.m or 0) > 0 then return HV.LetterText(1, entry.m, passing) end
-    if (entry.c or 0) > 0 then return HV.LetterText(2, entry.c, passing) end
-    if (entry.p or 0) > 0 then return HV.LetterText(2, entry.p, passing) end
+    if (entry.m or 0) > 0 then return HV.LetterText(1, entry.m, passing, brief) end
+    if (entry.c or 0) > 0 then return HV.LetterText(2, entry.c, passing, brief) end
+    if (entry.p or 0) > 0 then return HV.LetterText(2, entry.p, passing, brief) end
     return nil
   end
   local compactMoney = ns.Core.Formatting.FormatMoneyCompact
@@ -474,12 +474,14 @@ function HV.BindHistoryRow(panel, row, entry, position, now, style, realm)
   -- nil, this character's own).
   RV.PaintSender(row.Sender, not outcome and named or nil, realm, T.ROW)
   text.subject = HV.HistoryWhat(entry, RV.SaysCount(firstCount, layout))
-  local coins = RV.RowCoins(layout, row.Money)
+  -- Written down to the coin the one-line rows are set to (RV.Down), so a
+  -- mail reads here as it did in the Mail tab.
+  local coins, down = RV.RowCoins(layout, row.Money), RV.Down()
   if returned then
     text.money = RV.ReturnedText(row.Money, T.ROW)
   else
     text.money = MoneyShown(kind, layout)
-      and (sent and HV.SentMoney(entry, true, coins) or HV.HistoryMoney(entry, true, coins)) or nil
+      and (sent and HV.SentMoney(entry, down, coins) or HV.HistoryMoney(entry, down, coins)) or nil
   end
   -- For the tooltip (HV.RowTip): whether the row shows less of the sender
   -- than the record has, the realm the record is from, and which money the
@@ -516,7 +518,7 @@ end
 -- this kind exactly (it shows one amount, in its short form).
 function HV.MoneyOnRow(row, kind, amount)
   if row.tipMoney ~= kind or not row.Money:IsShown() then return false end
-  return ns.Core.Formatting.FormatMoneyCompact(amount, true) == Helpers().FormatMoney(amount)
+  return ns.Core.Formatting.FormatMoneyCompact(amount, RV.Down()) == Helpers().FormatMoney(amount)
 end
 
 -- entry -> one line per stack a History entry kept (MailMemory's
@@ -845,14 +847,15 @@ end
 
 -- The sums' texts in letters, made once per kind and reading (the coins'
 -- are RV.CoinText's): 1 earned (+, the positive ink), 2 spent (-, the
--- negative), 3 a C.O.D. asked on Sent (its label, the negative). Kept for
+-- negative), 3 a C.O.D. asked on Sent (its label, the negative); `brief`,
+-- down to which coin (RV.Down). Kept for
 -- the rows drawn, which a rebind draws again; a text the list's measuring
 -- makes (`passing`) is not kept, since its width is (HV.Widths). Let go
 -- when the inks move, where a build starts once full, and when the mailbox
 -- closes.
 HV.MONEY_MAX = 256
 HV.mtext = { t = {}, n = 0, hexP = false, hexN = false }
-function HV.LetterText(class, amount, passing)
+function HV.LetterText(class, amount, passing, brief)
   local T = Th()
   local C = HV.mtext
   local hexP, hexN = T.InkHex("positive", T.ROW), T.InkHex("negative", T.ROW)
@@ -860,10 +863,10 @@ function HV.LetterText(class, amount, passing)
     C.t, C.n, C.hexP, C.hexN = {}, 0, hexP, hexN
   end
   local Fm = ns.Core.Formatting
-  local key = class * 1e10 + Fm.CompactKey(amount)
+  local key = class * 1e10 + Fm.CompactKey(amount, brief)
   local text = C.t[key]
   if text then return text end
-  local figure = Fm.FormatMoneyCompact(amount, true)
+  local figure = Fm.FormatMoneyCompact(amount, brief or true)
   if class == 1 then
     text = T.Colorize("positive", "+" .. figure, T.ROW)
   elseif class == 2 then
@@ -1048,7 +1051,7 @@ function HV.BuildHistoryList(panel, query)
   local senderW = showSender and HV.Widths(panel, sent and "to" or "sender", sample.Sender) or nil
   local ageW = showAge and HV.Widths(panel, "age", sample.ColTime) or nil
   local look = coins and 5e9 or 0
-  local CompactKey = ns.Core.Formatting.CompactKey
+  local CompactKey, down = ns.Core.Formatting.CompactKey, RV.Down()
   local earned, spent = 0, 0
   -- The ages are drawn at the moment they are measured at (HV.UpdateHistoryRows).
   local now = time()
@@ -1185,10 +1188,10 @@ function HV.BuildHistoryList(panel, query)
       end
       if class then
         if shown then
-          local key = class * 1e10 + look + CompactKey(amount)
+          local key = class * 1e10 + look + CompactKey(amount, down)
           local width = mw[key]
           if not width then
-            local text = sent and HV.SentMoney(entry, true, coins, true) or HV.HistoryMoney(entry, true, coins, true)
+            local text = sent and HV.SentMoney(entry, down, coins, true) or HV.HistoryMoney(entry, down, coins, true)
             width = HV.Keep(moneyW, key, MeasureWith(panel, sample.ColMoney, text))
           end
           if width > colMoney then colMoney = width end
@@ -1597,11 +1600,11 @@ end
 function HV.SentMoney(entry, brief, coins, passing)
   if (entry.m or 0) > 0 then
     if coins then return RV.CoinText(coins, "loss", entry.m, brief, ns.Theme.ROW) end
-    if brief then return HV.LetterText(2, entry.m, passing) end
+    if brief then return HV.LetterText(2, entry.m, passing, brief) end
     return Th().Colorize("negative", "-" .. ns.Core.Formatting.FormatMoneyCompact(entry.m, brief), ns.Theme.ROW)
   end
   if (entry.c or 0) > 0 then
-    if brief and not coins then return HV.LetterText(3, entry.c, passing) end
+    if brief and not coins then return HV.LetterText(3, entry.c, passing, brief) end
     return (MoneyText(true, 0, entry.c, nil, brief, nil, coins, ns.Theme.ROW))
   end
   return nil

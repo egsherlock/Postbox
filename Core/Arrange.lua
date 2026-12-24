@@ -4911,15 +4911,15 @@ function AR.ChooseGoldLook(id)
   if ui and ui.SetGoldLook then ui.SetGoldLook(id, AR.ListKind()) end
 end
 
--- (s32 widths) The gold's third choice, the one-line rows' alone: how far
--- down a sum under a thousand gold is written (MailboxUI.GetGoldDown). nil
--- where it does not apply, as Slots offers none there: Larger mail rows
--- and History write their sums their own way. The list is made once.
+-- (s32 widths) The gold's third choice: how far down a sum under a
+-- thousand gold is written (MailboxUI.GetGoldDown), one choice for the
+-- one-line rows and History. nil where it does not apply, as Slots offers
+-- none there: Larger mail rows write two coins. The list is made once.
 AR.DOWN_EXAMPLE = 87312
 function AR.GoldDowns()
   local ui = UI()
   if not (ui and ui.GetGoldDown and ui.SetGoldDown) then return nil end
-  if AR.ListKind() ~= "rows" then return nil end
+  if AR.ListKind() == "large" then return nil end
   local list = AR._goldDowns
   if not list then
     list = {
@@ -7097,7 +7097,7 @@ local function FillColumn(id, y)
         y = PutText(insp.LayoutNote, L()["ARRANGE_GOLD_SAME"], y, "note")
         insp.set = set
       end
-      -- And, on the one-line rows, how far down a sum is written, each
+      -- And, on the one-line rows and in History, how far down a sum is written, each
       -- answer with its example (AR.PutDown).
       local downs, down, setDown = AR.GoldDowns()
       if downs then

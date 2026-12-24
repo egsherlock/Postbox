@@ -305,7 +305,7 @@ too):
   Drag a column by its heading or straight from any row; right-click to hide
   it, click it for its card, which holds that column's own settings: what
   Gold, Time left and Slots show (gold **Written as** letters or coins,
-  and **Down to** Gold, Silver or Copper),
+  and **Down to** Gold, Silver or Copper, the same in History),
   stack counts and quality marks, expiry marks, and on the Item icon's card
   **Attachments on hover** and **Sold auction icon**.
 - **The blocks under the list lift off:** the totals, All mail and the

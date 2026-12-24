@@ -438,13 +438,20 @@ end
 -- thousand, the silver and the copper alone, the abbreviations each in a
 -- range of their own, and on a client that abbreviates its own way the
 -- gold itself.
+-- `brief`: "silver" or "copper" where the reading goes down to that coin
+-- (CompactIn): a sum under a thousand gold is then named by all it shows,
+-- in two ranges more; any other value the reading above.
 -- Split's arithmetic in place, the common case (some gold) first: a list's
 -- walk asks it of every sum.
-function Formatting.CompactKey(copper)
+function Formatting.CompactKey(copper, brief)
   local value = tonumber(copper) or 0
   if value < 1 then return 0 end
   value = floor(value)
   local gold = floor(value / COPPER_PER_GOLD)
+  if gold < 1000 then
+    if brief == "copper" then return 4e8 + value end
+    if brief == "silver" and gold > 0 then return 3e8 + floor(value / COPPER_PER_SILVER) end
+  end
   if gold > 0 and gold < 10000 then return gold end
   if gold > 0 then
     if ABBREVIATE then return 4e9 + gold end
