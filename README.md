@@ -201,8 +201,8 @@ instead, or be deleted the moment Postbox empties it (**Done mail**,
   replies, and its faded x says it cannot be deleted until the game lists
   it again.
 - **If the game has not sent the mailbox's list** a few seconds after it
-  opens, Postbox asks again and the title bar says "No list yet" until it
-  comes.
+  opens, Postbox quietly asks again. If it still does not come, the title
+  bar says so, and that a /reload helps.
 - **Mail that arrives while the window is open** is listed without closing
   and opening the mailbox: when the game says new mail has come, Postbox
   asks for the list once, within the half minute the game allows between

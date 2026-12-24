@@ -3471,12 +3471,12 @@ function UI.UpdateStatusSummary()
   -- to pass. Colouring the text itself keeps the warning with the warning.
   local theme = ns.Theme
   local colorize = theme and theme.Colorize
-  -- First, an open whose list the game has not sent (InboxAsk, state.late):
-  -- the line says so, in its own gray while Postbox asks again ("No list
-  -- yet: about 197 more", the gap Mail Memory expects, or "asking again"),
-  -- in the warning tone once that ask has brought nothing too. It stands
-  -- alone: the bags and stuck parts below would count a list that is not
-  -- the box. The visit's first update takes it down (inboxSeen). One
+  -- First, an open whose list the game has not sent (InboxAsk, state.late).
+  -- While Postbox asks again the line says nothing: that ask nearly always
+  -- brings the list at once, and there is nothing for the player to do
+  -- (Elliott, 2026-12-24). Once it has brought nothing too, the line says
+  -- so, in the warning tone, with the /reload that helps. It stands alone:
+  -- the bags and stuck parts below would count a list that is not the box. The visit's first update takes it down (inboxSeen). One
   -- comparison on every other visit.
   local state = UI._state
   local late = state.late ~= nil and state.mailboxOpen and not state.inboxSeen and state.late or nil
@@ -3484,8 +3484,6 @@ function UI.UpdateStatusSummary()
     local text = L("STATUS_LIST_OLD")
     if colorize then text = colorize("warning", text, "strip") end
     status.summary = text
-  elseif late then
-    status.summary = state.lateGap and LF("STATUS_LIST_GAP", state.lateGap) or L("STATUS_LIST_ASKING")
   end
   if waiting > 0 and not late then
     local text = LF("STATUS_BAGS_FULL", waiting)
@@ -6081,19 +6079,17 @@ local function BuildFrame()
 
       -- A list the game has not sent, while the line says so (its summary
       -- layer shows: no run's line over it, no Test mail, no preview): why,
-      -- what the list is, what Postbox does, how much Mail Memory expects,
-      -- and once asking again has failed, what a /reload does. Nothing else
-      -- is said with it, as the line says nothing else.
+      -- what the list is, how much Mail Memory expects and what a /reload
+      -- does. Nothing else is said with it, as the line says nothing else.
       local state = UI._state
       local late = state.late ~= nil and state.mailboxOpen and not state.inboxSeen and state.late or nil
-      if late and not status.activity and not status.outcome and not state.preview and not UI.IsTestMail() then
+      if late == "failed" and not status.activity and not status.outcome and not state.preview and not UI.IsTestMail() then
         theme.TipBegin(self, "ANCHOR_BOTTOMRIGHT")
         theme.TipTitle(text)
-        theme.TipLine(L(late == "failed" and "LIST_TIP_NOT_SENT" or "LIST_TIP_NOT_YET"))
+        theme.TipLine(L("LIST_TIP_NOT_SENT"))
         theme.TipLine(L("LIST_TIP_LAST"))
-        if late ~= "failed" then theme.TipLine(L("LIST_TIP_ASKING")) end
         if state.lateExpect then theme.TipLine(ns.Plural("LIST_TIP_EXPECT", state.lateExpect)) end
-        if late == "failed" then theme.TipNote(L("LIST_TIP_RELOAD")) end
+        theme.TipNote(L("LIST_TIP_RELOAD"))
         GameTooltip:Show()
         return
       end
@@ -6481,8 +6477,8 @@ end
 --   waits run in the order they began, so the last to run is the current
 --   open's, which then checks for itself.
 --
--- An open that asks says so on the status line (UI.UpdateStatusSummary,
--- state.late) until its first update comes, and looks once more, AFTER
+-- An open that asks says nothing yet (state.late "asking"), and looks once
+-- more, AFTER
 -- seconds after the ask has really gone out (at once, or when the
 -- server's throttle lets the waiting retry send it): still nothing, and the
 -- line names the /reload. A healthy open runs none of this.

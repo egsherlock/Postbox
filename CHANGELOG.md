@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.2.1
+
+### Improved
+
+- **A slow mailbox stays quiet**: when the game is late with your mail list,
+  Postbox asks again without the "No list yet" message, as the list nearly
+  always comes a moment later. If it still doesn't come, the title bar says
+  so, and that a /reload helps.
+
 ## 2.2.0
 
 **Reply from the letter you are reading, a side rack for sending by kind,
