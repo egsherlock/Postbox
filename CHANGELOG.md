@@ -11,6 +11,7 @@ and auctions that ended while you were away, counted.**
 
 - **Reply to a letter** (Mail tab, reading a letter): a letter from another
   player has a Reply button, which opens the Send tab addressed to them.
+  If you have a mail started there, it asks before clearing it.
   Mail that cannot be answered (the auction house, the game's own mail)
   has none, as before.
 - **Read letters stay in Done** (Mail tab, Done): when your mailbox holds
@@ -45,15 +46,15 @@ and auctions that ended while you were away, counted.**
   A click on a square attaches every stack in that group; rest the pointer
   on it and its kinds open in a list, as under the +, to take one by one.
 - **Where the side rack stands, and how big** (Options > Send tab > Rack
-  position, Rack size): any side of the window, from either end or in the
-  middle, in three sizes.
+  position, Rack size): any side of the window (right or left in the
+  Blizzard look), from either end or in the middle, in three sizes.
 - **Attach shortcuts** (Options > Send tab): Menu under the +, where a new
   setup starts, keeps the + after Attachments as it was; Side rack puts
   the rack in the +'s place; Off takes both away.
 - **Choose the recipient bar's buttons** (Send tab, right-click the bar;
   Options > Send tab > Recipients > Buttons on the bar): show or hide
   Recent, Alts, Friends and Guild. A hidden button's names are still
-  under All; the star and All always stay.
+  under All (for Recent, the latest few); the star and All always stay.
 - **Choose who is suggested as you type** (Options > Send tab > Suggested
   as you type): the Offer ticks are now only about typing. All and Manage
   Recipients list everyone, and a tick no longer takes a button off the
@@ -72,7 +73,7 @@ and auctions that ended while you were away, counted.**
 - **Alt-click quiets every kind** (minimap icon): New mail, Mail waiting
   here or Mail on other characters. The icon rests as Nothing waiting until
   more mail comes for any of your characters; Alt-click again to undo the
-  quiet.
+  quiet. With Nothing waiting unticked, the icon is off the map until then.
 - **One icon at a time** (minimap icon): changing from one kind to another,
   the old icon fades out before the new one fades in, so the two never show
   at once.
@@ -86,15 +87,16 @@ and auctions that ended while you were away, counted.**
 ### Auctions and Mail Memory
 
 - **Auctions that ended while you were away** (Mail Memory and the minimap
-  tooltip): each counts as the mail it sent, on a gray "AH Ended" line by
-  item. Its tooltip asks "Sold or expired?" and says to visit a mailbox to
-  see, then to relist what came back. Where Postbox cannot be sure an
-  auction ended, the count keeps its "+". When the auction house is slow
-  to list or cancel an auction, its own list has the last word.
+  tooltip): each auction of a single item counts as one mail, on a gray
+  "AH Ended" line by item. Its tooltip asks "Sold or expired?" and says to
+  visit a mailbox to see, then to relist what came back. For a stack, or
+  where Postbox cannot be sure, the count keeps its "+". If the auction
+  house is slow to list or cancel an auction, Postbox goes by the auction
+  house's own list of your auctions.
 - **A "+" says why** (the minimap icon's tooltip, under In the mailbox; Mail
   Memory, pointing at the name at the top): one short line a reason, such
-  as mail that came uncounted, auctions that ended, old mail that may have
-  run out, or a buyer's gold that may come in more than one mail.
+  as mail that came uncounted, auctions that may have ended, old mail that
+  may have run out, or a buyer's gold that may come in more than one mail.
   "Nothing waiting." no longer shows under a "+".
 - **History in Mail Memory** (Mail Memory, the clock beside the name): the
   Mail tab's History clock is here too. A click shows that character's
@@ -176,6 +178,8 @@ and auctions that ended while you were away, counted.**
 - Options, EllesmereUI style: a setting that is always on shows a gray
   tick, as New mail's does (Options > Minimap, When it shows); its box
   looked empty.
+- Send tab: when one press sends several mails, each carries the subject
+  and message you pressed Send on, whatever you type while they go out.
 - Send tab, EllesmereUI style: the Sent clock and Send mail are one button
   again with EllesmereUI 10's new button look, rounded or square to match
   your EllesmereUI buttons.

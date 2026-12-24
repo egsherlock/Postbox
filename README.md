@@ -440,7 +440,7 @@ Warnings first, Expiring soonest, Most mail, Name or Last played.
   hide it; the star at its end favorites it.
 - **Choose the bar's buttons:** right-click the recipient bar to hide
   Recent, Alts, Friends or Guild. A hidden button's names are still
-  under All.
+  under All (for Recent, the latest few).
 - **Pin a name** with the small pin in the Recipient box and that
   character starts every mailbox with it: a miner that always mails your
   banker. The Subject box has the same pin. A pinned box keeps its words
@@ -478,7 +478,8 @@ Warnings first, Expiring soonest, Most mail, Name or Last played.
   Consumables, Gems and recipes, Unbound gear): a click attaches every
   stack in the group, and resting the pointer on a square opens its kinds
   in a list to take one by one. **Rack position** stands it on any side of
-  the window, from either end or in the middle, and **Rack size** has
+  the window (right or left in the Blizzard look), from either end or in
+  the middle, and **Rack size** has
   three sizes.
 - **Gold asks first**, and asks again if the name, the amount, C.O.D. or the
   number of mails changes before you answer.
@@ -575,7 +576,8 @@ icon steps aside.
   count, nothing is marked read, and the tooltip still counts your mail
   and says when you quieted it. It lasts through a reload, and ends when
   more mail comes, a sale's gold included, or you open the mailbox;
-  Alt-click again undoes it.
+  Alt-click again undoes it. With Nothing waiting unticked, the icon is
+  off the map until then.
 - **Expiring mail:** a small marker, red unless you pick another color, when
   mail on any character is about to be deleted or sent back. Under
   **Expiry marker** (Options > Minimap): **Shape** (Off, or dot, ring,

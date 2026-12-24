@@ -358,11 +358,12 @@ end
 -- A question with the same standing. `onConfirm` runs on the accept button
 -- and on nothing else; Escape and the cancel button just close it. Without
 -- the client's dialogs there is no way to ask, so the answer is taken as no
--- and the message says why nothing happened.
-local function PopupConfirm(message, acceptLabel, onConfirm)
+-- and the message says why nothing happened. `key`: a dialog of its own, for
+-- a question whose accept button reads otherwise than Send's.
+local function PopupConfirm(message, acceptLabel, onConfirm, key)
   local text = tostring(message or "")
   if type(StaticPopup_Show) == "function" and type(StaticPopupDialogs) == "table" then
-    local key = "POSTBOX_SEND_CONFIRM"
+    key = key or "POSTBOX_SEND_CONFIRM"
     if not StaticPopupDialogs[key] then
       StaticPopupDialogs[key] = {
         text = "%s",
@@ -2228,7 +2229,10 @@ local function DoSendMail(panel, confirmed)
   pendingSend.press = ST.sent.press
   pendingSend.record = ST.SentSnapshot(toName, subject, gold, cod and totalCopper or 0)
   -- A run of mails counts itself on the button ("Sending 2 of 3...").
-  panel._run = (mails > 1) and { index = 1, total = mails } or nil
+  -- Its mails all carry the words it began with (Q.SendQueued), whatever is
+  -- typed in the form meanwhile.
+  panel._run = (mails > 1) and { index = 1, total = mails,
+    subject = FieldText(panel.SubjectBox), body = FieldText(panel.BodyBox) } or nil
   -- Its slot rows stand until it ends (ST.HoldBegin); the last press's,
   -- still held for a pointer on Send, go first.
   if panel._holdLeave then ST.HoldEnd(panel) end
@@ -2490,11 +2494,38 @@ end
 -- The body is deliberately left empty: its placeholder already reads as an
 -- invitation to type, and prefilling it means a reply that says "Enjoy!"
 -- because nobody cleared it.
-function ST.PrepareReply(recipient, subject)
+--
+-- A mail already begun is asked about first (ST.Begun): a reply takes its
+-- place whole, words, items, queue and gold, so nothing attached for one
+-- person is ever left addressed to another. Cancel leaves it as it was. And
+-- nothing happens while a send is under way (ST.ReplyWaits): the mails still
+-- to go read the form's subject and message, and the send clears the form as
+-- it ends.
+function ST.PrepareReply(recipient, subject, confirmed)
   local panel = ActivePanel()
-  if not panel then return end
+  if not panel or ST.ReplyWaits() then return end
+
+  if ST.Begun(panel) then
+    if not confirmed then
+      local R = ns.Recipients
+      local name = type(R) == "table" and type(R.Display) == "function" and R.Display(tostring(recipient or "")) or ""
+      if name == "" then name = tostring(recipient or "") end
+      PopupConfirm(L("REPLY_REPLACE_CONFIRM", name), L["BTN_REPLY"], function()
+        -- The dialog is not modal: a mailbox closed under it has put the
+        -- form away, and there is nothing to reply from.
+        local UI = ns.MailboxUI
+        if UI and type(UI.IsMailboxOpen) == "function" and not UI.IsMailboxOpen() then return end
+        ST.PrepareReply(recipient, subject, true)
+      end, "POSTBOX_REPLY_CONFIRM")
+      return
+    end
+    ST.TakeAllOut(panel)
+    ClearSendMailMoneyState()
+    ClearDraftFields(panel)
+  end
 
   ST.SetRecipient(panel, recipient)
+  panel._replySubject = subject or ""
 
   if panel.SubjectBox then
     panel.SubjectBox:SetText(subject or "")
@@ -2507,6 +2538,45 @@ function ST.PrepareReply(recipient, subject)
   end
 
   ST.UpdateSendGuidance(panel)
+end
+
+-- Whether a reply must wait: a mail is with the server, a run of mails has
+-- not ended, or the queue is moving items into the slots. Says so in chat;
+-- the letter's Reply asks before it closes the letter.
+function ST.ReplyWaits()
+  local panel = ActivePanel()
+  if not (pendingSend or (panel and panel._run) or ST.QueuePassActive()) then return false end
+  if ns.Print then ns.Print(L["MSG_REPLY_WAIT_SEND"]) end
+  return true
+end
+
+-- Whether the form holds a mail the player has begun: a message, anything
+-- attached or queued, gold or a C.O.D. price, or a subject of their own (not
+-- the pin's, nor the one the last reply wrote). A name alone is not one.
+function ST.Begun(panel)
+  local _, held, money = ST.HandOffDraft(panel)
+  if held > 0 or money or FieldText(panel.BodyBox) ~= "" then return true end
+  local subject = FieldText(panel.SubjectBox)
+  if subject == "" or subject == panel._replySubject then return false end
+  local Pin = ST.Pin
+  return not (Pin.On() and subject == Pin.Saved(Pin.SUBJECT))
+end
+
+-- Every item out of the slots, and the queue forgotten: left behind, it
+-- would only refill them. Highest slot first: the client compacts the rest
+-- as each one empties. The caller has seen that no send or queue pass has
+-- the slots.
+function ST.TakeAllOut(panel)
+  panel._queue = nil
+  if type(ClickSendMailItemButton) == "function" then
+    for i = K.SEND_SLOT_COUNT, 1, -1 do
+      if SlotHasItem(i) then ClickSendMailItemButton(i, true) end
+    end
+  end
+  if RefreshQueueLabel then RefreshQueueLabel(panel) end
+  Invalidate(panel, "slots")
+  Invalidate(panel, "bags")
+  Invalidate(panel, "cost")
 end
 
 -- Two lists this addon owns must never be on screen at once: the type-ahead
@@ -6821,8 +6891,10 @@ end
 -- slots, to the same recipient with the same subject and message, and no
 -- money -- gold and C.O.D. went with the first.
 function Q.SendQueued(panel, toName)
-  local subject = FieldText(panel.SubjectBox)
-  local body    = FieldText(panel.BodyBox)
+  local run     = panel._run
+  local typed   = run and run.subject or FieldText(panel.SubjectBox)
+  local subject = typed
+  local body    = run and run.body or FieldText(panel.BodyBox)
   -- Each mail of a run is titled after its own first item when the box is
   -- empty, as the first one was.
   if subject == "" then subject = FirstAttachmentName() or L["DEFAULT_NO_SUBJECT"] end
@@ -6831,7 +6903,7 @@ function Q.SendQueued(panel, toName)
 
   sendToken = sendToken + 1
   local myToken = sendToken
-  pendingSend = { panel = panel, toName = toName, token = myToken, subject = FieldText(panel.SubjectBox) }
+  pendingSend = { panel = panel, toName = toName, token = myToken, subject = typed }
   -- The press's next mail, recorded as the first was (8d).
   pendingSend.press = ST.sent.press
   pendingSend.record = ST.SentSnapshot(toName, subject, 0, 0)
@@ -9589,23 +9661,14 @@ local function BuildAttachmentArea(panel)
   end)
   panel.AttachHit:SetScript("OnLeave", function() GameTooltip:Hide() end)
   -- Right-click takes everything out, as right-click on a slot takes out its
-  -- one item and on the queue's count forgets the queue. The queue goes too:
-  -- left behind, it would only refill the slots this has just emptied. Not
-  -- while a send or a queue pass is in flight -- the slots then belong to
-  -- the mail the server is holding. Highest slot first: the client compacts
-  -- the rest as each one empties.
+  -- one item and on the queue's count forgets the queue; the queue goes too
+  -- (ST.TakeAllOut). Not while a send or a queue pass is in flight -- the
+  -- slots then belong to the mail the server is holding.
   panel.AttachHit:SetScript("OnMouseUp", ns.Guard(function(self, mouseButton)
     if mouseButton ~= "RightButton" or not self:IsMouseOver() then return end
     if pendingSend or ST.QueuePassActive() or type(ClickSendMailItemButton) ~= "function" then return end
-    panel._queue = nil
-    for i = K.SEND_SLOT_COUNT, 1, -1 do
-      if SlotHasItem(i) then ClickSendMailItemButton(i, true) end
-    end
     GameTooltip:Hide()
-    if RefreshQueueLabel then RefreshQueueLabel(panel) end
-    Invalidate(panel, "slots")
-    Invalidate(panel, "bags")
-    Invalidate(panel, "cost")
+    ST.TakeAllOut(panel)
   end))
   -- At the caption's end, the key that attaches every stack of one kind of
   -- material (section 18b).

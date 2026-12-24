@@ -611,15 +611,14 @@ end
 -- "coins"). A player who chose Coins on any list has Coins on every list;
 -- anyone else has Letters, which is saved as nothing. The old keys are
 -- left as they are, only read here, so an older version still reads them.
--- Its own mark at the root, so a later choice of Letters stays, kept
--- through Reset everything (CENSUS_KEEP); and done again at the first load
--- after an older Postbox saved these (`savedBy` before 2.2), whose lists
--- were each written as their own key said. Doing it again changes
--- nothing. `fresh`: no saved variables, so nothing to carry.
-local function SettleGoldLook(fresh, savedBy)
+-- Once only, by its own mark at the root, kept through Reset everything
+-- (CENSUS_KEEP): a later choice of Letters stays, and so does any choice
+-- made in 2.2 by a player who goes back to an older Postbox for a while.
+-- `fresh`: no saved variables, so nothing to carry.
+local function SettleGoldLook(fresh)
   local db = PostboxDB
   if type(db) ~= "table" then return end
-  if db.goldLookOne ~= nil and not (savedBy and savedBy < 2002000) then return end
+  if db.goldLookOne ~= nil then return end
   local profile = db.profile
   if not fresh and type(profile) == "table" then
     local coins = profile.rowGoldLook == "coins" or profile.largeGoldLook == "coins"
@@ -637,12 +636,12 @@ end
 -- name (Core/MailboxUI.lua: goldShow, expiryShow, senderNames), where each
 -- list kept its own. Every list takes the choice of the mail rows the player
 -- uses, one-line or Larger; none made there is the default, saved as
--- nothing. The old keys stay, only read here. Its own mark, and done again
--- after an older Postbox saved these, as SettleGoldLook.
-local function SettleArrange(fresh, savedBy)
+-- nothing. The old keys stay, only read here. Its own mark, and once only,
+-- as SettleGoldLook.
+local function SettleArrange(fresh)
   local db = PostboxDB
   if type(db) ~= "table" then return end
-  if db.arrangeOne ~= nil and not (savedBy and savedBy < 2002000) then return end
+  if db.arrangeOne ~= nil then return end
   local profile = db.profile
   if not fresh and type(profile) == "table" then
     local UI = ns.MailboxUI

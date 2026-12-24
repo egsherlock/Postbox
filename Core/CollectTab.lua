@@ -17845,6 +17845,10 @@ local function BuildDetail(panel)
   end))
 
   detail.Reply:SetScript("OnClick", ns.Guard(function()
+    -- While a send is under way the form is that send's: said in chat, and
+    -- the letter stays open.
+    local Send = ns.SendTab
+    if Send and type(Send.ReplyWaits) == "function" and Send.ReplyWaits() then return end
     -- A read letter kept in Done (RV.ShowKept): to the sender Postbox kept
     -- with it, which no index can move.
     local kept = detail._kept

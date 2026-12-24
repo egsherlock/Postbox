@@ -563,7 +563,9 @@ end
 PLACE.LINKS = {
   -- 2.2.0 the same: Recipients is a group, linked to the row the line is
   -- about, Buttons on the bar.
-  WHATSNEW_220_SENDING_LINES = { [1] = { "send", "OPT_KIND_SHORTCUTS_TITLE" }, [2] = { "send", "OPT_BAR_BUTTONS_TITLE" } },
+  WHATSNEW_220_SENDING_LINES = { [1] = { "send", "OPT_KIND_SHORTCUTS_TITLE" }, [2] = { "send", "OPT_BAR_BUTTONS_TITLE" },
+    [3] = { "send", "OPT_OFFER_ALTS" } },
+  WHATSNEW_220_MAIL_LINES = { [3] = { "arrange", "money" } },
   WHATSNEW_220_MINIMAP_LINES = { [2] = { "minimap", "OPT_MINIMAP_COUNT_TITLE" } },
   WHATSNEW_210_MAIL_LINES = { [1] = { "mail", "OPT_BAG_BUTTON_TITLE_2" }, [2] = { "mail", "OPT_ROW_MARKS_TITLE" },
     [3] = { "mail", "OPT_ALL_TAKES_TITLE" }, [4] = { "general", "OPT_RUN_LINE_TITLE" } },
