@@ -658,6 +658,13 @@ local function SettleArrange(fresh)
     UI.SetExpiryWhen(profile[rows .. "ExpiryWhen"] or profile.expiryWhen)
     UI.SetSenderName(nil)
     UI.SetSenderName(profile[rows .. "SenderName"])
+    -- Larger mail rows wrote two coins ("8g 73s") whatever Down to said, and
+    -- follow it now: a player on them who never chose keeps their silver,
+    -- where Down to starts at gold (Retail).
+    if rows == "large" and profile.rowGoldDown == nil and type(UI.SetGoldDown) == "function"
+        and type(UI.GetGoldDown) == "function" and UI.GetGoldDown() == "gold" then
+      UI.SetGoldDown("silver")
+    end
   end
   db.arrangeOne = "2.2"
 end

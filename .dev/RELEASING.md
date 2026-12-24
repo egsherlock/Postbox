@@ -87,7 +87,13 @@ whether this release fixes the thing that annoyed them.
 >
 > No — *"Fixed hit-test propagation on the status overlay frame."*
 
-**Say where (Elliott, 2026-11-11).** Each line names the place a player meets
+**Say where only when it helps (Elliott, 2026-12-24: "isnt it obvious what thats
+impacting, and especially so if its a setting they cant even change").** A place in
+brackets is for something the player can go and set: the options tab, or Arrange and
+the column. Where there is nothing to set, the words themselves say what changed, and
+no "(Mail tab, reading a letter)" follows. Never a place the heading already says.
+
+**Say where (Elliott, 2026-11-11), within that.** Each line names the place a player meets
 the change: the window, tab, list or control, and for a setting, where it is set
 (the options tab, or Arrange and the column). *"Rows can show gold as coins"*
 leaves the reader asking which rows; *"Mail rows can show gold as coin icons

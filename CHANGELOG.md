@@ -9,19 +9,18 @@ and auctions that ended while you were away, counted.**
 
 ### At the mailbox
 
-- **Reply to a letter** (Mail tab, reading a letter): a letter from another
-  player has a Reply button, which opens the Send tab addressed to them.
-  If you have a mail started there, it asks before clearing it.
-  Mail that cannot be answered (the auction house, the game's own mail)
-  has none, as before.
-- **Read letters stay in Done** (Mail tab, Done): when your mailbox holds
-  more mail than the game lists at a time, a letter you have read stays in
-  Done, with Mail Memory's mark where its read dot stood. Click it to read
-  it again or to reply; its x and Delete are gray until the game lists it
-  again, and pointing at either says why.
-- **Combined bag** (Mail tab, the button after Sort and filter): One bag's
-  new name, the game's own. The button, what it shows and its setting
-  (Options > Mail tab > Combined bag button) are the same.
+- **Reply to a letter**: a letter from another player has a Reply button,
+  which opens the Send tab addressed to them. If you have a mail started
+  there, it asks before clearing it. Mail that cannot be answered (the
+  auction house, the game's own mail) has none, as before.
+- **Read letters stay in Done**: when your mailbox holds more mail than the
+  game lists at a time, a letter you have read stays in Done, with Mail
+  Memory's mark where its read dot stood. Click it to read it again or to
+  reply; its x and Delete are gray until the game lists it again, and
+  pointing at either says why.
+- **Combined bag** (the button after Sort and filter): One bag's new name,
+  the game's own. The button, what it shows and its setting (Options > Mail
+  tab > Combined bag button) are the same.
 - **Sold auction icon** (Options > Mail tab): AH Sold icon's new name. Its
   two choices (Item icon, Gold) and what it does are the same.
 - **Arrange once, for every list** (arranging, the cards of Gold, Time left
@@ -32,7 +31,8 @@ and auctions that ended while you were away, counted.**
   now Coins on all.
 - **Gold down to silver or copper everywhere** (arranging, the Gold column's
   card): Down to now reaches History and Larger mail rows too, so a mail
-  reads the same after you collect it.
+  reads the same after you collect it. If you use Larger mail rows, it is
+  set to Silver for you, so they still show 8g 73s.
 - **Coins the size of the figures** (every list with Gold written as Coins,
   and the totals under the list): each coin is as tall as the numbers
   beside it. They stood taller.
@@ -43,21 +43,21 @@ and auctions that ended while you were away, counted.**
 
 ### Sending
 
-- **The side rack** (Send tab; Options > Send tab > Attach shortcuts): a
-  square for each group in your bags (Materials, Consumables, Gems and
-  recipes, Unbound gear) in a drawer that comes out of the window's side.
-  A click on a square attaches every stack in that group; rest the pointer
-  on it and its kinds open in a list, as under the +, to take one by one.
+- **The side rack** (Options > Send tab > Attach shortcuts): a square for
+  each group in your bags (Materials, Consumables, Gems and recipes, Unbound
+  gear) in a drawer that comes out of the window's side. A click on a square
+  attaches every stack in that group; rest the pointer on it and its kinds
+  open in a list, as under the +, to take one by one.
 - **Where the side rack stands, and how big** (Options > Send tab > Rack
   position, Rack size): any side of the window (right or left in the
   Blizzard look), from either end or in the middle, in three sizes.
 - **Attach shortcuts** (Options > Send tab): Menu under the +, where a new
   setup starts, keeps the + after Attachments as it was; Side rack puts
   the rack in the +'s place; Off takes both away.
-- **Choose the recipient bar's buttons** (Send tab, right-click the bar;
-  Options > Send tab > Recipients > Buttons on the bar): show or hide
-  Recent, Alts, Friends and Guild. A hidden button's names are still
-  under All (for Recent, the latest few); the star and All always stay.
+- **Choose the recipient bar's buttons** (right-click the bar; Options >
+  Send tab > Recipients > Buttons on the bar): show or hide Recent, Alts,
+  Friends and Guild. A hidden button's names are still under All (for
+  Recent, the latest few); the star and All always stay.
 - **Choose who is suggested as you type** (Options > Send tab > Suggested
   as you type): the Offer ticks are now only about typing. All and Manage
   Recipients list everyone, and a tick no longer takes a button off the
@@ -73,20 +73,19 @@ and auctions that ended while you were away, counted.**
 
 ### Minimap icon
 
-- **Alt-click snoozes every kind** (minimap icon): New mail, Mail waiting
-  here or Mail on other characters. The icon rests as Nothing waiting until
-  more mail comes for any of your characters; Alt-click again to undo the
-  snooze. With Nothing waiting unticked, the icon is off the map until then.
-- **zZ means snoozed** (minimap icon): the small zZ shows only while you have
-  snoozed the icon, so mail you put off no longer looks like no mail. With
-  nothing waiting the icon is plain, and the Snooze mark tick (Options >
-  Minimap) is gone.
-- **A long break ends the snooze** (minimap icon): log in after an hour or
-  more away and the icon shows your mail again. A /reload or a quick relog
-  keeps it snoozed.
-- **One icon at a time** (minimap icon): changing from one kind to another,
-  the old icon fades out before the new one fades in, so the two never show
-  at once.
+- **Alt-click snoozes every kind**: New mail, Mail waiting here or Mail on
+  other characters. The icon rests as Nothing waiting until more mail comes
+  for any of your characters; Alt-click again to undo the snooze. With
+  Nothing waiting unticked, the icon is off the map until then.
+- **zZ means snoozed**: the small zZ shows only while you have snoozed the
+  icon, so mail you put off no longer looks like no mail. With nothing
+  waiting the icon is plain, and the Snooze mark tick (Options > Minimap) is
+  gone.
+- **A long break ends the snooze**: log in after an hour or more away and
+  the icon shows your mail again. A /reload or a quick relog keeps it
+  snoozed.
+- **One icon at a time**: changing from one kind to another, the old icon
+  fades out before the new one fades in, so the two never show at once.
 - **The number sits on its own mail** (Options > Minimap > Count on icon):
   on This character it shows on New mail and Mail waiting here; on All
   characters, on every kind but Nothing waiting.
@@ -108,19 +107,17 @@ and auctions that ended while you were away, counted.**
   as mail that came uncounted, auctions that may have ended, old mail that
   may have run out, or a buyer's gold that may come in more than one mail.
   "Nothing waiting." no longer shows under a "+".
-- **History in Mail Memory** (Mail Memory, the clock beside the name): the
-  Mail tab's History clock is here too. A click shows that character's
-  History away from a mailbox, Received and Sent, to search, sort and
-  filter as on the Mail tab, every character's at once included. Click the
-  lit clock, or the name, to go back to the box.
+- **History in Mail Memory**: the Mail tab's History clock is here too. A
+  click shows that character's History away from a mailbox, Received and
+  Sent, to search, sort and filter as on the Mail tab, every character's at
+  once included. Click the lit clock, or the name, to go back to the box.
 
 ### Window and looks
 
-- **Letters on the game's own paper** (Blizzard look; Mail tab, reading a
-  letter, and Send tab, Message): an open letter sits on the game's letter
-  paper in its letter font, with From and Subject above it, and what you
-  write looks like what you read. Both follow Row texture (Options >
-  Window).
+- **Letters on the game's own paper** (Blizzard look): an open letter sits
+  on the game's letter paper in its letter font, with From and Subject above
+  it, and what you write looks like what you read. Both follow Row texture
+  (Options > Window).
 - **EllesmereUI's Rounded Buttons** (EllesmereUI style, with Blizz UI
   Enhanced on): Postbox's tabs, buttons, search bars and the boxes you type
   in round their corners like EllesmereUI's own, in the mailbox window,

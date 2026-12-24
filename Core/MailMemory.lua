@@ -8983,6 +8983,9 @@ end
 function Arrivals.Other(sender, snap, from)
   if sender == nil then return false end
   sender = tostring(sender)
+  -- A sender the game gives no name is nobody this can tell apart; and an
+  -- empty needle below is found again at the line's end for ever (Lua 5.1).
+  if sender == "" then return false end
   if not Arrivals.Named(sender, snap, true) then return false end
   if from then
     local i, last = 1, #from
