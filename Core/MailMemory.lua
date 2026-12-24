@@ -4642,6 +4642,10 @@ do
       entry.j = A.Joins(pending, #pending, box and box.mails)
     end
     CharactersChanged()
+    -- s46: worked out, not said by the game: what this note marked as new
+    -- goes with it, should the auction house's list say otherwise (A.ListSays).
+    local guess = kind == "ended" or (kind == "canceled" and src == SRC.notice)
+    if guess and not watch.newAt then entry.na = 1 end
     NoteArrival(realm, who)
     -- A sale is new mail when its gold lands (MM.OnItsWay, Arrived), not at
     -- its notice; every other outcome's mail comes at once, or when its
@@ -4649,7 +4653,10 @@ do
     -- (s43: an auction noted as ended, A.NoteEnded, marks nothing: its mail
     -- came while nobody heard, as its count read before it said.)
     local snap = StoredSnapshot()
-    if snap and kind ~= "sold" and kind ~= "ended" and not entry.lt then snap.newSince = true end
+    if snap and kind ~= "sold" and kind ~= "ended" and not entry.lt then
+      if guess and not snap.newSince then entry.nw = 1 end
+      snap.newSince = true
+    end
     if MM.Refresh then MM.Refresh() end
     return entry, true
   end
@@ -4701,7 +4708,7 @@ do
   -- The last bids placed and auctions canceled, by auction id.
   local function NewRing()
     local ring = { at = 0 }
-    for i = 1, RING do ring[i] = { a = false, i = false, l = false, item = false, m = false, low = false, t = 0, w = 0, held = false } end
+    for i = 1, RING do ring[i] = { a = false, i = false, l = false, item = false, m = false, low = false, t = 0, w = 0, held = false, n = false, back = false, up = false } end
     return ring
   end
   local bids, cancels = NewRing(), NewRing()
@@ -4750,14 +4757,20 @@ do
 
   -- C_AuctionHouse.CancelAuction's hook: which of this character's auctions
   -- is being canceled, while the game can still say what it is.
+  -- (s46) `heard`: this session's cancels as /postbox debug says them: how
+  -- many were placed, how often the game said AUCTION_CANCELED, how often
+  -- for one placed here, and the id it said last.
+  A.heard = { placed = 0, said = 0, ours = 0, id = "none" }
   function A.CancelPlaced(auctionID)
     auctionID = Num(auctionID)
     if not auctionID then return end
+    A.heard.placed = A.heard.placed + 1
     local itemID, link = AuctionFacts(auctionID)
     local slot = RingPut(cancels, auctionID)
     slot.a, slot.i, slot.l, slot.item = auctionID, itemID or false, link or false, LinkName(link) or false
     slot.m, slot.low, slot.t = false, false, Now()
     slot.w, slot.held = time(), false
+    slot.n, slot.back, slot.up = false, false, false
     C_Timer.After(CANCEL_WAIT, A.CancelsDue)
   end
 
@@ -5138,13 +5151,31 @@ do
   function A.Ended(kind, src, auctionID, name)
     auctionID, name = Num(auctionID), Text(name)
     local slot = kind == "canceled" and RingFind(cancels, auctionID) or nil
-    if kind == "canceled" and not slot then return nil end
+    if kind == "canceled" and src == SRC.event then
+      local heard = A.heard
+      heard.said, heard.id = heard.said + 1, tostring(auctionID)
+      if slot then heard.ours = heard.ours + 1 end
+    end
+    if kind == "canceled" and not slot then
+      -- (s46: the game's own word, after the note by its placing: said now,
+      -- so no list still catching up takes it away, A.ListSays.)
+      local watch = WatchFor(ns.Helpers.PlayerRealm(), ns.Helpers.PlayerName(), false)
+      local pending = watch and type(watch.pending) == "table" and watch.pending or nil
+      for i = pending and #pending or 0, 1, -1 do
+        local e = pending[i]
+        if auctionID and e.k == "canceled" and e.a == auctionID and not Has(e.s, src) then
+          e.s = (tonumber(e.s) or 0) + src
+        end
+      end
+      return nil
+    end
     local note, up = UpOf(auctionID)
     local itemID = (note and tonumber(note.i)) or (slot and slot.i) or nil
     local link = slot and slot.l or nil
     name = name or (slot and slot.item) or (note and Text(note.item)) or NameOfID(itemID)
     if note then up[auctionID] = nil end
-    if slot then slot.a = false end
+    -- (s46: which auction the slot was, and its posting, for A.ListSays.)
+    if slot then slot.a, slot.n, slot.back, slot.up = false, auctionID, false, note or false end
     -- (s45: canceled twice in a row, one auction: one mail.)
     if kind == "canceled" then
       local watch = WatchFor(ns.Helpers.PlayerRealm(), ns.Helpers.PlayerName(), false)
@@ -5154,6 +5185,65 @@ do
       end
     end
     return Note(kind, src, auctionID, itemID, name or nil, nil, nil, link or nil)
+  end
+
+  -- s46. The auction house's own list of this character's auctions, read
+  -- (MM.Owned's Pass), is believed over what Postbox worked out by itself.
+  -- On a busy evening the house can be minutes behind: a cancel it had not
+  -- answered (A.CancelsDue) is refused after all or goes through late, and
+  -- an auction it had not listed yet was taken for one that ended.
+  -- shown: auction id -> 2 where the list shows it running, 1 where it holds
+  -- only a sold part of it; whole: the list is read whole; at: when it last
+  -- came. A note older than the list of an auction the list shows running is
+  -- let go, with what it marked as new: that auction has sent no mail. And a
+  -- cancel let go so, gone from a whole list within BACK seconds of its
+  -- placing, did go through: noted again, one mail. Never a note the game's
+  -- own word made.
+  local BACK = 600
+  function A.ListSays(watch, shown, whole, at)
+    local pending = type(watch.pending) == "table" and watch.pending or nil
+    for i = pending and #pending or 0, 1, -1 do
+      local e = pending[i]
+      local id = tonumber(e.a)
+      if id and shown[id] == 2 and (tonumber(e.t) or 0) < at
+          and (e.k == "ended" or (e.k == "canceled" and e.s == SRC.notice)) then
+        table.remove(pending, i)
+        if #pending == 0 then
+          watch.pending = nil
+          local quiet = (tonumber(watch.uncountedAt) or 0) < (tonumber(e.t) or 0)
+          if quiet and e.na then watch.newAt = nil end
+          if quiet and e.nw and MM.ReadMailFlags() ~= true then
+            local snap = StoredSnapshot()
+            if snap then snap.newSince = false end
+          end
+        end
+        if e.k == "canceled" then
+          for j = 1, RING do
+            local slot = cancels[j]
+            if slot.n == id then
+              -- The game's own word of it may still come (AUCTION_CANCELED).
+              slot.a, slot.t, slot.held, slot.back = id, Now(), true, true
+              local _, up = UpOf(id)
+              if up and slot.up and not up[id] then up[id] = slot.up end
+            end
+          end
+        end
+        CharactersChanged()
+        if MM.Refresh then MM.Refresh() end
+      end
+    end
+    if not whole then return end
+    for j = 1, RING do
+      local slot = cancels[j]
+      if slot.back and shown[slot.n] ~= 2 then
+        if time() - (slot.w or 0) <= BACK then
+          slot.a, slot.t = slot.n, Now()
+          A.Ended("canceled", SRC.notice, slot.n)
+        else
+          slot.back = false
+        end
+      end
+    end
   end
 
   ---------------------------------------------------------
@@ -5790,7 +5880,9 @@ end
 -- can sell for where there is one (Certain, Price), so its sale's row says
 -- its price by 2g's own path. At most ENDS such notes; never one a post made.
 -------------------------------------------------------------
-MM.Owned = { SLACK = 120 }
+-- (s46) LATE: how long the auction house may take to list an auction just
+-- posted before its absence from a whole list means anything (Listen).
+MM.Owned = { SLACK = 120, LATE = 900 }
 do
   local O = MM.Owned
   -- READ: a list past it is read in part (the game's own tables for each
@@ -5841,6 +5933,8 @@ do
   local stat = { reads = 0, at = 0, n = 0, read = 0, whole = false, told = "?", noted = 0, err = false }
   -- When the list last came (OWNED_AUCTIONS_UPDATED, the first of a burst).
   O.listAt = 0
+  -- (s46) And when it came last, whichever of a burst (A.ListSays).
+  O.lastAt = 0
 
   local function Num(v)
     if type(issecretvalue) == "function" and issecretvalue(v) then return nil end
@@ -6255,7 +6349,9 @@ do
   -- now, seen: a list read whole (the game says so, every row read and
   -- named, at least one), and the ends kept that it does not show:
   --   * known only since the list came (a post after it, O.SLACK either
-  --     side): the list cannot speak for it, kept as it is (into kE);
+  --     side), or posted within O.LATE and in no list yet (s46: a busy
+  --     auction house lists late): the list cannot speak for it, kept as it
+  --     is (into kE);
   --   * one of one item, known running after the last visit, not one this
   --     session saw pass (the notices'), no note holding its id or able to
   --     be it: it ended, and its mail is one: noted as ended (lI/lX/lE, after
@@ -6268,12 +6364,16 @@ do
     local ends = watch.ends
     if type(ends) ~= "table" then return k, cut, 0 end
     local listAt = tonumber(O.listAt) or now
+    local up = type(watch.up) == "table" and watch.up or nil
     local m, flag = 0, false
     for j = 1, math.floor(#ends / 2) do
       local e, id = ends[2 * j - 1], ends[2 * j]
       if type(e) == "number" and type(id) == "number" and id > 0 and not inList[id] then
         local item, c = Fact(watch, j)
-        if item and c >= listAt - O.SLACK then
+        local post = up and up[id]
+        local unlisted = type(post) == "table" and not post.s and not post.o
+          and listAt - (tonumber(post.t) or 0) < O.LATE
+        if item and (c >= listAt - O.SLACK or unlisted) then
           local out
           k, out = Keep(k, e, id, item, c)
           if out and (not cut or out < cut) then cut = out end
@@ -6355,7 +6455,18 @@ do
       local info = house.GetOwnedAuctionInfo(i)
       if type(info) == "table" then
         local id = Num(info.auctionID) or 0
-        if id > 0 then inList[id] = true else whole = false end
+        -- (s46: 2, running; 1, a sold row of it alone.)
+        if id > 0 then
+          if Num(info.status) == (E and E.Active or 0) then
+            inList[id] = 2
+            local post = type(watch.up) == "table" and watch.up[id]
+            if type(post) == "table" then post.s = 1 end
+          elseif not inList[id] then
+            inList[id] = 1
+          end
+        else
+          whole = false
+        end
         -- (A row whose item key is not a table is not read as whole either.)
         if type(info.itemKey) ~= "table" then whole = false end
         local left = Num(info.timeLeftSeconds)
@@ -6420,6 +6531,8 @@ do
       end
     end
     local notes = 0
+    -- s46: what was worked out and the list says otherwise, first.
+    if MM.Auctions and MM.Auctions.ListSays then MM.Auctions.ListSays(watch, inList, whole, O.lastAt) end
     if whole then k, cut, notes = Listen(watch, k, cut, now, seen) end
     if not full then
       -- What was not read ends within the longest listing.
@@ -6491,9 +6604,10 @@ do
   -- (s43: when the first of a burst came, O.listAt: Listen's "known before
   -- the list came".)
   local function Updated()
+    O.lastAt = time()
     if queued then return end
     queued = true
-    O.listAt = time()
+    O.listAt = O.lastAt
     local wait = lastAt + GAP - GetTime()
     C_Timer.After(wait > 0 and wait or 0, Run)
   end
@@ -6518,12 +6632,15 @@ do
     local realm, who = Me()
     local watch = WatchFor(realm, who, false)
     local ends = watch and type(watch.ends) == "table" and math.floor(#watch.ends / 2) or 0
-    return string.format("auctions list: %d read%s this session%s; %d ends kept, %s; ended noted %d%s",
+    local heard = MM.Auctions and MM.Auctions.heard
+    return string.format("auctions list: %d read%s this session%s; %d ends kept, %s; ended noted %d%s%s",
       stat.reads, stat.reads == 1 and "" or "s",
       stat.reads > 0 and string.format(", last %ds ago, %d auctions, game says whole %s, %d rows read%s",
         time() - stat.at, stat.n, stat.told, stat.read, stat.whole and ", read whole" or "") or "",
       ends, (watch and type(watch.endsX) == "table") and "with items" or "old layout",
-      stat.noted, stat.err and ", a pass failed (see errors)" or "")
+      stat.noted, stat.err and ", a pass failed (see errors)" or "",
+      heard and string.format("; cancels: %d placed, the game said %d, %d of them ours in time, last id %s",
+        heard.placed, heard.said, heard.ours, heard.id) or "")
   end
 
   -- watch, auctionID: a notice of that auction was heard (2g's Note).
