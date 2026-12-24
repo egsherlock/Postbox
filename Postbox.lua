@@ -710,6 +710,31 @@ local function SettleRackShown(fresh)
   profile.kindLineHidden = nil
 end
 
+-- 2.2.1: a new setup starts with the side rack, right, from the bottom
+-- (Core/KindLine.lua), where it started with the menu under the "+", and
+-- the rack, once chosen, from the top. Both defaults are saved as nothing,
+-- so a player of before has what they had written down: the menu where they
+-- never chose, and the rack's place where they had the rack and never moved
+-- it. Once only, by its own mark at the root, kept through Reset everything
+-- (CENSUS_KEEP), which gives them the new defaults as any reset does.
+-- `fresh`: no saved variables, so nothing to carry.
+local function SettleRackDefault(fresh)
+  local db = PostboxDB
+  if type(db) ~= "table" or db.rackDefault ~= nil then return end
+  if not fresh then
+    local Store = ns.Store
+    local profile = Store and Store.EnsurePath and Store.EnsurePath("profile")
+    if not profile then return end
+    local mode = profile.attachShortcuts
+    if mode == nil then
+      profile.attachShortcuts = "menu"
+    elseif mode ~= "off" and mode ~= "menu" and profile.rackPlace == nil then
+      profile.rackPlace = "right-start"
+    end
+  end
+  db.rackDefault = "2.2.1"
+end
+
 -------------------------------------------------------------
 -- 5. Error capture
 --
@@ -3918,7 +3943,7 @@ ns.Events.Register("ADDON_LOADED", function(_, loadedAddon)
   -- reported, and the rest of the setup below goes on.
   for _, settle in ipairs({ SettleGridDefault, SettleGroupOrder, SettleGridShown, SettleHiddenRecipients,
       SettleAttachHover, SettleHistoryShape, SettleWarnSwitches, SettleGoldLook, SettleArrange, SettleBarButtons,
-      SettleRackShown }) do
+      SettleRackShown, SettleRackDefault }) do
     local ok, err = pcall(settle, ns.freshInstall, savedBy)
     if not ok then NoteError(err) end
     if not ok and type(geterrorhandler) == "function" then

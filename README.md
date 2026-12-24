@@ -473,9 +473,9 @@ Warnings first, Expiring soonest, Most mail, Name or Last played.
   stack the game will not attach is named in chat and leaves the rest to
   go on.
 - **The side rack:** **Attach shortcuts** (Options > Send tab) chooses
-  how the kinds in your bags are offered: the menu under the + (**Menu
-  under the +**, the default), a **Side rack** of squares in a drawer that
-  comes out of the window's side, in the +'s place, or nothing (**Off**).
+  how the kinds in your bags are offered: a **Side rack** of squares in a
+  drawer that comes out of the window's side (the default), a menu under a +
+  after Attachments (**Menu under the +**), or nothing (**Off**).
   The rack has a square for each group in your bags (Materials,
   Consumables, Gems and recipes, Unbound gear): a click attaches every
   stack in the group, and resting the pointer on a square opens its kinds

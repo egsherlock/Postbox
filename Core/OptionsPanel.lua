@@ -8904,8 +8904,8 @@ function Pages.send(col)
     S.refresh[#S.refresh + 1] = State.SendKeys
   end
   -- How the kinds in the bags are offered (Core/KindLine.lua): nothing,
-  -- the menu under the "+" after Attachments (the default), or the side
-  -- rack in the "+"'s place; then where the rack stands and how large it
+  -- the menu under the "+" after Attachments, or the side rack in the
+  -- "+"'s place (the default); then where the rack stands and how large it
   -- is, grey unless it is chosen (State.Rack). With the form's own
   -- settings, over the one reached from the Mail tab. Applies to an open
   -- Send tab at once. Each answer with art has its picture in the list only
@@ -8921,7 +8921,7 @@ function Pages.send(col)
       { id = "rack", name = L["OPT_KIND_SHORTCUTS_RACK"], icon = { art = "rack" } },
     },
     listArt = true, paintArt = paint,
-    get = function() return ns.KindLine and ns.KindLine.GetMode() or "menu" end,
+    get = function() return ns.KindLine and ns.KindLine.GetMode() or "rack" end,
     set = function(id)
       if ns.KindLine then ns.KindLine.SetMode(id) end
       State.Rack()
@@ -8938,7 +8938,7 @@ function Pages.send(col)
   S.rackPlaceCell = Rows.Dropdown(col, {
     title = L["OPT_RACK_PLACE_TITLE"], text = L["OPT_RACK_PLACE_DESC"], items = places,
     listArt = true, paintArt = paint,
-    get = function() return ns.KindLine and ns.KindLine.GetPlace() or "right-start" end,
+    get = function() return ns.KindLine and ns.KindLine.GetPlace() or "right-end" end,
     set = function(id) if ns.KindLine then ns.KindLine.SetPlace(id) end end,
   })
   Rows.Why(S.rackPlaceCell, "OPT_RACK_WHY")

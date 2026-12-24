@@ -23,7 +23,7 @@ local _, ns = ...
 -- wears the accent's underline; at rest no square is lit.
 --
 -- Where it stands is the player's (profile.rackPlace, nil = right, from the
--- top): any side of the window, from either end of that side or centred on
+-- bottom): any side of the window, from either end of that side or centred on
 -- it, growing along the window's edge from its end, or out both ways from
 -- the middle, never past the window's corner. Where the screen has no room
 -- for it on the side chosen and has room on the opposite one, it stands
@@ -121,20 +121,21 @@ KL.OPEN = { right = "LEFT", left = "RIGHT", above = "BOTTOM", below = "TOP" }
 -- The settings
 -------------------------------------------------------------
 
--- "off", "menu" or "rack"; nil saved (and anything else) is the menu.
+-- "off", "menu" or "rack"; nil saved (and anything else) is the rack (since
+-- 2.2.1; until then the menu, which a player of before keeps:
+-- Postbox.lua, SettleRackDefault).
 function KL.GetMode()
   local Store = ns.Store
   local v = Store and Store.Get and Store.Get("profile.attachShortcuts")
-  if v == "off" then return "off" end
-  if v == "rack" or v == "mats" or v == "every" then return "rack" end
-  return "menu"
+  if v == "off" or v == "menu" then return v end
+  return "rack"
 end
 
 function KL.SetMode(mode)
   local Store = ns.Store
   local profile = Store and Store.EnsurePath and Store.EnsurePath("profile")
   if not profile then return end
-  if mode == "off" or mode == "rack" then
+  if mode == "off" or mode == "menu" then
     profile.attachShortcuts = mode
   else
     profile.attachShortcuts = nil
@@ -146,19 +147,20 @@ function KL.IsRack()
   return KL.GetMode() == "rack"
 end
 
--- One of KL.PLACES; nil saved (and anything unknown) is right, from the top.
+-- One of KL.PLACES; nil saved (and anything unknown) is right, from the
+-- bottom (since 2.2.1; until then from the top).
 function KL.GetPlace()
   local Store = ns.Store
   local v = Store and Store.Get and Store.Get("profile.rackPlace")
   if v ~= nil and KL.PLACE[v] then return v end
-  return "right-start"
+  return "right-end"
 end
 
 function KL.SetPlace(place)
   local Store = ns.Store
   local profile = Store and Store.EnsurePath and Store.EnsurePath("profile")
   if not profile then return end
-  if place ~= "right-start" and KL.PLACE[place] then
+  if place ~= "right-end" and KL.PLACE[place] then
     profile.rackPlace = place
   else
     profile.rackPlace = nil
