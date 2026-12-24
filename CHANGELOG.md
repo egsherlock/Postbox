@@ -74,6 +74,13 @@ and auctions that ended while you were away, counted.**
   here or Mail on other characters. The icon rests as Nothing waiting until
   more mail comes for any of your characters; Alt-click again to undo the
   quiet. With Nothing waiting unticked, the icon is off the map until then.
+- **zZ means quieted** (minimap icon): the small zZ shows only while you have
+  quieted the icon, so mail you put off no longer looks like no mail. With
+  nothing waiting the icon is plain, and the Snooze mark tick (Options >
+  Minimap) is gone.
+- **A long break ends the quiet** (minimap icon): log in after an hour or
+  more away and the icon shows your mail again. A /reload or a quick relog
+  keeps it quiet.
 - **One icon at a time** (minimap icon): changing from one kind to another,
   the old icon fades out before the new one fades in, so the two never show
   at once.

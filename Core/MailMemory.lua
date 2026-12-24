@@ -11376,9 +11376,11 @@ end
 -- marked read and nothing is sent to the server: one saved time on this
 -- character's watch (`quietAt`, with the latest-senders line as it stood,
 -- `quietFrom`), compared whenever the icon reads, with no timer of its own.
--- It survives a /reload, a logout and a character switch (the watch is
--- saved, per character), and it ends at the next mailbox visit
--- (_SettleWatch) or once more mail comes, as Postbox learns of it:
+-- It survives a /reload, and a short logout or character switch (the watch
+-- is saved, per character); a login an hour or more after this character
+-- was left ends it (MM.QuietLogin), as mail that came meanwhile can leave
+-- no trace. Else it ends at the next mailbox visit (_SettleWatch) or once
+-- more mail comes, as Postbox learns of it:
 --   * a pending-mail event that is not a noted sale's gold landing
 --     (`lastNewAt`, written by MM._NoteSignal while a quiet stands), nor
 --     one the sales on their way can be (s44, MM.SalesExplain);
@@ -11482,6 +11484,33 @@ do
   end
 
   function MM.Quieted() return MM.QuietAt() ~= nil end
+
+  -- s48. How long away, from logout to login, ends a quiet: an hour, a
+  -- sale's gold's own delay (MM.SALE_LANDS), so no quick relog ends one.
+  MM.QUIET_AWAY = 3600
+
+  -- At logout (and a /reload, where the game sends it then): while a quiet
+  -- stands, when this character was left (`quietLeft`).
+  function MM.QuietLeft()
+    local watch = MyWatch(false)
+    if watch then watch.quietLeft = watch.quietAt and time() or nil end
+  end
+
+  -- login: whether the player has just logged in (false: a /reload or a
+  -- loading screen, which end nothing). The quiet ends where this character
+  -- was away QUIET_AWAY or more; one saved without the time it was left (by
+  -- an older build) is counted from when it began.
+  function MM.QuietLogin(login)
+    local watch = MyWatch(false)
+    if not watch then return end
+    local left = tonumber(watch.quietLeft) or tonumber(watch.quietAt)
+    watch.quietLeft = nil
+    if login and left and watch.quietAt and time() - left >= MM.QUIET_AWAY then
+      MM.Quiet(false)
+      -- The icon is read again, should it have been drawn first.
+      CharactersChanged()
+    end
+  end
 
   -- A pending-mail event that is new mail (PendingWatch): while a quiet
   -- stands, its time, which ends it.
@@ -14759,6 +14788,7 @@ if bus then
     pcall(PersistOnClose)
     pcall(MM.VisitLog.Close, 2)
     pcall(MM.NoteLeft)
+    pcall(MM.QuietLeft)
     -- s43: the auctions' ends that passed this session let go to the "+"
     -- (MM.Owned.Logout), so no later session counts them as ended.
     pcall(MM.Owned.Logout)
@@ -14905,7 +14935,10 @@ if bus then
   end)
   registered.login = bus.Register("PLAYER_ENTERING_WORLD", function(_, isInitialLogin)
     loginAt = time()
-    if MemoryEnabled() then EnsureBaseline(StoredSnapshot()) end
+    if MemoryEnabled() then
+      EnsureBaseline(StoredSnapshot())
+      pcall(MM.QuietLogin, isInitialLogin)
+    end
     if not isInitialLogin then return end
     -- History is kept whether or not Mail Memory is on; so is its pruning,
     -- and the auctions' notes' with it (2e).

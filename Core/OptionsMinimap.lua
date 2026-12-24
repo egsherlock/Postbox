@@ -23,7 +23,7 @@ local _, ns = ...
 -- saved. Under the tiles the selected kind's own rows, the same rows in
 -- the same places for every kind, so nothing moves on a switch: its icon
 -- (New mail's is Icon style, the icon every kind set to Same as New mail
--- wears; Nothing waiting's has its Snooze mark tick beside the box), Size,
+-- wears), Size,
 -- Color with its Dimmed tick beside the box, Glow, Pulse, Shadow and
 -- Offset (X and Y on one row), their closed lists saying their words alone
 -- (the stage shows the picture; Color and Glow keep their color's square,
@@ -497,8 +497,7 @@ function Kinds.Gets(kind)
   local gets = {
     function() local Icon = MB() return Icon and Icon.GetLook(kind) end,
     -- Its look's parts, and the keys a mix of them is saved in (Mail
-    -- waiting here's; the others' Dimmed), the snooze mark's (Nothing
-    -- waiting's) and its icon's,
+    -- waiting here's; the others' Dimmed) and its icon's,
     -- read as saved so a reset finds each, one that reads as the default
     -- too (Two figures behind, now the Group icon).
     function()
@@ -514,7 +513,7 @@ function Kinds.Gets(kind)
         return tostring(p.sizeHere) .. tostring(p.dimHere) .. tostring(p.glowHere) .. tostring(p.iconHere)
       end
       if kind == "alts" then return tostring(p.dimAlts) .. tostring(p.iconAlts) end
-      if kind == "none" then return tostring(p.dimNone) .. tostring(p.snoozeNone) .. tostring(p.iconNone) end
+      if kind == "none" then return tostring(p.dimNone) .. tostring(p.iconNone) end
       return tostring(p.dimNew)
     end,
     function() local Icon = MB() return Icon and Icon.GetColor(kind) end,
@@ -807,9 +806,7 @@ end
 -- Built once per kind, the four sets one under the other, only the
 -- selected kind's shown (the page stacked again on a switch): every set
 -- the same seven rows, so nothing moves. Its icon (New mail's named Icon
--- style: the icon every kind on Same as New mail wears; Nothing waiting's
--- with its Snooze mark tick beside the box, the one setting only that
--- kind's rows carry), Size (Full size or Small), Color (Default icon, the
+-- style: the icon every kind on Same as New mail wears), Size (Full size or Small), Color (Default icon, the
 -- art as painted, or a color; each with its square, as every color list of
 -- the options has it) with its Dimmed tick beside the box, Glow (Off or its
 -- color) and Pulse, Shadow, and Offset, X and Y on one row (gray where the
@@ -934,14 +931,6 @@ function Section.Build(block, kind)
       end,
     })
   set.icon.items = items
-  -- Nothing waiting's snooze mark: a tick beside its icon's box, on
-  -- whatever icon it wears.
-  if kind == "none" then
-    Section.Side(block, set.icon, L["OPT_MINIMAP_SNOOZE_TITLE"], L["OPT_MINIMAP_SNOOZE_DESC"],
-      function() return MB().GetSnooze(kind) end,
-      function(on) MB().SetSnooze(kind, on) end,
-      { "OPT_MINIMAP_WHY_SWITCH", "OPT_MINIMAP_WHY_ENVELOPE", "OPT_MINIMAP_WHY_RING" })
-  end
   -- Size: Full size or Small, its words alone (the stage shows it).
   local sizes = {}
   for _, id in ipairs({ "full", "small" }) do
@@ -1116,7 +1105,6 @@ function Section.State()
   local Icon = MB()
   if not (Icon and Icon.GetEnabled()) then
     for _, set in pairs(Section.sets) do
-      Section.SideState(set.icon, false, "OPT_MINIMAP_WHY_SWITCH")
       Section.SideState(set.color, false, "OPT_MINIMAP_WHY_SWITCH")
     end
     return
@@ -1136,10 +1124,6 @@ function Section.State()
       Rows.SetEnabled(set.glow, canGlow, "OPT_MINIMAP_WHY_BRIGHT")
       Rows.SetEnabled(set.pulse, canGlow and glow, canGlow and "OPT_MINIMAP_WHY_GLOW" or "OPT_MINIMAP_WHY_BRIGHT")
       Rows.SetEnabled(set.shadow, true)
-      if set.icon.side then
-        local ok, why = Icon.CanSnooze(kind)
-        Section.SideState(set.icon, ok, why)
-      end
     end
   end
 end
@@ -1198,7 +1182,7 @@ end
 
 -- The lines Find a setting lists for a kind (its tile's): its icons as the
 -- tile's own choices ("Mail on other characters: Group"; Hidden is the
--- tick, the tile's own line) and Snooze mark, then Size, Color and Dimmed,
+-- tick, the tile's own line), then Size, Color and Dimmed,
 -- Glow and Pulse with their choices, and Shadow, each the row a pick marks
 -- with the kind selected; only what the kind can set.
 function Section.FindLines(kind)
@@ -1217,7 +1201,6 @@ function Section.FindLines(kind)
     end
   end
   lines[#lines + 1] = icons
-  if kind == "none" then lines[#lines + 1] = { name = L["OPT_MINIMAP_SNOOZE_TITLE"], kind = kind, row = "icon" } end
   local function Group(titleKey, row, ids, names)
     local g = { name = L[titleKey], kind = kind, row = row, choices = {} }
     for _, id in ipairs(ids) do g.choices[#g.choices + 1] = { name = L[names[id]], kind = kind, row = row } end

@@ -535,10 +535,8 @@ icon steps aside.
   heading: **Blizzard**, with **Game's own**, the game's own mail icon
   (Retail's envelope, or WoW Forever's own), and on WoW Forever Retail's
   envelope beside it as Retail envelope; **Flat**, with Flat letter and
-  Minimal letter; and **Painted**, every other style from A to Z. Nothing waiting has a **Snooze mark**
-  tick beside its Icon: a small zZ on whatever icon it wears (not on the
-  game's own icons or inside EllesmereUI's ring, where it grays and
-  says why). Then its **Size** (Full size or Small), its **Color**
+  Minimal letter; and **Painted**, every other style from A to Z.
+  Then its **Size** (Full size or Small), its **Color**
   (Default icon, the art in its own colors, or Gray, Blue, Green, Purple,
   Gold, Class color or Custom) with a **Dimmed** tick beside it, its
   **Glow** (Off, or the color it glows in) and **Pulse**, and its
@@ -565,20 +563,21 @@ icon steps aside.
   old icon fades out before the next one fades in, so the two never show at once (two kinds on the same icon change only their glow). New setups start with New mail
   glowing at Pulse Strong, Mail waiting here full size and bright, Mail on other
   characters as the Group icon, dimmed, in its Default icon colors, and
-  Nothing waiting as your icon with its snooze mark, small, dimmed and
+  Nothing waiting as your icon, small, dimmed and
   gray: with nothing waiting the icon waits small on the map and grows
   when mail comes. Settings from 2.0 carry over, and where 2.0 kept the
   icon off the map it stays off. Glow color, Pulse and Shadow you set
   before a kind had its own stay what every kind wears until you change
   that kind's; Reset this tab clears them all.
-- **Alt-click the icon** to quiet it, whichever kind it shows (New mail,
-  Mail waiting here or Mail on other characters), until more mail comes
-  for any of your characters: it wears Nothing waiting's look without a
-  count, nothing is marked read, and the tooltip still counts your mail
-  and says when you quieted it. It lasts through a reload, and ends when
-  more mail comes, a sale's gold included, or you open the mailbox;
-  Alt-click again undoes it. With Nothing waiting unticked, the icon is
-  off the map until then.
+- **Alt-click the icon** to quiet it, whichever kind it shows (New mail, Mail
+  waiting here or Mail on other characters), until more mail comes for any of
+  your characters: it wears Nothing waiting's look with a small zZ and no
+  count (the zZ shows at no other time), nothing is marked read, and the
+  tooltip still counts your mail and says when you quieted it. It lasts
+  through a reload or a quick relog, and ends when more mail comes, a sale's
+  gold included, when you open the mailbox, or when you log in after an hour
+  or more away; Alt-click again undoes it. With Nothing waiting unticked, the
+  icon is off the map until then.
 - **Expiring mail:** a small marker, red unless you pick another color, when
   mail on any character is about to be deleted or sent back. Under
   **Expiry marker** (Options > Minimap): **Shape** (Off, or dot, ring,

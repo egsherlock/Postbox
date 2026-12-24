@@ -304,17 +304,17 @@ end
 -- player sees the styles alone. Mail on other characters starts on one of
 -- its own (Kinds.KEY's `fresh`): the Group art.
 --
--- Nothing waiting has one layer of art besides: the snooze mark
--- (OVERLAYS.snooze), a tick of its own in Options > Minimap (`snoozeNone`,
--- section 1d), drawn over whatever icon that kind wears. A new profile
--- starts with it on.
+-- One layer of art besides: the snooze mark (OVERLAYS.snooze), a small zZ
+-- over Nothing waiting's icon while the icon is quieted (Alt-click,
+-- view.quiet) and at no other time: with it, mail is waiting and was
+-- quieted; without it, nothing is. (Until 2.2 it was a tick of Nothing
+-- waiting's, on for a new profile, and the two looked the same.)
 --
 --   OVERLAYS  file    the layer, drawn at the icon's full size and centre
 --             front   in front of the icon's art (else behind it)
 --             scale   the icon's art drawn at this share of its size ...
 --             dx, dy  ... its centre moved this share of the side (+x
 --                     right, +y up), so the two read as one picture
---             kinds   the kinds that may wear it
 --             box     the layer's own visible box (insets, as ART_BOX)
 --   ARTS      texture, aspect (as ICONS), kinds, name, box
 --
@@ -327,7 +327,7 @@ end
 local Kinds = {
   OVERLAYS = {
     snooze = { file = MEDIA .. "minimap-over-snooze.tga", front = true, scale = 0.82, dx = 0.08, dy = -0.08,
-               kinds = { none = true }, box = { l = 2 / 64, r = 26 / 64, t = 2 / 64, b = 24 / 64 } },
+               box = { l = 2 / 64, r = 26 / 64, t = 2 / 64, b = 24 / 64 } },
   },
   ARTS = {
     group       = { texture = MEDIA .. "minimap-group.tga", kinds = { alts = true }, name = "OPT_MINIMAP_ART_GROUP",
@@ -1121,8 +1121,8 @@ end
 --   iconHere, iconAlts, iconNone   the kind's icon: "same" (Same as New
 --       mail: the style, `icon`, which is New mail's); a style's id; "art:"
 --       and an ARTS id (that art in the style's place). Unset, the kind's
---       `fresh` icon (Mail on other characters "art:group", Nothing waiting
---       "over:snooze", below; Mail waiting here none, so Same as New mail);
+--       `fresh` icon (Mail on other characters "art:group"; the other two
+--       none, so Same as New mail);
 --       but a profile carried from 2.0 (When to show saved, as the looks
 --       read it: Looks.Carried) reads Same as New mail unset, the one icon
 --       2.0 drew, so nobody's icon changes on the update. Same as New mail
@@ -1132,32 +1132,26 @@ end
 --       before those two were styles, read as the styles; "over:group" (With
 --       two figures behind, until 2.1's Options > Minimap rework) reads as
 --       the Group art. Nothing is rewritten until the player picks again.
---   snoozeNone   Nothing waiting's snooze mark (OVERLAYS.snooze) over
---       whatever icon it wears: true or false. Unset, on where `iconNone`
---       reads "over:snooze" (the icon that was Same as New mail With a
---       snooze mark until the rework, and a new profile's), else off. So an
---       older build reads the closest: the mark on Same as New mail is
---       saved as "over:snooze" alone; on another icon, as that icon and
---       snoozeNone true (the older build shows the icon without the mark).
+--       "over:snooze", saved for Nothing waiting until 2.2 (Same as New
+--       mail with the snooze mark), reads as Same as New mail; `snoozeNone`,
+--       the mark's own tick until then, is left as it was for an older
+--       build and read by nothing here.
 --   glowColorNew/Here (+ glowHexNew/Here for Custom), pulseNew/Here   the
 --       glow of a kind that can glow; unset, Glow color's and Pulse's.
 --   shadowNew/Here/Alts/None   true or false; unset, Shadow's.
 --
 -- Where the snooze mark cannot be drawn (on the game's own envelope, or
 -- inside EllesmereUI's ring or header art, which crop and size the icon)
--- the kind wears its icon without it, and keeps the tick for the next time
--- it can.
+-- the quieted icon goes without it; its tooltip says Quieted.
 -------------------------------------------------------------
 Kinds.KEY = {
   new  = { glow = "glowColorNew", hex = "glowHexNew", pulse = "pulseNew", shadow = "shadowNew" },
   here = { icon = "iconHere", glow = "glowColorHere", hex = "glowHexHere", pulse = "pulseHere", shadow = "shadowHere" },
   alts = { icon = "iconAlts", shadow = "shadowAlts", fresh = "art:group" },
-  none = { icon = "iconNone", shadow = "shadowNone", fresh = "over:snooze", snooze = "snoozeNone" },
+  none = { icon = "iconNone", shadow = "shadowNone" },
 }
-Kinds.SNOOZE = "over:snooze"
 -- Every value a kind's icon can be saved as, read by a lookup: a paint
--- parses no string. ("over:snooze" is none of them: Same as New mail, with
--- the mark, Kinds.Snooze.)
+-- parses no string. ("over:snooze" is none of them: Same as New mail.)
 Kinds.VALUE = {}
 for id, spec in pairs(ICONS) do Kinds.VALUE[id] = { form = "style", id = id, spec = spec } end
 -- Retail envelope where it is not offered: Game's own, the same art there
@@ -1199,43 +1193,16 @@ function Kinds.Value(prefs, kind)
   return v
 end
 
--- prefs, kind -> whether the kind wears the snooze mark, as saved (above).
-function Kinds.Snooze(prefs, kind)
-  local key = Kinds.KEY[kind]
-  if not (key and key.snooze) then return false end
-  local on = prefs[key.snooze]
-  if on ~= nil then return on == true end
-  return Kinds.Saved(prefs, kind) == Kinds.SNOOZE
-end
-
--- Where the icon is drawn: "own" (Postbox's button), "eui" (EllesmereUI's,
--- in their own look), "frame" (theirs inside their Classic WoW UI ring, or
--- stretched over their WoW Forever header art: the icon is cropped or
--- sized by them). Set by the painters as they paint; the options read it.
-Kinds.host = "own"
-
--- spec (the art a layer would go on), host -> nil where a layer can be
--- drawn, else the reason's locale key.
-function Kinds.NoLayer(spec, host)
-  if spec.atlas then return "OPT_MINIMAP_WHY_ENVELOPE" end
-  if host == "frame" then return "OPT_MINIMAP_WHY_RING" end
-  return nil
-end
-
--- The layer `kind` wears over `spec` on `host` (its snooze mark), or nil.
-function Kinds.Over(prefs, kind, spec, host)
-  if not Kinds.Snooze(prefs, kind) or Kinds.NoLayer(spec, host) then return nil end
-  return Kinds.OVERLAYS.snooze
-end
-
--- prefs, kind, host -> spec (the art drawn as the main texture), ov (the
--- layer, or nil: only a kind with an icon of its own, or wearing the
--- snooze mark, can have one).
-function Kinds.Resolve(prefs, kind, host)
+-- prefs, kind, host, quiet (view.quiet; the options' pictures pass none)
+-- -> spec (the art drawn as the main texture), ov (the layer over it, or
+-- nil): the snooze mark while the icon is quieted, where a layer can be
+-- drawn (not over the game's own envelope, nor where EllesmereUI's ring or
+-- header art crops and sizes the icon).
+function Kinds.Resolve(prefs, kind, host, quiet)
   local v = Kinds.Value(prefs, kind)
   local spec = v and v.spec or ICONS[IconId(prefs.icon)]
-  if v == nil and not Kinds.Snooze(prefs, kind) then return spec, nil end
-  return spec, Kinds.Over(prefs, kind, spec, host)
+  if quiet and not spec.atlas and host ~= "frame" then return spec, Kinds.OVERLAYS.snooze end
+  return spec, nil
 end
 
 -- The visible box of `spec` drawn with the layer `ov` (the two as one, by
@@ -3352,9 +3319,8 @@ ApplyEuiSkin = function()
   -- stretched to the button), they crop or size the icon: no layer there.
   local npts = MB.Num(icon.GetNumPoints and icon:GetNumPoints(), 1)
   local host = (icon._classicMasked or npts > 1) and "frame" or "eui"
-  Kinds.host = host
   local row = view.row
-  local spec, ov = Kinds.Resolve(prefs, row, host)
+  local spec, ov = Kinds.Resolve(prefs, row, host, view.quiet)
   local stock = spec == ICONS.blizzard
   -- Our layers round their icon, made the first time one is worn.
   local set = overlay.__pbSet
@@ -3949,9 +3915,8 @@ local function ApplyLook(button)
   -- What the kind that decides the look wears (section 1d): the style, or
   -- the kind's own icon (another style, the style with a layer, an art of
   -- its own).
-  Kinds.host = "own"
   local row = view.row
-  local spec, ov = Kinds.Resolve(prefs, row, "own")
+  local spec, ov = Kinds.Resolve(prefs, row, "own", view.quiet)
   local icon, twin, ref = button.icon, button.twin, button.ref
   local h = size * (spec.aspect or 1)
   twin:SetSize(size, h)
@@ -4232,9 +4197,10 @@ local function Reevaluate()
     end
   end
   -- The kind that decides moving counts too: it brings its own icon and
-  -- Color, even at the same look (section 1d).
+  -- Color, even at the same look (section 1d); and the quiet coming or
+  -- going, which brings the snooze mark or takes it.
   local moved = view.lit ~= lit or view.shown ~= shown or view.alert ~= alert or view.look ~= look
-    or view.row ~= row
+    or view.row ~= row or view.quiet ~= quiet
   local redressed = false
   if not moved then
     redressed = HostRedressed()
@@ -4245,9 +4211,8 @@ local function Reevaluate()
     Kinds.fading = true
     MB.Refresh()
     Kinds.fading = false
-  elseif view.count ~= count or view.more ~= more or view.quiet ~= quiet then
-    -- The number, or its "+" coming or going (view.more), or the number
-    -- put away or back as the icon is quieted or the quiet ends (CountShown).
+  elseif view.count ~= count or view.more ~= more then
+    -- The number, or its "+" coming or going (view.more).
     MB.PaintLog.Note("count", lit, shown, count, false)
     if view.holder then
       PaintCount(view.holder, view.anchor, view.side, CountShown(), MB._CountMore())
@@ -5556,8 +5521,7 @@ end
 --       saves it and repaints at once. New mail takes "style" only (it is
 --       MB.SetIcon). A form or id the kind may not wear is refused. "same"
 --       gives up the kind's own icon: cleared, or saved as "same" where
---       unset reads the kind's `fresh` icon (section 1d). Nothing waiting's
---       snooze mark stays as it is.
+--       unset reads the kind's `fresh` icon (section 1d).
 --   MB.KindIconChoices(kind) -> list
 --       the pictured list, in groups: "same" (one entry), "art", then
 --       "style" (every ICONS id, MB.ICON_ORDER's order). Each entry:
@@ -5565,13 +5529,6 @@ end
 --       for a style, named by the options' own list), available, why }.
 --       Made once per kind; `available` and `why`, and the style an entry
 --       shows, filled again on each call.
---   MB.GetSnooze(kind) -> on          MB.SetSnooze(kind, on)
---   MB.CanSnooze(kind) -> ok, why     Nothing waiting's snooze mark, on the
---       icon it wears now: false and nil for any other kind; false and the
---       reason ("OPT_MINIMAP_WHY_ENVELOPE" on the game's own icons, Game's
---       own and Retail envelope,
---       "OPT_MINIMAP_WHY_RING" inside EllesmereUI's ring or header art)
---       where it cannot be drawn now (the tick is kept).
 --   MB.GetKindParts(kind) -> small, dim, glow     the look's parts (section
 --       1b's Looks.Parts) as the kind shows with, its tick aside.
 --   MB.SetKindSize(kind, "full"|"small"), MB.SetKindDim(kind, on),
@@ -5626,19 +5583,10 @@ function MB.GetKindIcon(kind)
 end
 
 -- prefs, kind, value (as saved: "same" or nil for Same as New mail, a
--- style's id, "art:" and an id), on (the snooze mark) -> the icon key and
--- the mark's written as section 1d says.
-function Kinds.Write(prefs, kind, value, on)
+-- style's id, "art:" and an id) -> the icon key written as section 1d says.
+function Kinds.Write(prefs, kind, value)
   local key = Kinds.KEY[kind]
-  local same = value == nil or value == "same"
-  if key.snooze then
-    if same and on then
-      prefs[key.icon], prefs[key.snooze] = Kinds.SNOOZE, nil
-      return
-    end
-    prefs[key.snooze] = (on and not same) and true or nil
-  end
-  if same then
+  if value == nil or value == "same" then
     -- Unset reads the kind's own `fresh` icon where it has one (but on a
     -- profile carried from 2.0): there Same as New mail is saved as such.
     value = (key.fresh and not Looks.SHOW[prefs.show]) and "same" or nil
@@ -5664,44 +5612,8 @@ function MB.SetKindIcon(kind, form, id)
     return
   end
   local prefs = Settings()
-  Kinds.Write(prefs, kind, value, Kinds.Snooze(prefs, kind))
+  Kinds.Write(prefs, kind, value)
   Refresh()
-end
-
--- The host the options ask about: where the icon is drawn now, or would be
--- (EllesmereUI's button while it is dressed, its ring or header art where
--- that dresses it; Postbox's own otherwise).
-local function HostNow()
-  local btn = euiSkin.applied and euiSkin.button
-  local icon = btn and btn._icon
-  if not icon then return MB.IsHostStyled() and "eui" or "own" end
-  if icon._classicMasked or MB.Num(icon.GetNumPoints and icon:GetNumPoints(), 1) > 1 then return "frame" end
-  return "eui"
-end
-
-function MB.GetSnooze(kind)
-  return Kinds.Snooze(Settings(), kind)
-end
-
-function MB.SetSnooze(kind, on)
-  local key = Kinds.KEY[kind]
-  if not (key and key.snooze) then return end
-  local prefs = Settings()
-  local v = Kinds.Value(prefs, kind)
-  local value = nil
-  if v then value = (v.form == "art") and ("art:" .. v.id) or v.id end
-  Kinds.Write(prefs, kind, value, on and true or false)
-  Refresh()
-end
-
-function MB.CanSnooze(kind)
-  local key = Kinds.KEY[kind]
-  if not (key and key.snooze) then return false, nil end
-  local prefs = Settings()
-  local v = Kinds.Value(prefs, kind)
-  local why = Kinds.NoLayer(v and v.spec or ICONS[IconId(prefs.icon)], HostNow())
-  if why then return false, why end
-  return true, nil
 end
 
 function MB.CanSwap(kind)
@@ -6130,8 +6042,7 @@ function MB.PaintStage(fig, kind, size, o, move)
   local e = o.entry
   if e then
     -- A choice of the kind's icon list, pointed at: drawn as it would be
-    -- chosen (MB.PaintChoice's reading), with the snooze mark it would then
-    -- wear.
+    -- chosen (MB.PaintChoice's reading).
     local style = ICONS[IconId(prefs.icon)]
     if e.form == "style" then
       spec = ICONS[e.id] or style
@@ -6140,7 +6051,6 @@ function MB.PaintStage(fig, kind, size, o, move)
     else
       spec = style
     end
-    ov = Kinds.Over(prefs, kind, spec, "own")
   end
   local bright = not dim
   local k = small and MB.RestScale(size, MB.REST_SCALE) or 1
