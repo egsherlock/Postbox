@@ -6362,8 +6362,12 @@ do
   --     be it: it ended, and its mail is one: noted as ended (lI/lX/lE, after
   --     the write), counted an hour on (its `lt`: a sale's gold may be an
   --     hour behind its row);
-  --   * any other still to come that no note holds: ended unheard, how is
-  --     not known: the "+" (uncountedAt) until the next visit.
+  --   * any other still to come, known running after the last visit, that
+  --     no note holds: ended unheard, how is not known: the "+"
+  --     (uncountedAt) until the next visit. (s50: one last known before the
+  --     visit ended before it as far as anyone can say, and that visit had
+  --     its mail: a sale whose gold is still on its way is in the list. It
+  --     lit the icon over a box just emptied.)
   -- -> k, cut, and how many to note.
   local function Listen(watch, k, cut, now, seen)
     local ends = watch.ends
@@ -6386,7 +6390,7 @@ do
             and not O.Held(watch, id) and not O.Unsure(watch, item, c) then
           m = m + 1
           lI[m], lX[m], lE[m] = id, item, e
-        elseif e > now and not O.Held(watch, id) then
+        elseif e > now and (c or 0) >= seen and not O.Held(watch, id) then
           flag = true
         end
       end

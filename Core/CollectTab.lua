@@ -3492,7 +3492,14 @@ do
     local UI = ns.MailboxUI
     if not (UI and UI.GetGoldLook) then return nil end
     if UI.GetGoldLook(layout and layout.arrangement) ~= "coins" then return nil end
-    return RV.Coins(fs, not (layout and layout.arrangement == "large"))
+    -- (Where a unit is one pixel, a pixel-perfect UI scale: at any other the
+    -- client's rounding is in pixels, and the plain rule is the nearer.)
+    local middle = not (layout and layout.arrangement == "large")
+    if middle then
+      local host = fs.GetEffectiveScale and fs or (fs.GetParent and fs:GetParent())
+      middle = host ~= nil and RV.PxOf(host) == 1
+    end
+    return RV.Coins(fs, middle)
   end
 
   -- fs, text -> the room the coins of a text measured in `fs` take, which
