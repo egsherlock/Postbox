@@ -23,15 +23,15 @@ and auctions that ended while you were away, counted.**
   (Options > Mail tab > Combined bag button) are the same.
 - **Sold auction icon** (Options > Mail tab): AH Sold icon's new name. Its
   two choices (Item icon, Gold) and what it does are the same.
-- **Gold as coins in every list** (arranging, the Gold column's card):
-  Written as, Coins or Letters, is now one choice for every list: the Mail
-  tab, Larger mail rows, History and Mail Memory. If you had Coins on any
-  list, every list now shows coins; a gray line under the two answers says
-  so.
-- **History writes gold as the Mail tab does** (arranging History, the Gold
-  column's card): Down to, Gold, Silver or Copper, now reaches History
-  too, so a mail reads the same after you collect it. Larger mail rows
-  keep their two coins.
+- **Arrange once, for every list** (arranging, the cards of Gold, Time left
+  and, on WoW Forever, Sender): what a column shows and how it is written is
+  now the same in the Mail tab, Larger mail rows, History and Mail Memory.
+  Which columns stand, and where, is still each list's own. If your lists
+  differed, they all take what your mail rows had, and Coins on any list is
+  now Coins on all.
+- **Gold down to silver or copper everywhere** (arranging, the Gold column's
+  card): Down to now reaches History and Larger mail rows too, so a mail
+  reads the same after you collect it.
 - Also: the counts on the gray rows past the game's 100 ("× 107") start at
   the left of their column, one under another (Mail tab and Mail Memory);
   the History clock (Mail tab) is a touch smaller, with the same room
@@ -162,6 +162,8 @@ and auctions that ended while you were away, counted.**
 - Mail Memory and the minimap tooltip: a letter that arrived while a
   character was logged out, beside a purchase or sale already counted,
   gives that character's count its "+" on your other characters too.
+- Mail tab and Mail Memory, a mail's tooltip: it no longer repeats the gold
+  where Down to already has the row show all of it.
 - Mail Memory: mail you send to one of your own characters stays counted
   on that character, with its row, until it opens its mailbox or the
   mail's 30 days are up. History still shows only the days you chose to

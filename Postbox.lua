@@ -632,6 +632,37 @@ local function SettleGoldLook(fresh, savedBy)
   db.goldLookOne = "2.2"
 end
 
+-- 2.2: and what the lists show is set once for every list too: which gold,
+-- when the time left shows, and on WoW Forever which part of a sender's
+-- name (Core/MailboxUI.lua: goldShow, expiryShow, senderNames), where each
+-- list kept its own. Every list takes the choice of the mail rows the player
+-- uses, one-line or Larger; none made there is the default, saved as
+-- nothing. The old keys stay, only read here. Its own mark, and done again
+-- after an older Postbox saved these, as SettleGoldLook.
+local function SettleArrange(fresh, savedBy)
+  local db = PostboxDB
+  if type(db) ~= "table" then return end
+  if db.arrangeOne ~= nil and not (savedBy and savedBy < 2002000) then return end
+  local profile = db.profile
+  if not fresh and type(profile) == "table" then
+    local UI = ns.MailboxUI
+    if not (UI and type(UI.SetGoldMode) == "function" and type(UI.SetExpiryWhen) == "function"
+        and type(UI.SetSenderName) == "function") then
+      return
+    end
+    local rows = UI.GetOption("compactRows") and "row" or "large"
+    -- Through the setters, which refuse a value they do not know (the
+    -- default first, so it is what stands then).
+    UI.SetGoldMode("both")
+    UI.SetGoldMode(profile[rows .. "GoldMode"] or profile.goldMode or "both")
+    UI.SetExpiryWhen(nil)
+    UI.SetExpiryWhen(profile[rows .. "ExpiryWhen"] or profile.expiryWhen)
+    UI.SetSenderName(nil)
+    UI.SetSenderName(profile[rows .. "SenderName"])
+  end
+  db.arrangeOne = "2.2"
+end
+
 -- 2.2: the Offer switches (Options > Send tab) choose only what is suggested
 -- as you type, and Buttons on the bar alone which buttons stand on the
 -- recipient bar (Core/MailboxUI.lua, UI.GetBarButton). Until now an Offer
@@ -3880,7 +3911,7 @@ ns.Events.Register("ADDON_LOADED", function(_, loadedAddon)
   -- Each settled once, as Upgrade runs its steps: one that fails is
   -- reported, and the rest of the setup below goes on.
   for _, settle in ipairs({ SettleGridDefault, SettleGroupOrder, SettleGridShown, SettleHiddenRecipients,
-      SettleAttachHover, SettleHistoryShape, SettleWarnSwitches, SettleGoldLook, SettleBarButtons,
+      SettleAttachHover, SettleHistoryShape, SettleWarnSwitches, SettleGoldLook, SettleArrange, SettleBarButtons,
       SettleRackShown }) do
     local ok, err = pcall(settle, ns.freshInstall, savedBy)
     if not ok then NoteError(err) end

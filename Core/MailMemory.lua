@@ -7737,7 +7737,7 @@ function MM.RowTip(row, owner)
   local moneyOnRow = row.ColMoney:IsShown()
   local goldShown
   if money > 0 and moneyOnRow and R.MoneyShown("earned") then
-    goldShown = ns.Core.Formatting.FormatMoneyCompact(money, true)
+    goldShown = ns.Core.Formatting.FormatMoneyCompact(money, R.Down())
   end
   R.TipMoney(buf, money, cod, goldShown)
   if #buf > 0 then T.TipFact(L["TIP_HOLDS"], table.concat(buf)) end
@@ -7755,7 +7755,7 @@ function MM.RowTip(row, owner)
   local paid = tonumber(mail.paid) or 0
   if paid > 0 and money == 0 and cod == 0 then
     local text = ns.Helpers.FormatMoney(paid)
-    if not (moneyOnRow and R.MoneyShown("spent") and ns.Core.Formatting.FormatMoneyCompact(paid, true) == text) then
+    if not (moneyOnRow and R.MoneyShown("spent") and ns.Core.Formatting.FormatMoneyCompact(paid, R.Down()) == text) then
       T.TipFact(L["LABEL_PURCHASE"], T.TipTone("negative", text))
     end
   end

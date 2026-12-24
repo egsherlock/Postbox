@@ -305,7 +305,7 @@ too):
   Drag a column by its heading or straight from any row; right-click to hide
   it, click it for its card, which holds that column's own settings: what
   Gold, Time left and Slots show (gold **Written as** letters or coins,
-  and **Down to** Gold, Silver or Copper, the same in History),
+  and **Down to** Gold, Silver or Copper),
   stack counts and quality marks, expiry marks, and on the Item icon's card
   **Attachments on hover** and **Sold auction icon**.
 - **The blocks under the list lift off:** the totals, All mail and the
@@ -316,7 +316,8 @@ too):
   arrangement** goes back to the default after asking.
 
 One-line rows (shared with Mail Memory), Larger mail rows and History each
-keep their own arrangement. **Test mail** fills the list with sample mail
+keep their own columns and order; what a column shows is set once, for every
+list. **Test mail** fills the list with sample mail
 while you arrange, or on its own from the **Test mail** switch over the
 Preview in the options, which reads **Testing** while it is on. The samples show what your
 settings do: under **Delete when Done** there is no read mail and no

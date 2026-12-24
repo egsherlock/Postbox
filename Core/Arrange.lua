@@ -283,15 +283,12 @@ function AR.Reset(kind, blocks)
   if not ui then return end
   if kind == nil then kind = AR.ListKind() end
   AR.SetLayout(nil, kind)
-  if ui.SetGoldMode then ui.SetGoldMode("both", kind) end
-  -- The gold's Written as is every list's (MailboxUI.GetGoldLook), not this
-  -- list's, so it stays as it is.
-  if ns.IsForever and ui.SetSenderName then ui.SetSenderName(nil, kind) end
+  -- What is set for every list (the gold's choices, when the time left
+  -- shows, the senders' names: MailboxUI) is not this list's, so it stays.
   if kind == "history" then
     if ui.SetHistoryAge then ui.SetHistoryAge(nil) end
-  else
-    if ui.SetExpiryWhen then ui.SetExpiryWhen(nil, kind) end
-    if kind ~= "large" and ui.SetSlotsStyle then ui.SetSlotsStyle(nil) end
+  elseif kind ~= "large" and ui.SetSlotsStyle then
+    ui.SetSlotsStyle(nil)
   end
   local switched = false
   if blocks ~= false then
@@ -355,7 +352,7 @@ function AR.AskReset()
   local host = AR.host
   AR.resetBlocks = not host or type(host.StackOrder) == "function"
   local key = not AR.resetBlocks and AR.RESET_TEXT_ROWS_ONLY[AR.resetKind] or AR.RESET_TEXT[AR.resetKind]
-  local dialog = StaticPopup_Show(AR.POPUP_RESET, L()[key])
+  local dialog = StaticPopup_Show(AR.POPUP_RESET, L()[key] .. "\n\n" .. L()["ARRANGE_RESET_STAYS"])
   local T = Th()
   if dialog and T and T.LiftPopup then T.LiftPopup(dialog) end
 end
@@ -4855,8 +4852,8 @@ function AR.Choices(kind)
     end
     lists[kind] = list
   end
-  -- What is chosen is the arrangement's being edited, as its columns are
-  -- (MailboxUI.GetGoldMode). Larger mail rows write the slots in words
+  -- What is chosen is every list's (MailboxUI.GetGoldMode), but the slots'
+  -- and History's age. Larger mail rows write the slots in words
   -- whatever the one-line rows chose, so their Slots offers no choice.
   local arrangement = AR.ListKind()
   if kind == "gold" then
@@ -4912,14 +4909,12 @@ function AR.ChooseGoldLook(id)
 end
 
 -- (s32 widths) The gold's third choice: how far down a sum under a
--- thousand gold is written (MailboxUI.GetGoldDown), one choice for the
--- one-line rows and History. nil where it does not apply, as Slots offers
--- none there: Larger mail rows write two coins. The list is made once.
+-- thousand gold is written (MailboxUI.GetGoldDown), one choice for every
+-- list. The list is made once; nil without the accessors.
 AR.DOWN_EXAMPLE = 87312
 function AR.GoldDowns()
   local ui = UI()
   if not (ui and ui.GetGoldDown and ui.SetGoldDown) then return nil end
-  if AR.ListKind() == "large" then return nil end
   local list = AR._goldDowns
   if not list then
     list = {
@@ -7092,12 +7087,9 @@ local function FillColumn(id, y)
         for i = 1, #looks do
           y = PutRadio(#choices + i, looks[i], looks[i].id == look, shown and true or false, y)
         end
-        -- One choice for every list (MailboxUI.GetGoldLook), which one
-        -- quiet line under the answers says, as the sender's says its rule.
-        y = PutText(insp.LayoutNote, L()["ARRANGE_GOLD_SAME"], y, "note")
         insp.set = set
       end
-      -- And, on the one-line rows and in History, how far down a sum is written, each
+      -- And how far down a sum is written, each
       -- answer with its example (AR.PutDown).
       local downs, down, setDown = AR.GoldDowns()
       if downs then

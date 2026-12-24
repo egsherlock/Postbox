@@ -724,6 +724,9 @@ local CENSUS_KEEP = {
   -- And that the Gold column's Written as was carried into one choice for
   -- every list (Postbox.lua, 4b), for the same reason.
   goldLookOne = true,
+  -- And that what each list showed was carried into one choice for every
+  -- list (Postbox.lua, 4b, SettleArrange), for the same reason.
+  arrangeOne = true,
   -- And that a button an Offer switch had hidden was unticked in Buttons on
   -- the bar (Postbox.lua, 4b), for the same reason: after a reset an Offer
   -- switch turned off is about typing alone, and takes no button.
@@ -1187,33 +1190,27 @@ end
 -- the list and each arrangement's table carries it (`arrangement`, below);
 -- none is the one-line rows'.
 --
--- Each is kept under its arrangement's own key, the layout's prefix and
--- the choice: rowGoldMode, largeGoldMode, historyGoldMode; rowExpiryWhen,
--- largeExpiryWhen; rowSlotsStyle. (rowGoldMode is not rowGold, the switch
--- the gold column had before it was arranged.) They were one choice for
--- every list, goldMode, expiryWhen and slotsStyle: an arrangement with
--- nothing of its own stored reads that one, so a profile carries across
--- unchanged, and a write to one arrangement never moves another's. The
--- shared keys are only read, as the old row switches are, so a profile
--- taken back to an older version still has them. A default is stored as
--- nothing only while there is no shared value it would read instead.
---
--- History's gold has no shared value to read: the shared goldMode was only
--- ever the mail rows' (History showed both golds whatever it said), so
--- History shows both until a choice is made for History itself.
+-- What the lists show and how it is written is set once, for every list:
+-- which gold (goldShow), when the time left shows (expiryShow), which part
+-- of a sender's name (senderNames), how a sum is written (goldLook) and
+-- down to which coin (rowGoldDown). Which columns stand and where is each
+-- list's own, as the lists have different ones. Each list kept its own
+-- rowGoldMode, largeGoldMode, historyGoldMode; rowExpiryWhen,
+-- largeExpiryWhen; rowSenderName and its two neighbours, and before those
+-- goldMode and expiryWhen: carried over once at load (Postbox.lua, 4b,
+-- SettleArrange) and left in place, only read there, so a profile taken
+-- back to an older version still has them. The arrangement is taken and not
+-- read, so every caller asks as it did.
 --
 -- History has no time left and no slots; a Larger row writes its slots in
 -- words, on its second line as in its tooltip, so the slots' choice is the
 -- one-line rows' alone.
 do
   local GOLD_MODES = { both = true, earned = true, spent = true }
-  local GOLD_KEY = { rows = "rowGoldMode", large = "largeGoldMode", history = "historyGoldMode" }
-  local GOLD_SHARED = { rowGoldMode = "goldMode", largeGoldMode = "goldMode" }
   -- "always", or under "7", "3" or "1" days. Always by default: a column
   -- that fills in only for some mails reads as missing data to someone who
   -- never chose the threshold.
   local EXPIRY_WHEN = { always = true, ["7"] = true, ["3"] = true, ["1"] = true }
-  local EXPIRY_KEY = { rows = "rowExpiryWhen", large = "largeExpiryWhen" }
 
   -- The arrangement's own value, else the shared one it had before (none:
   -- it had none).
@@ -1238,19 +1235,17 @@ do
 
   -- Which gold the rows show while Gold is on: "both", "earned" or "spent".
   function UI.GetGoldMode(arrangement)
-    local key = GOLD_KEY[arrangement] or GOLD_KEY.rows
     local memo = Settings().gold
-    local mode = memo[key]
+    local mode = memo.goldShow
     if mode then return mode end
-    mode = Stored(key, GOLD_SHARED[key])
+    mode = Stored("goldShow")
     if not GOLD_MODES[mode] then mode = "both" end
-    memo[key] = mode
+    memo.goldShow = mode
     return mode
   end
   function UI.SetGoldMode(mode, arrangement)
     if not GOLD_MODES[mode] then return end
-    local key = GOLD_KEY[arrangement] or GOLD_KEY.rows
-    Keep(key, GOLD_SHARED[key], mode, "both")
+    Keep("goldShow", nil, mode, "both")
   end
 
   -- How the rows write their sums: "letters" ("1373g", the default) or
@@ -1276,9 +1271,8 @@ do
 
   -- (s32 widths) How far down a one-line row writes a sum under a thousand
   -- gold: "gold" ("8g"), "silver" ("8g 73s"; "73s" with no gold) or
-  -- "copper" ("8g 73s 12c"). One choice (rowGoldDown) for the one-line rows
-  -- and History, so a mail reads the same before and after it is taken;
-  -- Larger mail rows write two coins. The
+  -- "copper" ("8g 73s 12c"). One choice (rowGoldDown) for every
+  -- list, so a mail reads the same before and after it is taken. The
   -- default is the game's: silver on WoW Forever, where a sum's silver is
   -- worth reading, and gold on Retail; stored only where it differs from
   -- that. nil sets the default.
@@ -1303,40 +1297,36 @@ do
   -- World of Warcraft: Forever: what the Sender column writes for a
   -- character, "full" ("Abla Stone", the default), "first" ("Abla") or
   -- "last" ("Stone"); a first name, or a surname, another sender in the
-  -- list shares keeps the full name (CollectTab's RV.Firsts). One per
-  -- arrangement, as how the gold is written: rowSenderName,
-  -- largeSenderName, historySenderName; stored only as "first" or "last".
+  -- list shares keeps the full name (CollectTab's RV.Firsts). One
+  -- choice for every list, senderNames, stored only as "first" or "last".
   -- nil sets the default. Asked only on Forever.
-  local NAME_KEY = { rows = "rowSenderName", large = "largeSenderName", history = "historySenderName" }
   function UI.GetSenderName(arrangement)
-    local key = NAME_KEY[arrangement] or NAME_KEY.rows
     local memo = Settings().gold
-    local name = memo[key]
+    local name = memo.senderNames
     if name then return name end
-    name = Stored(key)
+    name = Stored("senderNames")
     if name ~= "first" and name ~= "last" then name = "full" end
-    memo[key] = name
+    memo.senderNames = name
     return name
   end
   function UI.SetSenderName(name, arrangement)
     if name ~= nil and name ~= "full" and name ~= "first" and name ~= "last" then return end
-    Keep(NAME_KEY[arrangement] or NAME_KEY.rows, nil, name or "full", "full")
+    Keep("senderNames", nil, name or "full", "full")
   end
 
   -- When the rows show the time left. nil sets the default.
   function UI.GetExpiryWhen(arrangement)
-    local key = EXPIRY_KEY[arrangement] or EXPIRY_KEY.rows
     local memo = Settings().expiry
-    local when = memo[key]
+    local when = memo.expiryShow
     if when then return when end
-    when = Stored(key, "expiryWhen")
+    when = Stored("expiryShow")
     if not EXPIRY_WHEN[when] then when = "always" end
-    memo[key] = when
+    memo.expiryShow = when
     return when
   end
   function UI.SetExpiryWhen(when, arrangement)
     if when ~= nil and not EXPIRY_WHEN[when] then return end
-    Keep(EXPIRY_KEY[arrangement] or EXPIRY_KEY.rows, "expiryWhen", when or "always", "always")
+    Keep("expiryShow", nil, when or "always", "always")
   end
 
   -- How a one-line row writes the slots a mail still holds in its column:
@@ -7089,14 +7079,10 @@ function UI.DiagnoseOptions()
     end
     Named("allMailTakes", said, "all")
   end
-  -- Each arrangement's own choices: the one-line rows' under the names
-  -- they had while they were everyone's.
+  -- Every list's choices, and the one-line rows' slots.
   Named("gold", UI.GetGoldMode("rows"), "both")
   Named("expiry", UI.GetExpiryWhen("rows"), "always")
   Named("slots", UI.GetSlotsStyle(), "words")
-  Named("largeGold", UI.GetGoldMode("large"), "both")
-  Named("largeExpiry", UI.GetExpiryWhen("large"), "always")
-  Named("historyGold", UI.GetGoldMode("history"), "both")
   Named("rows", FormatRowLayout(UI.GetRowLayout()) or "?", ROW_LAYOUT_DEFAULT)
   Named("largeRows", FormatRowLayout(UI.GetLargeLayout()) or "?", ROW_LAYOUT_DEFAULT)
   Named("historyRows", FormatHistoryLayout(UI.GetHistoryLayout()) or "?", HISTORY_LAYOUT_DEFAULT)

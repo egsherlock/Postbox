@@ -2518,7 +2518,7 @@ end
 -- World of Warcraft: Forever: first or last names in the Sender column. A
 -- Forever character is "First Surname", and only the two together are
 -- unique. The Sender column can write one of the two alone
--- (MailboxUI.GetSenderName, one per arrangement, offered on Forever only):
+-- (MailboxUI.GetSenderName, one for every list, offered on Forever only):
 -- "Abla" or "Stone" for "Abla Stone", unless another sender in the list as
 -- shown has that first name, or that surname, too, when each keeps its
 -- full name, so two people never look like one. Display only, and mail
@@ -2803,7 +2803,7 @@ local function RowMoneyText(index, hasCOD, moneyValue, codValue, brief, coins)
   return MoneyText(hasCOD, moneyValue, codValue, nil, brief, index, coins, ns.Theme.ROW)
 end
 
--- (s32 widths) A one-line row's `brief`: true for the largest coin alone,
+-- (s32 widths) A row's `brief`: true for the largest coin alone,
 -- as it always was, or "silver" / "copper", down to that coin
 -- (MailboxUI.GetGoldDown; Formatting's CompactIn reads it).
 function RV.Down()
@@ -2815,8 +2815,8 @@ end
 
 -- MoneyText as the rules give it to Mail Memory's rows, another
 -- character's box among them, and to the options' drawing of the window:
--- a one-line row's reading (`brief` true) goes down to the coin the Mail
--- tab's one-line rows are set to, as theirs does.
+-- a row's reading (`brief` true) goes down to the coin every list is set
+-- to, as the Mail tab's rows do.
 function RV.RulesMoneyText(hasCOD, moneyValue, codValue, price, brief, priceIndex, coins, ground)
   if brief == true then brief = RV.Down() end
   return MoneyText(hasCOD, moneyValue, codValue, price, brief, priceIndex, coins, ground)
@@ -2904,7 +2904,7 @@ end
 -- the warning tone. Shown always (the default) or under the player's
 -- threshold; amber when it is genuinely short -- under three days,
 -- or under one for a C.O.D. mail, which only lives three. The threshold
--- is the row's arrangement's own (`layout`; nil: the one-line rows').
+-- is every list's (MailboxUI.GetExpiryWhen).
 local function ExpiryState(daysLeft, hasCOD, layout)
   local UI = ns.MailboxUI
   local when = UI and UI.GetExpiryWhen and UI.GetExpiryWhen(layout and layout.arrangement) or "always"
@@ -4816,7 +4816,7 @@ CT.RowRules = {
   DisplaySender = DisplaySender,
   -- Forever's first or last names in the Sender column (RV.Firsts).
   Firsts = RV.Firsts,
-  MoneyText = RV.RulesMoneyText,
+  MoneyText = RV.RulesMoneyText, Down = RV.Down,
   Measure = MeasureWith,
   SenderColumn = SenderColumnWidth,
   -- The Sender column's growth with the window (RV.SenderBegin, above).
@@ -5060,7 +5060,7 @@ do
     end
     local goldShown
     if row.tipMoney == "earned" and money > 0 and not lineCut and (not compact or row.ColMoney:IsShown()) then
-      goldShown = ns.Core.Formatting.FormatMoneyCompact(money, compact)
+      goldShown = ns.Core.Formatting.FormatMoneyCompact(money, RV.Down())
     end
     RV.TipMoney(buf, money, cod, goldShown)
     if #buf > 0 then T.TipFact(L0["TIP_HOLDS"], concat(buf)) end
@@ -5097,7 +5097,7 @@ do
           local price = invoiceType == "buyer"
           if price or compact or lineCut then
             local text = H.FormatMoney(amount)
-            if not (price and priceShown and ns.Core.Formatting.FormatMoneyCompact(amount, compact) == text) then
+            if not (price and priceShown and ns.Core.Formatting.FormatMoneyCompact(amount, RV.Down()) == text) then
               T.TipFact(L0[figure.label], price and T.TipTone("negative", text) or text)
             end
           end
@@ -9598,22 +9598,22 @@ do
       local H = Helpers()
       local compact = row._compact
       local onRow = (compact and row.ColMoney:IsShown()) or (not compact and row.Detail.__pbOverflowText == nil)
-      local short = ns.Core.Formatting.FormatMoneyCompact
+      local short, down = ns.Core.Formatting.FormatMoneyCompact, RV.Down()
       if money > 0 then
         local text = H.FormatMoney(money)
-        if not (onRow and row.tipMoney == "earned" and short(money, compact) == text) then
+        if not (onRow and row.tipMoney == "earned" and short(money, down) == text) then
           T.TipFact(L0["LABEL_GOLD"], T.TipTone("positive", text))
         end
       end
       if price > 0 then
         local text = H.FormatMoney(price)
-        if not (onRow and row.tipMoney == "spent" and short(price, compact) == text) then
+        if not (onRow and row.tipMoney == "spent" and short(price, down) == text) then
           T.TipFact(L0["LABEL_PURCHASE"], T.TipTone("negative", text))
         end
       end
       if cod > 0 then
         local text = H.FormatMoney(cod)
-        if not (onRow and row.tipMoney == "cod" and short(cod, compact) == text) then
+        if not (onRow and row.tipMoney == "cod" and short(cod, down) == text) then
           T.TipFact(L0["LABEL_COD"], T.TipTone("negative", text))
         end
       end
@@ -12036,7 +12036,7 @@ local function BindRow(panel, row, index, position, compact, done, skip, shade)
   Clear(parts)
 
   local showSlots, showExpiry = layout.shown.slots == true, layout.shown.time == true
-  local money, moneyKind = S.Money(index, hasCOD, moneyValue, codValue, compact and RV.Down(),
+  local money, moneyKind = S.Money(index, hasCOD, moneyValue, codValue, RV.Down(),
     RV.RowCoins(layout, compact and row.ColMoney or row.Detail))
   local purchaseShown = (moneyKind == "spent")
   -- In the quiet tone the time left wears: a count, not a warning. The

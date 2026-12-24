@@ -3039,7 +3039,7 @@ do
     -- With coins where the rows' arrangement chose them (CollectTab's
     -- RV.RowCoins), measured with them (RV.CoinW).
     local coins = R and R.RowCoins and R.RowCoins(two and MW.AS_LARGE or MW.LAYOUT, row.Money) or nil
-    if R and R.MoneyText then money, kind = R.MoneyText(false, m.money or 0, 0, m.price, not two, nil, coins, T.ROW) end
+    if R and R.MoneyText then money, kind = R.MoneyText(false, m.money or 0, 0, m.price, true, nil, coins, T.ROW) end
     if money and R.MoneyShown and not R.MoneyShown(kind, MW.LAYOUT) then money = nil end
     local slots
     if (m.items or 0) > 0 then
