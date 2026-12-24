@@ -2823,17 +2823,15 @@ local function LayoutContactBar(panel)
   local width = ResolvedWidth(bar, panel, M.inset)
   if width < 40 then return end
 
-  -- A source switched off in the options has no tile (ContactService.SourceOn),
-  -- nor has a button the player took off the bar (ST.Bar.Ticked; its names
-  -- are still offered): the tiles left share the width. All always stands.
+  -- A button the player took off the bar has no tile (ST.Bar.Ticked; its
+  -- names are still under All): the tiles left share the width. All always
+  -- stands.
   local tiles = panel.ContactTiles
-  local CS = Contacts()
-  local SourceOn = (type(CS) == "table" and type(CS.SourceOn) == "function") and CS.SourceOn or nil
   local count = 0
   for i = 1, #tiles do
     local b = tiles[i]
-    local on = (b._catId == "all") or ((not SourceOn or SourceOn(b._catId)) and ST.Bar.Ticked(b._catId))
-    b._offered = on
+    local on = ST.Bar.Ticked(b._catId)
+    b._onBar = on
     if on then count = count + 1 end
     b:SetShown(on)
   end
@@ -2864,7 +2862,7 @@ local function LayoutContactBar(panel)
   local slot, last = 0, nil
   for i = 1, #tiles do
     local b = tiles[i]
-    if b._offered then
+    if b._onBar then
       slot = slot + 1
       last = b
       local column = columns[slot]
@@ -2997,8 +2995,7 @@ local RECENT_PICKER_MAX = 6
 --   `picked`   the section's names come from ST.Grouped.Pick, not straight
 --              from the service's list, and only in the ALL view.
 --
--- `grouped` is C_RecentAllies: the people you grouped with, offered while
--- Options > Send tab > Offer recently grouped is on. Not a list anybody
+-- `grouped` is C_RecentAllies: the people you grouped with. Not a list anybody
 -- browses whole, so the ALL view shows the five most recently grouped
 -- (ST.Grouped, under Recent's six) and leaves out anyone it already lists
 -- under Favorites, Recently mailed, Alts, Friends or Guild; the full list is
@@ -3028,9 +3025,9 @@ local PICKER_SECTIONS = {
 }
 
 -- The ALL view's Recently grouped section: at most MAX of the people the
--- service offers as recently grouped (hidden names and a switched-off source
--- are already out), the most recently grouped first (CS.GroupedWhen; the
--- list's own A to Z on a tie, and after them anyone the client gave no time),
+-- service lists as recently grouped (hidden names are already out), the most
+-- recently grouped first (CS.GroupedWhen; the list's own A to Z on a tie, and
+-- after them anyone the client gave no time),
 -- leaving out every name the view lists in another section. The two kept
 -- tables are filled in place: a populate builds none. `listed` holds every
 -- name of the other sections, a guild's roster included, and only while
@@ -3071,6 +3068,10 @@ function ST.Grouped.Pick(results)
   return out
 end
 
+-- What the bar and its lists ask the service with: every source, whatever the
+-- options suggest as you type. Kept, so a populate builds none.
+ST.LIST_OPTS = { includeOff = true }
+
 -- WHICH TILES HAVE NOTHING BEHIND THEM.
 --
 -- Declared here, with the section table it reads, because the picker and the
@@ -3108,7 +3109,7 @@ function RefreshCategoryEmptiness(panel, results)
   end
   panel._catEmptyProvisional = not ready
 
-  results = results or CS.BuildSuggestions("")
+  results = results or CS.BuildSuggestions("", ST.LIST_OPTS)
 
   for i = 1, #panel.ContactButtons do
     local b = panel.ContactButtons[i]
@@ -3809,10 +3810,10 @@ function PopulateContactPicker(picker)
 
   local filter = picker.Filter or "all"
 
-  -- No opts: hidden recipients stay out of every list this screen draws, this
-  -- one and the type-ahead alike. The recipient manager is the only caller that
-  -- asks for them, because it is the window you go to in order to unhide.
-  local results = Contacts().BuildSuggestions("")
+  -- Hidden recipients stay out of every list this screen draws, this one and
+  -- the type-ahead alike. The recipient manager is the window that asks for
+  -- them, because it is the one you go to in order to unhide.
+  local results = Contacts().BuildSuggestions("", ST.LIST_OPTS)
   -- The snapshot the bar's dimming needs, while it is in hand and free. Every
   -- route that changes what a category holds -- a favourite toggled, a hidden
   -- recipient restored, a roster arriving -- comes back through here.
@@ -4014,16 +4015,16 @@ local function OpenContactMenu(panel, filter)
   if ns.Skin and ns.Skin.Refresh then ns.Skin.Refresh(picker:GetParent()) end
 end
 
--- A source was switched on or off in the options (ContactService.SourcesChanged):
--- an open picker closes, since the list it shows may be one that is no longer
--- offered, and the bar loses or gains that source's tile.
-function ST.SourcesChanged()
+-- The settings were reset (MailboxUI, ApplyResetLive): an open picker closes,
+-- since the names it shows may have gone with them, and the bar is laid again
+-- with the buttons it now has.
+function ST.ResetBar()
   local panel = ActivePanel()
   if not panel then return end
   local picker = panel.ContactPicker
   if picker and picker:IsShown() then picker:Hide() end
   RefreshCategoryEmptiness(panel)
-  RefreshContactBar(panel)
+  ST.Bar.Changed()
 end
 
 -------------------------------------------------------------
@@ -9145,17 +9146,15 @@ function ST.PaintManageKey()
 end
 
 -- The bar's buttons, apart from the names (Options > Send tab > Buttons on
--- the bar, and a right-click on the bar). A button the player takes off
--- the bar is hidden as a switched-off source's is (LayoutContactBar), and
--- only the button goes: its names are still offered as you type and under
--- All, since the Offer switches alone decide that (ContactService.SourceOn).
+-- the bar, and a right-click on the bar). Only the button goes from the bar
+-- (LayoutContactBar): its names are still under All, and the Offer switches
+-- alone decide what is suggested as you type (ContactService.SourceOn).
 -- The menu is the house's (Dropdown.Menu, keepOpen ticks), one per panel,
 -- made on its first open and hung from the bar itself, which always
 -- stands: a tick taken off the tile it opened from leaves it open. Every
--- button is listed: the star and All always stand (faint, ticked); a
--- source switched off is faint and unticked, its tooltip naming the Offer
--- row. Its ids are the buttons' places in MailboxUI.BAR_BUTTONS, so the
--- options' row asks the same questions (Checked, Off, Pick, RowTip).
+-- button is listed: the star and All always stand (faint, ticked). Its ids
+-- are the buttons' places in MailboxUI.BAR_BUTTONS, so the options' row asks
+-- the same questions (Checked, Off, Pick).
 do
   local Bar = {}
   ST.Bar = Bar
@@ -9168,24 +9167,20 @@ do
     return UI.GetBarButton(id) and true or false
   end
 
-  -- A menu place -> its button, and whether it stands on the bar now.
+  -- A menu place -> its button, and whether it stands on the bar.
   function Bar.Id(i)
     local UI = ns.MailboxUI
     return UI and UI.BAR_BUTTONS and UI.BAR_BUTTONS[i]
   end
 
   function Bar.Checked(i)
-    local UI, id = ns.MailboxUI, Bar.Id(i)
-    if not (id and UI and UI.BarButtonShown) then return true end
-    return UI.BarButtonShown(id) and true or false
+    return Bar.Ticked(Bar.Id(i))
   end
 
-  -- Faint, its click doing nothing: a button that always stands, and one
-  -- whose source is switched off.
+  -- Faint, its click doing nothing: a button that always stands.
   function Bar.Off(i)
     local UI, id = ns.MailboxUI, Bar.Id(i)
-    if not (id and UI and UI.BAR_KEYS and UI.BAR_KEYS[id]) then return true end
-    return not UI.GetOfferSource(id)
+    return not (id and UI and UI.BAR_KEYS and UI.BAR_KEYS[id])
   end
 
   function Bar.Pick(i)
@@ -9203,9 +9198,7 @@ do
     local panel = ActivePanel()
     if panel and panel.ContactButtons then
       local picker = panel.ContactPicker
-      local UI = ns.MailboxUI
-      if picker and picker:IsShown() and picker.Filter and UI and UI.BarButtonShown
-          and not UI.BarButtonShown(picker.Filter) then
+      if picker and picker:IsShown() and picker.Filter and not Bar.Ticked(picker.Filter) then
         picker:Hide()
       end
       RefreshContactBar(panel)
@@ -9213,24 +9206,6 @@ do
     end
     local OP = ns.OptionsPanel
     if OP and type(OP.PaintBarButtons) == "function" then OP.PaintBarButtons() end
-  end
-
-  -- A faint row's tooltip, for a source switched off: its name, then which
-  -- Offer row turned it off and where that is. The rows that always stand
-  -- need none. Beside the row, top level with its top, as a kind's
-  -- (Kind.TipShow).
-  function Bar.RowTip(row, item)
-    local UI, id = ns.MailboxUI, Bar.Id(item and item.id)
-    local offer = id and UI and UI.BAR_OFFER_TITLES and UI.BAR_OFFER_TITLES[id]
-    if not offer or UI.GetOfferSource(id) then return end
-    Theme.TipBegin(row, "ANCHOR_NONE")
-    Theme.TipTitle(L[UI.BAR_NAMES[id]])
-    Theme.TipLine(Theme.TipTone("muted", L("BAR_SOURCE_OFF", L[offer])))
-    ST.Kind.TipShow(row)
-  end
-
-  function Bar.RowLeave()
-    GameTooltip:Hide()
   end
 
   -- The menu's rows: a heading, then every button by its tile's word.
@@ -9255,8 +9230,6 @@ do
         checked = Bar.Checked,
         disabled = Bar.Off,
         onPick = Bar.Pick,
-        onEnter = Bar.RowTip,
-        onLeave = Bar.RowLeave,
       })
     end
     panel.BarMenu:Toggle()

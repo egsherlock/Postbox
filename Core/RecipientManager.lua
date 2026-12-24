@@ -186,15 +186,9 @@ local BUCKET_LABEL = {
 local RANK_MANUAL = #BUCKETS + 1
 local RANK_SAVED  = #BUCKETS + 2
 
--- The sources the options can turn off (ContactService.SourceOn). One that
--- is off has no tile and no rows here; what is stored for its names (a
--- favorite, a hidden mark, a note) is kept for when it is on again.
-local SWITCHED = { "alts", "guild", "friends", "recent" }
-
 -- What the collect asks ContactService for: every name, the hidden ones too
--- (this is where a hidden name is found and brought back), and the lists of
--- a source that is off, so its names can be kept out rather than shown as
--- names no list offers.
+-- (this is where a hidden name is found and brought back), whatever the
+-- options suggest as you type.
 local BUILD_OPTS = { includeHidden = true, includeOff = true }
 
 -------------------------------------------------------------
@@ -214,8 +208,7 @@ local BUILD_OPTS = { includeHidden = true, includeOff = true }
 -- `match` reads only fields Collect writes onto the entry, so filtering never
 -- touches the data layer and never triggers a roster scan. `source` names the
 -- ContactService source a category is a view of, where it is one: what lets
--- an empty category explain itself, and what a switched-off source takes the
--- tile away by.
+-- an empty category explain itself.
 -------------------------------------------------------------
 local CATEGORIES = {
   { id = "favourites", labelKey = "CONTACT_FAVORITES", star = true,
@@ -307,16 +300,6 @@ local function AgeText(stamp, now)
   local CT = ns.CollectTab
   if CT and type(CT.HistoryAgeText) == "function" then return CT.HistoryAgeText(days, 3, "plain") end
   return L("HISTORY_AGE_D", days)
-end
-
--- Whether a source is on in the options. A ContactService without the
--- switch answers "on".
-local function SourceOn(bucket)
-  local CS = ns.ContactService
-  if not (CS and type(CS.SourceOn) == "function") then return true end
-  local ok, on = pcall(CS.SourceOn, bucket)
-  if not ok then return true end
-  return on ~= false
 end
 
 -- `name` identifies the character (full address, realm half included); `text`,
@@ -490,9 +473,6 @@ end
 
 -- Reused across collects (bounded by what the sources hold).
 local COLLECT = {
-  off = {},          -- bucket -> true while the options have it off
-  suppressed = {},   -- key -> true: a name only an off source offers
-  recentKeys = {},   -- key -> true, read only while Recent is off
   mailed = {},       -- key -> when it was last mailed (MailMemory.LastMailedInto)
   mailedMemo = {},   -- a Sent record's recipient -> its key
   MEMO_MAX = 4000,
@@ -579,18 +559,6 @@ local function Collect(countOnly)
   -- Set before the entry pass rather than after it: StaleFor reads it.
   RM._sourcesComplete = sourcesComplete
 
-  local off, suppressed = COLLECT.off, COLLECT.suppressed
-  for i = 1, #SWITCHED do off[SWITCHED[i]] = not SourceOn(SWITCHED[i]) end
-  -- People recently grouped with have a switch of their own but no tile.
-  off.grouped = not SourceOn("grouped")
-  for key in pairs(suppressed) do suppressed[key] = nil end
-  -- "No list offers this name" can be said only where every list could be
-  -- read. ContactService hands out a switched-off source's names when asked
-  -- (includeOff); one that did not would leave the guild's and the friends'
-  -- names unknown with their source off, and then nothing is said.
-  RM._unlistedKnown = sourcesComplete
-    and (not (off.guild or off.friends) or (CS ~= nil and CS.INCLUDE_OFF == true))
-
   local function Entry(key)
     local entry = byKey[key]
     if not entry then
@@ -604,43 +572,20 @@ local function Collect(countOnly)
   for rank, bucket in ipairs(BUCKETS) do
     local list = buckets[bucket]
     if type(list) == "table" then
-      local isOff = off[bucket]
       for _, name in ipairs(list) do
         if type(name) == "string" and name ~= "" then
           local key = R.Key(name)
           if key ~= "" then
-            if isOff then
-              suppressed[key] = true
-            else
-              local entry = Entry(key)
-              entry.live = true
-              entry.cats[bucket] = true
-              -- Buckets already hold addresses in the source's own spelling,
-              -- so this is a valid To: value as it stands.
-              entry.liveName = entry.liveName or name
-              -- Ranked by the first list; the Category's words name them
-              -- all (COLLECT.CategoryText, below).
-              if rank < entry.rank then entry.rank = rank end
-            end
+            local entry = Entry(key)
+            entry.live = true
+            entry.cats[bucket] = true
+            -- Buckets already hold addresses in the source's own spelling,
+            -- so this is a valid To: value as it stands.
+            entry.liveName = entry.liveName or name
+            -- Ranked by the first list; the Category's words name them
+            -- all (COLLECT.CategoryText, below).
+            if rank < entry.rank then entry.rank = rank end
           end
-        end
-      end
-    end
-  end
-
-  -- Recent's names, read from the record itself while Recent is off: the
-  -- collect then knows them even where ContactService left the list out.
-  local recentKeys = COLLECT.recentKeys
-  for key in pairs(recentKeys) do recentKeys[key] = nil end
-  if off.recent then
-    -- Where ContactService's Recent source reads it (the profile).
-    local db = type(ns.EnsureDB) == "function" and ns.EnsureDB() or nil
-    local history = type(db) == "table" and db.recipientHistory or nil
-    if type(history) == "table" then
-      for i = 1, #history do
-        if type(history[i]) == "string" then
-          local key = R.Key(history[i])
-          if key ~= "" then recentKeys[key] = true end
         end
       end
     end
@@ -649,13 +594,8 @@ local function Collect(countOnly)
   -- The curation overlay. Rows exist only for recipients that carry non-default
   -- state, so this ADDS the ones no live source returned (hidden alts from a
   -- realm you no longer play, manual additions, notes) and annotates the rest.
-  -- A name only a switched-off source offers stays out, its row kept.
   R.ForEach(function(key, row)
-    local entry = byKey[key]
-    if not entry then
-      if suppressed[key] or recentKeys[key] or (off.alts and R.IsStoredAlt(key)) then return end
-      entry = Entry(key)
-    end
+    local entry = byKey[key] or Entry(key)
     entry.hidden = row.hidden == true
     entry.fav    = row.fav == true
     entry.manual = row.manual == true
@@ -720,7 +660,7 @@ local function Collect(countOnly)
     entry.stale = StaleFor(entry)
     -- No list offers it, every list having answered: only its stored row is
     -- left of it, and Delete may take that (Recipients.CanDelete).
-    entry.unlisted = (RM._unlistedKnown and not entry.live) and true or false
+    entry.unlisted = (sourcesComplete and not entry.live) and true or false
     entry.mailed = mailed[entry.key]
 
     if not countOnly then
@@ -1997,19 +1937,15 @@ local function UpdateSummary()
   end
 end
 
--- Repaints the category tiles: which ones a source switched off takes away,
--- which one is active, and which are empty.
+-- Repaints the category tiles: which one is active, and which are empty.
 local function UpdateCategoryBar()
   local frame = RM._frame
   if not frame or not frame.CategoryTiles then return end
 
   local counts = RM._catCounts
   local active = RM._filter or "all"
-  local off = COLLECT.off
 
   for _, tile in ipairs(frame.CategoryTiles) do
-    local category = CATEGORY_BY_ID[tile._catId]
-    tile:SetShown(not (category.source and off[category.source]))
     tile._active = (tile._catId == active)
     tile._empty = (counts[tile._catId] or 0) == 0
     if tile._starTile then
@@ -2164,17 +2100,13 @@ function RM.SoftRefresh(hideChanged)
   UpdateVisibleRows()
 end
 
--- Collects again from every source, measures, sorts, filters and draws. The
--- options call it when a source is switched on or off. Closed, it does
--- nothing: every open collects afresh (RM.Show), so a change made while
--- the window is away is drawn when it is next shown.
+-- Collects again from every source, measures, sorts, filters and draws.
+-- Closed, it does nothing: every open collects afresh (RM.Show), so a change
+-- made while the window is away is drawn when it is next shown.
 function RM.Refresh(resetScroll)
   local frame = RM._frame
   if not (frame and frame:IsShown()) then return end
   RM._entries = Collect()
-  -- A category whose source was switched off has no tile to stand under.
-  local category = ActiveCategory()
-  if category.source and COLLECT.off[category.source] then RM._filter = "all" end
   RM.Measure(frame)
   CountCategories()
   SortEntries()
@@ -2822,8 +2754,8 @@ function BUILD.Band(frame)
 end
 
 -- Favourites is a star tile on the left, exactly as on the Send tab; the word
--- tiles a switched-off source leaves share the rest evenly, their edges
--- derived from the usable width so the last tile always meets the right edge.
+-- tiles share the rest evenly, their edges derived from the usable width so
+-- the last tile always meets the right edge.
 function BUILD.CategoryBar(frame, band, searchWrap, sortButton)
   local catBar = CreateFrame("Frame", nil, band)
   catBar:SetHeight(BAR_H)
@@ -2832,17 +2764,12 @@ function BUILD.CategoryBar(frame, band, searchWrap, sortButton)
   frame.CategoryBar = catBar
   frame.CategoryTiles = {}
 
-  local wordTiles, shownTiles = {}, {}
+  local wordTiles = {}
 
   local function LayoutCategoryBar()
     local width = catBar:GetWidth() or 0
-    if width < 60 or #wordTiles == 0 then return end
-    Wipe(shownTiles)
-    for i = 1, #wordTiles do
-      if wordTiles[i]:IsShown() then shownTiles[#shownTiles + 1] = wordTiles[i] end
-    end
-    local count = #shownTiles
-    if count == 0 then return end
+    local count = #wordTiles
+    if width < 60 or count == 0 then return end
     -- One joined bar, as the Send tab's (its LayoutContactBar): each tile
     -- over the last column of the one before, one ring under the row. The
     -- Blizzard look keeps the hair between tiles its art is laid for.
@@ -2853,7 +2780,7 @@ function BUILD.CategoryBar(frame, band, searchWrap, sortButton)
     -- Joined, the last tile's last column is the bar's own last column.
     local usable = width - left - (joined and 1 or 0)
     for index = 1, count do
-      local tile = shownTiles[index]
+      local tile = wordTiles[index]
       local from = left + math.floor(((index - 1) * usable / count) + 0.5)
       local to = left + math.floor((index * usable / count) + 0.5)
       tile:ClearAllPoints()
@@ -2861,8 +2788,8 @@ function BUILD.CategoryBar(frame, band, searchWrap, sortButton)
       tile:SetPoint("TOPLEFT", catBar, "TOPLEFT", from, 0)
     end
     -- The ring, made the first time the bar is joined, from the star to the
-    -- last shown tile (All, which always stands); its ends round where a
-    -- style rounds a joined row's (MailMemory.JoinRing).
+    -- last tile (All); its ends round where a style rounds a joined row's
+    -- (MailMemory.JoinRing).
     local MM, ring = ns.MailMemory, catBar.Ring
     if joined and MM and MM.JoinRing then
       if not ring then
@@ -2870,13 +2797,13 @@ function BUILD.CategoryBar(frame, band, searchWrap, sortButton)
         ring:Hide()
         catBar.Ring, catBar.RingCells = ring, frame.CategoryTiles
       end
-      MM.JoinRing(ring, catBar.RingCells, true, star, shownTiles[count])
+      MM.JoinRing(ring, catBar.RingCells, true, star, wordTiles[count])
       MM.PaintRing(ring, star)
       return
     end
     if ring and MM and MM.JoinRing then MM.JoinRing(ring, catBar.RingCells, false) end
     -- Its ends, where a style rounds a strip's (ns.Skin.RoundStrip).
-    if ns.Skin and ns.Skin.RoundStrip then ns.Skin.RoundStrip(catBar, frame.StarTile, shownTiles) end
+    if ns.Skin and ns.Skin.RoundStrip then ns.Skin.RoundStrip(catBar, frame.StarTile, wordTiles) end
   end
 
   for _, category in ipairs(CATEGORIES) do

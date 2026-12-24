@@ -248,14 +248,14 @@ local OPTION_DEFAULTS = {
   -- where they stood before it, the bag is never drawn and bagView is kept
   -- for when it is on again (Core/BagView.lua, BV.Offered).
   bagButton       = true,
-  -- Where the names the Send tab offers come from, one switch per source
-  -- (the options' Send tab, Recipients): your alts, your guild, your friends,
-  -- the people you have mailed, and those you recently grouped with.
-  -- On: every source is offered, as it always has been, so a profile from
-  -- before them reads as all on. Off, that source is left out of the To:
-  -- box's suggestions, the contact picker and Manage Recipients
-  -- (ContactService.SourceOn); favorites and names added by hand stay
-  -- offered, and nothing saved about a name is touched.
+  -- Which names the Send tab suggests as you type a recipient, one switch
+  -- per source (the options' Send tab, Suggested as you type): your alts,
+  -- your guild, your friends, the people you have mailed, and those you
+  -- recently grouped with. On: every source is suggested, as it always has
+  -- been, so a profile from before them reads as all on. Off, that source is
+  -- left out of the To: box's suggestions (ContactService.SourceOn) and of
+  -- nothing else: the bar, its lists and Manage Recipients never read these.
+  -- Favorites and names added by hand are suggested either way.
   offerAlts       = true,
   offerGuild      = true,
   offerFriends    = true,
@@ -274,11 +274,12 @@ local OPTION_DEFAULTS = {
   -- Which of the Send tab's recipient bar buttons stand on the bar, one
   -- switch per button (the options' Send tab, Buttons on the bar, and a
   -- right-click on the bar). Off, only the button goes: its names are still
-  -- offered as you type, under All and in Manage Recipients, as its Offer
-  -- switch above says. A source switched off takes its button with it
-  -- whatever this says. On: every button stands, as it always has, so a
-  -- profile from before them reads as all shown. The star and All have none
-  -- and always stand (UI.GetBarButton).
+  -- under All and in Manage Recipients, and its Offer switch above alone says
+  -- whether they are suggested as you type. On: every button stands, as it
+  -- always has, so a profile from before them reads as all shown; one whose
+  -- Offer switch had hidden the button has it unticked here, once, at load
+  -- (Postbox.lua, SettleBarButtons). The star and All have none and always
+  -- stand (UI.GetBarButton).
   barRecent       = true,
   barAlts         = true,
   barFriends      = true,
@@ -381,8 +382,8 @@ end
 -- The Send tab's sources by the contact service's own names for them
 -- (ContactService: "alts", "guild", "friends", "recent", "grouped", and
 -- "whispered" and "near" for the two kinds of name the game itself
--- completes), each the switch above that offers it. A name not here has no
--- switch and is always offered.
+-- completes), each the switch above that suggests it. A name not here has no
+-- switch and is always suggested.
 local OFFER_KEYS = {
   alts = "offerAlts", guild = "offerGuild", friends = "offerFriends",
   recent = "offerRecent", grouped = "offerGrouped",
@@ -394,9 +395,9 @@ function UI.OfferKey(bucket)
   return OFFER_KEYS[bucket]
 end
 
--- bucket -> whether the Send tab offers that source's names: its switch, read
--- through the memo above, so asking costs nothing on a keystroke; true for a
--- source with no switch.
+-- bucket -> whether the Send tab suggests that source's names as you type:
+-- its switch, read through the memo above, so asking costs nothing on a
+-- keystroke; true for a source with no switch.
 function UI.GetOfferSource(bucket)
   local key = OFFER_KEYS[bucket]
   if not key then return true end
@@ -405,33 +406,20 @@ end
 
 -- The recipient bar's buttons, in the bar's order (SendTab, BuildContactBar):
 -- the star (Favorites), the four that can be hidden, and All. Each one's
--- name is its tile's word; the four have a switch above (barRecent...) and
--- an Offer switch (OFFER_KEYS), whose title says why the button cannot
--- stand while it is off.
+-- name is its tile's word; the four have a switch above (barRecent...).
 UI.BAR_BUTTONS = { "favorites", "recent", "alts", "friends", "guild", "all" }
 UI.BAR_KEYS = { recent = "barRecent", alts = "barAlts", friends = "barFriends", guild = "barGuild" }
 UI.BAR_NAMES = {
   favorites = "CONTACT_FAVORITES", recent = "CONTACT_RECENT", alts = "CONTACT_ALTS",
   friends = "CONTACT_FRIENDS", guild = "CONTACT_GUILD", all = "RM_FILTER_ALL",
 }
-UI.BAR_OFFER_TITLES = {
-  recent = "OPT_OFFER_RECENT", alts = "OPT_OFFER_ALTS", friends = "OPT_OFFER_FRIENDS", guild = "OPT_OFFER_GUILD",
-}
 
--- id -> whether the player has the button on the bar: its switch, read
--- through the memo above (nil = shown); true for one with no switch (the
--- star and All). Says nothing of its source: UI.BarButtonShown does.
+-- id -> whether the button stands on the bar: its switch, read through the
+-- memo above (nil = shown); true for one with no switch (the star and All).
 function UI.GetBarButton(id)
   local key = UI.BAR_KEYS[id]
   if not key then return true end
   return UI.GetOption(key)
-end
-
--- id -> whether the button stands on the bar now: the star and All always;
--- any other while its source is offered and its switch is on.
-function UI.BarButtonShown(id)
-  if not UI.BAR_KEYS[id] then return true end
-  return UI.GetOfferSource(id) and UI.GetBarButton(id)
 end
 
 -- A switch's default, for a reset of one part (the arrange mode's, which
@@ -585,10 +573,8 @@ local function ApplyResetLive(partial)
   -- And Attach shortcuts, back on the menu (Core/KindLine.lua).
   local kindLine = ns.KindLine
   if kindLine then ResetStep(kindLine.Apply) end
-  -- The Offer switches, back on: the Send tab's names and Manage
-  -- Recipients follow them, as each switch's own setter has them do.
-  local contacts = ns.ContactService
-  if contacts then ResetStep(contacts.SourcesChanged) end
+  -- And the recipient bar's buttons, every one back.
+  if send then ResetStep(send.ResetBar) end
 end
 
 -- What stops a reset now: "collect" while Postbox is taking mail out of the
@@ -738,6 +724,10 @@ local CENSUS_KEEP = {
   -- And that the Gold column's Written as was carried into one choice for
   -- every list (Postbox.lua, 4b), for the same reason.
   goldLookOne = true,
+  -- And that a button an Offer switch had hidden was unticked in Buttons on
+  -- the bar (Postbox.lua, 4b), for the same reason: after a reset an Offer
+  -- switch turned off is about typing alone, and takes no button.
+  barButtons = true,
 }
 
 -- Clears everything but the census, tells the modules that remember what
