@@ -820,6 +820,7 @@ function ST.RefreshAttachmentSlots(panel)
     -- (section 18b).
     if ST.Kind then ST.Kind.Place(panel) end
   end
+  ST.SyncClear(panel)
   -- The form since this visit's last send (19a): an item attached after
   -- it is the next mail begun.
   if panel._sentTo then ST.Pin.NoteSlots(panel, filled) end
@@ -1086,6 +1087,7 @@ local function SetSendButtonBusy(panel, busy, ahead)
     button:SetText(SendButtonCaption(panel))
   end
   ST.FitSendHint(panel)
+  ST.SyncClear(panel)
 end
 
 -- Drop the in-flight bookkeeping WITHOUT touching the draft. Used by ST.Reset,
@@ -2585,6 +2587,91 @@ function ST.TakeAllOut(panel)
   Invalidate(panel, "slots")
   Invalidate(panel, "bags")
   Invalidate(panel, "cost")
+end
+
+-- The player's own Clear: the key after the caption, and the caption's
+-- right-click. Not while a send or a queue pass is in flight -- the slots
+-- then belong to the mail the server is holding.
+function ST.ClearByHand(panel)
+  if pendingSend or ST.QueuePassActive() or type(ClickSendMailItemButton) ~= "function" then return end
+  GameTooltip:Hide()
+  ST.TakeAllOut(panel)
+end
+
+-- Clear, a small key right after the caption (after the "+", where that
+-- shows): the caption's right-click in plain sight. There only while
+-- something is attached or queued, and gray while Send is busy. PAD is each
+-- side of its word, OVER how much taller than the caption's line it is, half
+-- above and half below, so it stands on the caption's own middle.
+--
+-- It never cuts the caption or widens the window: where a long caption at a
+-- large Text size brings it into the queue's column, the queue's count
+-- starts after it, and only then.
+ST.CLEAR = { GAP = 6, PAD = 6, OVER = 2 }
+
+function ST.BuildClear(panel, area, under)
+  local key = Theme.CreatePlate(area, "segment")
+  key:SetText(L["BTN_CLEAR_ATTACHMENTS"])
+  key:SetFrameLevel((under:GetFrameLevel() or 0) + 1)
+  -- Hooked: the plate's own hover paint stays (Theme.CreatePlate).
+  key:HookScript("OnEnter", function(self)
+    Theme.TipBegin(self, "ANCHOR_RIGHT")
+    Theme.TipTitle(L["BTN_CLEAR_ATTACHMENTS"])
+    Theme.TipLine(L["CLEAR_ATTACHMENTS_TIP"])
+    GameTooltip:Show()
+  end)
+  key:HookScript("OnLeave", function() GameTooltip:Hide() end)
+  key:SetScript("OnClick", ns.Guard(function(self)
+    -- Gray: between two mails of a run too, when neither of its guards holds.
+    if not self._empty then ST.ClearByHand(panel) end
+  end))
+  key:Hide()
+  panel.ClearKey = key
+end
+
+-- Runs with every refresh of the slots, the queue and the Send button;
+-- nothing is set while nothing it stands on has moved.
+function ST.SyncClear(panel)
+  local key, label = panel and panel.ClearKey, panel and panel.AttachLabel
+  if not (key and label) then return end
+  local queue = panel._queue
+  local on = (queue and #queue > 0) or AttachmentCount() > 0
+  local shift = 0
+  if on then
+    local plus, at = panel.KindKey, nil
+    if plus and plus:IsShown() and plus.at then
+      at = plus.at + ST.Kind.GAP + plus.w
+    else
+      at = ceil(tonumber(label.GetUnboundedStringWidth and label:GetUnboundedStringWidth() or label:GetStringWidth()) or 0)
+    end
+    at = at + ST.CLEAR.GAP
+    local w = ceil(tonumber((key.Text:GetStringWidth())) or 0) + 2 * ST.CLEAR.PAD
+    local h = LabelHeight() + ST.CLEAR.OVER
+    if key.at ~= at or key.w ~= w or key.h ~= h then
+      key.at, key.w, key.h = at, w, h
+      key:SetSize(w, h)
+      key:ClearAllPoints()
+      key:SetPoint("LEFT", label, "LEFT", at, 0)
+    end
+    shift = max(0, at + w + ST.CLEAR.GAP - K.SEND_SLOTS_PER_ROW * K.SLOT_STEP_X)
+    local button = panel.FillButton
+    local busy = (pendingSend or (button and button.IsEnabled and not button:IsEnabled())) and true or false
+    if key._empty ~= busy then
+      -- The house's dim, as an empty tile's caption (Theme.EmptyTile).
+      key._empty = busy
+      Theme.SetPlateSelected(key, false)
+    end
+  end
+  if key:IsShown() ~= on then
+    -- Gone from under the pointer, its tooltip goes with it.
+    if not on and key:IsMouseOver() then GameTooltip:Hide() end
+    key:SetShown(on)
+  end
+  local count = panel.QueueLabel
+  if count and (count.shift or 0) ~= shift then
+    count.shift = shift
+    count:SetPoint("TOPLEFT", panel.QueueStrip, "TOPLEFT", shift, 0)
+  end
 end
 
 -- Two lists this addon owns must never be on screen at once: the type-ahead
@@ -6577,6 +6664,7 @@ function Q.HoldButton(panel)
   end
   Q.held = hold
   ST.FitSendHint(panel)
+  ST.SyncClear(panel)
 end
 
 -- Will the client ask before attaching this item? An item still inside its
@@ -9670,17 +9758,15 @@ local function BuildAttachmentArea(panel)
   panel.AttachHit:SetScript("OnLeave", function() GameTooltip:Hide() end)
   -- Right-click takes everything out, as right-click on a slot takes out its
   -- one item and on the queue's count forgets the queue; the queue goes too
-  -- (ST.TakeAllOut). Not while a send or a queue pass is in flight -- the
-  -- slots then belong to the mail the server is holding.
+  -- (ST.TakeAllOut), as with the Clear key beside it.
   panel.AttachHit:SetScript("OnMouseUp", ns.Guard(function(self, mouseButton)
     if mouseButton ~= "RightButton" or not self:IsMouseOver() then return end
-    if pendingSend or ST.QueuePassActive() or type(ClickSendMailItemButton) ~= "function" then return end
-    GameTooltip:Hide()
-    ST.TakeAllOut(panel)
+    ST.ClearByHand(panel)
   end))
   -- At the caption's end, the key that attaches every stack of one kind of
   -- material (section 18b).
   ST.Kind.Build(panel, area, label)
+  ST.BuildClear(panel, area, panel.AttachHit)
 
   -- The attachment queue's count (section 18a), to the right of the label:
   -- "8 more queued", the items themselves in its tooltip, and a click to

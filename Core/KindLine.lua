@@ -199,6 +199,7 @@ function KL.Apply()
   if key and key.panel then
     KL.panel = KL.panel or key.panel
     Kind.Place(key.panel)
+    ns.SendTab.SyncClear(key.panel)
   end
   if KL.frame then KL.Geometry() end
   KL.Sync()

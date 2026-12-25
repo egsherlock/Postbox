@@ -455,8 +455,9 @@ Warnings first, Expiring soonest, Most mail, Name or Last played.
   it never blocks.
 - **Past twelve stacks**, right-clicks keep queuing; one press sends the rest
   as further mails to the same person, after one confirmation (none for
-  your own characters unless gold goes too). Right-click
-  "Attachments" to clear the slots and the queue.
+  your own characters unless gold goes too). **Clear**, beside
+  "Attachments" while anything is attached, takes it all out, the queue
+  too; a right-click on "Attachments" does the same.
 - **Every stack at once:** Alt-right-click a bag item and every stack of
   it is attached. The small + after "Attachments" does the same for a
   kind: it lists what is in your bags in the game's own words under

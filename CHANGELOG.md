@@ -2,6 +2,12 @@
 
 ## 2.2.1
 
+### New
+
+- **Clear, beside "Attachments"**: one click takes everything out of the mail
+  you are writing, and out of the queue. It shows only while something is
+  attached. The right-click on the word "Attachments" still works too.
+
 ### Improved
 
 - **A slow mailbox stays quiet**: when the game is late with your mail list,
